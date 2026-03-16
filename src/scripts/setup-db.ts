@@ -69,7 +69,7 @@ async function main() {
   await db.execute(sql`CREATE EXTENSION IF NOT EXISTS vector;`)
 
   // ===========================================================================
-  // SECTION 2: Sales Order Counter Function
+  // SECTION 1: Sales Order Counter Function
   // ===========================================================================
 
   /**
@@ -115,7 +115,7 @@ END;
 $$ LANGUAGE plpgsql;`)
 
   // ===========================================================================
-  // SECTION 3: Invoice Counter Function
+  // SECTION 2: Invoice Counter Function
   // ===========================================================================
 
   /**
@@ -149,7 +149,7 @@ END;
 $$ LANGUAGE plpgsql;`)
 
   // ===========================================================================
-  // SECTION 4: Payment Counter Function
+  // SECTION 3: Payment Counter Function
   // ===========================================================================
 
   /**
