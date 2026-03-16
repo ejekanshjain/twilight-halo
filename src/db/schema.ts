@@ -5,8 +5,23 @@
  * (CUID IDs, timestamps, decimals, etc.) live in `./common.ts`.
  * This file focuses solely on table structure and indexes.
  */
-import { boolean, pgTable, text } from 'drizzle-orm/pg-core'
+import {
+  boolean,
+  decimal,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  varchar
+} from 'drizzle-orm/pg-core'
 import { commonFieldDefs } from './common'
+import {
+  colorThemeEnum,
+  defaultTheme,
+  gstApplicableRuleEnum,
+  paymentGatewayIntegrationEnum
+} from './enum'
 
 export const usersTable = pgTable('users', {
   id: commonFieldDefs.id('user'),
@@ -58,3 +73,84 @@ export const verificationsTable = pgTable('verifications', {
   expiresAt: commonFieldDefs.date('expires_at').notNull(),
   ...commonFieldDefs.dates
 })
+
+export const taxClassesTable = pgTable(
+  'tax_classes',
+  {
+    id: commonFieldDefs.id('tax_class'),
+    name: varchar('name').notNull(),
+    description: text('description'),
+    isDefault: boolean('is_default').notNull().default(false),
+    isGST: boolean('is_gst').notNull().default(false),
+    includedInPrice: boolean('included_in_price').notNull().default(false),
+    ...commonFieldDefs.dates
+  },
+  table => [index().on(table.isDefault)]
+)
+
+export const taxRatesTable = pgTable(
+  'tax_rates',
+  {
+    id: commonFieldDefs.id('tax_rate'),
+    taxClassId: varchar('tax_class_id')
+      .notNull()
+      .references(() => taxClassesTable.id),
+    name: varchar('name').notNull(),
+    rate: decimal('rate', { precision: 10, scale: 4 }).notNull(),
+    priority: integer('priority').notNull().default(0),
+    validFrom: commonFieldDefs.date('valid_from').notNull(),
+    validUntil: commonFieldDefs.date('valid_until').notNull(),
+    isDefault: boolean('is_default').notNull().default(false),
+    gstApplicableRule: gstApplicableRuleEnum('gst_applicable_rule'),
+    ...commonFieldDefs.dates
+  },
+  table => [index().on(table.taxClassId)]
+)
+
+export const restrauntsTable = pgTable('restraunts', {
+  id: commonFieldDefs.id('restraunt'),
+  name: varchar('name').notNull().unique(),
+
+  phone: varchar('phone', { length: 20 }),
+  email: varchar('email'),
+
+  addressLine1: varchar('address_line1').notNull(),
+  addressLine2: varchar('address_line2'),
+  city: varchar('city', { length: 100 }).notNull(),
+  state: varchar('state', { length: 100 }),
+  postalCode: varchar('postal_code', { length: 20 }).notNull(),
+  country: varchar('country', { length: 100 }).notNull(),
+
+  currencyCode: varchar('currency_code', { length: 3 }).notNull(),
+  timezone: varchar('timezone').notNull(),
+
+  defaultTheme: defaultTheme('default_theme').default('light').notNull(),
+  colorTheme: colorThemeEnum('color_theme').default('default').notNull(),
+
+  // India Tax Fields
+  gstin: varchar('gstin'),
+  pan: varchar('pan'),
+
+  ...commonFieldDefs.dates
+})
+
+export type PaymentGatewayConfig = {
+  id: string
+  secret: string
+}
+
+export const paymentGatewaysTable = pgTable(
+  'payment_gateways',
+  {
+    id: commonFieldDefs.id('payment_gateways'),
+    name: varchar('name').notNull(),
+    integration: paymentGatewayIntegrationEnum().notNull(),
+    config: jsonb('config').$type<PaymentGatewayConfig>().notNull(),
+    isActive: commonFieldDefs.isActive,
+    restrauntId: varchar('restaurant_id')
+      .notNull()
+      .references(() => restrauntsTable.id, { onDelete: 'cascade' }),
+    ...commonFieldDefs.dates
+  },
+  table => [index().on(table.restrauntId)]
+)

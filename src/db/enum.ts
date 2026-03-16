@@ -1,0 +1,70 @@
+/**
+ * @fileoverview Postgres enum definitions for the application database.
+ *
+ * Each exported constant maps to a Postgres `CREATE TYPE ... AS ENUM` and is
+ * referenced by one or more table columns in `schema.ts`.
+ */
+import { pgEnum } from 'drizzle-orm/pg-core'
+
+// ─── Item enums ────────────────────────────────────────────────────
+
+export const itemStatusEnum = pgEnum('item_status_enum', [
+  'draft',
+  'active',
+  'archived'
+])
+
+// ─── Tax & pricing enums ─────────────────────────────────────────────────────
+
+export const gstApplicableRuleEnum = pgEnum('gst_applicable_rule_enum', [
+  'interstate',
+  'intrastate'
+])
+
+export const discountTypeEnum = pgEnum('discount_type_enum', [
+  'percentage',
+  'flat'
+])
+
+export const discountApplyEnum = pgEnum('discount_apply_enum', [
+  'before_tax',
+  'after_tax'
+])
+
+export const taxCalculationTypeEnum = pgEnum('tax_calculation_type_enum', [
+  'exclusive',
+  'inclusive'
+])
+
+export const taxExemptionTypeEnum = pgEnum('tax_exemption_type_enum', [
+  'none',
+  'percentage',
+  'amount'
+])
+
+// ─── Payment gateway enums ───────────────────────────────────────────────────
+
+export const paymentGatewayIntegrationEnum = pgEnum(
+  'payment_gateway_integration_enum',
+  ['Test', 'Razorpay', 'Stripe']
+)
+
+// ─── Store appearance enums ─────────────────────────────────────────────────
+
+export const defaultTheme = pgEnum('default_theme_enum', [
+  'system',
+  'light',
+  'dark'
+])
+
+export const colorThemeEnum = pgEnum('color_theme_enum', [
+  'bubblegum',
+  'caffeine',
+  'cosmic-night',
+  'cyberpunk',
+  'default',
+  'ocean-breeze',
+  'pastel-dreams',
+  'sunset-horizon',
+  'tangerine'
+])
