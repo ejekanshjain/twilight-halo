@@ -4,7 +4,10 @@ import { withWorkflow } from 'workflow/next'
 import { env } from '~/env'
 
 const nextConfig: NextConfig = {
-  reactCompiler: true
+  reactCompiler: true,
+  images: {
+    qualities: [75, 100]
+  }
 }
 
 const withBundleAnalyzer = bundleAnalyzer({
