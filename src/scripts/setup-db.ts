@@ -1,21 +1,26 @@
 /**
- * @fileoverview Database Setup Script for PostgreSQL Extensions and Functions
+ * @fileoverview Database Setup Script for PostgreSQL Functions and Triggers
  *
- * This script initializes the PostgreSQL database with required extensions
- * and custom SQL functions that cannot be managed by Drizzle ORM migrations.
+ * This script initializes the PostgreSQL database with custom SQL functions
+ * and triggers that cannot be managed by Drizzle ORM migrations.
  *
- * The script sets up:
- * 1. PGVector extension for AI/ML vector similarity search
- * 2. Auto-incrementing counter functions for various document types:
- *    - Sales Order Numbers (SO-YYYY-000001)
- *    - Invoice Numbers (INV-000001)
- *    - Payment Numbers (PAY-000001)
+ * The script sets up per-restaurant auto-incrementing counters for:
+ *   - Sales Order Numbers (SO-YYYY-000001)
+ *   - Invoice Numbers    (INV-000001)
+ *   - Payment Numbers    (PAY-000001)
  *
- * These PostgreSQL functions use atomic operations to ensure unique,
- * sequential numbering even under concurrent access.
+ * Architecture:
+ *   - Counter functions  → atomic upsert on counter tables, return formatted string
+ *   - Trigger functions  → called by BEFORE INSERT triggers on each table
+ *   - Triggers           → auto-fill number columns without any app-level raw SQL
+ *
+ * This means Drizzle `.insert()` calls never need to pass orderNumber /
+ * invoiceNumber / paymentNumber — the DB fills them automatically.
+ *
+ * All functions and triggers are idempotent (CREATE OR REPLACE).
  *
  * @requires DATABASE_URL - PostgreSQL connection string
- * @requires PostgreSQL 15+ with superuser or extension creation privileges
+ * @requires PostgreSQL 15+
  *
  * @example
  * ```bash
@@ -26,7 +31,6 @@
  * bun ./src/scripts/setup-db.ts
  * ```
  *
- * @see {@link https://github.com/pgvector/pgvector} PGVector extension
  * @see {@link ../db/schema.ts} Counter table definitions
  */
 
@@ -34,152 +38,192 @@ import { sql } from 'drizzle-orm'
 import { db } from '~/db'
 
 /**
- * Main function that sets up database extensions and stored procedures.
- *
- * This function executes raw SQL statements to:
- * 1. Enable the pgvector extension for vector similarity search
- * 2. Create counter functions for document numbering
- *
- * All functions use PL/pgSQL and are idempotent (CREATE OR REPLACE).
+ * Executes all DB setup statements.
+ * Safe to re-run at any time — everything is CREATE OR REPLACE.
  *
  * @async
- * @returns {Promise<void>} Exits with code 0 on success
- *
+ * @returns {Promise<void>}
  * @throws {Error} If database connection fails
- * @throws {Error} If user lacks privileges to create extensions
+ * @throws {Error} If user lacks DDL privileges
  */
 async function main() {
   // ===========================================================================
-  // SECTION 1: PostgreSQL Extensions
+  // SECTION 1: Sales Order Counter
   // ===========================================================================
 
   /**
-   * Enable PGVector extension for vector similarity search.
+   * Atomically increments the per-restaurant, per-year sales order counter
+   * and returns a formatted order number.
    *
-   * PGVector enables:
-   * - Storing high-dimensional vectors (e.g., 1536-dim embeddings)
-   * - Efficient vector similarity search using various distance metrics
-   * - Integration with AI/ML pipelines for semantic search
+   * Format: SO-YYYY-NNNNNN (e.g. SO-2026-000001)
    *
-   * The extension must be installed on the PostgreSQL server.
-   * On managed databases (Supabase, Neon), this is usually pre-installed.
+   * Counter resets to 1 at the start of each calendar year per restaurant,
+   * which makes numbers shorter and year-scoped for easy filtering.
    *
-   * @see {@link https://github.com/pgvector/pgvector} Installation guide
+   * Atomicity guarantee:
+   *   INSERT ... ON CONFLICT ... DO UPDATE is a single atomic operation in
+   *   Postgres — no two concurrent calls can receive the same counter value.
+   *
+   * @param {TEXT} p_restraunt_id - The restaurant's ID (CUID)
+   * @returns {TEXT} e.g. "SO-2026-000001"
    */
-  await db.execute(sql`CREATE EXTENSION IF NOT EXISTS vector;`)
+  await db.execute(sql`
+    CREATE OR REPLACE FUNCTION get_next_sales_order_number(p_restraunt_id TEXT)
+    RETURNS TEXT AS $$
+    DECLARE
+        current_year INTEGER := EXTRACT(YEAR FROM CURRENT_DATE);
+        new_number   INTEGER;
+    BEGIN
+        INSERT INTO sales_order_counter (restraunt_id, year, counter)
+        VALUES (p_restraunt_id, current_year, 1)
+        ON CONFLICT (restraunt_id, year)
+        DO UPDATE SET counter = sales_order_counter.counter + 1
+        RETURNING counter INTO new_number;
+
+        RETURN 'SO-' || current_year || '-' || LPAD(new_number::TEXT, 6, '0');
+    END;
+    $$ LANGUAGE plpgsql;
+  `)
+
+  /**
+   * BEFORE INSERT trigger function for the sales_orders table.
+   *
+   * Calls get_next_sales_order_number(NEW.restraunt_id) and writes the result
+   * into NEW.order_number before the row is committed.
+   *
+   * The NULL/empty guard lets you bypass the trigger by supplying your own
+   * order_number value (e.g. when seeding or migrating historical data).
+   */
+  await db.execute(sql`
+    CREATE OR REPLACE FUNCTION trg_set_sales_order_number()
+    RETURNS TRIGGER AS $$
+    BEGIN
+        IF NEW.order_number IS NULL OR NEW.order_number = '' THEN
+            NEW.order_number := get_next_sales_order_number(NEW.restraunt_id);
+        END IF;
+        RETURN NEW;
+    END;
+    $$ LANGUAGE plpgsql;
+  `)
+
+  await db.execute(sql`
+    CREATE OR REPLACE TRIGGER set_sales_order_number
+    BEFORE INSERT ON sales_orders
+    FOR EACH ROW EXECUTE FUNCTION trg_set_sales_order_number();
+  `)
 
   // ===========================================================================
-  // SECTION 1: Sales Order Counter Function
+  // SECTION 2: Invoice Counter
   // ===========================================================================
 
   /**
-   * Create a function to generate sequential sales order numbers.
+   * Atomically increments the per-restaurant invoice counter and returns
+   * a formatted invoice number.
    *
-   * Format: SO-YYYY-NNNNNN (e.g., SO-2026-000001)
+   * Format: INV-NNNNNN (e.g. INV-000001)
    *
-   * Features:
-   * - Year-based counter that resets each year
-   * - Zero-padded 6-digit sequence number
-   * - Atomic increment using INSERT ... ON CONFLICT
-   * - Thread-safe for concurrent order creation
+   * Globally sequential per restaurant — no year reset. Simpler for customers
+   * to reference and easier for bank/payment reconciliation.
    *
-   * How it works:
-   * 1. Attempts to INSERT a new row for current year with counter=1
-   * 2. If row exists (CONFLICT), UPDATE increments the counter
-   * 3. RETURNING clause captures the new counter value
-   * 4. Function returns formatted order number string
-   *
-   * The ON CONFLICT clause ensures atomicity:
-   * - Only one transaction can insert/update at a time
-   * - No race conditions or duplicate numbers possible
-   *
-   * @returns {string} Formatted sales order number (e.g., "SO-2026-000001")
+   * @param {TEXT} p_restraunt_id - The restaurant's ID (CUID)
+   * @returns {TEXT} e.g. "INV-000001"
    */
-  await db.execute(sql`CREATE OR REPLACE FUNCTION get_next_sales_order_number()
-RETURNS TEXT AS $$
-DECLARE
-    current_year INTEGER := EXTRACT(YEAR FROM CURRENT_DATE);
-    new_number INTEGER;
-BEGIN
-    -- Upsert pattern: Insert new year or increment existing counter
-    -- This is atomic and prevents race conditions
-    INSERT INTO sales_order_counter (year, counter)
-    VALUES (current_year, 1)
-    ON CONFLICT (year)
-    DO UPDATE SET counter = sales_order_counter.counter + 1
-    RETURNING counter INTO new_number;
+  await db.execute(sql`
+    CREATE OR REPLACE FUNCTION get_next_invoice_number(p_restraunt_id TEXT)
+    RETURNS TEXT AS $$
+    DECLARE
+        new_number INTEGER;
+    BEGIN
+        INSERT INTO invoice_counter (restraunt_id, counter)
+        VALUES (p_restraunt_id, 1)
+        ON CONFLICT (restraunt_id)
+        DO UPDATE SET counter = invoice_counter.counter + 1
+        RETURNING counter INTO new_number;
 
-    -- Format: SO-YYYY-NNNNNN (padded to 6 digits)
-    RETURN 'SO-' || current_year || '-' || LPAD(new_number::TEXT, 6, '0');
-END;
-$$ LANGUAGE plpgsql;`)
+        RETURN 'INV-' || LPAD(new_number::TEXT, 6, '0');
+    END;
+    $$ LANGUAGE plpgsql;
+  `)
+
+  /**
+   * BEFORE INSERT trigger function for the invoices table.
+   * Auto-fills invoice_number from get_next_invoice_number(NEW.restraunt_id).
+   */
+  await db.execute(sql`
+    CREATE OR REPLACE FUNCTION trg_set_invoice_number()
+    RETURNS TRIGGER AS $$
+    BEGIN
+        IF NEW.invoice_number IS NULL OR NEW.invoice_number = '' THEN
+            NEW.invoice_number := get_next_invoice_number(NEW.restraunt_id);
+        END IF;
+        RETURN NEW;
+    END;
+    $$ LANGUAGE plpgsql;
+  `)
+
+  await db.execute(sql`
+    CREATE OR REPLACE TRIGGER set_invoice_number
+    BEFORE INSERT ON invoices
+    FOR EACH ROW EXECUTE FUNCTION trg_set_invoice_number();
+  `)
 
   // ===========================================================================
-  // SECTION 2: Invoice Counter Function
+  // SECTION 3: Payment Counter
   // ===========================================================================
 
   /**
-   * Create a function to generate sequential invoice numbers.
+   * Atomically increments the per-restaurant payment counter and returns
+   * a formatted payment reference number.
    *
-   * Format: INV-NNNNNN (e.g., INV-000001)
+   * Format: PAY-NNNNNN (e.g. PAY-000001)
    *
-   * Unlike sales orders, invoice numbers are globally sequential
-   * (not year-based) for easier accounting and legal compliance.
+   * Payment numbers are intentionally NOT year-scoped — a globally sequential
+   * PAY number per restaurant is easier for reconciliation with Razorpay /
+   * Stripe webhooks and bank statements.
    *
-   * Uses a single-row counter table with id=1 as a mutex.
-   *
-   * @returns {string} Formatted invoice number (e.g., "INV-000001")
+   * @param {TEXT} p_restraunt_id - The restaurant's ID (CUID)
+   * @returns {TEXT} e.g. "PAY-000001"
    */
-  await db.execute(sql`CREATE OR REPLACE FUNCTION get_next_invoice_number()
-RETURNS TEXT AS $$
-DECLARE
-    new_number INTEGER;
-BEGIN
-    -- Single-row upsert pattern using id=1 as the lock
-    INSERT INTO invoice_counter (id, counter)
-    VALUES (1, 1)
-    ON CONFLICT (id)
-    DO UPDATE
-    SET counter = invoice_counter.counter + 1
-    RETURNING counter INTO new_number;
+  await db.execute(sql`
+    CREATE OR REPLACE FUNCTION get_next_payment_number(p_restraunt_id TEXT)
+    RETURNS TEXT AS $$
+    DECLARE
+        new_number INTEGER;
+    BEGIN
+        INSERT INTO payment_counter (restraunt_id, counter)
+        VALUES (p_restraunt_id, 1)
+        ON CONFLICT (restraunt_id)
+        DO UPDATE SET counter = payment_counter.counter + 1
+        RETURNING counter INTO new_number;
 
-    -- Format: INV-NNNNNN (padded to 6 digits)
-    RETURN 'INV-'|| LPAD(new_number::TEXT, 6, '0');
-END;
-$$ LANGUAGE plpgsql;`)
-
-  // ===========================================================================
-  // SECTION 3: Payment Counter Function
-  // ===========================================================================
+        RETURN 'PAY-' || LPAD(new_number::TEXT, 6, '0');
+    END;
+    $$ LANGUAGE plpgsql;
+  `)
 
   /**
-   * Create a function to generate sequential payment reference numbers.
-   *
-   * Format: PAY-NNNNNN (e.g., PAY-000001)
-   *
-   * Payment numbers provide a unique identifier for:
-   * - Internal payment tracking
-   * - Customer receipts
-   * - Bank reconciliation
-   *
-   * @returns {string} Formatted payment number (e.g., "PAY-000001")
+   * BEFORE INSERT trigger function for the payments table.
+   * Auto-fills payment_number from get_next_payment_number(NEW.restraunt_id).
    */
-  await db.execute(sql`CREATE OR REPLACE FUNCTION get_next_payment_number()
-RETURNS TEXT AS $$
-DECLARE
-    new_number INTEGER;
-BEGIN
-    INSERT INTO payment_counter (id, counter)
-    VALUES (1, 1)
-    ON CONFLICT (id)
-    DO UPDATE
-    SET counter = payment_counter.counter + 1
-    RETURNING counter INTO new_number;
+  await db.execute(sql`
+    CREATE OR REPLACE FUNCTION trg_set_payment_number()
+    RETURNS TRIGGER AS $$
+    BEGIN
+        IF NEW.payment_number IS NULL OR NEW.payment_number = '' THEN
+            NEW.payment_number := get_next_payment_number(NEW.restraunt_id);
+        END IF;
+        RETURN NEW;
+    END;
+    $$ LANGUAGE plpgsql;
+  `)
 
-    -- Format: PAY-NNNNNN (padded to 6 digits)
-    RETURN 'PAY-'|| LPAD(new_number::TEXT, 6, '0');
-END;
-$$ LANGUAGE plpgsql;`)
+  await db.execute(sql`
+    CREATE OR REPLACE TRIGGER set_payment_number
+    BEFORE INSERT ON payments
+    FOR EACH ROW EXECUTE FUNCTION trg_set_payment_number();
+  `)
+
+  console.log('✅ DB setup complete')
 }
 
 // Execute the main function and exit the process when complete

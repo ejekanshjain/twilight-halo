@@ -12,6 +12,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   varchar
 } from 'drizzle-orm/pg-core'
@@ -180,6 +181,36 @@ export const taxRatesTable = pgTable(
   },
   table => [index().on(table.taxClassId)]
 )
+
+export const salesOrderCounterTable = pgTable(
+  'sales_order_counter',
+  {
+    restrauntId: varchar('restraunt_id')
+      .notNull()
+      .references(() => restrauntsTable.id, { onDelete: 'cascade' }),
+    year: integer('year').notNull(),
+    counter: integer('counter').notNull().default(0)
+  },
+  table => [
+    primaryKey({
+      columns: [table.restrauntId, table.year]
+    })
+  ]
+)
+
+export const invoiceCounterTable = pgTable('invoice_counter', {
+  restrauntId: varchar('restraunt_id')
+    .primaryKey()
+    .references(() => restrauntsTable.id, { onDelete: 'cascade' }),
+  counter: integer('counter').notNull().default(0)
+})
+
+export const paymentCounterTable = pgTable('payment_counter', {
+  restrauntId: varchar('restraunt_id')
+    .primaryKey()
+    .references(() => restrauntsTable.id, { onDelete: 'cascade' }),
+  counter: integer('counter').notNull().default(0)
+})
 
 /*
 export const categoriesTable = pgTable(
@@ -439,19 +470,13 @@ export const checkoutItemTaxRatesTable = pgTable(
   table => [index().on(table.checkoutItemId)]
 )
 
-export const salesOrderCounterTable = pgTable('sales_order_counter', {
-  year: integer('year').primaryKey(),
-  counter: integer('counter').notNull().default(0)
-})
-
 export const salesOrdersTable = pgTable(
   'sales_orders',
   {
     id: commonFieldDefs.id('sales_order'),
     orderNumber: varchar('order_number')
       .notNull()
-      .unique()
-      .default(sql`get_next_sales_order_number()`),
+      .$defaultFn(() => ''),
     userId: varchar('user_id').references(() => usersTable.id, {
       onDelete: 'set null'
     }),
@@ -566,19 +591,13 @@ export const salesOrderItemTaxRatesTable = pgTable(
   table => [index().on(table.salesOrderItemId)]
 )
 
-export const invoiceCounterTable = pgTable('invoice_counter', {
-  id: integer('id').primaryKey().default(1),
-  counter: integer('counter').notNull().default(0)
-})
-
 export const invoicesTable = pgTable(
   'invoices',
   {
     id: commonFieldDefs.id('invoice'),
     invoiceNumber: varchar('invoice_number')
       .notNull()
-      .unique()
-      .default(sql`get_next_invoice_number()`),
+      .$defaultFn(() => ''),
     userId: varchar('user_id').references(() => usersTable.id, {
       onDelete: 'set null'
     }),
@@ -696,19 +715,12 @@ export const invoiceItemTaxRatesTable = pgTable(
   table => [index().on(table.invoiceItemId)]
 )
 
-export const paymentCounterTable = pgTable('payment_counter', {
-  id: integer('id').primaryKey().default(1),
-  counter: integer('counter').notNull().default(0)
-})
-
 export const paymentsTable = pgTable(
   'payments',
   {
     id: commonFieldDefs.id('payment'),
     paymentNumber: varchar('payment_number')
-      .notNull()
-      .unique()
-      .default(sql`get_next_payment_number()`),
+      .notNull().$defaultFn(() => ''),
     checkoutId: varchar('checkout_id').references(() => checkoutsTable.id),
     invoiceId: varchar('invoice_id').references(() => invoicesTable.id),
     amount: commonFieldDefs.priceRequired('amount'),
