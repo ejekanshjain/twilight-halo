@@ -1,0 +1,46 @@
+/**
+ * @fileoverview Reusable Drizzle ORM column definitions shared across all DB tables.
+ *
+ * Centralises common patterns (CUID primary keys, timestamps, etc.)
+ * so every table schema stays consistent and avoids boilerplate.
+ */
+import { createId } from '@paralleldrive/cuid2'
+import { sql } from 'drizzle-orm'
+import { boolean, decimal, timestamp, varchar } from 'drizzle-orm/pg-core'
+
+export const commonFieldDefs = {
+  /** Generates a prefixed CUID2 primary key (e.g. `user_clx...`). */
+  id: (prefix: string) =>
+    varchar('id')
+      .primaryKey()
+      .$defaultFn(() => prefix + '_' + createId()),
+  /** Nullable timezone-aware timestamp column. */
+  date: (name: string) =>
+    timestamp(name, {
+      mode: 'date',
+      withTimezone: true
+    }),
+  /** Auto-populated `created_at` and `updated_at` timestamp pair. */
+  dates: {
+    createdAt: timestamp('created_at', {
+      mode: 'date',
+      withTimezone: true
+    })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', {
+      mode: 'date',
+      withTimezone: true
+    })
+      .notNull()
+      .$onUpdate(() => sql`NOW()`)
+      .defaultNow()
+  },
+  /** Boolean `is_active` flag, defaults to `true`. */
+  isActive: boolean('is_active').notNull().default(true),
+  /** Required decimal(18,8) price column, defaults to '0'. */
+  priceRequired: (name: string) =>
+    decimal(name, { precision: 18, scale: 8 }).notNull().default('0'),
+  /** Optional decimal(18,8) price column (nullable). */
+  priceOptional: (name: string) => decimal(name, { precision: 18, scale: 8 })
+}

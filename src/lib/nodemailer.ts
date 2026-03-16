@@ -1,6 +1,10 @@
 import nodemailer, { SentMessageInfo } from 'nodemailer'
 import { env } from '~/env'
 
+/**
+ * Configure the email transporter using environment variables.
+ * Uses nodemailer for sending emails via SMTP.
+ */
 const transporter = nodemailer.createTransport({
   host: env.EMAIL_SERVER_HOST,
   port: parseInt(env.EMAIL_SERVER_PORT),
@@ -11,6 +15,9 @@ const transporter = nodemailer.createTransport({
   }
 })
 
+/**
+ * Interface for the email payload
+ */
 interface SendEmailParams {
   to: string
   subject: string
@@ -18,6 +25,17 @@ interface SendEmailParams {
   html?: string
 }
 
+/**
+ * Sends an email using the configured transporter.
+ *
+ * @param {SendEmailParams} params - The email parameters.
+ * @param {string} params.to - The recipient's email address.
+ * @param {string} params.subject - The subject of the email.
+ * @param {string} [params.text] - The plain text content of the email.
+ * @param {string} [params.html] - The HTML content of the email (optional).
+ * @returns {Promise<any>} Resolves when the email is sent successfully.
+ * @throws {Error} If sending the email fails.
+ */
 export const sendEmail = async ({
   to,
   subject,

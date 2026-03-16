@@ -18,6 +18,15 @@ import { env } from '~/env'
 import { sendMagicLinkEmail, sendWelcomeEmail } from './email-service'
 import { siteConfig } from './siteConfig'
 
+/**
+ * Better Auth configuration for authentication and authorization
+ *
+ * Features:
+ * - Email/password authentication
+ * - OAuth (GitHub, Google)
+ * - Magic link email authentication
+ * - Admin role management
+ */
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
     provider: 'pg',
@@ -109,6 +118,17 @@ export const auth = betterAuth({
   }
 })
 
+/**
+ * Gets current user session with caching
+ *
+ * Features:
+ * - Cached per request (React cache)
+ * - Returns null if not authenticated
+ * - Includes isAdmin flag for role-based access
+ * - Type-safe session data
+ *
+ * @returns Session with user and isAdmin flag, or null if not authenticated
+ */
 export const getAuthSession = cache(async () => {
   const authSession = await auth.api.getSession({
     headers: await headers()

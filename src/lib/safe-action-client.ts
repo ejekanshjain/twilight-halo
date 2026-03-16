@@ -8,12 +8,21 @@ import {
 } from '@tanstack/react-query'
 import type { SafeActionResult } from 'next-safe-action'
 
+/** Type helper for any server action function */
 type AnyAction = (
   ...args: any[]
 ) => Promise<SafeActionResult<any, any, any, any, any>>
+
+/** Extracts the input type from a server action */
 type ActionInput<T extends AnyAction> = Parameters<T>[0]
+
+/** Extracts the data type from a server action result */
 type ActionData<T extends AnyAction> = Awaited<ReturnType<T>>['data']
 
+/**
+ * Custom error class for server action failures
+ * Extends Error to include validation errors from zod schemas
+ */
 class SafeActionError extends Error {
   constructor(
     public message: string,
@@ -23,10 +32,26 @@ class SafeActionError extends Error {
   }
 }
 
+/**
+ * React Query hook for server actions that fetch data
+ * Wraps server actions with proper error handling and caching support
+ *
+ * @param key - Unique query key for caching
+ * @param action - Server action function to execute
+ * @param input - Input parameters for the server action (optional)
+ * @param options - React Query options (staleTime, refetchInterval, etc.)
+ *
+ * @returns React Query result with data, loading, and error states
+ *
+ * @example
+ * ```tsx
+ * const { data, isLoading } = useSafeActionQuery('cart-items', getCartItems)
+ * ```
+ */
 export function useSafeActionQuery<TAction extends AnyAction>(
   key: string,
   action: TAction,
-  input: ActionInput<TAction>,
+  input?: ActionInput<TAction>,
   options?: Omit<UseQueryOptions<ActionData<TAction>>, 'queryKey' | 'queryFn'>
 ) {
   return useQuery({
@@ -48,6 +73,28 @@ export function useSafeActionQuery<TAction extends AnyAction>(
   })
 }
 
+/**
+ * React Query mutation hook for server actions that modify data
+ * Wraps server actions with proper error handling and optimistic updates support
+ *
+ * @param action - Server action function to execute
+ * @param options - React Query mutation options (onSuccess, onError, etc.)
+ *
+ * @returns React Query mutation result with mutate function and states
+ *
+ * @example
+ * ```tsx
+ * const { mutate, isPending } = useSafeActionMutation(addToCart, {
+ *   onSuccess: (data) => {
+ *     toast.success('Added to cart!')
+ *     queryClient.invalidateQueries({ queryKey: ['cart-items'] })
+ *   },
+ *   onError: (error) => {
+ *     toast.error(error.message)
+ *   }
+ * })
+ * ```
+ */
 export function useSafeActionMutation<TAction extends AnyAction>(
   action: TAction,
   options?: UseMutationOptions<

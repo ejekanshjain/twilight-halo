@@ -1,13 +1,35 @@
-import Link from 'next/link'
-import { siteConfig } from '~/lib/siteConfig'
+/**
+ * @fileoverview Site Footer Component
+ *
+ * Global footer displayed on all store pages.
+ * Contains copyright notice and links to legal pages.
+ *
+ * **Features:**
+ * - Dynamic year for copyright
+ * - Store name from props
+ * - Links to Terms and Privacy pages
+ * - Responsive layout (stacked on mobile, row on desktop)
+ *
+ * @module components/site-footer
+ */
 
-export const SiteFooter = () => {
+import Link from 'next/link'
+
+/**
+ * Site Footer Component
+ *
+ * Displays copyright and legal navigation links.
+ *
+ * @param {Object} props - Component props
+ * @param {string} props.name - Store/company name for copyright
+ * @returns {JSX.Element} Footer element with copyright and links
+ */
+export const SiteFooter = ({ name }: { name: string }) => {
   return (
     <footer className="border-t">
       <div className="text-muted-foreground container flex flex-col items-center justify-between gap-4 py-6 text-sm sm:flex-row">
         <p>
-          &copy; {new Date().getUTCFullYear()} {siteConfig.name}. All rights
-          reserved.
+          &copy; {new Date().getUTCFullYear()} {name}. All rights reserved.
         </p>
         <div className="flex gap-4">
           <Link href="/terms" className="hover:text-foreground">
