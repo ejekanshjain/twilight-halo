@@ -79,11 +79,6 @@ export const verificationsTable = pgTable('verifications', {
   ...commonFieldDefs.dates
 })
 
-export const guestSessionsTable = pgTable('guest_sessions', {
-  id: commonFieldDefs.id('guest_session'),
-  ...commonFieldDefs.dates
-})
-
 export const restaurantsTable = pgTable('restaurants', {
   id: commonFieldDefs.id('restaurant'),
   name: varchar('name').notNull(),
