@@ -6,6 +6,12 @@
  */
 import { pgEnum } from 'drizzle-orm/pg-core'
 
+// ─── Restraunt enums ────────────────────────────────────────────────────
+export const restrauntUserRoleEnum = pgEnum('restraunt_user_role_enum', [
+  'owner',
+  'staff'
+])
+
 // ─── Item enums ────────────────────────────────────────────────────
 
 export const itemStatusEnum = pgEnum('item_status_enum', [

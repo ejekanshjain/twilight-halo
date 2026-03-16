@@ -20,7 +20,8 @@ import {
   colorThemeEnum,
   defaultTheme,
   gstApplicableRuleEnum,
-  paymentGatewayIntegrationEnum
+  paymentGatewayIntegrationEnum,
+  restrauntUserRoleEnum
 } from './enum'
 
 export const usersTable = pgTable('users', {
@@ -109,7 +110,8 @@ export const taxRatesTable = pgTable(
 
 export const restrauntsTable = pgTable('restraunts', {
   id: commonFieldDefs.id('restraunt'),
-  name: varchar('name').notNull().unique(),
+  name: varchar('name').notNull(),
+  slug: varchar('slug').notNull().unique(),
 
   phone: varchar('phone', { length: 20 }),
   email: varchar('email'),
@@ -133,6 +135,22 @@ export const restrauntsTable = pgTable('restraunts', {
 
   ...commonFieldDefs.dates
 })
+
+export const restrauntUsersTable = pgTable(
+  'restraunt_users',
+  {
+    id: commonFieldDefs.id('restraunt_user'),
+    restrauntId: varchar('restraunt_id')
+      .notNull()
+      .references(() => restrauntsTable.id, { onDelete: 'cascade' }),
+    userId: varchar('user_id')
+      .notNull()
+      .references(() => usersTable.id, { onDelete: 'cascade' }),
+    role: restrauntUserRoleEnum('role').default('staff').notNull(),
+    ...commonFieldDefs.dates
+  },
+  table => [index().on(table.restrauntId), index().on(table.userId)]
+)
 
 export type PaymentGatewayConfig = {
   id: string
