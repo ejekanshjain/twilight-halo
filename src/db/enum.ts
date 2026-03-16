@@ -20,7 +20,7 @@ export const menuItemStatusEnum = pgEnum('menu_item_status_enum', [
   'archived'
 ])
 
-export const menuItemTypeEnum = pgEnum('menu_item_food_type', [
+export const menuItemTypeEnum = pgEnum('menu_item_type_enum', [
   'veg',
   'non_veg',
   'egg',

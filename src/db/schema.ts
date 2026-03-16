@@ -335,6 +335,8 @@ export const paymentCounterTable = pgTable('payment_counter', {
   counter: integer('counter').notNull().default(0)
 })
 
+export * from './enum'
+
 /*
 export const cartItemsTable = pgTable(
   'cart_items',

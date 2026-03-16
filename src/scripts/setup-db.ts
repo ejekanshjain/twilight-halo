@@ -107,6 +107,9 @@ async function main() {
   `)
 
   await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS sales_orders (
+      id TEXT PRIMARY KEY
+    );
     CREATE OR REPLACE TRIGGER set_sales_order_number
     BEFORE INSERT ON sales_orders
     FOR EACH ROW EXECUTE FUNCTION trg_set_sales_order_number();
@@ -162,6 +165,9 @@ async function main() {
   `)
 
   await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS invoices (
+      id TEXT PRIMARY KEY
+    );
     CREATE OR REPLACE TRIGGER set_invoice_number
     BEFORE INSERT ON invoices
     FOR EACH ROW EXECUTE FUNCTION trg_set_invoice_number();
@@ -218,12 +224,15 @@ async function main() {
   `)
 
   await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS payments (
+      id TEXT PRIMARY KEY
+    );
     CREATE OR REPLACE TRIGGER set_payment_number
     BEFORE INSERT ON payments
     FOR EACH ROW EXECUTE FUNCTION trg_set_payment_number();
   `)
 
-  console.log('✅ DB setup complete')
+  console.info('✅ DB setup complete')
 }
 
 // Execute the main function and exit the process when complete
