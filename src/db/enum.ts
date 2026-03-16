@@ -12,12 +12,19 @@ export const restrauntUserRoleEnum = pgEnum('restraunt_user_role_enum', [
   'staff'
 ])
 
-// ─── Item enums ────────────────────────────────────────────────────
+// ─── Menu Item enums ────────────────────────────────────────────────────
 
-export const itemStatusEnum = pgEnum('item_status_enum', [
+export const menuItemStatusEnum = pgEnum('menu_item_status_enum', [
   'draft',
   'active',
   'archived'
+])
+
+export const menuItemTypeEnum = pgEnum('menu_item_food_type', [
+  'veg',
+  'non_veg',
+  'egg',
+  'vegan'
 ])
 
 // ─── Tax & pricing enums ─────────────────────────────────────────────────────

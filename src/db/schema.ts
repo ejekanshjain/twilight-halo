@@ -14,6 +14,7 @@ import {
   pgTable,
   primaryKey,
   text,
+  unique,
   varchar
 } from 'drizzle-orm/pg-core'
 import { commonFieldDefs } from './common'
@@ -21,6 +22,8 @@ import {
   colorThemeEnum,
   defaultTheme,
   gstApplicableRuleEnum,
+  menuItemStatusEnum,
+  menuItemTypeEnum,
   paymentGatewayIntegrationEnum,
   restrauntUserRoleEnum
 } from './enum'
@@ -125,6 +128,25 @@ export const restrauntUsersTable = pgTable(
   table => [index().on(table.restrauntId), index().on(table.userId)]
 )
 
+export const restaurantTablesTable = pgTable(
+  'restaurant_tables',
+  {
+    id: commonFieldDefs.id('restaurant_table'),
+    restrauntId: varchar('restraunt_id')
+      .notNull()
+      .references(() => restrauntsTable.id, { onDelete: 'cascade' }),
+    name: varchar('name').notNull(),
+    capacity: integer('capacity'),
+    slug: varchar('slug').notNull(),
+    isActive: commonFieldDefs.isActive,
+    ...commonFieldDefs.dates
+  },
+  table => [
+    index().on(table.restrauntId),
+    unique().on(table.restrauntId, table.slug)
+  ]
+)
+
 export type PaymentGatewayConfig = {
   id: string
   secret: string
@@ -182,6 +204,111 @@ export const taxRatesTable = pgTable(
   table => [index().on(table.taxClassId)]
 )
 
+export const menuCategoriesTable = pgTable(
+  'menu_categories',
+  {
+    id: commonFieldDefs.id('menu_category'),
+    restrauntId: varchar('restraunt_id')
+      .notNull()
+      .references(() => restrauntsTable.id, { onDelete: 'cascade' }),
+    name: varchar('name').notNull(),
+    slug: varchar('slug').notNull(),
+    description: text('description'),
+    imageUrl: varchar('image_url'),
+    sortOrder: integer('sort_order').notNull().default(0),
+    ...commonFieldDefs.dates
+  },
+  table => [
+    index().on(table.restrauntId),
+    unique().on(table.restrauntId, table.slug)
+  ]
+)
+
+export const menuItemsTable = pgTable(
+  'menu_items',
+  {
+    id: commonFieldDefs.id('menu_item'),
+    restrauntId: varchar('restraunt_id')
+      .notNull()
+      .references(() => restrauntsTable.id, { onDelete: 'cascade' }),
+    name: varchar('name').notNull(),
+    slug: varchar('slug').notNull(),
+    status: menuItemStatusEnum('status').notNull().default('draft'),
+    type: menuItemTypeEnum('type'),
+    categoryId: varchar('category_id').references(
+      () => menuCategoriesTable.id,
+      { onDelete: 'set null' }
+    ),
+    description: text('description'),
+
+    price: commonFieldDefs.priceRequired('price'),
+    compareAtPrice: commonFieldDefs.priceOptional('compare_at_price'),
+
+    isAvailable: boolean('is_available').notNull().default(true),
+    isFeatured: boolean('is_featured').notNull().default(false),
+    sortOrder: integer('sort_order').notNull().default(0),
+
+    isTaxable: boolean('is_taxable').notNull().default(true),
+    taxClassId: varchar('tax_class_id').references(() => taxClassesTable.id, {
+      onDelete: 'set null'
+    }),
+
+    ...commonFieldDefs.dates
+  },
+  table => [
+    index().on(table.restrauntId),
+    unique().on(table.restrauntId, table.slug)
+  ]
+)
+
+export const menuItemImagesTable = pgTable(
+  'menu_item_images',
+  {
+    id: commonFieldDefs.id('menu_item_image'),
+    menuItemId: varchar('menu_item_id')
+      .notNull()
+      .references(() => menuItemsTable.id, { onDelete: 'cascade' }),
+    url: varchar('url').notNull(),
+    altText: varchar('alt_text'),
+    sortOrder: integer('sort_order').notNull().default(0),
+    ...commonFieldDefs.dates
+  },
+  table => [index().on(table.menuItemId)]
+)
+
+export const menuItemAddOnGroupsTable = pgTable(
+  'menu_item_add_on_groups',
+  {
+    id: commonFieldDefs.id('menu_item_add_on_group'),
+    menuItemId: varchar('menu_item_id')
+      .notNull()
+      .references(() => menuItemsTable.id, { onDelete: 'cascade' }),
+    name: varchar('name').notNull(),
+    isRequired: boolean('is_required').notNull().default(false),
+    minSelections: integer('min_selections').notNull().default(0),
+    maxSelections: integer('max_selections'),
+    sortOrder: integer('sort_order').notNull().default(0),
+    ...commonFieldDefs.dates
+  },
+  table => [index().on(table.menuItemId)]
+)
+
+export const menuItemAddOnsTable = pgTable(
+  'menu_item_add_ons',
+  {
+    id: commonFieldDefs.id('menu_item_add_on'),
+    groupId: varchar('group_id')
+      .notNull()
+      .references(() => menuItemAddOnGroupsTable.id, { onDelete: 'cascade' }),
+    name: varchar('name').notNull(),
+    price: commonFieldDefs.priceRequired('price'),
+    isAvailable: boolean('is_available').notNull().default(true),
+    sortOrder: integer('sort_order').notNull().default(0),
+    ...commonFieldDefs.dates
+  },
+  table => [index().on(table.groupId)]
+)
+
 export const salesOrderCounterTable = pgTable(
   'sales_order_counter',
   {
@@ -213,105 +340,6 @@ export const paymentCounterTable = pgTable('payment_counter', {
 })
 
 /*
-export const categoriesTable = pgTable(
-  'categories',
-  {
-    id: commonFieldDefs.id('category'),
-    parentId: varchar('parent_id').references(
-      (): AnyPgColumn => categoriesTable.id,
-      {
-        onDelete: 'cascade'
-      }
-    ),
-    name: varchar('name').notNull(),
-    slug: varchar('slug').notNull().unique(),
-    ...commonFieldDefs.descriptions,
-    imageUrl: varchar('image_url'),
-    ...commonFieldDefs.metas,
-    sortOrder: integer('sort_order').notNull().default(0),
-    depth: integer('depth').notNull().default(0),
-
-    isActive: commonFieldDefs.isActive,
-    ...commonFieldDefs.dates
-  },
-  table => [index().on(table.parentId)]
-)
-
-export const itemsTable = pgTable(
-  'items',
-  {
-    id: commonFieldDefs.id('item'),
-    name: varchar('name').notNull(),
-    slug: varchar('slug').notNull().unique(),
-    status: itemStatusEnum('status').notNull().default('draft'),
-
-    type: itemTypeEnum('type').notNull().default('physical'),
-    hasVariants: boolean('has_variants').notNull().default(false),
-    brandId: varchar('brand_id').references(() => brandsTable.id, {
-      onDelete: 'set null'
-    }),
-    categoryId: varchar('category_id').references(() => categoriesTable.id, {
-      onDelete: 'set null'
-    }),
-    googleCategoryId: varchar('google_category_id', {
-      length: 50
-    }).references(() => googleProductCategoriesTaxonomyTable.id, {
-      onDelete: 'set null'
-    }),
-
-    ...commonFieldDefs.descriptions,
-    ...commonFieldDefs.metas,
-
-    price: commonFieldDefs.priceRequired('price'),
-    compareAtPrice: commonFieldDefs.priceOptional('compare_at_price'),
-    costPrice: commonFieldDefs.priceOptional('cost_price'),
-
-    isTaxable: boolean('is_taxable').notNull().default(true),
-    taxClassId: varchar('tax_class_id').references(() => taxClassesTable.id),
-
-    weight: commonFieldDefs.lbhw('weight'),
-    weightUnit: weightUnitEnum('weight_unit'),
-    length: commonFieldDefs.lbhw('length'),
-    width: commonFieldDefs.lbhw('width'),
-    height: commonFieldDefs.lbhw('height'),
-    dimensionUnit: dimensionUnitEnum('dimension_unit'),
-
-    sku: varchar('sku').unique(),
-    barcode: varchar('barcode'),
-    inventoryTracking: boolean('inventory_tracking').notNull().default(true),
-    continueSellingWhenOutOfStock: boolean('continue_selling_when_out_of_stock')
-      .notNull()
-      .default(false),
-
-    ...commonFieldDefs.dates
-  },
-  table => [
-    index().on(table.status),
-    index().on(table.type),
-    index().on(table.hasVariants),
-    index().on(table.brandId),
-    index().on(table.categoryId),
-    index().on(table.barcode),
-    index().on(table.taxClassId)
-  ]
-)
-
-export const itemImagesTable = pgTable(
-  'item_images',
-  {
-    id: commonFieldDefs.id('item_image'),
-    itemId: varchar('item_id')
-      .notNull()
-      .references(() => itemsTable.id, { onDelete: 'cascade' }),
-    url: varchar('url').notNull(),
-    altText: varchar('alt_text'),
-    sortOrder: integer('sort_order').notNull().default(0),
-    ...commonFieldDefs.dates
-  },
-  table => [index().on(table.itemId)]
-)
-
-
 export const cartItemsTable = pgTable(
   'cart_items',
   {
