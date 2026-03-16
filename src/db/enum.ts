@@ -6,8 +6,8 @@
  */
 import { pgEnum } from 'drizzle-orm/pg-core'
 
-// ─── Restraunt enums ────────────────────────────────────────────────────
-export const restrauntUserRoleEnum = pgEnum('restraunt_user_role_enum', [
+// ─── Restaurant enums ────────────────────────────────────────────────────
+export const restaurantUserRoleEnum = pgEnum('restaurant_user_role_enum', [
   'owner',
   'staff'
 ])

@@ -64,19 +64,19 @@ async function main() {
    *   INSERT ... ON CONFLICT ... DO UPDATE is a single atomic operation in
    *   Postgres — no two concurrent calls can receive the same counter value.
    *
-   * @param {TEXT} p_restraunt_id - The restaurant's ID (CUID)
+   * @param {TEXT} p_restaurant_id - The restaurant's ID (CUID)
    * @returns {TEXT} e.g. "SO-2026-000001"
    */
   await db.execute(sql`
-    CREATE OR REPLACE FUNCTION get_next_sales_order_number(p_restraunt_id TEXT)
+    CREATE OR REPLACE FUNCTION get_next_sales_order_number(p_restaurant_id TEXT)
     RETURNS TEXT AS $$
     DECLARE
         current_year INTEGER := EXTRACT(YEAR FROM CURRENT_DATE);
         new_number   INTEGER;
     BEGIN
-        INSERT INTO sales_order_counter (restraunt_id, year, counter)
-        VALUES (p_restraunt_id, current_year, 1)
-        ON CONFLICT (restraunt_id, year)
+        INSERT INTO sales_order_counter (restaurant_id, year, counter)
+        VALUES (p_restaurant_id, current_year, 1)
+        ON CONFLICT (restaurant_id, year)
         DO UPDATE SET counter = sales_order_counter.counter + 1
         RETURNING counter INTO new_number;
 
@@ -88,7 +88,7 @@ async function main() {
   /**
    * BEFORE INSERT trigger function for the sales_orders table.
    *
-   * Calls get_next_sales_order_number(NEW.restraunt_id) and writes the result
+   * Calls get_next_sales_order_number(NEW.restaurant_id) and writes the result
    * into NEW.order_number before the row is committed.
    *
    * The NULL/empty guard lets you bypass the trigger by supplying your own
@@ -99,7 +99,7 @@ async function main() {
     RETURNS TRIGGER AS $$
     BEGIN
         IF NEW.order_number IS NULL OR NEW.order_number = '' THEN
-            NEW.order_number := get_next_sales_order_number(NEW.restraunt_id);
+            NEW.order_number := get_next_sales_order_number(NEW.restaurant_id);
         END IF;
         RETURN NEW;
     END;
@@ -125,18 +125,18 @@ async function main() {
    * Globally sequential per restaurant — no year reset. Simpler for customers
    * to reference and easier for bank/payment reconciliation.
    *
-   * @param {TEXT} p_restraunt_id - The restaurant's ID (CUID)
+   * @param {TEXT} p_restaurant_id - The restaurant's ID (CUID)
    * @returns {TEXT} e.g. "INV-000001"
    */
   await db.execute(sql`
-    CREATE OR REPLACE FUNCTION get_next_invoice_number(p_restraunt_id TEXT)
+    CREATE OR REPLACE FUNCTION get_next_invoice_number(p_restaurant_id TEXT)
     RETURNS TEXT AS $$
     DECLARE
         new_number INTEGER;
     BEGIN
-        INSERT INTO invoice_counter (restraunt_id, counter)
-        VALUES (p_restraunt_id, 1)
-        ON CONFLICT (restraunt_id)
+        INSERT INTO invoice_counter (restaurant_id, counter)
+        VALUES (p_restaurant_id, 1)
+        ON CONFLICT (restaurant_id)
         DO UPDATE SET counter = invoice_counter.counter + 1
         RETURNING counter INTO new_number;
 
@@ -147,14 +147,14 @@ async function main() {
 
   /**
    * BEFORE INSERT trigger function for the invoices table.
-   * Auto-fills invoice_number from get_next_invoice_number(NEW.restraunt_id).
+   * Auto-fills invoice_number from get_next_invoice_number(NEW.restaurant_id).
    */
   await db.execute(sql`
     CREATE OR REPLACE FUNCTION trg_set_invoice_number()
     RETURNS TRIGGER AS $$
     BEGIN
         IF NEW.invoice_number IS NULL OR NEW.invoice_number = '' THEN
-            NEW.invoice_number := get_next_invoice_number(NEW.restraunt_id);
+            NEW.invoice_number := get_next_invoice_number(NEW.restaurant_id);
         END IF;
         RETURN NEW;
     END;
@@ -181,18 +181,18 @@ async function main() {
    * PAY number per restaurant is easier for reconciliation with Razorpay /
    * Stripe webhooks and bank statements.
    *
-   * @param {TEXT} p_restraunt_id - The restaurant's ID (CUID)
+   * @param {TEXT} p_restaurant_id - The restaurant's ID (CUID)
    * @returns {TEXT} e.g. "PAY-000001"
    */
   await db.execute(sql`
-    CREATE OR REPLACE FUNCTION get_next_payment_number(p_restraunt_id TEXT)
+    CREATE OR REPLACE FUNCTION get_next_payment_number(p_restaurant_id TEXT)
     RETURNS TEXT AS $$
     DECLARE
         new_number INTEGER;
     BEGIN
-        INSERT INTO payment_counter (restraunt_id, counter)
-        VALUES (p_restraunt_id, 1)
-        ON CONFLICT (restraunt_id)
+        INSERT INTO payment_counter (restaurant_id, counter)
+        VALUES (p_restaurant_id, 1)
+        ON CONFLICT (restaurant_id)
         DO UPDATE SET counter = payment_counter.counter + 1
         RETURNING counter INTO new_number;
 
@@ -203,14 +203,14 @@ async function main() {
 
   /**
    * BEFORE INSERT trigger function for the payments table.
-   * Auto-fills payment_number from get_next_payment_number(NEW.restraunt_id).
+   * Auto-fills payment_number from get_next_payment_number(NEW.restaurant_id).
    */
   await db.execute(sql`
     CREATE OR REPLACE FUNCTION trg_set_payment_number()
     RETURNS TRIGGER AS $$
     BEGIN
         IF NEW.payment_number IS NULL OR NEW.payment_number = '' THEN
-            NEW.payment_number := get_next_payment_number(NEW.restraunt_id);
+            NEW.payment_number := get_next_payment_number(NEW.restaurant_id);
         END IF;
         RETURN NEW;
     END;

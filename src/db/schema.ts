@@ -25,7 +25,7 @@ import {
   menuItemStatusEnum,
   menuItemTypeEnum,
   paymentGatewayIntegrationEnum,
-  restrauntUserRoleEnum
+  restaurantUserRoleEnum
 } from './enum'
 
 export const usersTable = pgTable('users', {
@@ -84,8 +84,8 @@ export const guestSessionsTable = pgTable('guest_sessions', {
   ...commonFieldDefs.dates
 })
 
-export const restrauntsTable = pgTable('restraunts', {
-  id: commonFieldDefs.id('restraunt'),
+export const restaurantsTable = pgTable('restaurants', {
+  id: commonFieldDefs.id('restaurant'),
   name: varchar('name').notNull(),
   slug: varchar('slug').notNull().unique(),
 
@@ -112,29 +112,29 @@ export const restrauntsTable = pgTable('restraunts', {
   ...commonFieldDefs.dates
 })
 
-export const restrauntUsersTable = pgTable(
-  'restraunt_users',
+export const restaurantUsersTable = pgTable(
+  'restaurant_users',
   {
-    id: commonFieldDefs.id('restraunt_user'),
-    restrauntId: varchar('restraunt_id')
+    id: commonFieldDefs.id('restaurant_user'),
+    restaurantId: varchar('restaurant_id')
       .notNull()
-      .references(() => restrauntsTable.id, { onDelete: 'cascade' }),
+      .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
     userId: varchar('user_id')
       .notNull()
       .references(() => usersTable.id, { onDelete: 'cascade' }),
-    role: restrauntUserRoleEnum('role').default('staff').notNull(),
+    role: restaurantUserRoleEnum('role').default('staff').notNull(),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.restrauntId), index().on(table.userId)]
+  table => [index().on(table.restaurantId), index().on(table.userId)]
 )
 
 export const restaurantTablesTable = pgTable(
   'restaurant_tables',
   {
     id: commonFieldDefs.id('restaurant_table'),
-    restrauntId: varchar('restraunt_id')
+    restaurantId: varchar('restaurant_id')
       .notNull()
-      .references(() => restrauntsTable.id, { onDelete: 'cascade' }),
+      .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
     name: varchar('name').notNull(),
     capacity: integer('capacity'),
     slug: varchar('slug').notNull(),
@@ -142,8 +142,8 @@ export const restaurantTablesTable = pgTable(
     ...commonFieldDefs.dates
   },
   table => [
-    index().on(table.restrauntId),
-    unique().on(table.restrauntId, table.slug)
+    index().on(table.restaurantId),
+    unique().on(table.restaurantId, table.slug)
   ]
 )
 
@@ -160,12 +160,12 @@ export const paymentGatewaysTable = pgTable(
     integration: paymentGatewayIntegrationEnum().notNull(),
     config: jsonb('config').$type<PaymentGatewayConfig>().notNull(),
     isActive: commonFieldDefs.isActive,
-    restrauntId: varchar('restaurant_id')
+    restaurantId: varchar('restaurant_id')
       .notNull()
-      .references(() => restrauntsTable.id, { onDelete: 'cascade' }),
+      .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.restrauntId)]
+  table => [index().on(table.restaurantId)]
 )
 
 export const taxClassesTable = pgTable(
@@ -177,12 +177,12 @@ export const taxClassesTable = pgTable(
     isDefault: boolean('is_default').notNull().default(false),
     isGST: boolean('is_gst').notNull().default(false),
     includedInPrice: boolean('included_in_price').notNull().default(false),
-    restrauntId: varchar('restaurant_id')
+    restaurantId: varchar('restaurant_id')
       .notNull()
-      .references(() => restrauntsTable.id, { onDelete: 'cascade' }),
+      .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.restrauntId)]
+  table => [index().on(table.restaurantId)]
 )
 
 export const taxRatesTable = pgTable(
@@ -208,9 +208,9 @@ export const menuCategoriesTable = pgTable(
   'menu_categories',
   {
     id: commonFieldDefs.id('menu_category'),
-    restrauntId: varchar('restraunt_id')
+    restaurantId: varchar('restaurant_id')
       .notNull()
-      .references(() => restrauntsTable.id, { onDelete: 'cascade' }),
+      .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
     name: varchar('name').notNull(),
     slug: varchar('slug').notNull(),
     description: text('description'),
@@ -219,8 +219,8 @@ export const menuCategoriesTable = pgTable(
     ...commonFieldDefs.dates
   },
   table => [
-    index().on(table.restrauntId),
-    unique().on(table.restrauntId, table.slug)
+    index().on(table.restaurantId),
+    unique().on(table.restaurantId, table.slug)
   ]
 )
 
@@ -228,9 +228,9 @@ export const menuItemsTable = pgTable(
   'menu_items',
   {
     id: commonFieldDefs.id('menu_item'),
-    restrauntId: varchar('restraunt_id')
+    restaurantId: varchar('restaurant_id')
       .notNull()
-      .references(() => restrauntsTable.id, { onDelete: 'cascade' }),
+      .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
     name: varchar('name').notNull(),
     slug: varchar('slug').notNull(),
     status: menuItemStatusEnum('status').notNull().default('draft'),
@@ -256,8 +256,8 @@ export const menuItemsTable = pgTable(
     ...commonFieldDefs.dates
   },
   table => [
-    index().on(table.restrauntId),
-    unique().on(table.restrauntId, table.slug)
+    index().on(table.restaurantId),
+    unique().on(table.restaurantId, table.slug)
   ]
 )
 
@@ -312,30 +312,30 @@ export const menuItemAddOnsTable = pgTable(
 export const salesOrderCounterTable = pgTable(
   'sales_order_counter',
   {
-    restrauntId: varchar('restraunt_id')
+    restaurantId: varchar('restaurant_id')
       .notNull()
-      .references(() => restrauntsTable.id, { onDelete: 'cascade' }),
+      .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
     year: integer('year').notNull(),
     counter: integer('counter').notNull().default(0)
   },
   table => [
     primaryKey({
-      columns: [table.restrauntId, table.year]
+      columns: [table.restaurantId, table.year]
     })
   ]
 )
 
 export const invoiceCounterTable = pgTable('invoice_counter', {
-  restrauntId: varchar('restraunt_id')
+  restaurantId: varchar('restaurant_id')
     .primaryKey()
-    .references(() => restrauntsTable.id, { onDelete: 'cascade' }),
+    .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
   counter: integer('counter').notNull().default(0)
 })
 
 export const paymentCounterTable = pgTable('payment_counter', {
-  restrauntId: varchar('restraunt_id')
+  restaurantId: varchar('restaurant_id')
     .primaryKey()
-    .references(() => restrauntsTable.id, { onDelete: 'cascade' }),
+    .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
   counter: integer('counter').notNull().default(0)
 })
 
