@@ -21,12 +21,18 @@ import { commonFieldDefs } from './common'
 import {
   colorThemeEnum,
   defaultTheme,
+  discountApplyEnum,
+  discountTypeEnum,
   gstApplicableRuleEnum,
   menuItemStatusEnum,
   menuItemTypeEnum,
   paymentGatewayIntegrationEnum,
-  restaurantUserRoleEnum
+  restaurantUserRoleEnum,
+  taxCalculationTypeEnum,
+  taxExemptionTypeEnum
 } from './enum'
+
+export * from './enum'
 
 export const usersTable = pgTable('users', {
   id: commonFieldDefs.id('user'),
@@ -300,6 +306,48 @@ export const menuItemAddOnsTable = pgTable(
   table => [index().on(table.groupId)]
 )
 
+export const cartsTable = pgTable('carts', {
+  id: commonFieldDefs.id('cart'),
+  restaurantId: varchar('restaurant_id')
+    .notNull()
+    .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
+  tableId: varchar('table_id').references(() => restaurantTablesTable.id, {
+    onDelete: 'set null'
+  }),
+  ...commonFieldDefs.dates
+})
+
+export const cartItemsTable = pgTable(
+  'cart_items',
+  {
+    id: commonFieldDefs.id('cart_item'),
+    cartId: varchar('cart_id')
+      .notNull()
+      .references(() => cartsTable.id, { onDelete: 'cascade' }),
+    menuItemId: varchar('menu_item_id')
+      .notNull()
+      .references(() => menuItemsTable.id, { onDelete: 'cascade' }),
+    quantity: integer('quantity').notNull(),
+    ...commonFieldDefs.dates
+  },
+  table => [index().on(table.cartId)]
+)
+
+export const cartItemAddOnsTable = pgTable(
+  'cart_item_add_ons',
+  {
+    id: commonFieldDefs.id('cart_item_add_on'),
+    cartItemId: varchar('cart_item_id')
+      .notNull()
+      .references(() => cartItemsTable.id, { onDelete: 'cascade' }),
+    addOnId: varchar('add_on_id')
+      .notNull()
+      .references(() => menuItemAddOnsTable.id, { onDelete: 'cascade' }),
+    ...commonFieldDefs.dates
+  },
+  table => [index().on(table.cartItemId)]
+)
+
 export const salesOrderCounterTable = pgTable(
   'sales_order_counter',
   {
@@ -316,181 +364,6 @@ export const salesOrderCounterTable = pgTable(
   ]
 )
 
-export const invoiceCounterTable = pgTable('invoice_counter', {
-  restaurantId: varchar('restaurant_id')
-    .primaryKey()
-    .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
-  counter: integer('counter').notNull().default(0)
-})
-
-export const paymentCounterTable = pgTable('payment_counter', {
-  restaurantId: varchar('restaurant_id')
-    .primaryKey()
-    .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
-  counter: integer('counter').notNull().default(0)
-})
-
-export * from './enum'
-
-/*
-export const cartItemsTable = pgTable(
-  'cart_items',
-  {
-    id: commonFieldDefs.id('cart_item'),
-    userId: varchar('user_id').references(() => usersTable.id, {
-      onDelete: 'cascade'
-    }),
-    guestSessionId: varchar('guest_session_id').references(
-      () => guestSessionsTable.id,
-      {
-        onDelete: 'cascade'
-      }
-    ),
-    itemId: varchar('item_id')
-      .notNull()
-      .references(() => itemsTable.id, { onDelete: 'cascade' }),
-    variantId: varchar('variant_id').references(() => itemVariantsTable.id, {
-      onDelete: 'cascade'
-    }),
-    quantity: integer('quantity').notNull(),
-    ...commonFieldDefs.dates
-  },
-  table => [
-    unique()
-      .on(table.userId, table.guestSessionId, table.itemId, table.variantId)
-      .nullsNotDistinct(),
-    index().on(table.userId),
-    index().on(table.guestSessionId),
-    index().on(table.itemId),
-    index().on(table.variantId)
-  ]
-)
-
-export const checkoutsTable = pgTable(
-  'checkouts',
-  {
-    id: commonFieldDefs.id('checkout'),
-    paymentGatewayId: varchar('payment_gateway_id')
-      .references(() => paymentGatewaysTable.id)
-      .notNull(),
-    userId: varchar('user_id').references(() => usersTable.id, {
-      onDelete: 'set null'
-    }),
-    guestSessionId: varchar('guest_session_id').references(
-      () => guestSessionsTable.id,
-      {
-        onDelete: 'set null'
-      }
-    ),
-    gatewayOrderId: varchar('gateway_order_id').notNull(),
-    gatewayPaymentId: varchar('gateway_payment_id'),
-    gatewayAmount: integer('gateway_amount').notNull(),
-
-    email: varchar('email').notNull(),
-    phone: varchar('phone', { length: 20 }).notNull(),
-
-    itemSubtotal: commonFieldDefs.priceRequired('item_subtotal'),
-    itemTotalDiscount: commonFieldDefs.priceRequired('item_total_discount'),
-    itemTotalTax: commonFieldDefs.priceRequired('item_total_tax'),
-
-    subTotal: commonFieldDefs.priceRequired('sub_total'),
-    totalDiscount: commonFieldDefs.priceRequired('total_discount'),
-    totalTax: commonFieldDefs.priceRequired('total_tax'),
-    total: commonFieldDefs.priceRequired('total'),
-
-    taxNumber: varchar('tax_number'),
-
-    isSuccess: boolean('is_success').notNull().default(false),
-    ...commonFieldDefs.dates
-  },
-  table => [
-    index().on(table.userId),
-    index().on(table.guestSessionId),
-    index().on(table.gatewayOrderId)
-  ]
-)
-
-export const checkoutItemsTable = pgTable(
-  'checkout_items',
-  {
-    id: commonFieldDefs.id('checkout_item'),
-    checkoutId: varchar('checkout_id')
-      .notNull()
-      .references(() => checkoutsTable.id, { onDelete: 'cascade' }),
-    itemId: varchar('item_id')
-      .notNull()
-      .references(() => itemsTable.id, { onDelete: 'cascade' }),
-    variantId: varchar('variant_id').references(() => itemVariantsTable.id),
-    quantity: integer('quantity').notNull(),
-    unitPrice: commonFieldDefs.priceRequired('unit_price'),
-    isTaxable: boolean('is_taxable').notNull().default(false),
-    taxClassId: varchar('tax_class_id').references(() => taxClassesTable.id),
-    taxCalculationType: taxCalculationTypeEnum(
-      'tax_calculation_type'
-    ).notNull(),
-
-    subtotal: commonFieldDefs.priceRequired('subtotal'),
-    totalDiscount: commonFieldDefs.priceRequired('total_discount'),
-    totalTax: commonFieldDefs.priceRequired('total_tax'),
-
-    total: commonFieldDefs.priceRequired('total'),
-
-    itemName: varchar('item_name').notNull(),
-    itemWeight: commonFieldDefs.lbhw('item_weight'),
-    itemWeightUnit: weightUnitEnum('item_weight_unit'),
-    itemLength: commonFieldDefs.lbhw('item_length'),
-    itemWidth: commonFieldDefs.lbhw('item_width'),
-    itemHeight: commonFieldDefs.lbhw('item_height'),
-    itemDimensionUnit: dimensionUnitEnum('item_dimension_unit'),
-    sku: varchar('sku'),
-    barcode: varchar('barcode'),
-    inventoryTracking: boolean('inventory_tracking').notNull(),
-    continueSellingWhenOutOfStock: boolean(
-      'continue_selling_when_out_of_stock'
-    ).notNull(),
-    inventoryLevelId: varchar('inventory_level_id').references(
-      () => inventoryLevelsTable.id
-    ),
-    locationId: varchar('location_id').references(() => locationsTable.id),
-    ...commonFieldDefs.dates
-  },
-  table => [index().on(table.checkoutId)]
-)
-
-export const checkoutItemDiscountsTable = pgTable(
-  'checkout_item_discounts',
-  {
-    id: commonFieldDefs.id('checkout_item_discount'),
-    checkoutItemId: varchar('checkout_item_id')
-      .notNull()
-      .references(() => checkoutItemsTable.id, { onDelete: 'cascade' }),
-    sortOrder: integer('sort_order').notNull(),
-    name: varchar('name').notNull(),
-    type: discountTypeEnum('type').notNull(),
-    value: commonFieldDefs.priceRequired('value'),
-    apply: discountApplyEnum('apply').notNull(),
-    ...commonFieldDefs.dates
-  },
-  table => [index().on(table.checkoutItemId)]
-)
-
-export const checkoutItemTaxRatesTable = pgTable(
-  'checkout_item_tax_rates',
-  {
-    id: commonFieldDefs.id('checkout_item_tax_rate'),
-    checkoutItemId: varchar('checkout_item_id')
-      .notNull()
-      .references(() => checkoutItemsTable.id, { onDelete: 'cascade' }),
-    sortOrder: integer('sort_order').notNull(),
-    name: varchar('name').notNull(),
-    rate: commonFieldDefs.priceRequired('rate'),
-    exemptionType: taxExemptionTypeEnum('exemption_type').notNull(),
-    exemptionValue: commonFieldDefs.priceRequired('exemption_value'),
-    ...commonFieldDefs.dates
-  },
-  table => [index().on(table.checkoutItemId)]
-)
-
 export const salesOrdersTable = pgTable(
   'sales_orders',
   {
@@ -498,22 +371,18 @@ export const salesOrdersTable = pgTable(
     orderNumber: varchar('order_number')
       .notNull()
       .$defaultFn(() => ''),
-    userId: varchar('user_id').references(() => usersTable.id, {
+    restaurantId: varchar('restaurant_id').references(
+      () => restaurantsTable.id,
+      { onDelete: 'cascade' }
+    ),
+    tableId: varchar('table_id').references(() => restaurantTablesTable.id, {
       onDelete: 'set null'
     }),
-    guestSessionId: varchar('guest_session_id').references(
-      () => guestSessionsTable.id,
-      {
-        onDelete: 'set null'
-      }
-    ),
-    locationId: varchar('location_id').references(() => locationsTable.id),
-    checkoutId: varchar('checkout_id')
-      .notNull()
-      .references(() => checkoutsTable.id),
 
-    email: varchar('email').notNull(),
-    phone: varchar('phone', { length: 20 }).notNull(),
+    customerName: varchar('customer_name').notNull(),
+    customerEmail: varchar('customer_email').notNull(),
+    customerPhone: varchar('customer_phone', { length: 20 }).notNull(),
+    customerNotes: text('customer_notes'),
 
     itemSubtotal: commonFieldDefs.priceRequired('item_subtotal'),
     itemTotalDiscount: commonFieldDefs.priceRequired('item_total_discount'),
@@ -529,9 +398,8 @@ export const salesOrdersTable = pgTable(
     ...commonFieldDefs.dates
   },
   table => [
-    index().on(table.userId),
-    index().on(table.guestSessionId),
-    index().on(table.checkoutId)
+    unique().on(table.restaurantId, table.orderNumber),
+    index().on(table.restaurantId)
   ]
 )
 
@@ -542,10 +410,11 @@ export const salesOrderItemsTable = pgTable(
     salesOrderId: varchar('sales_order_id')
       .notNull()
       .references(() => salesOrdersTable.id, { onDelete: 'cascade' }),
-    itemId: varchar('item_id')
+    menuItemId: varchar('menu_item_id')
       .notNull()
-      .references(() => itemsTable.id),
-    variantId: varchar('variant_id').references(() => itemVariantsTable.id),
+      .references(() => menuItemsTable.id),
+
+    itemName: varchar('item_name').notNull(),
     quantity: integer('quantity').notNull(),
     unitPrice: commonFieldDefs.priceRequired('unit_price'),
     isTaxable: boolean('is_taxable').notNull().default(false),
@@ -557,25 +426,28 @@ export const salesOrderItemsTable = pgTable(
     subtotal: commonFieldDefs.priceRequired('subtotal'),
     totalDiscount: commonFieldDefs.priceRequired('total_discount'),
     totalTax: commonFieldDefs.priceRequired('total_tax'),
-
     total: commonFieldDefs.priceRequired('total'),
 
-    itemName: varchar('item_name').notNull(),
-    itemWeight: commonFieldDefs.lbhw('item_weight'),
-    itemWeightUnit: weightUnitEnum('item_weight_unit'),
-    itemLength: commonFieldDefs.lbhw('item_length'),
-    itemWidth: commonFieldDefs.lbhw('item_width'),
-    itemHeight: commonFieldDefs.lbhw('item_height'),
-    itemDimensionUnit: dimensionUnitEnum('item_dimension_unit'),
-    sku: varchar('sku'),
-    barcode: varchar('barcode'),
-    inventoryTracking: boolean('inventory_tracking').notNull(),
-    continueSellingWhenOutOfStock: boolean(
-      'continue_selling_when_out_of_stock'
-    ).notNull(),
     ...commonFieldDefs.dates
   },
   table => [index().on(table.salesOrderId)]
+)
+
+export const salesOrderItemAddOnsTable = pgTable(
+  'sales_order_item_add_ons',
+  {
+    id: commonFieldDefs.id('sales_order_item_add_on'),
+    salesOrderItemId: varchar('sales_order_item_id')
+      .notNull()
+      .references(() => salesOrderItemsTable.id, { onDelete: 'cascade' }),
+    addOnId: varchar('add_on_id').references(() => menuItemAddOnsTable.id, {
+      onDelete: 'set null'
+    }),
+    addOnName: varchar('add_on_name').notNull(),
+    unitPrice: commonFieldDefs.priceRequired('unit_price'),
+    ...commonFieldDefs.dates
+  },
+  table => [index().on(table.salesOrderItemId)]
 )
 
 export const salesOrderItemDiscountsTable = pgTable(
@@ -612,6 +484,42 @@ export const salesOrderItemTaxRatesTable = pgTable(
   table => [index().on(table.salesOrderItemId)]
 )
 
+export const checkoutsTable = pgTable(
+  'checkouts',
+  {
+    id: commonFieldDefs.id('checkout'),
+    restaurantId: varchar('restaurant_id')
+      .notNull()
+      .references(() => restaurantTablesTable.id, { onDelete: 'restrict' }),
+    salesOrderId: varchar('sales_order_id').references(
+      () => salesOrdersTable.id,
+      { onDelete: 'set null' }
+    ),
+    paymentGatewayId: varchar('payment_gateway_id')
+      .notNull()
+      .references(() => paymentGatewaysTable.id),
+
+    gatewayOrderId: varchar('gateway_order_id').notNull(),
+    gatewayPaymentId: varchar('gateway_payment_id'),
+    gatewayAmount: integer('gateway_amount').notNull(),
+
+    isSuccess: boolean('is_success').notNull().default(false),
+    ...commonFieldDefs.dates
+  },
+  table => [
+    index().on(table.restaurantId),
+    index().on(table.salesOrderId),
+    index().on(table.gatewayOrderId)
+  ]
+)
+
+export const invoiceCounterTable = pgTable('invoice_counter', {
+  restaurantId: varchar('restaurant_id')
+    .primaryKey()
+    .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
+  counter: integer('counter').notNull().default(0)
+})
+
 export const invoicesTable = pgTable(
   'invoices',
   {
@@ -619,22 +527,18 @@ export const invoicesTable = pgTable(
     invoiceNumber: varchar('invoice_number')
       .notNull()
       .$defaultFn(() => ''),
-    userId: varchar('user_id').references(() => usersTable.id, {
+    restaurantId: varchar('restaurant_id').references(
+      () => restaurantsTable.id,
+      { onDelete: 'cascade' }
+    ),
+    tableId: varchar('table_id').references(() => restaurantTablesTable.id, {
       onDelete: 'set null'
     }),
-    guestSessionId: varchar('guest_session_id').references(
-      () => guestSessionsTable.id,
-      {
-        onDelete: 'set null'
-      }
-    ),
-    locationId: varchar('location_id').references(() => locationsTable.id),
-    salesOrderId: varchar('sales_order_id')
-      .notNull()
-      .references(() => salesOrdersTable.id, { onDelete: 'cascade' }),
 
-    email: varchar('email').notNull(),
-    phone: varchar('phone', { length: 20 }).notNull(),
+    customerName: varchar('customer_name').notNull(),
+    customerEmail: varchar('customer_email').notNull(),
+    customerPhone: varchar('customer_phone', { length: 20 }).notNull(),
+    customerNotes: text('customer_notes'),
 
     itemSubtotal: commonFieldDefs.priceRequired('item_subtotal'),
     itemTotalDiscount: commonFieldDefs.priceRequired('item_total_discount'),
@@ -650,9 +554,8 @@ export const invoicesTable = pgTable(
     ...commonFieldDefs.dates
   },
   table => [
-    index().on(table.userId),
-    index().on(table.guestSessionId),
-    index().on(table.salesOrderId)
+    unique().on(table.restaurantId, table.invoiceNumber),
+    index().on(table.restaurantId)
   ]
 )
 
@@ -662,14 +565,15 @@ export const invoiceItemsTable = pgTable(
     id: commonFieldDefs.id('invoice_item'),
     salesOrderItemId: varchar('sales_order_item_id')
       .notNull()
-      .references(() => salesOrderItemsTable.id, { onDelete: 'cascade' }),
+      .references(() => salesOrderItemsTable.id, { onDelete: 'set null' }),
     invoiceId: varchar('invoice_id')
       .notNull()
       .references(() => invoicesTable.id, { onDelete: 'cascade' }),
-    itemId: varchar('item_id')
+    menuItemId: varchar('menu_item_id')
       .notNull()
-      .references(() => itemsTable.id),
-    variantId: varchar('variant_id').references(() => itemVariantsTable.id),
+      .references(() => menuItemsTable.id),
+
+    itemName: varchar('item_name').notNull(),
     quantity: integer('quantity').notNull(),
     unitPrice: commonFieldDefs.priceRequired('unit_price'),
     isTaxable: boolean('is_taxable').notNull().default(false),
@@ -681,25 +585,28 @@ export const invoiceItemsTable = pgTable(
     subtotal: commonFieldDefs.priceRequired('subtotal'),
     totalDiscount: commonFieldDefs.priceRequired('total_discount'),
     totalTax: commonFieldDefs.priceRequired('total_tax'),
-
     total: commonFieldDefs.priceRequired('total'),
 
-    itemName: varchar('item_name').notNull(),
-    itemWeight: commonFieldDefs.lbhw('item_weight'),
-    itemWeightUnit: weightUnitEnum('item_weight_unit'),
-    itemLength: commonFieldDefs.lbhw('item_length'),
-    itemWidth: commonFieldDefs.lbhw('item_width'),
-    itemHeight: commonFieldDefs.lbhw('item_height'),
-    itemDimensionUnit: dimensionUnitEnum('item_dimension_unit'),
-    sku: varchar('sku'),
-    barcode: varchar('barcode'),
-    inventoryTracking: boolean('inventory_tracking').notNull(),
-    continueSellingWhenOutOfStock: boolean(
-      'continue_selling_when_out_of_stock'
-    ).notNull(),
     ...commonFieldDefs.dates
   },
   table => [index().on(table.invoiceId)]
+)
+
+export const invoiceItemAddOnsTable = pgTable(
+  'invoice_item_add_ons',
+  {
+    id: commonFieldDefs.id('invoice_item_add_on'),
+    invoiceItemId: varchar('invoice_item_id')
+      .notNull()
+      .references(() => invoiceItemsTable.id, { onDelete: 'cascade' }),
+    addOnId: varchar('add_on_id').references(() => menuItemAddOnsTable.id, {
+      onDelete: 'set null'
+    }),
+    addOnName: varchar('add_on_name').notNull(),
+    unitPrice: commonFieldDefs.priceRequired('unit_price'),
+    ...commonFieldDefs.dates
+  },
+  table => [index().on(table.invoiceItemId)]
 )
 
 export const invoiceItemDiscountsTable = pgTable(
@@ -736,12 +643,20 @@ export const invoiceItemTaxRatesTable = pgTable(
   table => [index().on(table.invoiceItemId)]
 )
 
+export const paymentCounterTable = pgTable('payment_counter', {
+  restaurantId: varchar('restaurant_id')
+    .primaryKey()
+    .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
+  counter: integer('counter').notNull().default(0)
+})
+
 export const paymentsTable = pgTable(
   'payments',
   {
     id: commonFieldDefs.id('payment'),
     paymentNumber: varchar('payment_number')
-      .notNull().$defaultFn(() => ''),
+      .notNull()
+      .$defaultFn(() => ''),
     checkoutId: varchar('checkout_id').references(() => checkoutsTable.id),
     invoiceId: varchar('invoice_id').references(() => invoicesTable.id),
     amount: commonFieldDefs.priceRequired('amount'),
@@ -749,4 +664,3 @@ export const paymentsTable = pgTable(
   },
   table => [index().on(table.checkoutId), index().on(table.invoiceId)]
 )
-*/
