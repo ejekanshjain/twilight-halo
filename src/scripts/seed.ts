@@ -1,0 +1,486 @@
+/**
+ * @fileoverview Database seed script for the platform.
+ *
+ * This script creates a complete starter dataset for local development:
+ *
+ * - Users (admin + members)
+ * - Restaurants and ownership mapping
+ * - Restaurant dining tables
+ * - Tax classes and tax rates (Sales Tax + GST)
+ * - Menu categories and menu items
+ * - Item images
+ * - Add-on groups and add-ons
+ *
+ * All inserts are executed inside a single transaction for atomicity.
+ * If any insert fails, every change in this run is rolled back.
+ */
+
+import { db } from '~/db'
+import {
+  menuCategoriesTable,
+  menuItemAddOnGroupsTable,
+  menuItemAddOnsTable,
+  menuItemImagesTable,
+  menuItemsTable,
+  restaurantsTable,
+  restaurantTablesTable,
+  restaurantUsersTable,
+  taxClassesTable,
+  taxRatesTable,
+  usersTable
+} from '~/db/schema'
+
+/**
+ * Main seeding entry point.
+ *
+ * Insert order is intentional to satisfy foreign key dependencies:
+ *
+ * 1. Users
+ * 2. Restaurants
+ * 3. Restaurant memberships
+ * 4. Restaurant tables
+ * 5. Tax classes and rates
+ * 6. Menu categories
+ * 7. Menu items
+ * 8. Menu item images
+ * 9. Add-on groups and add-ons
+ */
+async function main() {
+  // Wrap the entire seeding flow in one transaction (all-or-nothing behavior).
+  await db.transaction(async tx => {
+    // -------------------------------------------------------------------------
+    // SECTION 1: Users
+    // -------------------------------------------------------------------------
+
+    // Create user IDs up front so they can be reused in mapping tables.
+    const adminId = usersTable.id.defaultFn!()
+
+    const user1Id = usersTable.id.defaultFn!()
+    const user2Id = usersTable.id.defaultFn!()
+
+    // Seed one admin and two regular members.
+    await tx.insert(usersTable).values([
+      {
+        id: adminId,
+        name: 'Ekansh Jain',
+        email: 'ejekanshjain@gmail.com',
+        emailVerified: true,
+        role: 'admin'
+      },
+      {
+        id: user1Id,
+        name: 'John Doe',
+        email: 'johndoe@example.com',
+        role: 'member'
+      },
+      {
+        id: user2Id,
+        name: 'Lala Kumar',
+        email: 'lalakumar@example.com',
+        role: 'member'
+      }
+    ])
+
+    // -------------------------------------------------------------------------
+    // SECTION 2: Restaurants
+    // -------------------------------------------------------------------------
+
+    // Create two restaurants with different locale and tax setups.
+    const restaurant1Id = restaurantsTable.id.defaultFn!()
+    const restaurant2Id = restaurantsTable.id.defaultFn!()
+    await tx.insert(restaurantsTable).values([
+      {
+        id: restaurant1Id,
+        name: 'Pizza Place',
+        slug: 'pizza-place',
+        phone: '123-456-7890',
+        email: 'pizza@example.com',
+        addressLine1: '123 Main St',
+        addressLine2: 'Suite 100',
+        city: 'Anytown',
+        state: 'CA',
+        postalCode: '12345',
+        country: 'USA',
+        currencyCode: 'USD',
+        timezone: 'America/Los_Angeles'
+      },
+      {
+        id: restaurant2Id,
+        name: 'Ice Cream Parlor',
+        slug: 'ice-cream-parlor',
+        phone: '9876543210',
+        email: 'icecream@example.com',
+        addressLine1: '456 Elm St',
+        addressLine2: '',
+        city: 'Udaipur',
+        state: 'Rajasthan',
+        postalCode: '54321',
+        country: 'India',
+        currencyCode: 'INR',
+        timezone: 'Asia/Kolkata',
+        gstin: '27ABCDE1234F1Z5',
+        pan: 'ABCDE1234F'
+      }
+    ])
+
+    // Link member users to their respective restaurants as owners.
+    await tx.insert(restaurantUsersTable).values([
+      {
+        restaurantId: restaurant1Id,
+        userId: user1Id,
+        role: 'owner'
+      },
+      {
+        restaurantId: restaurant2Id,
+        userId: user2Id,
+        role: 'owner'
+      }
+    ])
+
+    // -------------------------------------------------------------------------
+    // SECTION 3: Restaurant Tables
+    // -------------------------------------------------------------------------
+
+    // Seed a small table layout for dine-in scenarios.
+    await tx.insert(restaurantTablesTable).values([
+      {
+        restaurantId: restaurant1Id,
+        name: 'Table 1',
+        slug: 'table-1',
+        capacity: 4
+      },
+      {
+        restaurantId: restaurant1Id,
+        name: 'Table 2',
+        slug: 'table-2',
+        capacity: 2
+      },
+      {
+        restaurantId: restaurant2Id,
+        name: 'Table 1',
+        slug: 'table-1',
+        capacity: 6
+      },
+      {
+        restaurantId: restaurant2Id,
+        name: 'Table 2',
+        slug: 'table-2',
+        capacity: 3
+      }
+    ])
+
+    // -------------------------------------------------------------------------
+    // SECTION 4: Tax Configuration
+    // -------------------------------------------------------------------------
+
+    // Create one tax class per restaurant based on region/business rules.
+    const salesTaxId = taxClassesTable.id.defaultFn!()
+    const GST5Id = taxClassesTable.id.defaultFn!()
+    await tx.insert(taxClassesTable).values([
+      {
+        id: salesTaxId,
+        name: 'Sales Tax',
+        isDefault: true,
+        isGST: false,
+        includedInPrice: false,
+        restaurantId: restaurant1Id
+      },
+      {
+        id: GST5Id,
+        name: 'GST 5%',
+        isDefault: true,
+        isGST: true,
+        includedInPrice: true,
+        restaurantId: restaurant2Id
+      }
+    ])
+
+    /**
+     * Tax rates validity period.
+     * Set a long validity to avoid rate expiration issues during development.
+     */
+    const validFrom = new Date()
+    const validUntil = new Date('2099-07-20')
+
+    /**
+     * Seed tax rates for each tax class:
+     * - US restaurant: single Sales Tax rate
+     * - Indian restaurant: CGST + SGST (intrastate), IGST (interstate)
+     */
+    await tx.insert(taxRatesTable).values([
+      {
+        taxClassId: salesTaxId,
+        name: 'CA Sales Tax',
+        rate: '8.25',
+        priority: 0,
+        validFrom,
+        validUntil,
+        isDefault: true
+      },
+      {
+        taxClassId: GST5Id,
+        name: 'CGST',
+        rate: '2.5', // Half of 5%
+        priority: 0,
+        validFrom,
+        validUntil,
+        isDefault: true,
+        gstApplicableRule: 'intrastate'
+      },
+      {
+        taxClassId: GST5Id,
+        name: 'SGST',
+        rate: '2.5', // Half of 5%
+        priority: 1,
+        validFrom,
+        validUntil,
+        isDefault: true,
+        gstApplicableRule: 'intrastate'
+      },
+      {
+        taxClassId: GST5Id,
+        name: 'IGST',
+        rate: '5',
+        priority: 0,
+        validFrom,
+        validUntil,
+        gstApplicableRule: 'interstate'
+      }
+    ])
+
+    // -------------------------------------------------------------------------
+    // SECTION 5: Menu Categories
+    // -------------------------------------------------------------------------
+
+    // Create menu groups for each restaurant.
+    const menuCategory1Id = menuCategoriesTable.id.defaultFn!()
+    const menuCategory2Id = menuCategoriesTable.id.defaultFn!()
+    const menuCategory3Id = menuCategoriesTable.id.defaultFn!()
+    const menuCategory4Id = menuCategoriesTable.id.defaultFn!()
+    await tx.insert(menuCategoriesTable).values([
+      // Restaurant 1 categories
+      {
+        id: menuCategory1Id,
+        name: 'Appetizers',
+        slug: 'appetizers',
+        restaurantId: restaurant1Id
+      },
+      {
+        id: menuCategory2Id,
+        name: 'Main Courses',
+        slug: 'main-courses',
+        restaurantId: restaurant1Id
+      },
+      // Restaurant 2 categories
+      {
+        id: menuCategory3Id,
+        name: 'Desserts',
+        slug: 'desserts',
+        restaurantId: restaurant2Id
+      },
+      {
+        id: menuCategory4Id,
+        name: 'Beverages',
+        slug: 'beverages',
+        restaurantId: restaurant2Id
+      }
+    ])
+
+    // -------------------------------------------------------------------------
+    // SECTION 6: Menu Items
+    // -------------------------------------------------------------------------
+
+    // Generate IDs for menu items to reference from images and add-on groups.
+    const menuItem1Id = menuCategoriesTable.id.defaultFn!()
+    const menuItem2Id = menuCategoriesTable.id.defaultFn!()
+    const menuItem3Id = menuCategoriesTable.id.defaultFn!()
+    const menuItem4Id = menuCategoriesTable.id.defaultFn!()
+    const menuItem5Id = menuCategoriesTable.id.defaultFn!()
+    const menuItem6Id = menuCategoriesTable.id.defaultFn!()
+
+    // Seed representative menu items across categories.
+    await tx.insert(menuItemsTable).values([
+      // Restaurant 1 menu items
+      {
+        id: menuItem1Id,
+        restaurantId: restaurant1Id,
+        name: 'Garlic Bread',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory1Id,
+        description: 'Toasted bread with garlic and herbs',
+        price: '4.99',
+        compareAtPrice: '5.99',
+        sortOrder: 0,
+        isTaxable: true,
+        taxClassId: salesTaxId
+      },
+      {
+        id: menuItem2Id,
+        restaurantId: restaurant1Id,
+        name: 'Margherita Pizza',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory2Id,
+        description: 'Classic pizza with tomato sauce, mozzarella, and basil',
+        price: '12.99',
+        compareAtPrice: '14.99',
+        sortOrder: 0,
+        isTaxable: true,
+        taxClassId: salesTaxId
+      },
+      {
+        id: menuItem3Id,
+        restaurantId: restaurant1Id,
+        name: 'Pepperoni Pizza',
+        status: 'active',
+        type: 'non_veg',
+        categoryId: menuCategory2Id,
+        description: 'Pizza topped with pepperoni slices',
+        price: '14.99',
+        compareAtPrice: '16.99',
+        sortOrder: 1,
+        isTaxable: true,
+        taxClassId: salesTaxId
+      },
+      // Restaurant 2 menu items
+      {
+        id: menuItem4Id,
+        restaurantId: restaurant2Id,
+        name: 'Chocolate Ice Cream',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory3Id,
+        description: 'Rich and creamy chocolate ice cream',
+        price: '30',
+        sortOrder: 0,
+        isTaxable: true,
+        taxClassId: GST5Id
+      },
+      {
+        id: menuItem5Id,
+        restaurantId: restaurant2Id,
+        name: 'Vanilla Ice Cream',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory3Id,
+        description: 'Classic vanilla ice cream made with real vanilla beans',
+        price: '25',
+        sortOrder: 1,
+        isTaxable: true,
+        taxClassId: GST5Id
+      },
+      {
+        id: menuItem6Id,
+        restaurantId: restaurant2Id,
+        name: 'Mango Lassi',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory4Id,
+        description: 'Refreshing mango yogurt drink with a hint of cardamom',
+        price: '35',
+        sortOrder: 0,
+        isTaxable: true,
+        taxClassId: GST5Id
+      }
+    ])
+
+    // -------------------------------------------------------------------------
+    // SECTION 7: Menu Item Images
+    // -------------------------------------------------------------------------
+
+    // Attach one display image per menu item.
+    await tx.insert(menuItemImagesTable).values([
+      {
+        menuItemId: menuItem1Id,
+        url: 'https://images.unsplash.com/photo-1619535860434-ba1d8fa12536',
+        altText: 'Garlic Bread'
+      },
+      {
+        menuItemId: menuItem2Id,
+        url: 'https://images.unsplash.com/photo-1598023696416-0193a0bcd302',
+        altText: 'Margherita Pizza'
+      },
+      {
+        menuItemId: menuItem3Id,
+        url: 'https://images.unsplash.com/photo-1692737580547-b45bb4a02356',
+        altText: 'Pepperoni Pizza'
+      },
+      {
+        menuItemId: menuItem4Id,
+        url: 'https://images.unsplash.com/photo-1580915411954-282cb1b0d780',
+        altText: 'Chocolate Ice Cream'
+      },
+      {
+        menuItemId: menuItem5Id,
+        url: 'https://images.unsplash.com/photo-1570197788417-0e82375c9371',
+        altText: 'Vanilla Ice Cream'
+      },
+      {
+        menuItemId: menuItem6Id,
+        url: 'https://images.unsplash.com/photo-1623065422902-30a2d299bbe4',
+        altText: 'Mango Lassi'
+      }
+    ])
+
+    // -------------------------------------------------------------------------
+    // SECTION 8: Add-on Groups and Add-ons
+    // -------------------------------------------------------------------------
+
+    // Create configuration groups used to customize selected items.
+    const addOnGroup1Id = menuItemAddOnGroupsTable.id.defaultFn!()
+    const addOnGroup2Id = menuItemAddOnGroupsTable.id.defaultFn!()
+    await tx.insert(menuItemAddOnGroupsTable).values([
+      {
+        id: addOnGroup1Id,
+        menuItemId: menuItem2Id,
+        name: 'Extra Toppings'
+      },
+      {
+        id: addOnGroup2Id,
+        menuItemId: menuItem6Id,
+        name: 'Size Options',
+        isRequired: true,
+        minSelections: 1,
+        maxSelections: 1
+      }
+    ])
+
+    // Seed choices for each add-on group with display order and price delta.
+    await tx.insert(menuItemAddOnsTable).values([
+      {
+        groupId: addOnGroup1Id,
+        name: 'Olives',
+        price: '1.5',
+        sortOrder: 0
+      },
+      {
+        groupId: addOnGroup1Id,
+        name: 'Mushrooms',
+        price: '1.5',
+        sortOrder: 1
+      },
+      {
+        groupId: addOnGroup1Id,
+        name: 'Extra Cheese',
+        price: '2',
+        sortOrder: 2
+      },
+      {
+        groupId: addOnGroup2Id,
+        name: 'Regular',
+        price: '0',
+        sortOrder: 0
+      },
+      {
+        groupId: addOnGroup2Id,
+        name: 'Large',
+        price: '10',
+        sortOrder: 1
+      }
+    ])
+  })
+}
+
+// Execute the main seeding function and exit the process on completion
+if (import.meta.main) main().then(() => process.exit())

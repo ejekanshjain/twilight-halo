@@ -232,7 +232,6 @@ export const menuItemsTable = pgTable(
       .notNull()
       .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
     name: varchar('name').notNull(),
-    slug: varchar('slug').notNull(),
     status: menuItemStatusEnum('status').notNull().default('draft'),
     type: menuItemTypeEnum('type'),
     categoryId: varchar('category_id').references(
@@ -255,10 +254,7 @@ export const menuItemsTable = pgTable(
 
     ...commonFieldDefs.dates
   },
-  table => [
-    index().on(table.restaurantId),
-    unique().on(table.restaurantId, table.slug)
-  ]
+  table => [index().on(table.restaurantId)]
 )
 
 export const menuItemImagesTable = pgTable(

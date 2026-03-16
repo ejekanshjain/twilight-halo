@@ -6,7 +6,19 @@ import { env } from '~/env'
 const nextConfig: NextConfig = {
   reactCompiler: true,
   images: {
-    qualities: [75, 100]
+    qualities: [75, 100],
+    remotePatterns: [
+      {
+        hostname: 'avatars.githubusercontent.com'
+      },
+      {
+        hostname: 'lh3.googleusercontent.com'
+      },
+      {
+        // test
+        hostname: 'images.unsplash.com'
+      }
+    ]
   }
 }
 
