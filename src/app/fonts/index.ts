@@ -3,7 +3,7 @@
  *
  * Fonts are defined here in a single module so that `next/font/local` generates
  * a stable CSS module hash regardless of which layout imports them. Defining
- * fonts inside individual route-group layouts (e.g. `(store)` or `(admin)`)
+ * fonts inside individual route-group layouts (e.g. `(marketing)` or `(admin)`)
  * causes the server and client to produce different class name hashes, leading
  * to React hydration mismatches.
  *

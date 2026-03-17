@@ -1,12 +1,12 @@
 /**
  * @fileoverview Site Footer Component
  *
- * Global footer displayed on all store pages.
+ * Global footer displayed on all pages.
  * Contains copyright notice and links to legal pages.
  *
  * **Features:**
  * - Dynamic year for copyright
- * - Store name from props
+ * - Company name from props
  * - Links to Terms and Privacy pages
  * - Responsive layout (stacked on mobile, row on desktop)
  *
@@ -21,7 +21,7 @@ import Link from 'next/link'
  * Displays copyright and legal navigation links.
  *
  * @param {Object} props - Component props
- * @param {string} props.name - Store/company name for copyright
+ * @param {string} props.name - Company name for copyright
  * @returns {JSX.Element} Footer element with copyright and links
  */
 export const SiteFooter = ({ name }: { name: string }) => {

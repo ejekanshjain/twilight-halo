@@ -62,7 +62,7 @@ export const paymentGatewayIntegrationEnum = pgEnum(
   ['Test', 'Razorpay', 'Stripe']
 )
 
-// ─── Store appearance enums ─────────────────────────────────────────────────
+// ─── Menu appearance enums ─────────────────────────────────────────────────
 
 export const defaultTheme = pgEnum('default_theme_enum', [
   'system',
