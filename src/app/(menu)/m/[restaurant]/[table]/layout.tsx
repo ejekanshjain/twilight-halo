@@ -1,5 +1,6 @@
 import { ThemeProvider } from 'next-themes'
 import { notFound } from 'next/navigation'
+import { getMenuItemsCached } from '~/app/(menu)/actions/menu-items'
 import { getRestaurantBySlugCached } from '~/app/(menu)/actions/restaurant'
 import { getTableCached } from '~/app/(menu)/actions/table'
 import { geistMono, geistSans } from '~/app/fonts'
@@ -37,12 +38,17 @@ export default async function MenuLayout({
 
   if (!restaurant.data) return notFound()
 
-  const table = await getTableCached({
-    restaurantId: restaurant.data.id,
-    slug: params.table
-  })
+  const [table, menuItems] = await Promise.all([
+    getTableCached({
+      restaurantId: restaurant.data.id,
+      slug: params.table
+    }),
+    getMenuItemsCached({
+      restaurantId: restaurant.data.id
+    })
+  ])
 
-  if (!table.data) return notFound()
+  if (!table.data || !menuItems.data?.length) return notFound()
 
   return (
     <html

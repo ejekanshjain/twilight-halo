@@ -230,7 +230,7 @@ export const menuItemsTable = pgTable(
       .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
     name: varchar('name').notNull(),
     status: menuItemStatusEnum('status').notNull().default('draft'),
-    type: menuItemTypeEnum('type'),
+    type: menuItemTypeEnum('type').notNull(),
     categoryId: varchar('category_id').references(
       () => menuCategoriesTable.id,
       { onDelete: 'set null' }

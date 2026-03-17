@@ -1,5 +1,9 @@
+import { getMenuItemsCached } from '~/app/(menu)/actions/menu-items'
 import { getRestaurantBySlugCached } from '~/app/(menu)/actions/restaurant'
 import { getTableCached } from '~/app/(menu)/actions/table'
+import { sortArrayOfObjects } from '~/lib/sort-array-of-objects'
+import { Menu } from './menu'
+import { MenuData } from './types'
 
 export default async function MenuPage({
   params: nextParams
@@ -17,17 +21,43 @@ export default async function MenuPage({
 
   if (!restaurant.data) return null
 
-  const table = await getTableCached({
-    restaurantId: restaurant.data.id,
-    slug: params.table
+  const [table, menuItems] = await Promise.all([
+    getTableCached({
+      restaurantId: restaurant.data.id,
+      slug: params.table
+    }),
+    getMenuItemsCached({
+      restaurantId: restaurant.data.id
+    })
+  ])
+
+  if (!table.data || !menuItems.data?.length) return null
+
+  const uniqueCategories: Record<string, MenuData['menuItems'][number]> = {}
+
+  menuItems.data.forEach(item => {
+    if (!item.category) return
+    if (!uniqueCategories[item.category.id]) {
+      uniqueCategories[item.category.id] = { ...item.category, items: [] }
+    }
+
+    uniqueCategories[item.category.id]!.items.push({ ...item })
   })
 
-  if (!table.data) return null
+  const menuData: MenuData = {
+    restaurant: {
+      id: restaurant.data.id,
+      name: restaurant.data.name,
+      currencyCode: restaurant.data.currencyCode
+    },
+    table: {
+      id: table.data.id,
+      name: table.data.name
+    },
+    menuItems: Object.values(uniqueCategories).sort(
+      sortArrayOfObjects('ASC', 'sortOrder')
+    )
+  }
 
-  console.log({
-    restaurant,
-    table
-  })
-
-  return <div>Menu Page</div>
+  return <Menu data={menuData} />
 }

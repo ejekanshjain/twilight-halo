@@ -19,7 +19,8 @@ const getTable = actionClient
     return await db.query.restaurantTablesTable.findFirst({
       where: and(
         eq(restaurantTablesTable.restaurantId, restaurantId),
-        eq(restaurantTablesTable.slug, slug)
+        eq(restaurantTablesTable.slug, slug),
+        eq(restaurantTablesTable.isActive, true)
       )
     })
   })

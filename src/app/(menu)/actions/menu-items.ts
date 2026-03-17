@@ -1,0 +1,58 @@
+'use server'
+
+import { and, asc, eq } from 'drizzle-orm'
+import { cache } from 'react'
+import { z } from 'zod'
+import { db } from '~/db'
+import { menuItemImagesTable, menuItemsTable } from '~/db/schema'
+import { actionClient } from '~/lib/safe-action'
+import { stringValidation } from '~/lib/validations'
+
+const getMenuItems = actionClient
+  .inputSchema(
+    z.object({
+      restaurantId: stringValidation
+    })
+  )
+  .action(async ({ parsedInput: { restaurantId } }) => {
+    const menuItems = await db.query.menuItemsTable.findMany({
+      where: and(
+        eq(menuItemsTable.restaurantId, restaurantId),
+        eq(menuItemsTable.status, 'active')
+      ),
+      columns: {
+        id: true,
+        name: true,
+        description: true,
+        type: true,
+        price: true,
+        compareAtPrice: true,
+        isAvailable: true,
+        isFeatured: true
+      },
+      with: {
+        images: {
+          columns: {
+            id: true,
+            url: true,
+            altText: true
+          },
+          orderBy: asc(menuItemImagesTable.sortOrder)
+        },
+        category: {
+          columns: {
+            id: true,
+            name: true,
+            description: true,
+            imageUrl: true,
+            sortOrder: true
+          }
+        }
+      },
+      orderBy: asc(menuItemsTable.sortOrder)
+    })
+
+    return menuItems
+  })
+
+export const getMenuItemsCached = cache(getMenuItems)

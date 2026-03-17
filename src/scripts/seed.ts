@@ -262,27 +262,29 @@ async function main() {
       {
         id: menuCategory1Id,
         name: 'Appetizers',
-        slug: 'appetizers',
-        restaurantId: restaurant1Id
+        restaurantId: restaurant1Id,
+        sortOrder: 0
       },
       {
         id: menuCategory2Id,
         name: 'Main Courses',
-        slug: 'main-courses',
-        restaurantId: restaurant1Id
+        restaurantId: restaurant1Id,
+        sortOrder: 1,
+        imageUrl: 'https://images.unsplash.com/photo-1758384077164-c00b53cf718f'
       },
       // Restaurant 2 categories
       {
         id: menuCategory3Id,
         name: 'Desserts',
-        slug: 'desserts',
-        restaurantId: restaurant2Id
+        restaurantId: restaurant2Id,
+        sortOrder: 0
       },
       {
         id: menuCategory4Id,
         name: 'Beverages',
-        slug: 'beverages',
-        restaurantId: restaurant2Id
+        restaurantId: restaurant2Id,
+        sortOrder: 1,
+        imageUrl: 'https://images.unsplash.com/photo-1523677011781-c91d1bbe2f9e'
       }
     ])
 
