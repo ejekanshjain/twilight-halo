@@ -380,8 +380,8 @@ export const salesOrdersTable = pgTable(
     }),
 
     customerName: varchar('customer_name').notNull(),
-    customerEmail: varchar('customer_email').notNull(),
-    customerPhone: varchar('customer_phone', { length: 20 }).notNull(),
+    customerEmail: varchar('customer_email'),
+    customerPhone: varchar('customer_phone', { length: 20 }),
     customerNotes: text('customer_notes'),
 
     itemSubtotal: commonFieldDefs.priceRequired('item_subtotal'),
@@ -484,35 +484,6 @@ export const salesOrderItemTaxRatesTable = pgTable(
   table => [index().on(table.salesOrderItemId)]
 )
 
-export const checkoutsTable = pgTable(
-  'checkouts',
-  {
-    id: commonFieldDefs.id('checkout'),
-    restaurantId: varchar('restaurant_id')
-      .notNull()
-      .references(() => restaurantTablesTable.id, { onDelete: 'restrict' }),
-    salesOrderId: varchar('sales_order_id').references(
-      () => salesOrdersTable.id,
-      { onDelete: 'set null' }
-    ),
-    paymentGatewayId: varchar('payment_gateway_id')
-      .notNull()
-      .references(() => paymentGatewaysTable.id),
-
-    gatewayOrderId: varchar('gateway_order_id').notNull(),
-    gatewayPaymentId: varchar('gateway_payment_id'),
-    gatewayAmount: integer('gateway_amount').notNull(),
-
-    isSuccess: boolean('is_success').notNull().default(false),
-    ...commonFieldDefs.dates
-  },
-  table => [
-    index().on(table.restaurantId),
-    index().on(table.salesOrderId),
-    index().on(table.gatewayOrderId)
-  ]
-)
-
 export const invoiceCounterTable = pgTable('invoice_counter', {
   restaurantId: varchar('restaurant_id')
     .primaryKey()
@@ -536,8 +507,8 @@ export const invoicesTable = pgTable(
     }),
 
     customerName: varchar('customer_name').notNull(),
-    customerEmail: varchar('customer_email').notNull(),
-    customerPhone: varchar('customer_phone', { length: 20 }).notNull(),
+    customerEmail: varchar('customer_email'),
+    customerPhone: varchar('customer_phone', { length: 20 }),
     customerNotes: text('customer_notes'),
 
     itemSubtotal: commonFieldDefs.priceRequired('item_subtotal'),
@@ -657,10 +628,13 @@ export const paymentsTable = pgTable(
     paymentNumber: varchar('payment_number')
       .notNull()
       .$defaultFn(() => ''),
-    checkoutId: varchar('checkout_id').references(() => checkoutsTable.id),
+    // checkoutId: varchar('checkout_id').references(() => checkoutsTable.id),
     invoiceId: varchar('invoice_id').references(() => invoicesTable.id),
     amount: commonFieldDefs.priceRequired('amount'),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.checkoutId), index().on(table.invoiceId)]
+  table => [
+    // index().on(table.checkoutId),
+    index().on(table.invoiceId)
+  ]
 )
