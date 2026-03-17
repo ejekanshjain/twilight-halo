@@ -1,5 +1,4 @@
 import { ThemeProvider } from 'next-themes'
-import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import { Loader } from '~/components/loader'
 import { ReactQueryProvider } from '~/components/react-query-provider'
 import { ScreenSize } from '~/components/screen-size'
@@ -22,16 +21,14 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning data-color-theme="default">
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
-        <NuqsAdapter>
-          <ReactQueryProvider>
-            <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-              <Loader />
-              {children}
-              {env.APP_ENV === 'development' ? <ScreenSize /> : null}
-              <Toaster />
-            </ThemeProvider>
-          </ReactQueryProvider>
-        </NuqsAdapter>
+        <ReactQueryProvider>
+          <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+            <Loader />
+            {children}
+            {env.APP_ENV === 'development' ? <ScreenSize /> : null}
+            <Toaster />
+          </ThemeProvider>
+        </ReactQueryProvider>
       </body>
     </html>
   )

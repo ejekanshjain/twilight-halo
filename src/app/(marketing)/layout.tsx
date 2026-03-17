@@ -13,6 +13,3 @@ export default async function Layout({
     </div>
   )
 }
-
-/** Forces dynamic rendering - page will be re-rendered on each request */
-export const dynamic = 'force-dynamic'

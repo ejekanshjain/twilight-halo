@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation'
+import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import { getAuthSession } from '~/lib/auth'
 
 export default async function Layout({
@@ -13,8 +14,10 @@ export default async function Layout({
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <main className="flex-1">{children}</main>
-    </div>
+    <NuqsAdapter>
+      <div className="flex min-h-screen flex-col">
+        <main className="flex-1">{children}</main>
+      </div>
+    </NuqsAdapter>
   )
 }
