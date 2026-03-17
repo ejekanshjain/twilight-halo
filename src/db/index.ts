@@ -1,5 +1,6 @@
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { env } from '~/env'
+import * as relations from './relations'
 import * as schema from './schema'
 
 /**
@@ -16,5 +17,5 @@ import * as schema from './schema'
  * const newUser = await db.insert(usersTable).values({ email: 'user@example.com' })
  */
 export const db = drizzle(env.DATABASE_URL, {
-  schema: { ...schema }
+  schema: { ...schema, ...relations }
 })

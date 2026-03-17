@@ -213,16 +213,12 @@ export const menuCategoriesTable = pgTable(
       .notNull()
       .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
     name: varchar('name').notNull(),
-    slug: varchar('slug').notNull(),
     description: text('description'),
     imageUrl: varchar('image_url'),
     sortOrder: integer('sort_order').notNull().default(0),
     ...commonFieldDefs.dates
   },
-  table => [
-    index().on(table.restaurantId),
-    unique().on(table.restaurantId, table.slug)
-  ]
+  table => [index().on(table.restaurantId)]
 )
 
 export const menuItemsTable = pgTable(
