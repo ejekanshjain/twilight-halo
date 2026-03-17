@@ -41,7 +41,10 @@ export default async function MenuPage({
       uniqueCategories[item.category.id] = { ...item.category, items: [] }
     }
 
-    uniqueCategories[item.category.id]!.items.push({ ...item })
+    uniqueCategories[item.category.id]!.items.push({
+      ...item,
+      addOnGroups: item.addOnGroups.filter(group => group.addOns.length > 0)
+    })
   })
 
   const menuData: MenuData = {

@@ -13,7 +13,6 @@ export type MenuData = {
     name: string
     description?: string | null
     imageUrl?: string | null
-    sortOrder: number
     items: {
       id: string
       name: string
@@ -23,6 +22,21 @@ export type MenuData = {
       compareAtPrice?: string | null
       isAvailable: boolean
       isFeatured: boolean
+      addOnGroups?:
+        | {
+            id: string
+            name: string
+            isRequired: boolean
+            minSelections: number
+            maxSelections?: number | null
+            addOns: {
+              id: string
+              name: string
+              price: string
+              isAvailable: boolean
+            }[]
+          }[]
+        | null
     }[]
   }[]
 }

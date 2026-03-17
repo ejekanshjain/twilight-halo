@@ -4,7 +4,12 @@ import { and, asc, eq } from 'drizzle-orm'
 import { cache } from 'react'
 import { z } from 'zod'
 import { db } from '~/db'
-import { menuItemImagesTable, menuItemsTable } from '~/db/schema'
+import {
+  menuItemAddOnGroupsTable,
+  menuItemAddOnsTable,
+  menuItemImagesTable,
+  menuItemsTable
+} from '~/db/schema'
 import { actionClient } from '~/lib/safe-action'
 import { stringValidation } from '~/lib/validations'
 
@@ -46,6 +51,27 @@ const getMenuItems = actionClient
             description: true,
             imageUrl: true,
             sortOrder: true
+          }
+        },
+        addOnGroups: {
+          columns: {
+            id: true,
+            name: true,
+            isRequired: true,
+            minSelections: true,
+            maxSelections: true
+          },
+          orderBy: asc(menuItemAddOnGroupsTable.sortOrder),
+          with: {
+            addOns: {
+              columns: {
+                id: true,
+                name: true,
+                price: true,
+                isAvailable: true
+              },
+              orderBy: asc(menuItemAddOnsTable.sortOrder)
+            }
           }
         }
       },
