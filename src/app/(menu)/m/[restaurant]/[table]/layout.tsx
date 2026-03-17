@@ -1,4 +1,7 @@
 import { ThemeProvider } from 'next-themes'
+import { notFound } from 'next/navigation'
+import { getRestaurantBySlugCached } from '~/app/(menu)/actions/restaurant'
+import { getTableCached } from '~/app/(menu)/actions/table'
 import { geistMono, geistSans } from '~/app/fonts'
 import '~/app/globals.css'
 import '~/app/themes/bubblegum.css'
@@ -28,23 +31,30 @@ export default async function MenuLayout({
 }>) {
   const params = await nextParams
 
-  const { restaurant, table } = params
-
-  console.log({
-    restaurant,
-    table
+  const restaurant = await getRestaurantBySlugCached({
+    slug: params.restaurant
   })
 
-  const defaultTheme = 'default'
-  const colorTheme = 'default'
+  if (!restaurant.data) return notFound()
+
+  const table = await getTableCached({
+    restaurantId: restaurant.data.id,
+    slug: params.table
+  })
+
+  if (!table.data) return notFound()
 
   return (
-    <html lang="en" suppressHydrationWarning data-color-theme={colorTheme}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      data-color-theme={restaurant.data.colorTheme}
+    >
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
         <ReactQueryProvider>
           <ThemeProvider
             attribute="class"
-            defaultTheme={defaultTheme}
+            defaultTheme={restaurant.data.defaultTheme}
             enableSystem
           >
             <Loader />

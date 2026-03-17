@@ -19,3 +19,9 @@ export const phoneValidation = z
  * Accepts standard email formats
  */
 export const emailValidation = z.email().trim().toLowerCase()
+
+/**
+ * String validation schema
+ * Accepts non-empty strings with a maximum length of 255 characters
+ */
+export const stringValidation = z.string().trim().min(1).max(255)
