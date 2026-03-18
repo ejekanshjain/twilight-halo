@@ -16,7 +16,7 @@
 
 'use client'
 
-import { ChevronRight, LayoutGrid, ShoppingBag } from 'lucide-react'
+import { ChevronRight, LayoutGrid } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { FC } from 'react'
@@ -36,7 +36,6 @@ import {
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -255,7 +254,7 @@ export const AdminSidebar: FC<{
       </SidebarContent>
 
       {/* Footer with link to customer-facing store */}
-      <SidebarFooter>
+      {/* <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild tooltip="View Store">
@@ -266,7 +265,7 @@ export const AdminSidebar: FC<{
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
-      </SidebarFooter>
+      </SidebarFooter> */}
 
       <SidebarRail />
     </Sidebar>
