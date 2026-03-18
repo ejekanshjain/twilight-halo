@@ -7,12 +7,23 @@ import {
   cartsTable,
   menuItemAddOnGroupsTable,
   menuItemAddOnsTable,
-  menuItemImagesTable
+  menuItemImagesTable,
+  restaurantsTable
 } from '~/db/schema'
 import { toDecimal } from '~/lib/calculation'
 import { CART_COOKIE_MAX_AGE, CART_SESSION_COOKIE_NAME } from '~/lib/constants'
 
 export const handleCartSession = async (restaurantId: string) => {
+  const restaurant = await db.query.restaurantsTable.findFirst({
+    where: eq(restaurantsTable.id, restaurantId),
+    columns: {
+      id: true,
+      enableOrdering: true
+    }
+  })
+
+  if (!restaurant?.enableOrdering) return
+
   const cookieName = `${CART_SESSION_COOKIE_NAME}_${restaurantId}`
   const cookieStore = await cookies()
 

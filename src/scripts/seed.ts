@@ -102,7 +102,8 @@ async function main() {
         postalCode: '12345',
         country: 'USA',
         currencyCode: 'USD',
-        timezone: 'America/Los_Angeles'
+        timezone: 'America/Los_Angeles',
+        enableOrdering: true
       },
       {
         id: restaurant2Id,
@@ -118,6 +119,7 @@ async function main() {
         country: 'India',
         currencyCode: 'INR',
         timezone: 'Asia/Kolkata',
+        enableOrdering: true,
         gstin: '27ABCDE1234F1Z5',
         pan: 'ABCDE1234F'
       }

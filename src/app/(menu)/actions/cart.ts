@@ -23,6 +23,8 @@ export const getCartItems = actionClient
   .action(async ({ parsedInput: { restaurantId } }) => {
     try {
       const cartSessionId = await handleCartSession(restaurantId)
+      if (!cartSessionId) return null
+
       return await getCartItemsHelper(cartSessionId)
     } catch (err) {
       console.error('Actions Error: getCartItems', err)
@@ -75,7 +77,7 @@ export const addToCart = actionClient
           })
         ])
 
-        if (!item) {
+        if (!cartSessionId || !item) {
           return null
         }
 
@@ -226,6 +228,7 @@ export const updateCartItemQuantity = actionClient
   .action(async ({ parsedInput: { restaurantId, cartItemId, quantity } }) => {
     try {
       const cartSessionId = await handleCartSession(restaurantId)
+      if (!cartSessionId) return null
 
       if (!quantity) {
         await db
@@ -265,6 +268,8 @@ export const removeCartItem = actionClient
   .action(async ({ parsedInput: { restaurantId, cartItemId } }) => {
     try {
       const cartSessionId = await handleCartSession(restaurantId)
+      if (!cartSessionId) return null
+
       await db
         .delete(cartItemsTable)
         .where(

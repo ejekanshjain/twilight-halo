@@ -105,6 +105,7 @@ export const restaurantsTable = pgTable('restaurants', {
 
   defaultTheme: defaultTheme('default_theme').default('light').notNull(),
   colorTheme: colorThemeEnum('color_theme').default('default').notNull(),
+  enableOrdering: boolean('enable_ordering').notNull().default(false),
 
   // India Tax Fields
   gstin: varchar('gstin'),
