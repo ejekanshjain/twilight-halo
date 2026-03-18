@@ -15,9 +15,14 @@ const getRestaurantBySlug = actionClient
     })
   )
   .action(async ({ parsedInput: { slug } }) => {
-    return await db.query.restaurantsTable.findFirst({
-      where: eq(restaurantsTable.slug, slug)
-    })
+    try {
+      return await db.query.restaurantsTable.findFirst({
+        where: eq(restaurantsTable.slug, slug)
+      })
+    } catch (err) {
+      console.error('Actions Error: getRestaurantBySlug', err)
+      return null
+    }
   })
 
 export const getRestaurantBySlugCached = cache(getRestaurantBySlug)

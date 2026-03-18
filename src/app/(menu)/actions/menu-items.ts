@@ -20,65 +20,70 @@ const getMenuItems = actionClient
     })
   )
   .action(async ({ parsedInput: { restaurantId } }) => {
-    const menuItems = await db.query.menuItemsTable.findMany({
-      where: and(
-        eq(menuItemsTable.restaurantId, restaurantId),
-        eq(menuItemsTable.status, 'active')
-      ),
-      columns: {
-        id: true,
-        name: true,
-        description: true,
-        type: true,
-        price: true,
-        compareAtPrice: true,
-        isAvailable: true,
-        isFeatured: true
-      },
-      with: {
-        images: {
-          columns: {
-            id: true,
-            url: true,
-            altText: true
-          },
-          orderBy: asc(menuItemImagesTable.sortOrder)
+    try {
+      const menuItems = await db.query.menuItemsTable.findMany({
+        where: and(
+          eq(menuItemsTable.restaurantId, restaurantId),
+          eq(menuItemsTable.status, 'active')
+        ),
+        columns: {
+          id: true,
+          name: true,
+          description: true,
+          type: true,
+          price: true,
+          compareAtPrice: true,
+          isAvailable: true,
+          isFeatured: true
         },
-        category: {
-          columns: {
-            id: true,
-            name: true,
-            description: true,
-            imageUrl: true,
-            sortOrder: true
-          }
-        },
-        addOnGroups: {
-          columns: {
-            id: true,
-            name: true,
-            isRequired: true,
-            minSelections: true,
-            maxSelections: true
+        with: {
+          images: {
+            columns: {
+              id: true,
+              url: true,
+              altText: true
+            },
+            orderBy: asc(menuItemImagesTable.sortOrder)
           },
-          orderBy: asc(menuItemAddOnGroupsTable.sortOrder),
-          with: {
-            addOns: {
-              columns: {
-                id: true,
-                name: true,
-                price: true,
-                isAvailable: true
-              },
-              orderBy: asc(menuItemAddOnsTable.sortOrder)
+          category: {
+            columns: {
+              id: true,
+              name: true,
+              description: true,
+              imageUrl: true,
+              sortOrder: true
+            }
+          },
+          addOnGroups: {
+            columns: {
+              id: true,
+              name: true,
+              isRequired: true,
+              minSelections: true,
+              maxSelections: true
+            },
+            orderBy: asc(menuItemAddOnGroupsTable.sortOrder),
+            with: {
+              addOns: {
+                columns: {
+                  id: true,
+                  name: true,
+                  price: true,
+                  isAvailable: true
+                },
+                orderBy: asc(menuItemAddOnsTable.sortOrder)
+              }
             }
           }
-        }
-      },
-      orderBy: asc(menuItemsTable.sortOrder)
-    })
+        },
+        orderBy: asc(menuItemsTable.sortOrder)
+      })
 
-    return menuItems
+      return menuItems
+    } catch (err) {
+      console.error('Actions Error: getMenuItems', err)
+      return null
+    }
   })
 
 export const getMenuItemsCached = cache(getMenuItems)

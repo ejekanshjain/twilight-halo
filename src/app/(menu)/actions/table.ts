@@ -16,13 +16,18 @@ const getTable = actionClient
     })
   )
   .action(async ({ parsedInput: { restaurantId, slug } }) => {
-    return await db.query.restaurantTablesTable.findFirst({
-      where: and(
-        eq(restaurantTablesTable.restaurantId, restaurantId),
-        eq(restaurantTablesTable.slug, slug),
-        eq(restaurantTablesTable.isActive, true)
-      )
-    })
+    try {
+      return await db.query.restaurantTablesTable.findFirst({
+        where: and(
+          eq(restaurantTablesTable.restaurantId, restaurantId),
+          eq(restaurantTablesTable.slug, slug),
+          eq(restaurantTablesTable.isActive, true)
+        )
+      })
+    } catch (err) {
+      console.error('Actions Error: getTable', err)
+      return null
+    }
   })
 
 export const getTableCached = cache(getTable)
