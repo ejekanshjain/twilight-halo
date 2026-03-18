@@ -79,108 +79,109 @@ export const addToCart = actionClient
           return null
         }
 
-        const [existingCartItems, totalCartItems] = await Promise.all([
-          db.query.cartItemsTable.findMany({
-            where: and(
-              eq(cartItemsTable.cartId, cartSessionId),
-              eq(cartItemsTable.menuItemId, itemId)
-            ),
-            columns: {
-              id: true,
-              quantity: true
-            },
-            with: {
-              addOns: {
-                columns: {
-                  addOnId: true
+        return await db.transaction(async tx => {
+          const [existingCartItems, totalCartItems] = await Promise.all([
+            tx.query.cartItemsTable.findMany({
+              where: and(
+                eq(cartItemsTable.cartId, cartSessionId),
+                eq(cartItemsTable.menuItemId, itemId)
+              ),
+              columns: {
+                id: true,
+                quantity: true
+              },
+              with: {
+                addOns: {
+                  columns: {
+                    addOnId: true
+                  }
+                }
+              }
+            }),
+            tx
+              .select({
+                count: count()
+              })
+              .from(cartItemsTable)
+              .where(and(eq(cartItemsTable.cartId, cartSessionId)))
+          ])
+
+          if ((totalCartItems[0]?.count || 0) >= MAX_CART_TOTAL_ITEMS) {
+            return null
+          }
+
+          if (existingCartItems.length) {
+            const newItemAddOnsString = JSON.stringify(addOnIds?.sort() || [])
+
+            for (const existingCartItem of existingCartItems) {
+              const existingAddOnIdsString = JSON.stringify(
+                existingCartItem.addOns.map(addOn => addOn.addOnId).sort()
+              )
+
+              if (existingAddOnIdsString === newItemAddOnsString) {
+                if (
+                  Math.round(existingCartItem.quantity + quantity) >
+                  MAX_CART_ITEM_QUANTITY
+                ) {
+                  return null
+                }
+
+                await tx
+                  .update(cartItemsTable)
+                  .set({
+                    quantity: existingCartItem.quantity + quantity
+                  })
+                  .where(eq(cartItemsTable.id, existingCartItem.id))
+
+                return true
+              }
+            }
+          }
+
+          if (item.addOnGroups.length) {
+            const groupedSelectedAddOns: Record<string, string[]> = {}
+            for (const group of item.addOnGroups) {
+              for (const addOn of group.addOns) {
+                if (addOnIds?.includes(addOn.id)) {
+                  if (!groupedSelectedAddOns[group.id]) {
+                    groupedSelectedAddOns[group.id] = []
+                  }
+                  groupedSelectedAddOns[group.id]!.push(addOn.id)
                 }
               }
             }
-          }),
-          db
-            .select({
-              count: count()
-            })
-            .from(cartItemsTable)
-            .where(and(eq(cartItemsTable.cartId, cartSessionId)))
-        ])
 
-        if ((totalCartItems[0]?.count || 0) > MAX_CART_TOTAL_ITEMS) {
-          return null
-        }
+            if (
+              Object.values(groupedSelectedAddOns).flat().length !==
+              (addOnIds?.length || 0)
+            ) {
+              return null
+            }
 
-        if (existingCartItems.length) {
-          const newItemAddOnsString = JSON.stringify(addOnIds?.sort() || [])
+            for (const group of item.addOnGroups) {
+              const selectedAddOnsForGroup =
+                groupedSelectedAddOns[group.id] || []
 
-          for (const existingCartItem of existingCartItems) {
-            const existingAddOnIdsString = JSON.stringify(
-              existingCartItem.addOns.map(addOn => addOn.addOnId).sort()
-            )
+              if (group.isRequired && !selectedAddOnsForGroup.length) {
+                return null
+              }
 
-            if (existingAddOnIdsString === newItemAddOnsString) {
               if (
-                Math.round(existingCartItem.quantity + quantity) >
-                MAX_CART_ITEM_QUANTITY
+                group.minSelections &&
+                selectedAddOnsForGroup.length < group.minSelections
               ) {
                 return null
               }
 
-              await db
-                .update(cartItemsTable)
-                .set({
-                  quantity: existingCartItem.quantity + quantity
-                })
-                .where(eq(cartItemsTable.id, existingCartItem.id))
-
-              return true
-            }
-          }
-        }
-
-        if (item.addOnGroups.length) {
-          const groupedSelectedAddOns: Record<string, string[]> = {}
-          for (const group of item.addOnGroups) {
-            for (const addOn of group.addOns) {
-              if (addOnIds?.includes(addOn.id)) {
-                if (!groupedSelectedAddOns[group.id]) {
-                  groupedSelectedAddOns[group.id] = []
-                }
-                groupedSelectedAddOns[group.id]!.push(addOn.id)
+              if (
+                group.maxSelections &&
+                selectedAddOnsForGroup.length > group.maxSelections
+              ) {
+                return null
               }
             }
           }
 
-          if (
-            Object.values(groupedSelectedAddOns).flat().length !==
-            (addOnIds?.length || 0)
-          ) {
-            return null
-          }
-
-          for (const group of item.addOnGroups) {
-            const selectedAddOnsForGroup = groupedSelectedAddOns[group.id] || []
-
-            if (group.isRequired && !selectedAddOnsForGroup.length) {
-              return null
-            }
-
-            if (
-              group.minSelections &&
-              selectedAddOnsForGroup.length < group.minSelections
-            ) {
-              return null
-            }
-
-            if (
-              group.maxSelections &&
-              selectedAddOnsForGroup.length > group.maxSelections
-            ) {
-              return null
-            }
-          }
-        }
-
-        await db.transaction(async tx => {
           const [newCartItem] = await tx
             .insert(cartItemsTable)
             .values({
@@ -204,9 +205,9 @@ export const addToCart = actionClient
               }))
             )
           }
-        })
 
-        return true
+          return true
+        })
       } catch (err) {
         console.error('Actions Error: addToCart', err)
         return null
