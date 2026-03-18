@@ -6,6 +6,7 @@ export type MenuData = {
     name: string
     currencyCode: string
     enableOrdering: boolean
+    enablePayment: boolean
   }
   table: {
     id: string
