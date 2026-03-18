@@ -4,6 +4,11 @@ import {
   cartItemAddOnsTable,
   cartItemsTable,
   cartsTable,
+  checkoutItemAddOnsTable,
+  checkoutItemDiscountsTable,
+  checkoutItemTaxRatesTable,
+  checkoutItemsTable,
+  checkoutsTable,
   invoiceItemAddOnsTable,
   invoiceItemDiscountsTable,
   invoiceItemTaxRatesTable,
@@ -58,8 +63,10 @@ export const restaurantsRelations = relations(restaurantsTable, ({ many }) => ({
   menuCategories: many(menuCategoriesTable),
   menuItems: many(menuItemsTable),
   carts: many(cartsTable),
+  checkouts: many(checkoutsTable),
   salesOrders: many(salesOrdersTable),
-  invoices: many(invoicesTable)
+  invoices: many(invoicesTable),
+  payments: many(paymentsTable)
 }))
 
 export const restaurantUsersRelations = relations(
@@ -84,6 +91,7 @@ export const restaurantTablesRelations = relations(
       references: [restaurantsTable.id]
     }),
     carts: many(cartsTable),
+    checkouts: many(checkoutsTable),
     salesOrders: many(salesOrdersTable),
     invoices: many(invoicesTable)
   })
@@ -91,11 +99,12 @@ export const restaurantTablesRelations = relations(
 
 export const paymentGatewaysRelations = relations(
   paymentGatewaysTable,
-  ({ one }) => ({
+  ({ one, many }) => ({
     restaurant: one(restaurantsTable, {
       fields: [paymentGatewaysTable.restaurantId],
       references: [restaurantsTable.id]
-    })
+    }),
+    checkouts: many(checkoutsTable)
   })
 )
 
@@ -107,7 +116,10 @@ export const taxClassesRelations = relations(
       references: [restaurantsTable.id]
     }),
     rates: many(taxRatesTable),
-    menuItems: many(menuItemsTable)
+    menuItems: many(menuItemsTable),
+    checkoutItems: many(checkoutItemsTable),
+    salesOrderItems: many(salesOrderItemsTable),
+    invoiceItems: many(invoiceItemsTable)
   })
 )
 
@@ -147,7 +159,9 @@ export const menuItemsRelations = relations(
     images: many(menuItemImagesTable),
     addOnGroups: many(menuItemAddOnGroupsTable),
     cartItems: many(cartItemsTable),
-    salesOrderItems: many(salesOrderItemsTable)
+    checkoutItems: many(checkoutItemsTable),
+    salesOrderItems: many(salesOrderItemsTable),
+    invoiceItems: many(invoiceItemsTable)
   })
 )
 
@@ -174,11 +188,15 @@ export const menuItemAddOnGroupsRelations = relations(
 
 export const menuItemAddOnsRelations = relations(
   menuItemAddOnsTable,
-  ({ one }) => ({
+  ({ one, many }) => ({
     group: one(menuItemAddOnGroupsTable, {
       fields: [menuItemAddOnsTable.groupId],
       references: [menuItemAddOnGroupsTable.id]
-    })
+    }),
+    cartItemAddOns: many(cartItemAddOnsTable),
+    checkoutItemAddOns: many(checkoutItemAddOnsTable),
+    salesOrderItemAddOns: many(salesOrderItemAddOnsTable),
+    invoiceItemAddOns: many(invoiceItemAddOnsTable)
   })
 )
 
@@ -223,6 +241,82 @@ export const cartItemAddOnsRelations = relations(
   })
 )
 
+export const checkoutsRelations = relations(
+  checkoutsTable,
+  ({ one, many }) => ({
+    restaurant: one(restaurantsTable, {
+      fields: [checkoutsTable.restaurantId],
+      references: [restaurantsTable.id]
+    }),
+    table: one(restaurantTablesTable, {
+      fields: [checkoutsTable.tableId],
+      references: [restaurantTablesTable.id]
+    }),
+    paymentGateway: one(paymentGatewaysTable, {
+      fields: [checkoutsTable.paymentGatewayId],
+      references: [paymentGatewaysTable.id]
+    }),
+    items: many(checkoutItemsTable),
+    salesOrders: many(salesOrdersTable),
+    payments: many(paymentsTable)
+  })
+)
+
+export const checkoutItemsRelations = relations(
+  checkoutItemsTable,
+  ({ one, many }) => ({
+    checkout: one(checkoutsTable, {
+      fields: [checkoutItemsTable.checkoutId],
+      references: [checkoutsTable.id]
+    }),
+    menuItem: one(menuItemsTable, {
+      fields: [checkoutItemsTable.menuItemId],
+      references: [menuItemsTable.id]
+    }),
+    taxClass: one(taxClassesTable, {
+      fields: [checkoutItemsTable.taxClassId],
+      references: [taxClassesTable.id]
+    }),
+    addOns: many(checkoutItemAddOnsTable),
+    discounts: many(checkoutItemDiscountsTable),
+    taxRates: many(checkoutItemTaxRatesTable)
+  })
+)
+
+export const checkoutItemAddOnsRelations = relations(
+  checkoutItemAddOnsTable,
+  ({ one }) => ({
+    checkoutItem: one(checkoutItemsTable, {
+      fields: [checkoutItemAddOnsTable.checkoutItemId],
+      references: [checkoutItemsTable.id]
+    }),
+    addOn: one(menuItemAddOnsTable, {
+      fields: [checkoutItemAddOnsTable.addOnId],
+      references: [menuItemAddOnsTable.id]
+    })
+  })
+)
+
+export const checkoutItemDiscountsRelations = relations(
+  checkoutItemDiscountsTable,
+  ({ one }) => ({
+    checkoutItem: one(checkoutItemsTable, {
+      fields: [checkoutItemDiscountsTable.checkoutItemId],
+      references: [checkoutItemsTable.id]
+    })
+  })
+)
+
+export const checkoutItemTaxRatesRelations = relations(
+  checkoutItemTaxRatesTable,
+  ({ one }) => ({
+    checkoutItem: one(checkoutItemsTable, {
+      fields: [checkoutItemTaxRatesTable.checkoutItemId],
+      references: [checkoutItemsTable.id]
+    })
+  })
+)
+
 export const salesOrdersRelations = relations(
   salesOrdersTable,
   ({ one, many }) => ({
@@ -233,6 +327,10 @@ export const salesOrdersRelations = relations(
     table: one(restaurantTablesTable, {
       fields: [salesOrdersTable.tableId],
       references: [restaurantTablesTable.id]
+    }),
+    checkout: one(checkoutsTable, {
+      fields: [salesOrdersTable.checkoutId],
+      references: [checkoutsTable.id]
     }),
     items: many(salesOrderItemsTable),
     invoices: many(invoicesTable)
@@ -256,7 +354,8 @@ export const salesOrderItemsRelations = relations(
     }),
     addOns: many(salesOrderItemAddOnsTable),
     discounts: many(salesOrderItemDiscountsTable),
-    taxRates: many(salesOrderItemTaxRatesTable)
+    taxRates: many(salesOrderItemTaxRatesTable),
+    invoiceItems: many(invoiceItemsTable)
   })
 )
 
@@ -371,6 +470,14 @@ export const invoiceItemTaxRatesRelations = relations(
 )
 
 export const paymentsRelations = relations(paymentsTable, ({ one }) => ({
+  restaurant: one(restaurantsTable, {
+    fields: [paymentsTable.restaurantId],
+    references: [restaurantsTable.id]
+  }),
+  checkout: one(checkoutsTable, {
+    fields: [paymentsTable.checkoutId],
+    references: [checkoutsTable.id]
+  }),
   invoice: one(invoicesTable, {
     fields: [paymentsTable.invoiceId],
     references: [invoicesTable.id]
