@@ -53,7 +53,8 @@ async function main() {
     // -------------------------------------------------------------------------
 
     // Create user IDs up front so they can be reused in mapping tables.
-    const adminId = usersTable.id.defaultFn!()
+    const admin1Id = usersTable.id.defaultFn!()
+    const admin2Id = usersTable.id.defaultFn!()
 
     const user1Id = usersTable.id.defaultFn!()
     const user2Id = usersTable.id.defaultFn!()
@@ -61,9 +62,16 @@ async function main() {
     // Seed one admin and two regular members.
     await tx.insert(usersTable).values([
       {
-        id: adminId,
+        id: admin1Id,
         name: 'Ekansh Jain',
         email: 'ejekanshjain@gmail.com',
+        emailVerified: true,
+        role: 'admin'
+      },
+      {
+        id: admin2Id,
+        name: 'Yashasvi Jhala',
+        email: 'yjhala58@gmail.com',
         emailVerified: true,
         role: 'admin'
       },
