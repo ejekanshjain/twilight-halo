@@ -6,7 +6,8 @@ import { Button } from '~/components/ui/button'
 
 export default function NotFound() {
   const pathname = usePathname()
-  const homeRoute = pathname?.startsWith('/admin') ? '/admin' : '/'
+  const homeRoute =
+    pathname?.startsWith('/admin') && pathname !== '/admin' ? '/admin' : '/'
 
   return (
     <main className="bg-background text-foreground flex min-h-screen flex-col">

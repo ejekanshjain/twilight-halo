@@ -7,7 +7,7 @@
  * @module app/(admin)/admin/_lib/admin-navigation
  */
 
-import { Home, LifeBuoy, MessageSquare, Settings, Utensils } from 'lucide-react'
+import { Home, LifeBuoy, MessageSquare, Users, Utensils } from 'lucide-react'
 import { FC } from 'react'
 
 export type NavItem = {
@@ -61,10 +61,9 @@ export const adminNavigation: NavGroup[] = [
     label: 'Settings',
     items: [
       {
-        title: 'Settings',
-        url: '/admin/settings',
-        icon: Settings,
-        items: [{ title: 'Users & Roles', url: '/admin/settings/users' }]
+        title: 'Users & Roles',
+        url: '/admin/settings/users',
+        icon: Users
       }
     ]
   }
