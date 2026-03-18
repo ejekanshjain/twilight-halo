@@ -158,7 +158,7 @@ export type PaymentGatewayConfig = {
 export const paymentGatewaysTable = pgTable(
   'payment_gateways',
   {
-    id: commonFieldDefs.id('payment_gateways'),
+    id: commonFieldDefs.id('payment_gateway'),
     name: varchar('name').notNull(),
     integration: paymentGatewayIntegrationEnum().notNull(),
     config: jsonb('config').$type<PaymentGatewayConfig>().notNull(),
@@ -369,11 +369,9 @@ export const checkoutsTable = pgTable(
     restaurantId: varchar('restaurant_id')
       .notNull()
       .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
-    tableId: varchar('table_id')
-      .notNull()
-      .references(() => restaurantTablesTable.id, {
-        onDelete: 'set null'
-      }),
+    tableId: varchar('table_id').references(() => restaurantTablesTable.id, {
+      onDelete: 'set null'
+    }),
     paymentGatewayId: varchar('payment_gateway_id')
       .notNull()
       .references(() => paymentGatewaysTable.id),
@@ -495,11 +493,9 @@ export const salesOrdersTable = pgTable(
     restaurantId: varchar('restaurant_id')
       .notNull()
       .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
-    tableId: varchar('table_id')
-      .notNull()
-      .references(() => restaurantTablesTable.id, {
-        onDelete: 'set null'
-      }),
+    tableId: varchar('table_id').references(() => restaurantTablesTable.id, {
+      onDelete: 'set null'
+    }),
     checkoutId: varchar('checkout_id').references(() => checkoutsTable.id),
 
     customerName: varchar('customer_name').notNull(),
@@ -624,11 +620,9 @@ export const invoicesTable = pgTable(
     restaurantId: varchar('restaurant_id')
       .notNull()
       .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
-    tableId: varchar('table_id')
-      .notNull()
-      .references(() => restaurantTablesTable.id, {
-        onDelete: 'set null'
-      }),
+    tableId: varchar('table_id').references(() => restaurantTablesTable.id, {
+      onDelete: 'set null'
+    }),
     salesOrderId: varchar('sales_order_id')
       .notNull()
       .references(() => salesOrdersTable.id, { onDelete: 'cascade' }),
