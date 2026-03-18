@@ -501,6 +501,9 @@ export const invoicesTable = pgTable(
     tableId: varchar('table_id').references(() => restaurantTablesTable.id, {
       onDelete: 'set null'
     }),
+    salesOrderId: varchar('sales_order_id')
+      .notNull()
+      .references(() => salesOrdersTable.id, { onDelete: 'cascade' }),
 
     customerName: varchar('customer_name').notNull(),
     customerEmail: varchar('customer_email'),
@@ -532,7 +535,7 @@ export const invoiceItemsTable = pgTable(
     id: commonFieldDefs.id('invoice_item'),
     salesOrderItemId: varchar('sales_order_item_id')
       .notNull()
-      .references(() => salesOrderItemsTable.id, { onDelete: 'set null' }),
+      .references(() => salesOrderItemsTable.id, { onDelete: 'cascade' }),
     invoiceId: varchar('invoice_id')
       .notNull()
       .references(() => invoicesTable.id, { onDelete: 'cascade' }),

@@ -234,7 +234,8 @@ export const salesOrdersRelations = relations(
       fields: [salesOrdersTable.tableId],
       references: [restaurantTablesTable.id]
     }),
-    items: many(salesOrderItemsTable)
+    items: many(salesOrderItemsTable),
+    invoices: many(invoicesTable)
   })
 )
 
@@ -301,6 +302,10 @@ export const invoicesRelations = relations(invoicesTable, ({ one, many }) => ({
   table: one(restaurantTablesTable, {
     fields: [invoicesTable.tableId],
     references: [restaurantTablesTable.id]
+  }),
+  salesOrder: one(salesOrdersTable, {
+    fields: [invoicesTable.salesOrderId],
+    references: [salesOrdersTable.id]
   }),
   items: many(invoiceItemsTable),
   payments: many(paymentsTable)

@@ -1,3 +1,5 @@
+import { menuItemsTable } from '~/db/schema'
+
 export type MenuData = {
   restaurant: {
     id: string
@@ -17,7 +19,7 @@ export type MenuData = {
       id: string
       name: string
       description?: string | null
-      type: 'veg' | 'non_veg' | 'egg' | 'vegan'
+      type: (typeof menuItemsTable.type.enumValues)[number]
       price: string
       compareAtPrice?: string | null
       isAvailable: boolean
