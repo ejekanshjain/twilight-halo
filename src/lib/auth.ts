@@ -47,6 +47,14 @@ export const auth = betterAuth({
       generateId: ({ model }) => `${model}_${createId()}`
     }
   },
+  user: {
+    additionalFields: {
+      phone: {
+        type: 'string',
+        input: true
+      }
+    }
+  },
   socialProviders: {
     github: {
       prompt: 'select_account',

@@ -47,6 +47,10 @@ export const usersTable = pgTable('users', {
   banned: boolean('banned').default(false),
   banReason: text('ban_reason'),
   banExpires: commonFieldDefs.date('ban_expires'),
+  phone: varchar('phone', { length: 20 }).unique(),
+
+  stripeCustomerId: varchar('stripe_customer_id', { length: 255 }).unique(),
+  razorpayCustomerId: varchar('razorpay_customer_id', { length: 255 }).unique(),
   ...commonFieldDefs.dates
 })
 
@@ -148,9 +152,33 @@ export const planPricesTable = pgTable(
   ]
 )
 
-export const subscriptionsTable = pgTable('subscriptions', {
-  id: commonFieldDefs.id('subscription')
-})
+export const subscriptionsTable = pgTable(
+  'subscriptions',
+  {
+    id: commonFieldDefs.id('subscription'),
+    userId: text('user_id')
+      .notNull()
+      .references(() => usersTable.id, { onDelete: 'cascade' }),
+    paymentGatewayId: varchar('payment_gateway_id')
+      .notNull()
+      .references(() => paymentGatewaysTable.id),
+    planId: varchar('plan_id')
+      .notNull()
+      .references(() => plansTable.id),
+    priceId: varchar('price_id')
+      .notNull()
+      .references(() => planPricesTable.id),
+    status: varchar('status').notNull(),
+    currentPeriodStart: commonFieldDefs.date('current_period_start').notNull(),
+    currentPeriodEnd: commonFieldDefs.date('current_period_end').notNull(),
+    cancelAtPeriodEnd: boolean('cancel_at_period_end').default(false).notNull(),
+    ...commonFieldDefs.dates
+  },
+  table => [
+    index().on(table.userId),
+    index().on(table.userId, table.status, table.currentPeriodEnd)
+  ]
+)
 
 export const subscriptionInvoiceCounterTable = pgTable(
   'subscription_invoice_counter',
