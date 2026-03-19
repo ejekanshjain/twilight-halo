@@ -165,7 +165,8 @@ async function main() {
         cycle: 'monthly',
         amountInSmallestUnit: 49900,
         displayAmount: '499',
-        effectiveFrom: today
+        effectiveFrom: today,
+        razorpayPlanId: 'test'
       },
       {
         planId: plan1Id,
@@ -173,7 +174,8 @@ async function main() {
         cycle: 'annual',
         amountInSmallestUnit: 499900,
         displayAmount: '4999',
-        effectiveFrom: today
+        effectiveFrom: today,
+        razorpayPlanId: 'test'
       },
       {
         planId: plan1Id,
@@ -181,7 +183,8 @@ async function main() {
         cycle: 'monthly',
         amountInSmallestUnit: 999,
         displayAmount: '9.99',
-        effectiveFrom: today
+        effectiveFrom: today,
+        stripePriceId: 'test'
       },
       {
         planId: plan1Id,
@@ -189,7 +192,8 @@ async function main() {
         cycle: 'annual',
         amountInSmallestUnit: 9999,
         displayAmount: '99.99',
-        effectiveFrom: today
+        effectiveFrom: today,
+        stripePriceId: 'test'
       },
       {
         planId: plan2Id,
@@ -197,7 +201,8 @@ async function main() {
         cycle: 'monthly',
         amountInSmallestUnit: 149900,
         displayAmount: '1499',
-        effectiveFrom: today
+        effectiveFrom: today,
+        razorpayPlanId: 'test'
       },
       {
         planId: plan2Id,
@@ -205,7 +210,8 @@ async function main() {
         cycle: 'annual',
         amountInSmallestUnit: 1499900,
         displayAmount: '14999',
-        effectiveFrom: today
+        effectiveFrom: today,
+        razorpayPlanId: 'test'
       },
       {
         planId: plan2Id,
@@ -213,7 +219,8 @@ async function main() {
         cycle: 'monthly',
         amountInSmallestUnit: 2999,
         displayAmount: '29.99',
-        effectiveFrom: today
+        effectiveFrom: today,
+        stripePriceId: 'test'
       },
       {
         id: proPlanUSDPriceId,
@@ -222,7 +229,8 @@ async function main() {
         cycle: 'annual',
         amountInSmallestUnit: 29999,
         displayAmount: '299.99',
-        effectiveFrom: today
+        effectiveFrom: today,
+        stripePriceId: 'test'
       },
       {
         planId: plan3Id,
@@ -230,7 +238,8 @@ async function main() {
         cycle: 'monthly',
         amountInSmallestUnit: 399900,
         displayAmount: '3999',
-        effectiveFrom: today
+        effectiveFrom: today,
+        razorpayPlanId: 'test'
       },
       {
         id: ultimatePlanINRPriceId,
@@ -239,7 +248,8 @@ async function main() {
         cycle: 'annual',
         amountInSmallestUnit: 3999900,
         displayAmount: '39999',
-        effectiveFrom: today
+        effectiveFrom: today,
+        razorpayPlanId: 'test'
       },
       {
         planId: plan3Id,
@@ -247,7 +257,8 @@ async function main() {
         cycle: 'monthly',
         amountInSmallestUnit: 9999,
         displayAmount: '99.99',
-        effectiveFrom: today
+        effectiveFrom: today,
+        stripePriceId: 'test'
       },
       {
         planId: plan3Id,
@@ -255,7 +266,8 @@ async function main() {
         cycle: 'annual',
         amountInSmallestUnit: 99999,
         displayAmount: '999.99',
-        effectiveFrom: today
+        effectiveFrom: today,
+        stripePriceId: 'test'
       }
     ])
 
