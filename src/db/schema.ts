@@ -131,7 +131,6 @@ export const planPricesTable = pgTable(
       scale: 2
     }).notNull(),
     effectiveFrom: commonFieldDefs.date('effective_from').notNull(),
-    effectiveTo: commonFieldDefs.date('effective_to').notNull(),
 
     stripePriceId: varchar('stripe_price_id'),
     razorpayPlanId: varchar('razorpay_plan_id'),
@@ -140,16 +139,33 @@ export const planPricesTable = pgTable(
   },
   table => [
     index().on(table.planId),
-    index().on(table.effectiveFrom, table.effectiveTo),
-    unique().on(table.planId, table.currencyCode),
-    unique().on(table.planId, table.cycle),
-    check('plan_valid_date_range', sql`effective_from < effective_to`),
+    index().on(table.effectiveFrom),
     check(
       'plan_stripe_or_razorpay_id',
       sql`(stripe_price_id IS NOT NULL) OR (razorpay_plan_id IS NOT NULL)`
     )
   ]
 )
+
+export const subscriptionsTable = pgTable('subscriptions', {
+  id: commonFieldDefs.id('subscription')
+})
+
+export const subscriptionInvoiceCounterTable = pgTable(
+  'subscription_invoice_counter',
+  {
+    id: integer('id').primaryKey().default(1),
+    counter: integer('counter').notNull().default(0)
+  }
+)
+
+export const subscriptionInvoicesTable = pgTable('subscription_invoices', {
+  id: commonFieldDefs.id('subscription_invoice'),
+  invoiceNumber: varchar('invoice_number')
+    .notNull()
+    .unique()
+    .default(sql`get_next_subscription_invoice_number()`)
+})
 
 export const restaurantsTable = pgTable('restaurants', {
   id: commonFieldDefs.id('restaurant'),
