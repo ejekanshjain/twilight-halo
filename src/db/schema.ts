@@ -5,8 +5,10 @@
  * (CUID IDs, timestamps, decimals, etc.) live in `./common.ts`.
  * This file focuses solely on table structure and indexes.
  */
+import { sql } from 'drizzle-orm'
 import {
   boolean,
+  check,
   decimal,
   index,
   integer,
@@ -19,6 +21,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import { commonFieldDefs } from './common'
 import {
+  billingCycleEnum,
   colorThemeEnum,
   defaultTheme,
   discountApplyEnum,
@@ -84,6 +87,69 @@ export const verificationsTable = pgTable('verifications', {
   expiresAt: commonFieldDefs.date('expires_at').notNull(),
   ...commonFieldDefs.dates
 })
+
+export const plansTable = pgTable('plans', {
+  id: commonFieldDefs.id('plan'),
+  name: varchar('name').notNull(),
+  code: varchar('code').notNull().unique(),
+  description: text('description'),
+  isActive: commonFieldDefs.isActive,
+  sortOrder: integer('sort_order').notNull().default(0),
+
+  maxRestaurants: integer('max_restaurants').notNull().default(1),
+  maxTablesPerRestaurant: integer('max_tables_per_restaurant')
+    .notNull()
+    .default(20),
+  maxMenuItems: integer('max_menu_items').notNull().default(50),
+  maxStaffUsers: integer('max_staff_users').notNull().default(2),
+  maxOrdersPerMonth: integer('max_orders_per_month').notNull().default(0),
+
+  enableOrdering: boolean('enable_ordering').notNull().default(false),
+  enableInvoicing: boolean('enable_invoicing').notNull().default(false),
+  enablePayments: boolean('enable_payments').notNull().default(false),
+  enableEmailIntegration: boolean('enable_email_integration')
+    .notNull()
+    .default(false),
+  enableWhatsappIntegration: boolean('enable_whatsapp_integration')
+    .notNull()
+    .default(false),
+  ...commonFieldDefs.dates
+})
+
+export const planPricesTable = pgTable(
+  'plan_prices',
+  {
+    id: commonFieldDefs.id('plan_price'),
+    planId: varchar('plan_id')
+      .notNull()
+      .references(() => plansTable.id, { onDelete: 'cascade' }),
+    currencyCode: varchar('currency_code', { length: 3 }).notNull(),
+    cycle: billingCycleEnum('cycle').notNull().default('monthly'),
+    amountInSmallestUnit: integer('amount_in_smallest_unit').notNull(),
+    displayAmount: decimal('display_amount', {
+      precision: 10,
+      scale: 2
+    }).notNull(),
+    effectiveFrom: commonFieldDefs.date('effective_from').notNull(),
+    effectiveTo: commonFieldDefs.date('effective_to').notNull(),
+
+    stripePriceId: varchar('stripe_price_id'),
+    razorpayPlanId: varchar('razorpay_plan_id'),
+
+    ...commonFieldDefs.dates
+  },
+  table => [
+    index().on(table.planId),
+    index().on(table.effectiveFrom, table.effectiveTo),
+    unique().on(table.planId, table.currencyCode),
+    unique().on(table.planId, table.cycle),
+    check('plan_valid_date_range', sql`effective_from < effective_to`),
+    check(
+      'plan_stripe_or_razorpay_id',
+      sql`(stripe_price_id IS NOT NULL) OR (razorpay_plan_id IS NOT NULL)`
+    )
+  ]
+)
 
 export const restaurantsTable = pgTable('restaurants', {
   id: commonFieldDefs.id('restaurant'),
@@ -163,9 +229,10 @@ export const paymentGatewaysTable = pgTable(
     integration: paymentGatewayIntegrationEnum().notNull(),
     config: jsonb('config').$type<PaymentGatewayConfig>().notNull(),
     isActive: commonFieldDefs.isActive,
-    restaurantId: varchar('restaurant_id')
-      .notNull()
-      .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
+    restaurantId: varchar('restaurant_id').references(
+      () => restaurantsTable.id,
+      { onDelete: 'cascade' }
+    ),
     ...commonFieldDefs.dates
   },
   table => [index().on(table.restaurantId)]

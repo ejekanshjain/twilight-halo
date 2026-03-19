@@ -6,6 +6,10 @@
  */
 import { pgEnum } from 'drizzle-orm/pg-core'
 
+// ─── Plan enums ────────────────────────────────────────────────────
+
+export const billingCycleEnum = pgEnum('billing_cycle', ['monthly', 'annual'])
+
 // ─── Restaurant enums ────────────────────────────────────────────────────
 export const restaurantUserRoleEnum = pgEnum('restaurant_user_role_enum', [
   'owner',
