@@ -22,11 +22,13 @@ import {
   menuItemAddOnsTable,
   menuItemImagesTable,
   menuItemsTable,
+  paymentGatewaysTable,
   planPricesTable,
   plansTable,
   restaurantsTable,
   restaurantTablesTable,
   restaurantUsersTable,
+  subscriptionsTable,
   taxClassesTable,
   taxRatesTable,
   usersTable
@@ -49,6 +51,8 @@ import {
  */
 async function main() {
   const today = new Date()
+  const oneYearLater = new Date(today)
+  oneYearLater.setUTCFullYear(oneYearLater.getUTCFullYear() + 1)
 
   // Wrap the entire seeding flow in one transaction (all-or-nothing behavior).
   await db.transaction(async tx => {
@@ -93,6 +97,7 @@ async function main() {
       }
     ])
 
+    // Seed plans
     const plan1Id = plansTable.id.defaultFn!()
     const plan2Id = plansTable.id.defaultFn!()
     const plan3Id = plansTable.id.defaultFn!()
@@ -151,6 +156,8 @@ async function main() {
       }
     ])
 
+    const proPlanUSDPriceId = planPricesTable.id.defaultFn!()
+    const ultimatePlanINRPriceId = planPricesTable.id.defaultFn!()
     await tx.insert(planPricesTable).values([
       {
         planId: plan1Id,
@@ -209,6 +216,7 @@ async function main() {
         effectiveFrom: today
       },
       {
+        id: proPlanUSDPriceId,
         planId: plan2Id,
         currencyCode: 'USD',
         cycle: 'annual',
@@ -225,6 +233,7 @@ async function main() {
         effectiveFrom: today
       },
       {
+        id: ultimatePlanINRPriceId,
         planId: plan3Id,
         currencyCode: 'INR',
         cycle: 'annual',
@@ -247,6 +256,52 @@ async function main() {
         amountInSmallestUnit: 99999,
         displayAmount: '999.99',
         effectiveFrom: today
+      }
+    ])
+
+    // Insert payment gateways
+    const stripePgId = paymentGatewaysTable.id.defaultFn!()
+    const razorpayPgId = paymentGatewaysTable.id.defaultFn!()
+    await tx.insert(paymentGatewaysTable).values([
+      {
+        id: stripePgId,
+        name: 'Stripe Test',
+        integration: 'Stripe',
+        config: {
+          id: 'stripe',
+          secret: 'secret'
+        }
+      },
+      {
+        id: razorpayPgId,
+        name: 'Razorpay Test',
+        integration: 'Razorpay',
+        config: {
+          id: 'razorpay',
+          secret: 'secret'
+        }
+      }
+    ])
+
+    // Assign plans to users
+    await tx.insert(subscriptionsTable).values([
+      {
+        userId: user1Id,
+        status: 'active',
+        planId: plan2Id,
+        currentPeriodStart: today,
+        currentPeriodEnd: oneYearLater,
+        paymentGatewayId: stripePgId,
+        priceId: proPlanUSDPriceId
+      },
+      {
+        userId: user2Id,
+        status: 'active',
+        planId: plan3Id,
+        currentPeriodStart: today,
+        currentPeriodEnd: oneYearLater,
+        paymentGatewayId: stripePgId,
+        priceId: proPlanUSDPriceId
       }
     ])
 
