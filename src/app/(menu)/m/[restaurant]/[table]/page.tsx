@@ -1,5 +1,8 @@
 import { getMenuItemsCached } from '~/app/(menu)/actions/menu-items'
-import { getRestaurantBySlugCached } from '~/app/(menu)/actions/restaurant'
+import {
+  getCurrentPlanCached,
+  getRestaurantBySlugCached
+} from '~/app/(menu)/actions/restaurant'
 import { getTableCached } from '~/app/(menu)/actions/table'
 import { sortArrayOfObjects } from '~/lib/sort-array-of-objects'
 import { Menu } from './menu'
@@ -21,7 +24,10 @@ export default async function MenuPage({
 
   if (!restaurant.data) return null
 
-  const [table, menuItems] = await Promise.all([
+  const [plan, table, menuItems] = await Promise.all([
+    getCurrentPlanCached({
+      userId: restaurant.data.ownerId
+    }),
     getTableCached({
       restaurantId: restaurant.data.id,
       slug: params.table
@@ -31,7 +37,7 @@ export default async function MenuPage({
     })
   ])
 
-  if (!table.data || !menuItems.data?.length) return null
+  if (!plan.data || !table.data || !menuItems.data?.length) return null
 
   const uniqueCategories: Record<string, MenuData['menuItems'][number]> = {}
 
@@ -52,8 +58,9 @@ export default async function MenuPage({
       id: restaurant.data.id,
       name: restaurant.data.name,
       currencyCode: restaurant.data.currencyCode,
-      enableOrdering: restaurant.data.enableOrdering,
-      enablePayment: restaurant.data.enablePayment
+      enableOrdering:
+        plan.data.enableOrdering && restaurant.data.enableOrdering,
+      enablePayment: plan.data.enablePayments && restaurant.data.enablePayment
     },
     table: {
       id: table.data.id,

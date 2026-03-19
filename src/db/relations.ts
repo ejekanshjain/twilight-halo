@@ -21,6 +21,8 @@ import {
   menuItemsTable,
   paymentGatewaysTable,
   paymentsTable,
+  planPricesTable,
+  plansTable,
   restaurantTablesTable,
   restaurantUsersTable,
   restaurantsTable,
@@ -30,6 +32,7 @@ import {
   salesOrderItemsTable,
   salesOrdersTable,
   sessionsTable,
+  subscriptionsTable,
   taxClassesTable,
   taxRatesTable,
   usersTable
@@ -38,7 +41,9 @@ import {
 export const usersRelations = relations(usersTable, ({ many }) => ({
   accounts: many(accountsTable),
   sessions: many(sessionsTable),
-  restaurantUsers: many(restaurantUsersTable)
+  ownedRestaurants: many(restaurantsTable),
+  restaurantUsers: many(restaurantUsersTable),
+  subscriptions: many(subscriptionsTable)
 }))
 
 export const accountsRelations = relations(accountsTable, ({ one }) => ({
@@ -55,19 +60,26 @@ export const sessionsRelations = relations(sessionsTable, ({ one }) => ({
   })
 }))
 
-export const restaurantsRelations = relations(restaurantsTable, ({ many }) => ({
-  users: many(restaurantUsersTable),
-  tables: many(restaurantTablesTable),
-  paymentGateways: many(paymentGatewaysTable),
-  taxClasses: many(taxClassesTable),
-  menuCategories: many(menuCategoriesTable),
-  menuItems: many(menuItemsTable),
-  carts: many(cartsTable),
-  checkouts: many(checkoutsTable),
-  salesOrders: many(salesOrdersTable),
-  invoices: many(invoicesTable),
-  payments: many(paymentsTable)
-}))
+export const restaurantsRelations = relations(
+  restaurantsTable,
+  ({ one, many }) => ({
+    owner: one(usersTable, {
+      fields: [restaurantsTable.ownerId],
+      references: [usersTable.id]
+    }),
+    users: many(restaurantUsersTable),
+    tables: many(restaurantTablesTable),
+    paymentGateways: many(paymentGatewaysTable),
+    taxClasses: many(taxClassesTable),
+    menuCategories: many(menuCategoriesTable),
+    menuItems: many(menuItemsTable),
+    carts: many(cartsTable),
+    checkouts: many(checkoutsTable),
+    salesOrders: many(salesOrdersTable),
+    invoices: many(invoicesTable),
+    payments: many(paymentsTable)
+  })
+)
 
 export const restaurantUsersRelations = relations(
   restaurantUsersTable,
@@ -104,7 +116,8 @@ export const paymentGatewaysRelations = relations(
       fields: [paymentGatewaysTable.restaurantId],
       references: [restaurantsTable.id]
     }),
-    checkouts: many(checkoutsTable)
+    checkouts: many(checkoutsTable),
+    subscriptions: many(subscriptionsTable)
   })
 )
 
@@ -483,3 +496,41 @@ export const paymentsRelations = relations(paymentsTable, ({ one }) => ({
     references: [invoicesTable.id]
   })
 }))
+
+export const plansRelations = relations(plansTable, ({ many }) => ({
+  prices: many(planPricesTable),
+  subscriptions: many(subscriptionsTable)
+}))
+
+export const planPricesRelations = relations(
+  planPricesTable,
+  ({ one, many }) => ({
+    plan: one(plansTable, {
+      fields: [planPricesTable.planId],
+      references: [plansTable.id]
+    }),
+    subscriptions: many(subscriptionsTable)
+  })
+)
+
+export const subscriptionsRelations = relations(
+  subscriptionsTable,
+  ({ one }) => ({
+    user: one(usersTable, {
+      fields: [subscriptionsTable.userId],
+      references: [usersTable.id]
+    }),
+    paymentGateway: one(paymentGatewaysTable, {
+      fields: [subscriptionsTable.paymentGatewayId],
+      references: [paymentGatewaysTable.id]
+    }),
+    plan: one(plansTable, {
+      fields: [subscriptionsTable.planId],
+      references: [plansTable.id]
+    }),
+    price: one(planPricesTable, {
+      fields: [subscriptionsTable.priceId],
+      references: [planPricesTable.id]
+    })
+  })
+)

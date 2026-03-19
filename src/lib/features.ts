@@ -53,6 +53,11 @@ export const features: {
       'Enables the integration of payment gateways, allowing customers to make secure payments directly through the platform.'
   },
   {
+    key: 'enable_color_theme',
+    description:
+      'Allows restaurants to customize the color theme of their digital menu and ordering interface to match their branding and create a cohesive customer experience.'
+  },
+  {
     key: 'enable_analytics',
     description:
       'Provides restaurants with insights and analytics on customer behavior, order patterns, and sales performance to help them make informed business decisions.'

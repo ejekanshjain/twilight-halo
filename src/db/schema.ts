@@ -112,6 +112,7 @@ export const plansTable = pgTable('plans', {
   enableOrdering: boolean('enable_ordering').notNull().default(false),
   enableInvoicing: boolean('enable_invoicing').notNull().default(false),
   enablePayments: boolean('enable_payments').notNull().default(false),
+  enableColorTheme: boolean('enable_color_theme').notNull().default(false),
   enableEmailIntegration: boolean('enable_email_integration')
     .notNull()
     .default(false),

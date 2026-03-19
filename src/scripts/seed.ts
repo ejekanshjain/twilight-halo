@@ -116,6 +116,7 @@ async function main() {
         enableOrdering: false,
         enableInvoicing: false,
         enablePayments: false,
+        enableColorTheme: false,
         enableEmailIntegration: false,
         enableWhatsappIntegration: false
       },
@@ -134,6 +135,7 @@ async function main() {
         enableOrdering: true,
         enableInvoicing: false,
         enablePayments: false,
+        enableColorTheme: true,
         enableEmailIntegration: false,
         enableWhatsappIntegration: false
       },
@@ -151,6 +153,7 @@ async function main() {
         enableOrdering: true,
         enableInvoicing: true,
         enablePayments: true,
+        enableColorTheme: true,
         enableEmailIntegration: true,
         enableWhatsappIntegration: true
       }

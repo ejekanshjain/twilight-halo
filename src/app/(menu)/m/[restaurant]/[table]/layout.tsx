@@ -1,7 +1,10 @@
 import { ThemeProvider } from 'next-themes'
 import { notFound } from 'next/navigation'
 import { getMenuItemsCached } from '~/app/(menu)/actions/menu-items'
-import { getRestaurantBySlugCached } from '~/app/(menu)/actions/restaurant'
+import {
+  getCurrentPlanCached,
+  getRestaurantBySlugCached
+} from '~/app/(menu)/actions/restaurant'
 import { getTableCached } from '~/app/(menu)/actions/table'
 import { geistMono, geistSans } from '~/app/fonts'
 import '~/app/globals.css'
@@ -38,7 +41,10 @@ export default async function MenuLayout({
 
   if (!restaurant.data) return notFound()
 
-  const [table, menuItems] = await Promise.all([
+  const [plan, table, menuItems] = await Promise.all([
+    getCurrentPlanCached({
+      userId: restaurant.data.ownerId
+    }),
     getTableCached({
       restaurantId: restaurant.data.id,
       slug: params.table
@@ -48,13 +54,15 @@ export default async function MenuLayout({
     })
   ])
 
-  if (!table.data || !menuItems.data?.length) return notFound()
+  if (!plan.data || !table.data || !menuItems.data?.length) return notFound()
 
   return (
     <html
       lang="en"
       suppressHydrationWarning
-      data-color-theme={restaurant.data.colorTheme}
+      data-color-theme={
+        plan.data.enableColorTheme ? restaurant.data.colorTheme : 'default'
+      }
     >
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
         <ReactQueryProvider>
