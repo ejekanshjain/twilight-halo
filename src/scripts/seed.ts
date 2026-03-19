@@ -125,7 +125,7 @@ async function main() {
         maxTablesPerRestaurant: 50,
         maxMenuItems: 100,
         maxStaffUsers: 25,
-        maxOrdersPerMonth: 10000,
+        maxOrdersPerMonth: 100000,
         enableOrdering: true,
         enableInvoicing: false,
         enablePayments: false,
@@ -142,7 +142,7 @@ async function main() {
         maxTablesPerRestaurant: 100,
         maxMenuItems: 200,
         maxStaffUsers: 100,
-        maxOrdersPerMonth: 100000,
+        maxOrdersPerMonth: 1000000,
         enableOrdering: true,
         enableInvoicing: true,
         enablePayments: true,
@@ -273,7 +273,8 @@ async function main() {
         currencyCode: 'USD',
         timezone: 'America/Los_Angeles',
         enableOrdering: true,
-        enablePayment: false
+        enablePayment: false,
+        ownerId: user1Id
       },
       {
         id: restaurant2Id,
@@ -292,7 +293,8 @@ async function main() {
         enableOrdering: true,
         enablePayment: false,
         gstin: '27ABCDE1234F1Z5',
-        pan: 'ABCDE1234F'
+        pan: 'ABCDE1234F',
+        ownerId: user2Id
       }
     ])
 

@@ -195,6 +195,10 @@ export const restaurantsTable = pgTable('restaurants', {
   gstin: varchar('gstin'),
   pan: varchar('pan'),
 
+  ownerId: varchar('owner_id')
+    .notNull()
+    .references(() => usersTable.id),
+
   ...commonFieldDefs.dates
 })
 
