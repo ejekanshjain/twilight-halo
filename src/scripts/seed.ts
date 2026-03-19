@@ -22,6 +22,8 @@ import {
   menuItemAddOnsTable,
   menuItemImagesTable,
   menuItemsTable,
+  planPricesTable,
+  plansTable,
   restaurantsTable,
   restaurantTablesTable,
   restaurantUsersTable,
@@ -46,6 +48,8 @@ import {
  * 9. Add-on groups and add-ons
  */
 async function main() {
+  const today = new Date()
+
   // Wrap the entire seeding flow in one transaction (all-or-nothing behavior).
   await db.transaction(async tx => {
     // -------------------------------------------------------------------------
@@ -86,6 +90,163 @@ async function main() {
         name: 'Lala Kumar',
         email: 'lalakumar@example.com',
         role: 'member'
+      }
+    ])
+
+    const plan1Id = plansTable.id.defaultFn!()
+    const plan2Id = plansTable.id.defaultFn!()
+    const plan3Id = plansTable.id.defaultFn!()
+    await tx.insert(plansTable).values([
+      {
+        id: plan1Id,
+        name: 'Essentials Plan',
+        code: 'essentials',
+        description: 'Basic features for small restaurants',
+        sortOrder: 0,
+        maxRestaurants: 1,
+        maxTablesPerRestaurant: 20,
+        maxMenuItems: 50,
+        maxStaffUsers: 5,
+        maxOrdersPerMonth: 0,
+        enableOrdering: false,
+        enableInvoicing: false,
+        enablePayments: false,
+        enableEmailIntegration: false,
+        enableWhatsappIntegration: false
+      },
+      {
+        id: plan2Id,
+        name: 'Pro Plan',
+        code: 'pro',
+        description: 'Advanced features for growing restaurants',
+        sortOrder: 1,
+        popular: true,
+        maxRestaurants: 5,
+        maxTablesPerRestaurant: 50,
+        maxMenuItems: 100,
+        maxStaffUsers: 25,
+        maxOrdersPerMonth: 10000,
+        enableOrdering: true,
+        enableInvoicing: false,
+        enablePayments: false,
+        enableEmailIntegration: false,
+        enableWhatsappIntegration: false
+      },
+      {
+        id: plan3Id,
+        name: 'Ultimate Plan',
+        code: 'ultimate',
+        description: 'Premium features for large restaurants',
+        sortOrder: 2,
+        maxRestaurants: 25,
+        maxTablesPerRestaurant: 100,
+        maxMenuItems: 200,
+        maxStaffUsers: 100,
+        maxOrdersPerMonth: 100000,
+        enableOrdering: true,
+        enableInvoicing: true,
+        enablePayments: true,
+        enableEmailIntegration: true,
+        enableWhatsappIntegration: true
+      }
+    ])
+
+    await tx.insert(planPricesTable).values([
+      {
+        planId: plan1Id,
+        currencyCode: 'INR',
+        cycle: 'monthly',
+        amountInSmallestUnit: 49900,
+        displayAmount: '499',
+        effectiveFrom: today
+      },
+      {
+        planId: plan1Id,
+        currencyCode: 'INR',
+        cycle: 'annual',
+        amountInSmallestUnit: 499900,
+        displayAmount: '4999',
+        effectiveFrom: today
+      },
+      {
+        planId: plan1Id,
+        currencyCode: 'USD',
+        cycle: 'monthly',
+        amountInSmallestUnit: 999,
+        displayAmount: '9.99',
+        effectiveFrom: today
+      },
+      {
+        planId: plan1Id,
+        currencyCode: 'USD',
+        cycle: 'annual',
+        amountInSmallestUnit: 9999,
+        displayAmount: '99.99',
+        effectiveFrom: today
+      },
+      {
+        planId: plan2Id,
+        currencyCode: 'INR',
+        cycle: 'monthly',
+        amountInSmallestUnit: 149900,
+        displayAmount: '1499',
+        effectiveFrom: today
+      },
+      {
+        planId: plan2Id,
+        currencyCode: 'INR',
+        cycle: 'annual',
+        amountInSmallestUnit: 1499900,
+        displayAmount: '14999',
+        effectiveFrom: today
+      },
+      {
+        planId: plan2Id,
+        currencyCode: 'USD',
+        cycle: 'monthly',
+        amountInSmallestUnit: 2999,
+        displayAmount: '29.99',
+        effectiveFrom: today
+      },
+      {
+        planId: plan2Id,
+        currencyCode: 'USD',
+        cycle: 'annual',
+        amountInSmallestUnit: 29999,
+        displayAmount: '299.99',
+        effectiveFrom: today
+      },
+      {
+        planId: plan3Id,
+        currencyCode: 'INR',
+        cycle: 'monthly',
+        amountInSmallestUnit: 399900,
+        displayAmount: '3999',
+        effectiveFrom: today
+      },
+      {
+        planId: plan3Id,
+        currencyCode: 'INR',
+        cycle: 'annual',
+        amountInSmallestUnit: 3999900,
+        displayAmount: '39999',
+        effectiveFrom: today
+      },
+      {
+        planId: plan3Id,
+        currencyCode: 'USD',
+        cycle: 'monthly',
+        amountInSmallestUnit: 9999,
+        displayAmount: '99.99',
+        effectiveFrom: today
+      },
+      {
+        planId: plan3Id,
+        currencyCode: 'USD',
+        cycle: 'annual',
+        amountInSmallestUnit: 99999,
+        displayAmount: '999.99',
+        effectiveFrom: today
       }
     ])
 

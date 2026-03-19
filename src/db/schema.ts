@@ -95,13 +95,14 @@ export const plansTable = pgTable('plans', {
   description: text('description'),
   isActive: commonFieldDefs.isActive,
   sortOrder: integer('sort_order').notNull().default(0),
+  popular: boolean('popular').notNull().default(false),
 
   maxRestaurants: integer('max_restaurants').notNull().default(1),
   maxTablesPerRestaurant: integer('max_tables_per_restaurant')
     .notNull()
     .default(20),
   maxMenuItems: integer('max_menu_items').notNull().default(50),
-  maxStaffUsers: integer('max_staff_users').notNull().default(2),
+  maxStaffUsers: integer('max_staff_users').notNull().default(5),
   maxOrdersPerMonth: integer('max_orders_per_month').notNull().default(0),
 
   enableOrdering: boolean('enable_ordering').notNull().default(false),
