@@ -29,18 +29,21 @@
 
 import { ColumnDef } from '@tanstack/react-table'
 import { Users } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import {
   parseAsInteger,
   parseAsJson,
   parseAsString,
   useQueryStates
 } from 'nuqs'
+import { FC, useState } from 'react'
 import { DataTable } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { DataTableFilter } from '~/components/data-table/types'
 import { PageHeading } from '~/components/page-heading'
 import { Avatar, AvatarFallback, AvatarImage } from '~/components/ui/avatar'
 import { Badge } from '~/components/ui/badge'
+import { Button } from '~/components/ui/button'
 import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { getDistinctRoles, getUsers } from '../../../actions/users'
@@ -57,6 +60,47 @@ type User = {
   phone: string | null
   createdAt: Date
   updatedAt: Date
+}
+
+/**
+ * Per-row actions cell for the Users table.
+ * Provides an impersonation button that uses Better Auth's admin client
+ * to create an impersonated session for the selected user.
+ */
+const UserActionsCell: FC<{ userId: string; role: string | null }> = ({
+  userId,
+  role
+}) => {
+  const router = useRouter()
+  const [isLoading, setIsLoading] = useState(false)
+
+  const handleImpersonate = async () => {
+    try {
+      setIsLoading(true)
+
+      const { admin } = await import('~/lib/auth-client')
+      await admin.impersonateUser({ userId })
+
+      // After impersonation, redirect into the app area as the selected user
+      router.push('/app')
+    } catch (error) {
+      console.error('Failed to impersonate user:', error)
+      setIsLoading(false)
+    }
+  }
+
+  const isAdminUser = role === 'admin'
+
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={isLoading || isAdminUser}
+      onClick={handleImpersonate}
+    >
+      {isAdminUser ? 'Admin' : isLoading ? 'Impersonating...' : 'Impersonate'}
+    </Button>
+  )
 }
 
 /** Static filter definitions for the DataTable toolbar. */
@@ -151,6 +195,14 @@ const columns: ColumnDef<User, any>[] = [
     header: 'Joined',
     enableSorting: true,
     cell: ({ row }) => formatDate(row.original.createdAt, { short: true })
+  },
+  {
+    id: 'actions',
+    header: 'Actions',
+    enableSorting: false,
+    cell: ({ row }) => (
+      <UserActionsCell userId={row.original.id} role={row.original.role} />
+    )
   }
 ]
 

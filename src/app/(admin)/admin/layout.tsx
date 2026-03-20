@@ -23,6 +23,7 @@ import { notFound } from 'next/navigation'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import { AdminHeader } from '~/components/admin-header'
 import { AdminSidebar } from '~/components/admin-sidebar'
+import { ImpersonationBanner } from '~/components/impersonation-banner'
 import { SidebarInset, SidebarProvider } from '~/components/ui/sidebar'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import { getAuthSession } from '~/lib/auth'
@@ -44,9 +45,9 @@ export default async function Layout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  const session = await getAuthSession()
+  const authSession = await getAuthSession()
 
-  if (!session?.isAdmin) return notFound()
+  if (!authSession?.isAdmin) return notFound()
 
   // Read the persisted sidebar state from cookies
   const cookieStore = await cookies()
@@ -60,12 +61,15 @@ export default async function Layout({
           {/* Left sidebar with navigation */}
           <AdminSidebar companyName={siteConfig.name} />
           <SidebarInset>
+            {authSession.session.impersonatedBy ? (
+              <ImpersonationBanner />
+            ) : null}
             {/* Top header with user menu */}
             <AdminHeader
               user={{
-                name: session.user?.name,
-                email: session.user?.email,
-                image: session.user?.image
+                name: authSession.user?.name,
+                email: authSession.user?.email,
+                image: authSession.user?.image
               }}
             />
             {/* Main content area for admin pages */}
