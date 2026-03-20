@@ -18,7 +18,7 @@ export function MarketingHeader() {
             href="/contact-us"
             className="text-sm font-medium underline-offset-4 hover:underline"
           >
-            Contact Us
+            Contact
           </Link>
           <ThemeToggle />
           <Button asChild>
