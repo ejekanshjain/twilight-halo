@@ -15,6 +15,7 @@ import { useRouter } from 'next/navigation'
 import { FC, useCallback, useEffect, useState } from 'react'
 import { Button } from '~/components/ui/button'
 import {
+  Command,
   CommandDialog,
   CommandEmpty,
   CommandGroup,
@@ -90,47 +91,49 @@ export const AdminSearch: FC = () => {
         title="Search"
         description="Search across all admin pages and settings."
       >
-        <CommandInput placeholder="Type to search..." />
-        <CommandList>
-          <CommandEmpty>No results found.</CommandEmpty>
+        <Command>
+          <CommandInput placeholder="Type to search..." />
+          <CommandList>
+            <CommandEmpty>No results found.</CommandEmpty>
 
-          {adminNavigation.map((group, groupIndex) => (
-            <div key={group.label}>
-              {groupIndex > 0 && <CommandSeparator />}
-              <CommandGroup heading={group.label}>
-                {group.items.map(item => {
-                  // If item has sub-items, render each sub-item
-                  if (item.items && item.items.length > 0) {
-                    return item.items.map(sub => (
+            {adminNavigation.map((group, groupIndex) => (
+              <div key={group.label}>
+                {groupIndex > 0 && <CommandSeparator />}
+                <CommandGroup heading={group.label}>
+                  {group.items.map(item => {
+                    // If item has sub-items, render each sub-item
+                    if (item.items && item.items.length > 0) {
+                      return item.items.map(sub => (
+                        <CommandItem
+                          key={sub.url}
+                          value={`${group.label} ${item.title} ${sub.title}`}
+                          onSelect={() => navigate(sub.url)}
+                        >
+                          {item.icon && <item.icon className="mr-2 size-4" />}
+                          <span>
+                            {item.title} › {sub.title}
+                          </span>
+                        </CommandItem>
+                      ))
+                    }
+
+                    // Render top-level item
+                    return (
                       <CommandItem
-                        key={sub.url}
-                        value={`${group.label} ${item.title} ${sub.title}`}
-                        onSelect={() => navigate(sub.url)}
+                        key={item.url}
+                        value={`${group.label} ${item.title}`}
+                        onSelect={() => navigate(item.url)}
                       >
                         {item.icon && <item.icon className="mr-2 size-4" />}
-                        <span>
-                          {item.title} › {sub.title}
-                        </span>
+                        <span>{item.title}</span>
                       </CommandItem>
-                    ))
-                  }
-
-                  // Render top-level item
-                  return (
-                    <CommandItem
-                      key={item.url}
-                      value={`${group.label} ${item.title}`}
-                      onSelect={() => navigate(item.url)}
-                    >
-                      {item.icon && <item.icon className="mr-2 size-4" />}
-                      <span>{item.title}</span>
-                    </CommandItem>
-                  )
-                })}
-              </CommandGroup>
-            </div>
-          ))}
-        </CommandList>
+                    )
+                  })}
+                </CommandGroup>
+              </div>
+            ))}
+          </CommandList>
+        </Command>
       </CommandDialog>
     </>
   )
