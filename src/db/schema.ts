@@ -31,6 +31,8 @@ import {
   menuItemTypeEnum,
   paymentGatewayIntegrationEnum,
   restaurantUserRoleEnum,
+  supportTicketPriorityEnum,
+  supportTicketStatusEnum,
   taxCalculationTypeEnum,
   taxExemptionTypeEnum
 } from './enum'
@@ -877,4 +879,55 @@ export const paymentsTable = pgTable(
     ...commonFieldDefs.dates
   },
   table => [index().on(table.checkoutId), index().on(table.invoiceId)]
+)
+
+export const supportTicketCounterTable = pgTable('support_ticket_counter', {
+  id: integer('id').primaryKey().default(1),
+  counter: integer('counter').notNull().default(0)
+})
+
+export const supportTicketsTable = pgTable(
+  'support_tickets',
+  {
+    id: commonFieldDefs.id('support_ticket'),
+    ticketNumber: varchar('ticket_number')
+      .notNull()
+      .unique()
+      .default(sql`get_next_support_ticket_number()`),
+    userId: varchar('user_id').references(() => usersTable.id),
+    subject: varchar('subject').notNull(),
+
+    status: supportTicketStatusEnum('status').notNull().default('open'),
+    priority: supportTicketPriorityEnum('priority'),
+
+    salesOrderId: varchar('sales_order_id').references(
+      () => salesOrdersTable.id
+    ),
+
+    resolvedAt: commonFieldDefs.date('resolved_at'),
+    ...commonFieldDefs.dates
+  },
+  table => [
+    index().on(table.userId),
+    index().on(table.status),
+    index().on(table.priority)
+  ]
+)
+
+export const supportTicketMessagesTable = pgTable(
+  'support_ticket_messages',
+  {
+    id: commonFieldDefs.id('support_ticket_message'),
+    ticketId: varchar('ticket_id')
+      .notNull()
+      .references(() => supportTicketsTable.id, { onDelete: 'cascade' }),
+    userId: varchar('user_id').references(() => usersTable.id, {
+      onDelete: 'set null'
+    }),
+    message: text('message').notNull(),
+    isStaff: boolean('is_staff').notNull().default(false),
+
+    ...commonFieldDefs.dates
+  },
+  table => [index().on(table.ticketId), index().on(table.userId)]
 )

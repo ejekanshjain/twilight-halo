@@ -88,3 +88,18 @@ export const colorThemeEnum = pgEnum('color_theme_enum', [
   'sunset-horizon',
   'tangerine'
 ])
+
+// ─── Support ticket enums ────────────────────────────────────────────────────
+
+export const supportTicketStatusEnum = pgEnum('support_ticket_status_enum', [
+  'open',
+  'in_progress',
+  'waiting_customer',
+  'resolved',
+  'closed'
+])
+
+export const supportTicketPriorityEnum = pgEnum(
+  'support_ticket_priority_enum',
+  ['low', 'medium', 'high', 'urgent']
+)

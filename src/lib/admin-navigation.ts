@@ -7,7 +7,16 @@
  * @module app/(admin)/admin/_lib/admin-navigation
  */
 
-import { Home, LifeBuoy, MessageSquare, Users, Utensils } from 'lucide-react'
+import {
+  CreditCard,
+  Home,
+  MessageSquare,
+  Package,
+  Repeat,
+  Ticket,
+  Users,
+  Utensils
+} from 'lucide-react'
 import { FC } from 'react'
 
 export type NavItem = {
@@ -48,12 +57,27 @@ export const adminNavigation: NavGroup[] = [
       {
         title: 'Support Tickets',
         url: '/admin/support-tickets',
-        icon: LifeBuoy
+        icon: Ticket
       },
       {
         title: 'Feedbacks',
         url: '/admin/feedbacks',
         icon: MessageSquare
+      }
+    ]
+  },
+  {
+    label: 'Subscriptions & Billing',
+    items: [
+      {
+        title: 'All Plans',
+        url: '/admin/plans',
+        icon: Package
+      },
+      {
+        title: 'All Subscriptions',
+        url: '/admin/subscriptions',
+        icon: Repeat
       }
     ]
   },
@@ -64,6 +88,11 @@ export const adminNavigation: NavGroup[] = [
         title: 'Users & Roles',
         url: '/admin/settings/users',
         icon: Users
+      },
+      {
+        title: 'Payment Gateways',
+        url: '/admin/settings/payment-gateways',
+        icon: CreditCard
       }
     ]
   }

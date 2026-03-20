@@ -265,6 +265,39 @@ $$ LANGUAGE plpgsql;`)
     FOR EACH ROW EXECUTE FUNCTION trg_set_payment_number();
   `)
 
+  // ===========================================================================
+  // SECTION 5: Support Ticket Counter Function
+  // ===========================================================================
+
+  /**
+   * Create a function to generate sequential support ticket numbers.
+   *
+   * Format: TICKET-NNNNNN (e.g., TICKET-000001)
+   *
+   * Ticket numbers are used for:
+   * - Customer communication reference
+   * - Support team tracking
+   * - SLA monitoring and reporting
+   *
+   * @returns {string} Formatted ticket number (e.g., "TICKET-000001")
+   */
+  await db.execute(sql`CREATE OR REPLACE FUNCTION get_next_support_ticket_number()
+RETURNS TEXT AS $$
+DECLARE
+    new_number INTEGER;
+BEGIN
+    INSERT INTO support_ticket_counter (id, counter)
+    VALUES (1, 1)
+    ON CONFLICT (id)
+    DO UPDATE
+    SET counter = support_ticket_counter.counter + 1
+    RETURNING counter INTO new_number;
+
+    -- Format: TICKET-NNNNNN (padded to 6 digits)
+    RETURN 'TICKET-'|| LPAD(new_number::TEXT, 6, '0');
+END;
+$$ LANGUAGE plpgsql;`)
+
   console.info('✅ DB setup complete')
 }
 
