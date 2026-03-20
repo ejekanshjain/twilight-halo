@@ -100,12 +100,12 @@ export const AdminHeader: FC<{
             <Button variant="ghost" className="relative size-8 rounded-full">
               <Avatar className="cursor-pointer">
                 {/* Display user initials as fallback */}
-                <AvatarFallback>
+                <AvatarFallback className="text-foreground">
                   {user.name
                     ?.split(' ')
                     .slice(0, 2)
                     .map(n => n[0])
-                    .join(' ') || 'NA'}
+                    .join('') || 'NA'}
                 </AvatarFallback>
                 {/* Show profile image if available */}
                 {user.image ? (
@@ -118,7 +118,7 @@ export const AdminHeader: FC<{
             <DropdownMenuLabel className="font-normal">
               <div className="flex flex-col space-y-1">
                 {/* Display full name or fallback to 'Admin' */}
-                <p className="text-sm leading-none font-medium">
+                <p className="text-foreground text-sm leading-none font-medium">
                   {user?.name ?? 'Admin'}
                 </p>
                 <p className="text-muted-foreground text-xs leading-none">
