@@ -27,7 +27,8 @@ import { Input } from '~/components/ui/input'
 import { Textarea } from '~/components/ui/textarea'
 import { useSafeActionMutation } from '~/lib/safe-action-client'
 import { siteConfig } from '~/lib/siteConfig'
-import { contactFormSchema, submitContactForm } from './actions'
+import { submitContactForm } from './actions'
+import { contactFormSchema } from './validation'
 
 /**
  * Type for contact form input values

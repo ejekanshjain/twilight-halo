@@ -15,30 +15,10 @@
 
 'use server'
 
-import { z } from 'zod'
 import { db } from '~/db'
 import { contactLeadsTable } from '~/db/schema'
 import { actionClient } from '~/lib/safe-action'
-import {
-  emailValidation,
-  phoneValidation,
-  stringValidation
-} from '~/lib/validations'
-
-/**
- * Contact form input schema
- * Validates email, name, phone, subject, and message fields
- */
-export const contactFormSchema = z.object({
-  name: stringValidation,
-  email: emailValidation,
-  phone: phoneValidation.optional(),
-  subject: stringValidation,
-  message: z
-    .string()
-    .min(10, { message: 'Message must be at least 10 characters' })
-    .max(5000)
-})
+import { contactFormSchema } from './validation'
 
 /**
  * Submit contact form action
