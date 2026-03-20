@@ -6,7 +6,6 @@ import { Toaster } from '~/components/ui/sonner'
 import { env } from '~/env'
 import { geistMono, geistSans } from './fonts'
 import './globals.css'
-import './themes/default.css'
 
 /**
  * Root layout component wrapping the entire application
@@ -19,10 +18,19 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning data-color-theme="default">
-      <body className={`${geistSans.variable} ${geistMono.variable}`}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${geistSans.variable} ${geistMono.variable}`}
+    >
+      <body>
         <ReactQueryProvider>
-          <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="system"
+            enableSystem
+            disableTransitionOnChange
+          >
             <Loader />
             {children}
             {env.APP_ENV === 'development' ? <ScreenSize /> : null}

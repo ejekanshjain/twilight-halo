@@ -20,7 +20,7 @@ import localFont from 'next/font/local'
  * Geist Sans — primary variable font for body and UI text.
  *
  * Exposed as the CSS custom property `--font-geist-sans` so it can be
- * referenced in Tailwind via `font-sans` (configured in `tailwind.config`).
+ * referenced in Tailwind via `font-sans`.
  *
  * @see https://vercel.com/font/sans
  */

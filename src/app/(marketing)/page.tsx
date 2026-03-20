@@ -37,10 +37,10 @@ export default async function HomePage() {
       max_menu_items: plan.maxMenuItems,
       max_staff_users: plan.maxStaffUsers,
       max_orders_per_month: plan.maxOrdersPerMonth,
+      enable_theme_templates: plan.enableThemeTemplates,
       enable_ordering: plan.enableOrdering,
       enable_invoice_generation: plan.enableInvoicing,
       enable_payments: plan.enablePayments,
-      enable_color_theme: plan.enableColorTheme,
       enable_email_integration: plan.enableEmailIntegration,
       enable_whatsapp_integration: plan.enableWhatsappIntegration
     },

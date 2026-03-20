@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation'
 import { getMenuItemsCached } from '~/app/(menu)/actions/menu-items'
 import {
   getCurrentPlanCached,
@@ -22,7 +23,7 @@ export default async function MenuPage({
     slug: params.restaurant
   })
 
-  if (!restaurant.data) return null
+  if (!restaurant.data) return notFound()
 
   const [plan, table, menuItems] = await Promise.all([
     getCurrentPlanCached({
@@ -37,7 +38,7 @@ export default async function MenuPage({
     })
   ])
 
-  if (!plan.data || !table.data || !menuItems.data?.length) return null
+  if (!plan.data || !table.data || !menuItems.data?.length) return notFound()
 
   const uniqueCategories: Record<string, MenuData['menuItems'][number]> = {}
 
