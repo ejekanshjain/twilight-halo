@@ -1,6 +1,6 @@
 'use server'
 
-import { and, asc, count, desc, ilike, inArray, or } from 'drizzle-orm'
+import { and, asc, count, desc, ilike, inArray, isNull, or } from 'drizzle-orm'
 import { z } from 'zod'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
@@ -27,6 +27,7 @@ export const getPaymentGateways = adminActionClient
       parsedInput: { page, limit, sortBy, sortOrder, search, filters }
     }) => {
       const where = and(
+        isNull(paymentGatewaysTable.restaurantId),
         search
           ? or(
               ilike(paymentGatewaysTable.name, `%${search}%`),
