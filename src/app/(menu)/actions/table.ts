@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Server actions for restaurant table retrieval.
+ *
+ * Provides cached query to fetch restaurant table information by slug.
+ * Used for validating table access in QR menu ordering flow.
+ *
+ * @module app/(menu)/actions/table
+ */
+
 'use server'
 
 import { and, eq } from 'drizzle-orm'
@@ -8,6 +17,17 @@ import { restaurantTablesTable } from '~/db/schema'
 import { actionClient } from '~/lib/safe-action'
 import { stringValidation } from '~/lib/validations'
 
+/**
+ * Fetches restaurant table information by slug.
+ *
+ * Only returns active tables. Used to validate table access in menu pages.
+ * Results cached per request.
+ *
+ * @param {Object} input - Action input
+ * @param {string} input.restaurantId - Restaurant ID
+ * @param {string} input.slug - Table URL slug
+ * @returns Table object if found and active, null otherwise
+ */
 const getTable = actionClient
   .inputSchema(
     z.object({

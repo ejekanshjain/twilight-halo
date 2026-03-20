@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Server actions for managing customer feedback and ratings.
+ *
+ * Provides admin endpoints for querying and filtering user feedback submissions.
+ * Supports pagination, sorting, searching, and filtering by rating.
+ *
+ * @module app/(admin)/actions/feedbacks
+ */
+
 'use server'
 
 import { and, asc, count, desc, eq, ilike, inArray, or } from 'drizzle-orm'
@@ -8,6 +17,23 @@ import { feedbacksTable, usersTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { adminActionClient } from '~/lib/safe-action'
 
+/**
+ * Fetches paginated feedback with optional search, sorting, and filtering.
+ *
+ * **Searchable Fields:**
+ * - Feedback comment text
+ * - User email
+ * - User name
+ *
+ * **Filterable Fields:**
+ * - rating: Star rating (1-5)
+ *
+ * **Sortable Fields:**
+ * - createdAt: Submission date
+ * - rating: Star rating
+ *
+ * @returns [feedbacks, totalCount] - Array of feedback objects and total count
+ */
 export const getFeedbacks = adminActionClient
   .inputSchema(
     z.object({

@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Server actions for managing payment gateway integrations.
+ *
+ * Provides admin endpoints for querying global payment gateway configurations.
+ * Fetches platform-wide gateways (not restaurant-specific).
+ *
+ * @module app/(admin)/actions/payment-gateways
+ */
+
 'use server'
 
 import { and, asc, count, desc, ilike, inArray, isNull } from 'drizzle-orm'
@@ -8,6 +17,25 @@ import { paymentGatewaysTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { adminActionClient } from '~/lib/safe-action'
 
+/**
+ * Fetches paginated payment gateways with filtering and sorting.
+ *
+ * Only returns platform-wide gateways (restaurantId is null).
+ *
+ * **Searchable Fields:**
+ * - Gateway name
+ *
+ * **Filterable Fields:**
+ * - isActive: Active/Inactive status
+ * - integration: Integration provider (Stripe, Razorpay, Test)
+ *
+ * **Sortable Fields:**
+ * - name: Gateway name
+ * - createdAt: Creation date
+ * - integration: Payment provider
+ *
+ * @returns [gateways, totalCount] - Array of payment gateway objects and total count
+ */
 export const getPaymentGateways = adminActionClient
   .inputSchema(
     z.object({

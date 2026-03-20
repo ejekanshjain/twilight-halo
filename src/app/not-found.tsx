@@ -1,9 +1,30 @@
+/**
+ * @fileoverview 404 Not Found Page
+ *
+ * Global catch-all page displayed when a route is not found.
+ * Redirects users back to the appropriate home page based on the current route context.
+ *
+ * **Behavior:**
+ * - Admin routes (/admin/*) redirect to /admin
+ * - All other routes redirect to /
+ *
+ * @module app/not-found
+ */
+
 'use client'
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Button } from '~/components/ui/button'
 
+/**
+ * Not Found Page Component
+ *
+ * Displays a 404 error message with context-aware home button.
+ * Uses the current pathname to determine the appropriate home route.
+ *
+ * @returns {JSX.Element} 404 error page with navigation button
+ */
 export default function NotFound() {
   const pathname = usePathname()
   const homeRoute =

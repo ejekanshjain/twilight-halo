@@ -1,3 +1,10 @@
+/**
+ * Email-based login form with magic link
+ *
+ * Sends a passwordless authentication link to the user's email.
+ * Shows success message after link is sent.
+ */
+
 'use client'
 
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -18,10 +25,26 @@ import { Input } from '~/components/ui/input'
 import { signIn } from '~/lib/auth-client'
 import { toastErrorMessage, toastSuccessMessage } from '~/lib/toast-message'
 
+/**
+ * Email login form schema
+ * Validates email format
+ */
 const emailLoginFormSchema = z.object({
   email: z.email()
 })
 
+/**
+ * Email Login Form Component
+ *
+ * Allows users to sign in via magic link sent to their email.
+ * Shows confirmation message after sending the link.
+ *
+ * **States:**
+ * - Form: Ready for email input
+ * - Submitted: Shows confirmation after sending link
+ *
+ * @returns {JSX.Element} Email input form or confirmation message
+ */
 export const EmailLoginForm = () => {
   const form = useForm<z.infer<typeof emailLoginFormSchema>>({
     resolver: zodResolver(emailLoginFormSchema),

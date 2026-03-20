@@ -1,6 +1,23 @@
+/**
+ * @fileoverview Test Email Template
+ *
+ * A simple test email template used for development and debugging.
+ * Verifies that the email system is functioning correctly.
+ *
+ * **Usage:**
+ * Only used for testing email delivery configuration.
+ * Not sent to actual users in production.
+ *
+ * @module emails/test
+ */
+
 import { Button, Heading, Text } from '@react-email/components'
 import EmailLayout from './components/email-layout'
 
+/**
+ * Props for the test email template
+ * @property {string} name - Recipient name for personalization
+ */
 interface TestEmailProps {
   name: string
 }

@@ -1,3 +1,18 @@
+/**
+ * @fileoverview Drizzle ORM relationship definitions between database tables.
+ *
+ * Defines one-to-many and one-to-one relationships between entities.
+ * These relations enable convenient loading of related data via joins.
+ *
+ * **Pattern:**
+ * - Use `many()` for one-to-many relationships
+ * - Use `one()` for one-to-one or many-to-one relationships
+ * - Define both directions for better queryability
+ *
+ * @module db/relations
+ * @see https://orm.drizzle.team/docs/rqb
+ */
+
 import { relations } from 'drizzle-orm'
 import {
   accountsTable,

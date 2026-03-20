@@ -1,3 +1,17 @@
+/**
+ * @fileoverview Pricing section component with plan selection and pricing display.
+ *
+ * Interactive pricing table that allows users to:
+ * - Toggle between monthly and annual billing cycles
+ * - Choose between USD and INR currencies
+ * - Compare features across different plans
+ * - See discounts for annual billing
+ *
+ * Fetches feature definitions from the features list for comparison display.
+ *
+ * @module app/(marketing)/pricing
+ */
+
 'use client'
 
 import { Check, X } from 'lucide-react'
@@ -7,6 +21,9 @@ import { Card } from '~/components/ui/card'
 import { cn } from '~/lib/cn'
 import { features } from '~/lib/features'
 
+/**
+ * Type for pricing information per plan and cycle
+ */
 type PlanPrice = {
   id: string
   currencyCode: string
@@ -14,6 +31,9 @@ type PlanPrice = {
   displayAmount: string
 }
 
+/**
+ * Type for a subscription plan
+ */
 type Plan = {
   id: string
   name: string
@@ -23,6 +43,16 @@ type Plan = {
   prices: PlanPrice[]
 }
 
+/**
+ * Pricing Section Component
+ *
+ * Displays interactive pricing table with cycle and currency selection.
+ * Compares features across plans with checkmarks and values.
+ *
+ * @param {Object} props - Component props
+ * @param {Plan[]} props.plans - Array of plans to display
+ * @returns {JSX.Element} Interactive pricing section
+ */
 export function PricingSection({ plans }: { plans: Plan[] }) {
   const [cycle, setCycle] = useState<'monthly' | 'annual'>('monthly')
   const [currency, setCurrency] = useState<'USD' | 'INR'>('USD')

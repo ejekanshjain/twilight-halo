@@ -1,3 +1,15 @@
+/**
+ * @fileoverview Application-wide site configuration.
+ *
+ * Centralized configuration for brand identity, contact information,
+ * and other site-wide settings used across layouts, headers, and email templates.
+ *
+ * @module lib/siteConfig
+ */
+
+/**
+ * Site configuration object
+ */
 export const siteConfig = {
   name: 'twilight-halo',
   description: 'twilight-halo',

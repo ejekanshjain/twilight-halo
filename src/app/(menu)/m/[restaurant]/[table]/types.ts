@@ -1,5 +1,11 @@
 import { menuItemsTable } from '~/db/schema'
 
+/**
+ * Complete menu data structure for QR code menu pages.
+ *
+ * Contains restaurant configuration, table info, and the full menu
+ * hierarchy with items, pricing, images, and add-on groups.
+ */
 export type MenuData = {
   restaurant: {
     id: string

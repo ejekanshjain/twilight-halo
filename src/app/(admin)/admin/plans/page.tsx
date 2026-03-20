@@ -1,3 +1,20 @@
+/**
+ * @fileoverview Admin page for managing subscription plans.
+ *
+ * Displays all available pricing plans that users can subscribe to.
+ * Allows admins to view and manage plan details, pricing, and availability.
+ *
+ * **Features:**
+ * - Filter by plan status (Active/Inactive)
+ * - Sort by plan name or creation date
+ * - View plan code, description, and status
+ * - Display when plans were created
+ * - Quick status indicator badges
+ * - Server-paginated results
+ *
+ * @module app/(admin)/admin/plans/page
+ */
+
 'use client'
 
 import { ColumnDef } from '@tanstack/react-table'

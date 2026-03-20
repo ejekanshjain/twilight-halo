@@ -1,8 +1,32 @@
+/**
+ * @fileoverview App layout for authenticated users.
+ *
+ * Provides the main application wrapper for all authenticated pages.
+ * Requires authentication - redirects anonymous users.
+ *
+ * **Features:**
+ * - Authentication check
+ * - URL state management (NuqsAdapter for query params)
+ * - Tooltip provider for UI tooltips
+ *
+ * @module app/(app)/app/layout
+ */
+
 import { notFound } from 'next/navigation'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import { getAuthSession } from '~/lib/auth'
 
+/**
+ * App Layout Component
+ *
+ * Wraps the authenticated app with providers and auth checks.
+ * Returns 404 if user is not authenticated.
+ *
+ * @param {Object} props - Layout props
+ * @param {React.ReactNode} props.children - Page content
+ * @returns {JSX.Element} App layout with providers
+ */
 export default async function Layout({
   children
 }: Readonly<{

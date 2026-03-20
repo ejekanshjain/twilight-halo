@@ -1,3 +1,18 @@
+/**
+ * @fileoverview Login/Sign-in Page
+ *
+ * Authentication entry point supporting multiple sign-in methods:
+ * - Email with magic link (passwordless)
+ * - OAuth (Google, GitHub)
+ *
+ * **Behavior:**
+ * - Redirects to /admin for admin users
+ * - Redirects to /app for regular authenticated users
+ * - Shows login form for anonymous users
+ *
+ * @module app/(auth)/login/page
+ */
+
 import { ShoppingBag } from 'lucide-react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
@@ -14,6 +29,14 @@ import { getAuthSession } from '~/lib/auth'
 import { EmailLoginForm } from './email-login-form'
 import { SocialLoginButtons } from './social-login-buttons'
 
+/**
+ * Login Page Component
+ *
+ * Renders authentication page with multiple login options.
+ * Checks session and redirects already-authenticated users.
+ *
+ * @returns {JSX.Element} Login form with email and OAuth options
+ */
 export default async function LoginPage() {
   const authSession = await getAuthSession()
 

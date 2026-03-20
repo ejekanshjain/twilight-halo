@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Application-wide constants for configuration and validation.
+ *
+ * Centralized constants used across the application for cart limits,
+ * session configuration, and feature flags.
+ *
+ * @module lib/constants
+ */
+
 // ============================================
 // CART CONFIGURATION
 // ============================================

@@ -1,9 +1,30 @@
 /**
- * @fileoverview Admin page for managing users.
+ * @fileoverview Admin page for managing platform users.
  *
- * Renders a server-paginated, searchable, filterable DataTable listing
- * all users. Filters include role and banned status.
+ * Displays a data table of all registered users with detailed information.
+ * Allows filtering by role and status, searching, and sorting.
+ *
+ * **Features:**
+ * - Search by name or email
+ * - Filter by role (retrieved dynamically from database)
+ * - Filter by status (Active or Banned)
+ * - Sort by name, email, role, or creation date
+ * - Display user avatar with fallback initials
+ * - Show email verification status
+ * - Display phone numbers
+ * - Server-paginated results
+ *
+ * **Columns:**
+ * - User avatar with name/email
+ * - Email verification status
+ * - Role badge
+ * - Account status (Active/Banned)
+ * - Creation date
+ * - Last updated date
+ *
+ * @module app/(admin)/admin/settings/users/page
  */
+
 'use client'
 
 import { ColumnDef } from '@tanstack/react-table'

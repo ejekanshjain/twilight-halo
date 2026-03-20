@@ -1,3 +1,19 @@
+/**
+ * @fileoverview Reusable email layout component with consistent styling.
+ *
+ * Provides a standardized email wrapper with header, content, and footer sections.
+ * Uses react-email for rendering reliable, accessible HTML emails.
+ *
+ * **Features:**
+ * - Brand-colored header with company name
+ * - Responsive container with max-width
+ * - Automatic footer with copyright and disclaimer
+ * - Tailwind CSS support for styling
+ * - Preview text for email clients
+ *
+ * @module emails/components/email-layout
+ */
+
 import {
   Body,
   Container,
@@ -11,12 +27,27 @@ import {
   Text
 } from '@react-email/components'
 
+/**
+ * Email Layout Props
+ * @property {string} previewText - Text shown in email client preview before opening
+ * @property {string} companyName - Company name displayed in header and footer
+ * @property {React.ReactNode} children - Email content to display
+ */
 interface EmailLayoutProps {
   previewText: string
   companyName: string
   children: React.ReactNode
 }
 
+/**
+ * Email Layout Component
+ *
+ * Wraps email content with consistent header, body, and footer styling.
+ * Sets up responsive container, typography, and color scheme.
+ *
+ * @param {EmailLayoutProps} props - Layout configuration
+ * @returns {JSX.Element} Complete email HTML structure
+ */
 export default function EmailLayout({
   previewText,
   companyName,

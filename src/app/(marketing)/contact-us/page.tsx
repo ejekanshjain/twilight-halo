@@ -1,3 +1,19 @@
+/**
+ * @fileoverview Contact Us Page
+ *
+ * Public form for users to submit inquiries and feedback.
+ * Displays company contact information and a form that sends messages via server action.
+ *
+ * **Features:**
+ * - Contact information display (address, email, phone)
+ * - Form validation using Zod schema
+ * - Async form submission via safe action
+ * - Toast notifications for success/error
+ * - Loading and disabled states during submission
+ *
+ * @module app/(marketing)/contact-us/page
+ */
+
 'use client'
 
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -20,8 +36,19 @@ import { useSafeActionMutation } from '~/lib/safe-action-client'
 import { siteConfig } from '~/lib/siteConfig'
 import { contactFormSchema, submitContactForm } from './actions'
 
+/**
+ * Type for contact form input values
+ */
 type ContactFormValues = z.infer<typeof contactFormSchema>
 
+/**
+ * Contact Us Page Component
+ *
+ * Displays contact information and a form for visitors to send inquiries.
+ * Uses React Hook Form for validation and mutation hook for submission.
+ *
+ * @returns {JSX.Element} Contact page with form and company information
+ */
 export default function ContactUsPage() {
   const form = useForm<ContactFormValues>({
     resolver: zodResolver(contactFormSchema),

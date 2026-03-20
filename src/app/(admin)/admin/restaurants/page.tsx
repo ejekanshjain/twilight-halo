@@ -1,3 +1,19 @@
+/**
+ * @fileoverview Admin page for managing all restaurants on the platform.
+ *
+ * Renders a searchable, filterable data table of all restaurants.
+ * Allows admins to view restaurant details, locations, and feature status.
+ *
+ * **Features:**
+ * - Search by restaurant name
+ * - Filter by city, country, ordering status, payment status
+ * - Sort by name, email, or creation date
+ * - View contact information and feature flags
+ * - Server-paginated results
+ *
+ * @module app/(admin)/admin/restaurants/page
+ */
+
 'use client'
 
 import { ColumnDef } from '@tanstack/react-table'

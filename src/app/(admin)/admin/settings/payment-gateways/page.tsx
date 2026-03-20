@@ -1,3 +1,27 @@
+/**
+ * @fileoverview Admin page for configuring payment gateway integrations.
+ *
+ * Manages global payment gateway settings for the platform.
+ * Allows admins to view and configure Stripe and Razorpay integrations.
+ *
+ * **Features:**
+ * - Search by gateway name
+ * - Filter by active/inactive status
+ * - Filter by integration provider (Stripe, Razorpay)
+ * - Sort by name, provider, or creation date
+ * - Display integration mode
+ * - Status indicators
+ * - Server-paginated results
+ *
+ * **Columns:**
+ * - Gateway name
+ * - Integration provider (Stripe/Razorpay)
+ * - Active/Inactive status badge
+ * - Creation date
+ *
+ * @module app/(admin)/admin/settings/payment-gateways/page
+ */
+
 'use client'
 
 import { ColumnDef } from '@tanstack/react-table'

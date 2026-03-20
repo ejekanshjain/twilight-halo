@@ -1,3 +1,23 @@
+/**
+ * @fileoverview Admin panel main layout component.
+ *
+ * Provides the complete admin interface structure with:
+ * - Authentication/authorization check (admin-only access)
+ * - Sidebar navigation with collapsible state persistence
+ * - Top header with user menu and search functionality
+ * - URL query parameter management via Nuqs adapter
+ * - Tooltip provider for UI interactions
+ *
+ * **Features:**
+ * - Enforces admin-only access (redirects non-admins to 404)
+ * - Persists sidebar state in HTTP-only cookies
+ * - Provides context for all admin sub-pages and routes
+ * - Session-aware header with user profile display
+ * - Responsive layout with flexible sidebar
+ *
+ * @module app/(admin)/admin/layout
+ */
+
 import { cookies } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
@@ -8,6 +28,17 @@ import { TooltipProvider } from '~/components/ui/tooltip'
 import { getAuthSession } from '~/lib/auth'
 import { siteConfig } from '~/lib/siteConfig'
 
+/**
+ * Admin Layout Component
+ *
+ * Wraps all admin pages with authentication check and complete UI structure.
+ * Verifies user has admin privileges and returns 404 if unauthorized.
+ * Manages sidebar state persistence and sets up context providers.
+ *
+ * @param {Object} props - Layout props
+ * @param {React.ReactNode} props.children - Admin page content to render in main area
+ * @returns {Promise<JSX.Element>} Complete admin layout with sidebar, header, and content area
+ */
 export default async function Layout({
   children
 }: Readonly<{

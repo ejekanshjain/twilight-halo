@@ -1,3 +1,19 @@
+/**
+ * @fileoverview Admin page for viewing customer feedback and ratings.
+ *
+ * Displays all user feedback/reviews submitted through the platform.
+ * Shows ratings, comments, user info, and submission timestamps.
+ *
+ * **Features:**
+ * - Filter by star rating (1-5 stars)
+ * - Sort by rating or date
+ * - View user information
+ * - Display feedback comments with truncation
+ * - Server-paginated results
+ *
+ * @module app/(admin)/admin/feedbacks/page
+ */
+
 'use client'
 
 import { ColumnDef } from '@tanstack/react-table'

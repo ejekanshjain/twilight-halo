@@ -1,6 +1,33 @@
+/**
+ * @fileoverview Magic Link Email Template
+ *
+ * Sent to users who request passwordless authentication via email.
+ * Contains a secure magic link that expires in 5 minutes.
+ *
+ * **Security:**
+ * - One-time use token
+ * - 5-minute expiration
+ * - Token included in both clickable button and raw link
+ *
+ * **Usage:**
+ * ```typescript
+ * const { html, text } = await renderEmailTemplate('magicLink', {
+ *   magicLink: 'https://app.com/auth/magic?token=xxx',
+ *   companyName: 'My App'
+ * })
+ * ```
+ *
+ * @module emails/magic-link
+ */
+
 import { Button, Heading, Text } from '@react-email/components'
 import EmailLayout from './components/email-layout'
 
+/**
+ * Props for the magic link email template
+ * @property {string} magicLink - Complete magic link URL with token
+ * @property {string} companyName - Company/app name for personalization
+ */
 export interface MagicLinkEmailProps {
   magicLink: string
   companyName: string

@@ -1,6 +1,28 @@
+/**
+ * @fileoverview Welcome Email Template
+ *
+ * Sent to users after successful account registration.
+ * Welcomes the user and introduces them to the platform.
+ *
+ * **Usage:**
+ * ```typescript
+ * const { html, text } = await renderEmailTemplate('welcome', {
+ *   userName: 'John Doe',
+ *   companyName: 'My App'
+ * })
+ * ```
+ *
+ * @module emails/welcome
+ */
+
 import { Heading, Text } from '@react-email/components'
 import EmailLayout from './components/email-layout'
 
+/**
+ * Props for the welcome email template
+ * @property {string} userName - Recipient's display name
+ * @property {string} companyName - Company/app name for personalization
+ */
 export interface WelcomeEmailProps {
   userName: string
   companyName: string

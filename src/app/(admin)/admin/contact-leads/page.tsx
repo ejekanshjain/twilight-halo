@@ -1,3 +1,19 @@
+/**
+ * @fileoverview Admin page for viewing contact form submissions.
+ *
+ * Displays all inquiries submitted through the public contact form.
+ * Shows sender info, subject, message, and submission date.
+ *
+ * **Features:**
+ * - Search by name, email, or subject
+ * - Sort by name, email, or date
+ * - View contact information (phone if provided)
+ * - Display inquiry message preview
+ * - Server-paginated results
+ *
+ * @module app/(admin)/admin/contact-leads/page
+ */
+
 'use client'
 
 import { ColumnDef } from '@tanstack/react-table'

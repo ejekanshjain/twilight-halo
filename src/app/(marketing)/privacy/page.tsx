@@ -1,5 +1,22 @@
+/**
+ * @fileoverview Privacy Policy Page
+ *
+ * Legal page outlining how the platform collects, uses, and protects user data.
+ * Covers data collection, usage, sharing, security, and user rights.
+ *
+ * @module app/(marketing)/privacy/page
+ */
+
 import Link from 'next/link'
 
+/**
+ * Privacy Policy Page Component
+ *
+ * Displays the full privacy policy and data protection information.
+ * Last updated timestamp shows when policy was last revised.
+ *
+ * @returns {JSX.Element} Privacy policy document
+ */
 export default function PrivacyPage() {
   return (
     <div className="container mx-auto max-w-4xl px-4 py-12 md:px-0">

@@ -1,3 +1,20 @@
+/**
+ * @fileoverview Admin page for viewing all active subscriptions and billing.
+ *
+ * Displays subscription management overview showing all plans, users, statuses and billing cycles.
+ * Helps admins monitor subscription health and renewals.
+ *
+ * **Features:**
+ * - Filter by subscription status (Active, Canceled, Expired, etc.)
+ * - Sort by user, plan, status, or period end date
+ * - View current billing cycle information
+ * - See cancellation status and pending cancellations
+ * - Display plan name and user details
+ * - Server-paginated results
+ *
+ * @module app/(admin)/admin/subscriptions/page
+ */
+
 'use client'
 
 import { ColumnDef } from '@tanstack/react-table'

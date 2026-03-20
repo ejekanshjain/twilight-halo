@@ -1,3 +1,18 @@
+/**
+ * @fileoverview Home/Landing Page
+ *
+ * Main public landing page showcasing the platform.
+ * Displays:
+ * - Hero section with value proposition
+ * - Feature showcase
+ * - Active pricing plans from database
+ * - Call-to-action buttons
+ *
+ * Fetches pricing data at request time for fresh content.
+ *
+ * @module app/(marketing)/page
+ */
+
 import { asc, eq } from 'drizzle-orm'
 import {
   Globe,
@@ -14,6 +29,14 @@ import { plansTable } from '~/db/schema'
 import { siteConfig } from '~/lib/siteConfig'
 import { PricingSection } from './pricing'
 
+/**
+ * Home Page Component
+ *
+ * Renders the landing page with hero, features, and pricing.
+ * Fetches active plans from the database for live pricing display.
+ *
+ * @returns {JSX.Element} Complete landing page with all sections
+ */
 export default async function HomePage() {
   const plansData = await db.query.plansTable.findMany({
     where: eq(plansTable.isActive, true),

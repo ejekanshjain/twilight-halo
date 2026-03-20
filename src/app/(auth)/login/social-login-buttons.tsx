@@ -1,8 +1,23 @@
+/**
+ * Social authentication button components
+ *
+ * Provides OAuth sign-in buttons for Google and GitHub.
+ * Shows indicator of last-used login method for convenience.
+ */
+
 'use client'
 
 import { Button } from '~/components/ui/button'
 import { getLastUsedLoginMethod, signIn } from '~/lib/auth-client'
 
+/**
+ * Social Login Buttons Component
+ *
+ * Renders OAuth provider buttons (Google, GitHub).
+ * Highlights the last-used login method if available.
+ *
+ * @returns {JSX.Element} Flex container with OAuth provider buttons
+ */
 export const SocialLoginButtons = () => {
   const lastUsedLoginMethod = getLastUsedLoginMethod()
 
