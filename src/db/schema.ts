@@ -931,3 +931,15 @@ export const supportTicketMessagesTable = pgTable(
   },
   table => [index().on(table.ticketId), index().on(table.userId)]
 )
+
+export const feedbacksTable = pgTable('feedbacks', {
+  id: commonFieldDefs.id('feedback'),
+  userId: varchar('user_id')
+    .notNull()
+    .references(() => usersTable.id, {
+      onDelete: 'cascade'
+    }),
+  rating: integer('rating').notNull(),
+  comment: text('comment'),
+  ...commonFieldDefs.dates
+})

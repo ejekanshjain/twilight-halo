@@ -1,0 +1,56 @@
+'use server'
+
+import { and, asc, count, desc, ilike, inArray, or } from 'drizzle-orm'
+import { z } from 'zod'
+import { SortOrderEnum } from '~/components/data-table/enum'
+import { db } from '~/db'
+import { plansTable } from '~/db/schema'
+import { getPaginationSchema, getSortSchema } from '~/lib/actions'
+import { adminActionClient } from '~/lib/safe-action'
+
+export const getPlans = adminActionClient
+  .inputSchema(
+    z.object({
+      ...getPaginationSchema(),
+      ...getSortSchema(['name', 'code', 'createdAt']),
+      search: z.string().trim().optional(),
+      filters: z
+        .object({
+          isActive: z.array(z.boolean()).optional()
+        })
+        .optional()
+    })
+  )
+  .action(
+    async ({
+      parsedInput: { page, limit, sortBy, sortOrder, search, filters }
+    }) => {
+      const where = and(
+        search
+          ? or(
+              ilike(plansTable.name, `%${search}%`),
+              ilike(plansTable.code, `%${search}%`)
+            )
+          : undefined,
+        filters?.isActive && filters.isActive.length > 0
+          ? inArray(plansTable.isActive, filters.isActive)
+          : undefined
+      )
+
+      const [results, total] = await Promise.all([
+        db.query.plansTable.findMany({
+          where,
+          limit,
+          offset: (page - 1) * limit,
+          orderBy: [
+            sortOrder === SortOrderEnum.ASC
+              ? asc(plansTable[sortBy || 'createdAt'])
+              : desc(plansTable[sortBy || 'createdAt'])
+          ]
+        }),
+        db.select({ count: count() }).from(plansTable).where(where)
+      ])
+
+      return [results, total[0]?.count || 0] as const
+    }
+  )

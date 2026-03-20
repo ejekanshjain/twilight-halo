@@ -53,6 +53,9 @@ export const auth = betterAuth({
         type: 'string',
         input: true
       }
+    },
+    deleteUser: {
+      enabled: true
     }
   },
   socialProviders: {

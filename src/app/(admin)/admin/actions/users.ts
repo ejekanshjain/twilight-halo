@@ -52,7 +52,8 @@ export const getUsers = adminActionClient
         search
           ? or(
               ilike(usersTable.name, `%${search}%`),
-              ilike(usersTable.email, `%${search}%`)
+              ilike(usersTable.email, `%${search}%`),
+              ilike(usersTable.phone, `%${search}%`)
             )
           : undefined,
         filters?.role && filters.role.length > 0

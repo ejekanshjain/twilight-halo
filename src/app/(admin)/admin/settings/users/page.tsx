@@ -91,9 +91,12 @@ const columns: ColumnDef<User, any>[] = [
     )
   },
   {
-    accessorKey: 'email',
-    header: 'Email',
-    enableSorting: true
+    accessorKey: 'phone',
+    header: 'Phone',
+    enableSorting: true,
+    cell: ({ row }) => (
+      <span className="text-sm">{row.original.phone || '-'}</span>
+    )
   },
   {
     accessorKey: 'role',
