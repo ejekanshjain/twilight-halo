@@ -1,7 +1,7 @@
-import { ThemeProvider } from 'next-themes'
 import { Loader } from '~/components/loader'
 import { ReactQueryProvider } from '~/components/react-query-provider'
 import { ScreenSize } from '~/components/screen-size'
+import { ThemeProvider } from '~/components/theme-provider'
 import { Toaster } from '~/components/ui/sonner'
 import { env } from '~/env'
 import { geistMono, geistSans } from './fonts'
@@ -25,12 +25,7 @@ export default function RootLayout({
     >
       <body>
         <ReactQueryProvider>
-          <ThemeProvider
-            attribute="class"
-            defaultTheme="system"
-            enableSystem
-            disableTransitionOnChange
-          >
+          <ThemeProvider>
             <Loader />
             {children}
             {env.APP_ENV === 'development' ? <ScreenSize /> : null}
