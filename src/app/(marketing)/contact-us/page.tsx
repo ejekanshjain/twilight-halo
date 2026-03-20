@@ -118,7 +118,12 @@ export default function ContactUsPage() {
               <div>
                 <h3 className="font-medium">Email Us</h3>
                 <p className="text-muted-foreground mt-1 text-sm">
-                  {siteConfig.contact.email}
+                  <a
+                    href={`mailto:${siteConfig.contact.email}`}
+                    className="hover:text-primary underline underline-offset-4"
+                  >
+                    {siteConfig.contact.email}
+                  </a>
                 </p>
               </div>
             </div>
@@ -130,7 +135,12 @@ export default function ContactUsPage() {
               <div>
                 <h3 className="font-medium">Call Us</h3>
                 <p className="text-muted-foreground mt-1 text-sm">
-                  {siteConfig.contact.phone}
+                  <a
+                    href={`tel:${siteConfig.contact.phone}`}
+                    className="hover:text-primary underline underline-offset-4"
+                  >
+                    {siteConfig.contact.phone}
+                  </a>
                 </p>
               </div>
             </div>
