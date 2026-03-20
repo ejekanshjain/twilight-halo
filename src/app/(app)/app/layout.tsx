@@ -10,8 +10,8 @@ export default async function Layout({
 }>) {
   const authSession = await getAuthSession()
 
-  if (!authSession?.isAdmin) {
-    notFound()
+  if (!authSession) {
+    return notFound()
   }
 
   return (

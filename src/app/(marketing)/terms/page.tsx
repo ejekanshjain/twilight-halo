@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { siteConfig } from '~/lib/siteConfig'
 
 export default function TermsPage() {
@@ -72,7 +73,13 @@ export default function TermsPage() {
         <h2 className="text-foreground mt-8 text-2xl font-semibold">
           7. Contact Us
         </h2>
-        <p>If you have any questions about these Terms, please contact us.</p>
+        <p>
+          If you have any questions about these Terms, please{' '}
+          <Link href="/contact-us" className="text-primary hover:underline">
+            contact us
+          </Link>
+          .
+        </p>
       </div>
     </div>
   )

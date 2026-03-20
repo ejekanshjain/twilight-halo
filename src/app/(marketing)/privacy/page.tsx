@@ -1,3 +1,5 @@
+import Link from 'next/link'
+
 export default function PrivacyPage() {
   return (
     <div className="container mx-auto max-w-4xl px-4 py-12 md:px-0">
@@ -66,7 +68,11 @@ export default function PrivacyPage() {
         </h2>
         <p>
           If you have any questions or concerns about our Privacy Policy or our
-          data practices, please contact us.
+          data practices, please{' '}
+          <Link href="/contact-us" className="text-primary hover:underline">
+            contact us
+          </Link>
+          .
         </p>
       </div>
     </div>

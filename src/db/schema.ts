@@ -943,3 +943,13 @@ export const feedbacksTable = pgTable('feedbacks', {
   comment: text('comment'),
   ...commonFieldDefs.dates
 })
+
+export const contactLeadsTable = pgTable('contact_leads', {
+  id: commonFieldDefs.id('contact_lead'),
+  name: varchar('name').notNull(),
+  email: varchar('email').notNull(),
+  phone: varchar('phone'),
+  subject: varchar('subject').notNull(),
+  message: text('message').notNull(),
+  ...commonFieldDefs.dates
+})

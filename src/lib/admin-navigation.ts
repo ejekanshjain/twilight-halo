@@ -63,6 +63,11 @@ export const adminNavigation: NavGroup[] = [
         title: 'Feedbacks',
         url: '/admin/feedbacks',
         icon: MessageSquare
+      },
+      {
+        title: 'Contact Leads',
+        url: '/admin/contact-leads',
+        icon: MessageSquare
       }
     ]
   },
