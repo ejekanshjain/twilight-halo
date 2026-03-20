@@ -14,6 +14,12 @@ export function MarketingHeader() {
           <span className="text-xl">{siteConfig.name}</span>
         </Link>
         <nav className="flex items-center gap-4">
+          <Link
+            href="/contact-us"
+            className="text-sm font-medium underline-offset-4 hover:underline"
+          >
+            Contact Us
+          </Link>
           <ThemeToggle />
           <Button asChild>
             <Link href="/login">Get Started</Link>
