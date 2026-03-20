@@ -26,6 +26,7 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  Check,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
@@ -90,7 +91,6 @@ import {
 } from '~/components/ui/tooltip'
 import { cn } from '~/lib/cn'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
-import { Checkbox } from '../ui/checkbox'
 import { Skeleton } from '../ui/skeleton'
 import { SortOrderEnum } from './enum'
 import { DataTableFilter, DataTableProps } from './types'
@@ -122,6 +122,7 @@ const StaticFilterSubContent = memo(function StaticFilterSubContent({
             return (
               <CommandItem
                 key={String(option.value)}
+                className="data-selected:bg-accent data-selected:text-accent-foreground"
                 onSelect={() => {
                   const newSet = new Set(selectedValues)
                   if (isSelected) {
@@ -137,12 +138,23 @@ const StaticFilterSubContent = memo(function StaticFilterSubContent({
                   onSelect(values)
                 }}
               >
-                <Checkbox
-                  checked={isSelected}
-                  className="pointer-events-none mr-2"
-                  aria-hidden
-                  tabIndex={-1}
-                />
+                <div
+                  className={cn(
+                    'mr-2 flex size-4 shrink-0 items-center justify-center rounded-lg border transition-colors',
+                    isSelected
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-input bg-background text-transparent'
+                  )}
+                >
+                  <Check
+                    className={cn(
+                      'size-3',
+                      isSelected
+                        ? 'text-primary-foreground!'
+                        : 'text-transparent'
+                    )}
+                  />
+                </div>
                 {option.icon && (
                   <option.icon className="text-muted-foreground mr-2 h-4 w-4" />
                 )}
@@ -238,6 +250,7 @@ const AsyncFilterSubContent = memo(function AsyncFilterSubContent({
             return (
               <CommandItem
                 key={value}
+                className="data-selected:bg-accent data-selected:text-accent-foreground"
                 onSelect={() => {
                   const newSet = new Set(selectedValues)
                   if (isSelected) {
@@ -250,12 +263,23 @@ const AsyncFilterSubContent = memo(function AsyncFilterSubContent({
                   onSelect(Array.from(newSet))
                 }}
               >
-                <Checkbox
-                  checked={isSelected}
-                  className="pointer-events-none mr-2"
-                  aria-hidden
-                  tabIndex={-1}
-                />
+                <div
+                  className={cn(
+                    'mr-2 flex size-4 shrink-0 items-center justify-center rounded-lg border transition-colors',
+                    isSelected
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-input bg-background text-transparent'
+                  )}
+                >
+                  <Check
+                    className={cn(
+                      'size-3',
+                      isSelected
+                        ? 'text-primary-foreground!'
+                        : 'text-transparent'
+                    )}
+                  />
+                </div>
                 {/* Truncate long labels for better readability */}
                 {isTruncated ? (
                   <Tooltip>
