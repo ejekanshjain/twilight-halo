@@ -22,8 +22,6 @@ import {
 import { commonFieldDefs } from './common'
 import {
   billingCycleEnum,
-  colorThemeEnum,
-  defaultTheme,
   discountApplyEnum,
   discountTypeEnum,
   gstApplicableRuleEnum,
@@ -111,7 +109,9 @@ export const plansTable = pgTable('plans', {
   maxStaffUsers: integer('max_staff_users').notNull().default(5),
   maxOrdersPerMonth: integer('max_orders_per_month').notNull().default(0),
 
-  enableColorTheme: boolean('enable_color_theme').notNull().default(false),
+  enableThemeTemplates: boolean('enable_theme_templates')
+    .notNull()
+    .default(false),
   enableOrdering: boolean('enable_ordering').notNull().default(false),
   enableInvoicing: boolean('enable_invoicing').notNull().default(false),
   enablePayments: boolean('enable_payments').notNull().default(false),
@@ -217,8 +217,6 @@ export const restaurantsTable = pgTable('restaurants', {
   currencyCode: varchar('currency_code', { length: 3 }).notNull(),
   timezone: varchar('timezone').notNull(),
 
-  defaultTheme: defaultTheme('default_theme').default('light').notNull(),
-  colorTheme: colorThemeEnum('color_theme').default('default').notNull(),
   enableOrdering: boolean('enable_ordering').notNull().default(false),
   enablePayment: boolean('enable_payment').notNull().default(false),
 

@@ -69,26 +69,6 @@ export const paymentGatewayIntegrationEnum = pgEnum(
   ['Test', 'Razorpay', 'Stripe']
 )
 
-// ─── Menu appearance enums ─────────────────────────────────────────────────
-
-export const defaultTheme = pgEnum('default_theme_enum', [
-  'system',
-  'light',
-  'dark'
-])
-
-export const colorThemeEnum = pgEnum('color_theme_enum', [
-  'bubblegum',
-  'caffeine',
-  'cosmic-night',
-  'cyberpunk',
-  'default',
-  'ocean-breeze',
-  'pastel-dreams',
-  'sunset-horizon',
-  'tangerine'
-])
-
 // ─── Support ticket enums ────────────────────────────────────────────────────
 
 export const supportTicketStatusEnum = pgEnum('support_ticket_status_enum', [
