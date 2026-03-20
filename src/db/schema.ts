@@ -111,10 +111,10 @@ export const plansTable = pgTable('plans', {
   maxStaffUsers: integer('max_staff_users').notNull().default(5),
   maxOrdersPerMonth: integer('max_orders_per_month').notNull().default(0),
 
+  enableColorTheme: boolean('enable_color_theme').notNull().default(false),
   enableOrdering: boolean('enable_ordering').notNull().default(false),
   enableInvoicing: boolean('enable_invoicing').notNull().default(false),
   enablePayments: boolean('enable_payments').notNull().default(false),
-  enableColorTheme: boolean('enable_color_theme').notNull().default(false),
   enableEmailIntegration: boolean('enable_email_integration')
     .notNull()
     .default(false),

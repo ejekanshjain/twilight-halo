@@ -1,5 +1,6 @@
 import { SiteFooter } from '~/components/site-footer'
 import { siteConfig } from '~/lib/siteConfig'
+import { MarketingHeader } from './header'
 
 export default async function Layout({
   children
@@ -7,7 +8,8 @@ export default async function Layout({
   children: React.ReactNode
 }>) {
   return (
-    <div className="flex min-h-screen flex-col space-y-4">
+    <div className="flex min-h-screen flex-col">
+      <MarketingHeader />
       <main className="flex-1">{children}</main>
       <SiteFooter name={siteConfig.name} />
     </div>

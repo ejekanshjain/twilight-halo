@@ -113,10 +113,10 @@ async function main() {
         maxMenuItems: 50,
         maxStaffUsers: 5,
         maxOrdersPerMonth: 0,
+        enableColorTheme: false,
         enableOrdering: false,
         enableInvoicing: false,
         enablePayments: false,
-        enableColorTheme: false,
         enableEmailIntegration: false,
         enableWhatsappIntegration: false
       },
@@ -132,10 +132,10 @@ async function main() {
         maxMenuItems: 100,
         maxStaffUsers: 25,
         maxOrdersPerMonth: 100000,
+        enableColorTheme: true,
         enableOrdering: true,
         enableInvoicing: false,
         enablePayments: false,
-        enableColorTheme: true,
         enableEmailIntegration: false,
         enableWhatsappIntegration: false
       },
@@ -150,10 +150,10 @@ async function main() {
         maxMenuItems: 200,
         maxStaffUsers: 100,
         maxOrdersPerMonth: 1000000,
+        enableColorTheme: true,
         enableOrdering: true,
         enableInvoicing: true,
         enablePayments: true,
-        enableColorTheme: true,
         enableEmailIntegration: true,
         enableWhatsappIntegration: true
       }

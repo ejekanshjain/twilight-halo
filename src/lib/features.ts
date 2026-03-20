@@ -33,6 +33,16 @@ export const features: {
       'Specifies the maximum number of staff users that can be added to each restaurant for managing operations.'
   },
   {
+    key: 'enable_analytics',
+    description:
+      'Provides restaurants with insights and analytics on customer behavior, order patterns, and sales performance to help them make informed business decisions.'
+  },
+  {
+    key: 'enable_color_theme',
+    description:
+      'Allows restaurants to customize the color theme of their digital menu and ordering interface to match their branding and create a cohesive customer experience.'
+  },
+  {
     key: 'enable_ordering',
     description:
       'Enables customers to place orders directly from the digital menu, streamlining the ordering process and improving efficiency.'
@@ -51,16 +61,6 @@ export const features: {
     key: 'enable_payments',
     description:
       'Enables the integration of payment gateways, allowing customers to make secure payments directly through the platform.'
-  },
-  {
-    key: 'enable_color_theme',
-    description:
-      'Allows restaurants to customize the color theme of their digital menu and ordering interface to match their branding and create a cohesive customer experience.'
-  },
-  {
-    key: 'enable_analytics',
-    description:
-      'Provides restaurants with insights and analytics on customer behavior, order patterns, and sales performance to help them make informed business decisions.'
   },
   {
     key: 'enable_email_integration',

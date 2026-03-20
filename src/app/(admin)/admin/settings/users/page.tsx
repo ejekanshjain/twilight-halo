@@ -33,8 +33,6 @@ type User = {
   image: string | null
   role: string | null
   banned: boolean | null
-  firstName: string | null
-  lastName: string | null
   phone: string | null
   createdAt: Date
   updatedAt: Date
