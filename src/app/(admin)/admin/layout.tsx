@@ -19,7 +19,7 @@
  */
 
 import { cookies } from 'next/headers'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import { AdminHeader } from '~/components/admin-header'
 import { AdminSidebar } from '~/components/admin-sidebar'
@@ -47,7 +47,13 @@ export default async function Layout({
 }>) {
   const authSession = await getAuthSession()
 
-  if (!authSession?.isAdmin) return notFound()
+  if (!authSession) {
+    return notFound()
+  }
+
+  if (!authSession.isAdmin) {
+    return redirect('/app')
+  }
 
   // Read the persisted sidebar state from cookies
   const cookieStore = await cookies()
