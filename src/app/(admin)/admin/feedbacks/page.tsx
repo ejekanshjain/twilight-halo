@@ -14,7 +14,7 @@ import { DataTableFilter } from '~/components/data-table/types'
 import { PageHeading } from '~/components/page-heading'
 import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
-import { getFeedbacks } from '../actions/feedbacks'
+import { getFeedbacks } from '../../actions/feedbacks'
 
 type Feedback = {
   id: string

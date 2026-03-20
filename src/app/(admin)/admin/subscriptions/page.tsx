@@ -18,7 +18,7 @@ import { useSafeActionQuery } from '~/lib/safe-action-client'
 import {
   getDistinctSubscriptionStatuses,
   getSubscriptions
-} from '../actions/subscriptions'
+} from '../../actions/subscriptions'
 
 type Subscription = {
   id: string

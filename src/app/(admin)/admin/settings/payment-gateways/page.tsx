@@ -15,7 +15,7 @@ import { PageHeading } from '~/components/page-heading'
 import { Badge } from '~/components/ui/badge'
 import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
-import { getPaymentGateways } from '../../actions/payment-gateways'
+import { getPaymentGateways } from '../../../actions/payment-gateways'
 
 type PaymentGateway = {
   id: string

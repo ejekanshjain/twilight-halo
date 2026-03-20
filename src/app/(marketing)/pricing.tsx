@@ -106,8 +106,10 @@ export function PricingSection({ plans }: { plans: Plan[] }) {
             <Card
               key={plan.id}
               className={cn(
-                'relative flex flex-col p-8 transition-all duration-200 hover:shadow-lg',
-                plan.popular ? 'border-primary shadow-md' : 'border-border'
+                'relative flex flex-col overflow-visible p-8 transition-all duration-200 hover:shadow-lg',
+                plan.popular
+                  ? 'border-primary z-10 border-2 shadow-lg md:scale-105'
+                  : 'border-border'
               )}
             >
               {plan.popular && (

@@ -8,7 +8,7 @@ import { SortOrderEnum } from '~/components/data-table/enum'
 import { PageHeading } from '~/components/page-heading'
 import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
-import { getContactLeads } from '../actions/contact-leads'
+import { getContactLeads } from '../../actions/contact-leads'
 
 type ContactLead = {
   id: string

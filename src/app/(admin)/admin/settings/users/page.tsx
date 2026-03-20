@@ -22,7 +22,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '~/components/ui/avatar'
 import { Badge } from '~/components/ui/badge'
 import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
-import { getDistinctRoles, getUsers } from '../../actions/users'
+import { getDistinctRoles, getUsers } from '../../../actions/users'
 
 /** Shape of a user row returned by the server action. */
 type User = {

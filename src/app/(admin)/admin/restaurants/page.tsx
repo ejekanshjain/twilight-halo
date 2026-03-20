@@ -19,7 +19,7 @@ import {
   getDistinctCities,
   getDistinctCountries,
   getRestaurants
-} from '../actions/restaurants'
+} from '../../actions/restaurants'
 
 type Restaurant = {
   id: string
