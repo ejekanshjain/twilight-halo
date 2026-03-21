@@ -27,8 +27,10 @@
 
 'use client'
 
+import { useQueryClient } from '@tanstack/react-query'
 import { ColumnDef } from '@tanstack/react-table'
-import { Users } from 'lucide-react'
+import { Edit, MoreHorizontal, Plus, Trash2, Users } from 'lucide-react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   parseAsInteger,
@@ -44,8 +46,17 @@ import { PageHeading } from '~/components/page-heading'
 import { Avatar, AvatarFallback, AvatarImage } from '~/components/ui/avatar'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from '~/components/ui/dropdown-menu'
+import { admin } from '~/lib/auth-client'
 import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
+import { toastErrorMessage, toastSuccessMessage } from '~/lib/toast-message'
 import { getDistinctRoles, getUsers } from '../../../actions/users'
 
 /** Shape of a user row returned by the server action. */
@@ -67,18 +78,17 @@ type User = {
  * Provides an impersonation button that uses Better Auth's admin client
  * to create an impersonated session for the selected user.
  */
-const UserActionsCell: FC<{ userId: string; role: string | null }> = ({
-  userId,
-  role
-}) => {
+const UserActionsCell: FC<{
+  userId: string
+}> = ({ userId }) => {
   const router = useRouter()
   const [isLoading, setIsLoading] = useState(false)
+  const queryClient = useQueryClient()
 
   const handleImpersonate = async () => {
     try {
       setIsLoading(true)
 
-      const { admin } = await import('~/lib/auth-client')
       await admin.impersonateUser({ userId })
 
       // After impersonation, redirect into the app area as the selected user
@@ -89,17 +99,61 @@ const UserActionsCell: FC<{ userId: string; role: string | null }> = ({
     }
   }
 
-  const isAdminUser = role === 'admin'
-
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      disabled={isLoading || isAdminUser}
-      onClick={handleImpersonate}
-    >
-      {isAdminUser ? 'Admin' : isLoading ? 'Impersonating...' : 'Impersonate'}
-    </Button>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-8 w-8 p-0"
+          aria-label="User actions"
+        >
+          <MoreHorizontal className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem
+          onClick={() => router.push(`/admin/settings/users/${userId}`)}
+        >
+          <Edit /> Edit
+        </DropdownMenuItem>
+        <DropdownMenuItem disabled={isLoading} onClick={handleImpersonate}>
+          Impersonate
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          variant="destructive"
+          disabled={isLoading}
+          onClick={async () => {
+            const confirmed = window.confirm(
+              'Are you sure you want to delete this user? This action cannot be undone.'
+            )
+
+            if (!confirmed) return
+
+            try {
+              setIsLoading(true)
+              const { error } = await admin.removeUser({ userId })
+
+              if (error) {
+                toastErrorMessage(error.message || 'Failed to delete user')
+              } else {
+                toastSuccessMessage('User deleted successfully')
+                queryClient.invalidateQueries({ queryKey: ['admin-users'] })
+              }
+            } catch (error) {
+              console.error('Failed to delete user:', error)
+              toastErrorMessage('Failed to delete user')
+            } finally {
+              setIsLoading(false)
+            }
+          }}
+        >
+          <Trash2 />
+          Delete
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
@@ -200,9 +254,7 @@ const columns: ColumnDef<User, any>[] = [
     id: 'actions',
     header: 'Actions',
     enableSorting: false,
-    cell: ({ row }) => (
-      <UserActionsCell userId={row.original.id} role={row.original.role} />
-    )
+    cell: ({ row }) => <UserActionsCell userId={row.original.id} />
   }
 ]
 
@@ -244,7 +296,13 @@ export default function UsersPage() {
         title="Users"
         description="Manage users and their roles for your store."
         icon={Users}
-      />
+      >
+        <Button size="lg" asChild>
+          <Link href="/admin/settings/users/new">
+            <Plus /> New User
+          </Link>
+        </Button>
+      </PageHeading>
 
       <DataTable
         columns={columns}

@@ -3,7 +3,7 @@
  *
  * This script creates a complete starter dataset for local development:
  *
- * - Users (admin + members)
+ * - Users (admin + users)
  * - Restaurants and ownership mapping
  * - Restaurant dining tables
  * - Tax classes and tax rates (Sales Tax + GST)
@@ -67,7 +67,7 @@ async function main() {
     const user1Id = usersTable.id.defaultFn!()
     const user2Id = usersTable.id.defaultFn!()
 
-    // Seed one admin and two regular members.
+    // Seed one admin and two regular users.
     await tx.insert(usersTable).values([
       {
         id: admin1Id,
@@ -87,13 +87,13 @@ async function main() {
         id: user1Id,
         name: 'John Doe',
         email: 'johndoe@example.com',
-        role: 'member'
+        role: 'user'
       },
       {
         id: user2Id,
         name: 'Lala Kumar',
         email: 'lalakumar@example.com',
-        role: 'member'
+        role: 'user'
       }
     ])
 
@@ -368,7 +368,7 @@ async function main() {
       }
     ])
 
-    // Link member users to their respective restaurants as owners.
+    // Link users to their respective restaurants as owners.
     await tx.insert(restaurantUsersTable).values([
       {
         restaurantId: restaurant1Id,

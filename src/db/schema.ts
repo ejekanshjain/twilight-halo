@@ -100,6 +100,7 @@ export const plansTable = pgTable('plans', {
   isActive: commonFieldDefs.isActive,
   sortOrder: integer('sort_order').notNull().default(0),
   popular: boolean('popular').notNull().default(false),
+  hidden: boolean('hidden').notNull().default(false),
 
   maxRestaurants: integer('max_restaurants').notNull().default(1),
   maxTablesPerRestaurant: integer('max_tables_per_restaurant')

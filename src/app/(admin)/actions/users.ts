@@ -5,6 +5,7 @@ import {
   asc,
   count,
   desc,
+  eq,
   ilike,
   inArray,
   isNotNull,
@@ -16,6 +17,10 @@ import { db } from '~/db'
 import { usersTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { adminActionClient } from '~/lib/safe-action'
+import {
+  createUserSchema,
+  updateUserSchema
+} from '../admin/settings/users/validation'
 
 /**
  * Retrieves paginated users for admin management.
@@ -117,4 +122,49 @@ export const getDistinctRoles = adminActionClient
         value: r.role!,
         label: r.role!.charAt(0).toUpperCase() + r.role!.slice(1)
       }))
+  })
+
+/**
+ * Creates a new user.
+ * Uses only the local database, without Better Auth's admin API.
+ */
+export const createUser = adminActionClient
+  .inputSchema(createUserSchema)
+  .action(async ({ parsedInput }) => {
+    const [created] = await db
+      .insert(usersTable)
+      .values({
+        name: parsedInput.name,
+        email: parsedInput.email,
+        role: parsedInput.role,
+        phone: parsedInput.phone ?? null
+      })
+      .returning()
+
+    return created
+  })
+
+/**
+ * Updates an existing user by id.
+ * Does not use Better Auth admin API; works directly against the users table.
+ */
+export const updateUser = adminActionClient
+  .inputSchema(updateUserSchema)
+  .action(async ({ parsedInput }) => {
+    const [updated] = await db
+      .update(usersTable)
+      .set({
+        name: parsedInput.name,
+        email: parsedInput.email,
+        role: parsedInput.role,
+        phone: parsedInput.phone ?? null
+      })
+      .where(eq(usersTable.id, parsedInput.id))
+      .returning()
+
+    if (!updated) {
+      throw new Error('User not found')
+    }
+
+    return updated
   })

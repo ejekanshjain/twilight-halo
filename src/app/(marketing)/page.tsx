@@ -13,7 +13,7 @@
  * @module app/(marketing)/page
  */
 
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 import {
   Globe,
   Palette,
@@ -39,7 +39,7 @@ import { PricingSection } from './pricing'
  */
 export default async function HomePage() {
   const plansData = await db.query.plansTable.findMany({
-    where: eq(plansTable.isActive, true),
+    where: and(eq(plansTable.isActive, true), eq(plansTable.hidden, false)),
     orderBy: [asc(plansTable.sortOrder)],
     with: {
       prices: true
