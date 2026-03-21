@@ -29,7 +29,15 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { ColumnDef } from '@tanstack/react-table'
-import { Edit, MoreHorizontal, Plus, Trash2, Users } from 'lucide-react'
+import {
+  Ban,
+  Edit,
+  MoreHorizontal,
+  Plus,
+  Trash2,
+  UserCog,
+  Users
+} from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -80,7 +88,8 @@ type User = {
  */
 const UserActionsCell: FC<{
   userId: string
-}> = ({ userId }) => {
+  banned: boolean | null
+}> = ({ userId, banned }) => {
   const router = useRouter()
   const [isLoading, setIsLoading] = useState(false)
   const queryClient = useQueryClient()
@@ -95,6 +104,40 @@ const UserActionsCell: FC<{
       router.push('/app')
     } catch (error) {
       console.error('Failed to impersonate user:', error)
+      setIsLoading(false)
+    }
+  }
+
+  const handleToggleBan = async () => {
+    const confirmed = window.confirm(
+      banned
+        ? 'Are you sure you want to unban this user?'
+        : 'Are you sure you want to ban this user? They will no longer be able to sign in.'
+    )
+
+    if (!confirmed) return
+
+    try {
+      setIsLoading(true)
+
+      const action = banned ? admin.unbanUser : admin.banUser
+      const { error } = await action({ userId })
+
+      if (error) {
+        toastErrorMessage(
+          error.message ||
+            (banned ? 'Failed to unban user' : 'Failed to ban user')
+        )
+      } else {
+        toastSuccessMessage(
+          banned ? 'User unbanned successfully' : 'User banned successfully'
+        )
+        queryClient.invalidateQueries({ queryKey: ['admin-users'] })
+      }
+    } catch (error) {
+      console.error('Failed to toggle ban for user:', error)
+      toastErrorMessage(banned ? 'Failed to unban user' : 'Failed to ban user')
+    } finally {
       setIsLoading(false)
     }
   }
@@ -115,10 +158,14 @@ const UserActionsCell: FC<{
         <DropdownMenuItem
           onClick={() => router.push(`/admin/settings/users/${userId}`)}
         >
-          <Edit /> Edit
+          <Edit className="mr-2 h-4 w-4" /> Edit
         </DropdownMenuItem>
         <DropdownMenuItem disabled={isLoading} onClick={handleImpersonate}>
-          Impersonate
+          <UserCog className="mr-2 h-4 w-4" /> Impersonate
+        </DropdownMenuItem>
+        <DropdownMenuItem disabled={isLoading} onClick={handleToggleBan}>
+          <Ban className="mr-2 h-4 w-4" />
+          {banned ? 'Unban user' : 'Ban user'}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
@@ -149,7 +196,7 @@ const UserActionsCell: FC<{
             }
           }}
         >
-          <Trash2 />
+          <Trash2 className="mr-2 h-4 w-4" />
           Delete
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -254,7 +301,9 @@ const columns: ColumnDef<User, any>[] = [
     id: 'actions',
     header: 'Actions',
     enableSorting: false,
-    cell: ({ row }) => <UserActionsCell userId={row.original.id} />
+    cell: ({ row }) => (
+      <UserActionsCell userId={row.original.id} banned={row.original.banned} />
+    )
   }
 ]
 
