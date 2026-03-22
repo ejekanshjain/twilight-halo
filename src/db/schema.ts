@@ -17,6 +17,7 @@ import {
   primaryKey,
   text,
   unique,
+  uniqueIndex,
   varchar
 } from 'drizzle-orm/pg-core'
 import { commonFieldDefs } from './common'
@@ -92,39 +93,47 @@ export const verificationsTable = pgTable('verifications', {
   ...commonFieldDefs.dates
 })
 
-export const plansTable = pgTable('plans', {
-  id: commonFieldDefs.id('plan'),
-  name: varchar('name').notNull(),
-  code: varchar('code').notNull().unique(),
-  description: text('description'),
-  isActive: commonFieldDefs.isActive,
-  sortOrder: integer('sort_order').notNull().default(0),
-  popular: boolean('popular').notNull().default(false),
-  hidden: boolean('hidden').notNull().default(false),
-  trial: boolean('trial').notNull().default(false),
+export const plansTable = pgTable(
+  'plans',
+  {
+    id: commonFieldDefs.id('plan'),
+    name: varchar('name').notNull(),
+    code: varchar('code').notNull().unique(),
+    description: text('description'),
+    isActive: commonFieldDefs.isActive,
+    sortOrder: integer('sort_order').notNull().default(0),
+    popular: boolean('popular').notNull().default(false),
+    hidden: boolean('hidden').notNull().default(false),
+    trial: boolean('trial').notNull().default(false),
 
-  maxRestaurants: integer('max_restaurants').notNull().default(1),
-  maxTablesPerRestaurant: integer('max_tables_per_restaurant')
-    .notNull()
-    .default(20),
-  maxMenuItems: integer('max_menu_items').notNull().default(50),
-  maxStaffUsers: integer('max_staff_users').notNull().default(5),
-  maxOrdersPerMonth: integer('max_orders_per_month').notNull().default(0),
+    maxRestaurants: integer('max_restaurants').notNull().default(1),
+    maxTablesPerRestaurant: integer('max_tables_per_restaurant')
+      .notNull()
+      .default(20),
+    maxMenuItems: integer('max_menu_items').notNull().default(50),
+    maxStaffUsers: integer('max_staff_users').notNull().default(5),
+    maxOrdersPerMonth: integer('max_orders_per_month').notNull().default(0),
 
-  enableThemeTemplates: boolean('enable_theme_templates')
-    .notNull()
-    .default(false),
-  enableOrdering: boolean('enable_ordering').notNull().default(false),
-  enableInvoicing: boolean('enable_invoicing').notNull().default(false),
-  enablePayments: boolean('enable_payments').notNull().default(false),
-  enableEmailIntegration: boolean('enable_email_integration')
-    .notNull()
-    .default(false),
-  enableWhatsappIntegration: boolean('enable_whatsapp_integration')
-    .notNull()
-    .default(false),
-  ...commonFieldDefs.dates
-})
+    enableThemeTemplates: boolean('enable_theme_templates')
+      .notNull()
+      .default(false),
+    enableOrdering: boolean('enable_ordering').notNull().default(false),
+    enableInvoicing: boolean('enable_invoicing').notNull().default(false),
+    enablePayments: boolean('enable_payments').notNull().default(false),
+    enableEmailIntegration: boolean('enable_email_integration')
+      .notNull()
+      .default(false),
+    enableWhatsappIntegration: boolean('enable_whatsapp_integration')
+      .notNull()
+      .default(false),
+    ...commonFieldDefs.dates
+  },
+  table => [
+    uniqueIndex('plans_single_trial_plan_idx')
+      .on(table.trial)
+      .where(sql`${table.trial} = true`)
+  ]
+)
 
 export const planPricesTable = pgTable(
   'plan_prices',
@@ -193,13 +202,66 @@ export const subscriptionInvoiceCounterTable = pgTable(
   }
 )
 
-export const subscriptionInvoicesTable = pgTable('subscription_invoices', {
-  id: commonFieldDefs.id('subscription_invoice'),
-  invoiceNumber: varchar('invoice_number')
-    .notNull()
-    .unique()
-    .default(sql`get_next_subscription_invoice_number()`)
-})
+export const subscriptionInvoicesTable = pgTable(
+  'subscription_invoices',
+  {
+    id: commonFieldDefs.id('subscription_invoice'),
+    invoiceNumber: varchar('invoice_number')
+      .notNull()
+      .unique()
+      .default(sql`get_next_subscription_invoice_number()`),
+    subscriptionId: varchar('subscription_id')
+      .notNull()
+      .references(() => subscriptionsTable.id, { onDelete: 'cascade' }),
+    userId: varchar('user_id')
+      .notNull()
+      .references(() => usersTable.id, { onDelete: 'cascade' }),
+    paymentGatewayId: varchar('payment_gateway_id')
+      .notNull()
+      .references(() => paymentGatewaysTable.id),
+    planId: varchar('plan_id')
+      .notNull()
+      .references(() => plansTable.id),
+    priceId: varchar('price_id')
+      .notNull()
+      .references(() => planPricesTable.id),
+
+    gatewayProvider:
+      paymentGatewayIntegrationEnum('gateway_provider').notNull(),
+    gatewayChargeId: varchar('gateway_charge_id', { length: 255 }).notNull(),
+    gatewayInvoiceId: varchar('gateway_invoice_id', { length: 255 }),
+    gatewayEventId: varchar('gateway_event_id', { length: 255 }),
+
+    currencyCode: varchar('currency_code', { length: 3 }).notNull(),
+    subtotalAmountInSmallestUnit: integer(
+      'subtotal_amount_in_smallest_unit'
+    ).notNull(),
+    taxAmountInSmallestUnit: integer('tax_amount_in_smallest_unit').notNull(),
+    totalAmountInSmallestUnit: integer(
+      'total_amount_in_smallest_unit'
+    ).notNull(),
+    taxRatePercentSnapshot: decimal('tax_rate_percent_snapshot', {
+      precision: 10,
+      scale: 4
+    }),
+
+    status: varchar('status', { length: 50 }).notNull(),
+    periodStart: commonFieldDefs.date('period_start').notNull(),
+    periodEnd: commonFieldDefs.date('period_end').notNull(),
+    paidAt: commonFieldDefs.date('paid_at'),
+    metadata: jsonb('metadata'),
+    ...commonFieldDefs.dates
+  },
+  table => [
+    unique().on(table.gatewayChargeId),
+    uniqueIndex('subscription_invoices_gateway_event_id_unique_idx')
+      .on(table.gatewayEventId)
+      .where(sql`${table.gatewayEventId} IS NOT NULL`),
+    index().on(table.subscriptionId, table.paidAt),
+    index().on(table.userId, table.status),
+    index().on(table.paymentGatewayId)
+  ]
+)
 
 export const restaurantsTable = pgTable('restaurants', {
   id: commonFieldDefs.id('restaurant'),

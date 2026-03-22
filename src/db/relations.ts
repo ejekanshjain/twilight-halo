@@ -47,6 +47,7 @@ import {
   salesOrderItemsTable,
   salesOrdersTable,
   sessionsTable,
+  subscriptionInvoicesTable,
   subscriptionsTable,
   taxClassesTable,
   taxRatesTable,
@@ -58,7 +59,8 @@ export const usersRelations = relations(usersTable, ({ many }) => ({
   sessions: many(sessionsTable),
   ownedRestaurants: many(restaurantsTable),
   restaurantUsers: many(restaurantUsersTable),
-  subscriptions: many(subscriptionsTable)
+  subscriptions: many(subscriptionsTable),
+  subscriptionInvoices: many(subscriptionInvoicesTable)
 }))
 
 export const accountsRelations = relations(accountsTable, ({ one }) => ({
@@ -132,7 +134,8 @@ export const paymentGatewaysRelations = relations(
       references: [restaurantsTable.id]
     }),
     checkouts: many(checkoutsTable),
-    subscriptions: many(subscriptionsTable)
+    subscriptions: many(subscriptionsTable),
+    subscriptionInvoices: many(subscriptionInvoicesTable)
   })
 )
 
@@ -514,7 +517,8 @@ export const paymentsRelations = relations(paymentsTable, ({ one }) => ({
 
 export const plansRelations = relations(plansTable, ({ many }) => ({
   prices: many(planPricesTable),
-  subscriptions: many(subscriptionsTable)
+  subscriptions: many(subscriptionsTable),
+  subscriptionInvoices: many(subscriptionInvoicesTable)
 }))
 
 export const planPricesRelations = relations(
@@ -524,13 +528,14 @@ export const planPricesRelations = relations(
       fields: [planPricesTable.planId],
       references: [plansTable.id]
     }),
-    subscriptions: many(subscriptionsTable)
+    subscriptions: many(subscriptionsTable),
+    subscriptionInvoices: many(subscriptionInvoicesTable)
   })
 )
 
 export const subscriptionsRelations = relations(
   subscriptionsTable,
-  ({ one }) => ({
+  ({ one, many }) => ({
     user: one(usersTable, {
       fields: [subscriptionsTable.userId],
       references: [usersTable.id]
@@ -545,6 +550,33 @@ export const subscriptionsRelations = relations(
     }),
     price: one(planPricesTable, {
       fields: [subscriptionsTable.priceId],
+      references: [planPricesTable.id]
+    }),
+    invoices: many(subscriptionInvoicesTable)
+  })
+)
+
+export const subscriptionInvoicesRelations = relations(
+  subscriptionInvoicesTable,
+  ({ one }) => ({
+    subscription: one(subscriptionsTable, {
+      fields: [subscriptionInvoicesTable.subscriptionId],
+      references: [subscriptionsTable.id]
+    }),
+    user: one(usersTable, {
+      fields: [subscriptionInvoicesTable.userId],
+      references: [usersTable.id]
+    }),
+    paymentGateway: one(paymentGatewaysTable, {
+      fields: [subscriptionInvoicesTable.paymentGatewayId],
+      references: [paymentGatewaysTable.id]
+    }),
+    plan: one(plansTable, {
+      fields: [subscriptionInvoicesTable.planId],
+      references: [plansTable.id]
+    }),
+    price: one(planPricesTable, {
+      fields: [subscriptionInvoicesTable.priceId],
       references: [planPricesTable.id]
     })
   })
