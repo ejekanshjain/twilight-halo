@@ -145,6 +145,7 @@ async function main() {
         code: 'ultimate',
         description: 'Premium features for large restaurants',
         sortOrder: 2,
+        trial: true,
         maxRestaurants: 25,
         maxTablesPerRestaurant: 100,
         maxMenuItems: 200,
@@ -292,8 +293,8 @@ async function main() {
         name: 'Razorpay Test',
         integration: 'Razorpay',
         config: {
-          id: 'razorpay',
-          secret: 'secret'
+          id: 'rzp_test_AYcT46RD3JMYfM',
+          secret: 'Wk3oa06FfqLjHdPwh7d8uxRy'
         }
       }
     ])
