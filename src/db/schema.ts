@@ -48,7 +48,6 @@ export const usersTable = pgTable('users', {
   banned: boolean('banned').default(false),
   banReason: text('ban_reason'),
   banExpires: commonFieldDefs.date('ban_expires'),
-  isAnonymous: boolean('is_anonymous').default(false).notNull(),
   phone: varchar('phone', { length: 20 }).unique(),
 
   stripeCustomerId: varchar('stripe_customer_id', { length: 255 }).unique(),

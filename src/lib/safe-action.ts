@@ -30,7 +30,6 @@ export const actionClient = createSafeActionClient().use(
       recordWideEvent({
         'user.id': authSession.user.id,
         'user.admin': authSession.isAdmin,
-        'user.anonymous': authSession.user.isAnonymous,
         'session.id': authSession.session.id
       })
     }
@@ -46,7 +45,7 @@ export const actionClient = createSafeActionClient().use(
 )
 
 export const authActionClient = actionClient.use(async ({ ctx, next }) => {
-  if (!ctx?.user || !ctx?.session || ctx.user.isAnonymous) {
+  if (!ctx?.user || !ctx?.session) {
     throw new Error('Unauthorized')
   }
 

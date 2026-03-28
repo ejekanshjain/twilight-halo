@@ -6,12 +6,10 @@
  * - inferAdditionalFields: Infers custom fields from the server auth config
  * - magicLinkClient: Enables magic link authentication
  * - adminClient: Provides admin functionality
- * - anonymousClient: Supports anonymous authentication
  * - lastLoginMethodClient: Tracks the last login method used
  */
 import {
   adminClient,
-  anonymousClient,
   inferAdditionalFields,
   lastLoginMethodClient,
   magicLinkClient
@@ -33,7 +31,6 @@ export const { signIn, signOut, useSession, getLastUsedLoginMethod, admin } =
       inferAdditionalFields<typeof auth>(),
       magicLinkClient(),
       adminClient(),
-      anonymousClient(),
       lastLoginMethodClient()
     ]
   })
