@@ -10,6 +10,7 @@
  */
 import {
   adminClient,
+  anonymousClient,
   inferAdditionalFields,
   lastLoginMethodClient,
   magicLinkClient
@@ -31,6 +32,7 @@ export const { signIn, signOut, useSession, getLastUsedLoginMethod, admin } =
       inferAdditionalFields<typeof auth>(),
       magicLinkClient(),
       adminClient(),
+      anonymousClient(),
       lastLoginMethodClient()
     ]
   })
