@@ -1,12 +1,3 @@
-/**
- * @fileoverview Server actions for managing support tickets.
- *
- * Provides admin endpoints for querying support tickets with pagination,
- * search, sorting, and filtering by status and priority.
- *
- * @module app/(admin)/actions/support-tickets
- */
-
 'use server'
 
 import { and, asc, count, desc, eq, ilike, inArray, or } from 'drizzle-orm'
@@ -17,29 +8,6 @@ import { supportTicketsTable, usersTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { adminActionClient } from '~/lib/safe-action'
 
-/**
- * Fetches paginated support tickets with user information.
- *
- * **Searchable Fields:**
- * - Ticket number (unique identifier)
- * - Subject
- * - User email
- * - User name
- *
- * **Filterable Fields:**
- * - status: Ticket status (open, in_progress, waiting, resolved, closed)
- * - priority: Ticket priority (low, medium, high, urgent)
- *
- * **Sortable Fields:**
- * - ticketNumber: Unique ticket identifier
- * - subject: Ticket subject
- * - status: Current status
- * - priority: Urgency level
- * - createdAt: Creation date
- * - resolvedAt: Resolution date
- *
- * @returns [tickets, totalCount] - Array of support ticket objects with user details and total count
- */
 export const getSupportTickets = adminActionClient
   .inputSchema(
     z.object({

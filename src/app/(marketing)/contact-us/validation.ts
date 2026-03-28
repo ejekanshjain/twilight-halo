@@ -5,10 +5,6 @@ import {
   stringValidation
 } from '~/lib/validations'
 
-/**
- * Contact form input schema
- * Validates email, name, phone, subject, and message fields
- */
 export const contactFormSchema = z.object({
   name: stringValidation,
   email: emailValidation,

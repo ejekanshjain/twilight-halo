@@ -1,18 +1,3 @@
-/**
- * @fileoverview Server actions for shopping cart operations.
- *
- * Handles cart session management, item operations (add/update/remove),
- * and retrieving cart contents with pricing and add-on details.
- *
- * Enforces business rules:
- * - Max items per cart: 20 different items
- * - Max quantity per item: 20 units
- * - Only active, available items allowed
- * - Validates add-on selections
- *
- * @module app/(menu)/actions/cart
- */
-
 'use server'
 
 import { and, count, eq } from 'drizzle-orm'
@@ -29,13 +14,6 @@ import { actionClient } from '~/lib/safe-action'
 import { stringValidation } from '~/lib/validations'
 import { getCartItemsHelper, handleCartSession } from './lib'
 
-/**
- * Retrieves all items in the user's cart for a restaurant.
- *
- * @param {Object} input - Action input
- * @param {string} input.restaurantId - Restaurant ID
- * @returns Array of cart items with details, or null if cart doesn't exist
- */
 export const getCartItems = actionClient
   .inputSchema(
     z.object({

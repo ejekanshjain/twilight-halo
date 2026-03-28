@@ -1,12 +1,3 @@
-/**
- * @fileoverview Server actions for managing restaurant data.
- *
- * Provides admin endpoints for querying restaurants with pagination, search,
- * sorting, and filtering. Supports fetching distinct cities and countries.
- *
- * @module app/(admin)/actions/restaurants
- */
-
 'use server'
 
 import {
@@ -26,27 +17,6 @@ import { restaurantsTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { adminActionClient } from '~/lib/safe-action'
 
-/**
- * Fetches paginated restaurants with search, sorting, and filtering.
- *
- * **Searchable Fields:**
- * - Restaurant name
- * - Email address
- * - Slug (unique identifier)
- *
- * **Filterable Fields:**
- * - city: Restaurant city
- * - country: Restaurant country
- * - enableOrdering: Whether ordering is enabled
- * - enablePayment: Whether payment is enabled
- *
- * **Sortable Fields:**
- * - name: Restaurant name
- * - email: Contact email
- * - createdAt: Registration date
- *
- * @returns [restaurants, totalCount] - Array of restaurant objects and total count
- */
 export const getRestaurants = adminActionClient
   .inputSchema(
     z.object({
@@ -107,17 +77,6 @@ export const getRestaurants = adminActionClient
     }
   )
 
-/**
- * Returns distinct city values from all restaurants.
- *
- * Used to populate city filter dropdown in restaurant management UI.
- *
- * @param {Object} input - Query parameters
- * @param {string} [input.search] - Filter cities by search text
- * @param {number} [input.limit] - Maximum results (default 20)
- * @param {number} [input.page] - Page number (default 1)
- * @returns [cities] - Array of distinct city objects with city property
- */
 export const getDistinctCities = adminActionClient
   .inputSchema(
     z.object({

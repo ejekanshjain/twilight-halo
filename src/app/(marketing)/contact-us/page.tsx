@@ -1,19 +1,3 @@
-/**
- * @fileoverview Contact Us Page
- *
- * Public form for users to submit inquiries and feedback.
- * Displays company contact information and a form that sends messages via server action.
- *
- * **Features:**
- * - Contact information display (address, email, phone)
- * - Form validation using Zod schema
- * - Async form submission via safe action
- * - Toast notifications for success/error
- * - Loading and disabled states during submission
- *
- * @module app/(marketing)/contact-us/page
- */
-
 'use client'
 
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -30,19 +14,8 @@ import { siteConfig } from '~/lib/siteConfig'
 import { submitContactForm } from './actions'
 import { contactFormSchema } from './validation'
 
-/**
- * Type for contact form input values
- */
 type ContactFormValues = z.infer<typeof contactFormSchema>
 
-/**
- * Contact Us Page Component
- *
- * Displays contact information and a form for visitors to send inquiries.
- * Uses React Hook Form for validation and mutation hook for submission.
- *
- * @returns {JSX.Element} Contact page with form and company information
- */
 export default function ContactUsPage() {
   const form = useForm<ContactFormValues>({
     resolver: zodResolver(contactFormSchema),
@@ -91,7 +64,6 @@ export default function ContactUsPage() {
       </div>
 
       <div className="grid gap-12 md:grid-cols-2">
-        {/* Contact Information */}
         <div>
           <h2 className="mb-6 text-2xl font-semibold tracking-tight">
             Get in Touch
@@ -147,7 +119,6 @@ export default function ContactUsPage() {
           </div>
         </div>
 
-        {/* Contact Form */}
         <div className="bg-card text-card-foreground rounded-xl border p-6 shadow-sm sm:p-8">
           <h2 className="mb-6 text-2xl font-semibold tracking-tight">
             Send a Message

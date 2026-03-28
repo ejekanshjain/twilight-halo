@@ -22,18 +22,6 @@ import {
   updateUserSchema
 } from '../admin/settings/users/validation'
 
-/**
- * Retrieves paginated users for admin management.
- * Supports search, sorting, filtering, and pagination.
- *
- * @param page - Page number (1-based)
- * @param limit - Users per page (10-100)
- * @param sortBy - Column to sort by
- * @param sortOrder - Sort direction (asc/desc)
- * @param search - Optional search term for user name or email
- * @param filters - Optional filters for role and banned status
- * @returns A tuple of [users array, total count]
- */
 export const getUsers = adminActionClient
   .inputSchema(
     z.object({
@@ -52,7 +40,6 @@ export const getUsers = adminActionClient
     async ({
       parsedInput: { page, limit, sortBy, sortOrder, search, filters }
     }) => {
-      // Build dynamic WHERE clause from search text and active filters
       const where = and(
         search
           ? or(
@@ -69,7 +56,6 @@ export const getUsers = adminActionClient
           : undefined
       )
 
-      // Execute data query and count query in parallel for performance
       const [results, total] = await Promise.all([
         db.query.usersTable.findMany({
           where,
@@ -88,14 +74,6 @@ export const getUsers = adminActionClient
     }
   )
 
-/**
- * Returns distinct user roles for the async role filter.
- * Supports optional search to narrow down results.
- *
- * @param search - Optional search term to filter roles
- * @param limit - Max number of results (default 20)
- * @returns Array of { value, label } for each distinct role
- */
 export const getDistinctRoles = adminActionClient
   .inputSchema(
     z.object({
@@ -124,10 +102,6 @@ export const getDistinctRoles = adminActionClient
       }))
   })
 
-/**
- * Creates a new user.
- * Uses only the local database, without Better Auth's admin API.
- */
 export const createUser = adminActionClient
   .inputSchema(createUserSchema)
   .action(async ({ parsedInput }) => {
@@ -144,10 +118,6 @@ export const createUser = adminActionClient
     return created
   })
 
-/**
- * Updates an existing user by id.
- * Does not use Better Auth admin API; works directly against the users table.
- */
 export const updateUser = adminActionClient
   .inputSchema(updateUserSchema)
   .action(async ({ parsedInput }) => {

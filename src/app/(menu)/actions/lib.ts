@@ -1,18 +1,3 @@
-/**
- * @fileoverview Helper functions and utilities for cart operations.
- *
- * Provides core cart functionality including session management,
- * cart item fetching, and type definitions. Used internally by cart actions.
- *
- * **Features:**
- * - HTTP-only cookie-based cart sessions
- * - Automatic cart creation on first add
- * - Item validation and filtering
- * - Add-on grouping and pricing
- *
- * @module app/(menu)/actions/lib
- */
-
 import { createId } from '@paralleldrive/cuid2'
 import { asc, desc, eq } from 'drizzle-orm'
 import { cookies } from 'next/headers'
@@ -28,15 +13,6 @@ import {
 import { toDecimal } from '~/lib/calculation'
 import { CART_COOKIE_MAX_AGE, CART_SESSION_COOKIE_NAME } from '~/lib/constants'
 
-/**
- * Manages cart session cookie and creates/retrieves cart ID.
- *
- * Creates HTTP-only session cookie storing cart ID. Validates restaurant
- * has ordering enabled before creating cart.
- *
- * @param {string} restaurantId - Restaurant ID for the cart
- * @returns Cart session ID or undefined if ordering not enabled
- */
 export const handleCartSession = async (restaurantId: string) => {
   const restaurant = await db.query.restaurantsTable.findFirst({
     where: eq(restaurantsTable.id, restaurantId),
@@ -78,12 +54,6 @@ export const handleCartSession = async (restaurantId: string) => {
   return cartSessionId
 }
 
-/**
- * Type representing a single item in the shopping cart.
- *
- * Includes item details, quantity, pricing, images, and selected add-ons.
- * Contains error flag for validation/availability issues.
- */
 export type CartItem = {
   id: string
   itemId: string

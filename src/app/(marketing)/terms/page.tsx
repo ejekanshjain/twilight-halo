@@ -1,23 +1,6 @@
-/**
- * @fileoverview Terms of Service Page
- *
- * Legal page outlining the terms and conditions for using the platform.
- * Covers user agreements, billing, content restrictions, and liability.
- *
- * @module app/(marketing)/terms/page
- */
-
 import Link from 'next/link'
 import { siteConfig } from '~/lib/siteConfig'
 
-/**
- * Terms of Service Page Component
- *
- * Displays the full terms of service agreement.
- * Last updated timestamp is shown to indicate currency.
- *
- * @returns {JSX.Element} Terms of service document
- */
 export default function TermsPage() {
   return (
     <div className="container mx-auto max-w-4xl px-4 py-12 md:px-0">

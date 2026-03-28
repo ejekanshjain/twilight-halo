@@ -1,12 +1,3 @@
-/**
- * @fileoverview Server actions for managing subscription plans.
- *
- * Provides admin endpoints for querying available plans with pagination,
- * search, sorting, and filtering by status.
- *
- * @module app/(admin)/actions/plans
- */
-
 'use server'
 
 import { and, asc, count, desc, ilike, inArray, or } from 'drizzle-orm'
@@ -17,23 +8,6 @@ import { plansTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { adminActionClient } from '~/lib/safe-action'
 
-/**
- * Fetches paginated subscription plans with filtering and sorting.
- *
- * **Searchable Fields:**
- * - Plan name
- * - Plan code (unique identifier)
- *
- * **Filterable Fields:**
- * - isActive: Active/Inactive status
- *
- * **Sortable Fields:**
- * - name: Plan name
- * - code: Plan code
- * - createdAt: Creation date
- *
- * @returns [plans, totalCount] - Array of plan objects and total count
- */
 export const getPlans = adminActionClient
   .inputSchema(
     z.object({

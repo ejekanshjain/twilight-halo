@@ -1,30 +1,3 @@
-/**
- * @fileoverview Admin page for managing platform users.
- *
- * Displays a data table of all registered users with detailed information.
- * Allows filtering by role and status, searching, and sorting.
- *
- * **Features:**
- * - Search by name or email
- * - Filter by role (retrieved dynamically from database)
- * - Filter by status (Active or Banned)
- * - Sort by name, email, role, or creation date
- * - Display user avatar with fallback initials
- * - Show email verification status
- * - Display phone numbers
- * - Server-paginated results
- *
- * **Columns:**
- * - User avatar with name/email
- * - Email verification status
- * - Role badge
- * - Account status (Active/Banned)
- * - Creation date
- * - Last updated date
- *
- * @module app/(admin)/admin/settings/users/page
- */
-
 'use client'
 
 import { useQueryClient } from '@tanstack/react-query'
@@ -67,7 +40,6 @@ import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { toastErrorMessage, toastSuccessMessage } from '~/lib/toast-message'
 import { getDistinctRoles, getUsers } from '../../../actions/users'
 
-/** Shape of a user row returned by the server action. */
 type User = {
   id: string
   name: string
@@ -81,11 +53,6 @@ type User = {
   updatedAt: Date
 }
 
-/**
- * Per-row actions cell for the Users table.
- * Provides an impersonation button that uses Better Auth's admin client
- * to create an impersonated session for the selected user.
- */
 const UserActionsCell: FC<{
   userId: string
   banned: boolean | null
@@ -100,7 +67,6 @@ const UserActionsCell: FC<{
 
       await admin.impersonateUser({ userId })
 
-      // After impersonation, redirect into the app area as the selected user
       router.push('/app')
     } catch (error) {
       console.error('Failed to impersonate user:', error)
@@ -204,7 +170,6 @@ const UserActionsCell: FC<{
   )
 }
 
-/** Static filter definitions for the DataTable toolbar. */
 const filters: DataTableFilter[] = [
   {
     id: 'role',
@@ -222,7 +187,6 @@ const filters: DataTableFilter[] = [
   }
 ]
 
-/** Returns initials from a name string. */
 const getInitials = (name: string) =>
   name
     .split(' ')
@@ -231,7 +195,6 @@ const getInitials = (name: string) =>
     .toUpperCase()
     .slice(0, 2)
 
-/** Column definitions for the users DataTable. */
 const columns: ColumnDef<User, any>[] = [
   {
     accessorKey: 'name',
@@ -307,9 +270,7 @@ const columns: ColumnDef<User, any>[] = [
   }
 ]
 
-/** Admin page component – lists users with search, filters & pagination. */
 export default function UsersPage() {
-  /** URL-synced query parameters driving server-side pagination, sorting & filtering. */
   const [queryState, setQueryState] = useQueryStates({
     page: parseAsInteger.withDefault(1),
     limit: parseAsInteger.withDefault(10),
@@ -332,7 +293,6 @@ export default function UsersPage() {
     filters: queryState.filters ?? undefined
   }
 
-  /** Fetch users from server action; re-fetches when `params` change. */
   const { data, isLoading } = useSafeActionQuery(
     'admin-users',
     getUsers,

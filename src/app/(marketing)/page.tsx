@@ -1,18 +1,3 @@
-/**
- * @fileoverview Home/Landing Page
- *
- * Main public landing page showcasing the platform.
- * Displays:
- * - Hero section with value proposition
- * - Feature showcase
- * - Active pricing plans from database
- * - Call-to-action buttons
- *
- * Fetches pricing data at request time for fresh content.
- *
- * @module app/(marketing)/page
- */
-
 import { and, asc, eq } from 'drizzle-orm'
 import {
   Globe,
@@ -29,14 +14,6 @@ import { plansTable } from '~/db/schema'
 import { siteConfig } from '~/lib/siteConfig'
 import { PricingSection } from './pricing'
 
-/**
- * Home Page Component
- *
- * Renders the landing page with hero, features, and pricing.
- * Fetches active plans from the database for live pricing display.
- *
- * @returns {JSX.Element} Complete landing page with all sections
- */
 export default async function HomePage() {
   const plansData = await db.query.plansTable.findMany({
     where: and(eq(plansTable.isActive, true), eq(plansTable.hidden, false)),
@@ -46,15 +23,14 @@ export default async function HomePage() {
     }
   })
 
-  // Format plans for the UI
   const plans = plansData.map(plan => ({
     id: plan.id,
     name: plan.name,
     description: plan.description,
     popular: plan.popular,
     features: {
-      enable_menu_management: true, // Core feature
-      enable_qr_menu: true, // Core feature
+      enable_menu_management: true,
+      enable_qr_menu: true,
       max_restaurants: plan.maxRestaurants,
       max_tables_per_restaurant: plan.maxTablesPerRestaurant,
       max_menu_items: plan.maxMenuItems,
@@ -77,7 +53,6 @@ export default async function HomePage() {
 
   return (
     <>
-      {/* Hero Section */}
       <section className="container mx-auto px-4 pt-24 pb-16 text-center md:px-0 md:pt-32">
         <div className="mx-auto max-w-4xl">
           <div className="bg-background/80 text-muted-foreground ring-border/60 mx-auto inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium shadow-sm ring-1 backdrop-blur-sm">
@@ -127,7 +102,6 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Features Section */}
       <section className="bg-muted/30 py-24">
         <div className="container mx-auto px-4 md:px-0">
           <div className="mx-auto mb-16 max-w-3xl text-center">
@@ -196,7 +170,6 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* How it Works Section */}
       <section className="py-24">
         <div className="container mx-auto px-4 md:px-0">
           <div className="mx-auto mb-16 max-w-3xl text-center">
@@ -258,7 +231,6 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Who it's For Section */}
       <section className="bg-muted/20 py-24">
         <div className="container mx-auto px-4 md:px-0">
           <div className="mx-auto mb-16 max-w-3xl text-center">
@@ -330,10 +302,8 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Pricing Section */}
       <PricingSection plans={plans} />
 
-      {/* Final CTA Section */}
       <section className="bg-muted/20 border-t py-16">
         <div className="container mx-auto px-4 text-center md:px-0">
           <h2 className="mx-auto mb-4 max-w-2xl text-3xl font-bold tracking-tight text-balance sm:text-4xl">

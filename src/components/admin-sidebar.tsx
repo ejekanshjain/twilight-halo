@@ -1,19 +1,3 @@
-/**
- * @fileoverview Admin Panel Sidebar Navigation
- *
- * Provides hierarchical navigation for the admin panel with:
- * - Collapsible menu groups organized by functionality
- * - Active link highlighting based on current route
- * - Icon-based navigation with tooltips when collapsed
- * - Dropdown menus for child items when sidebar is collapsed
- * - Link to view the customer-facing store
- *
- * The sidebar can be collapsed to icon-only mode to save space.
- * When collapsed, items with children show a dropdown menu on click.
- *
- * @module app/(admin)/admin/_components/admin-sidebar
- */
-
 'use client'
 
 import { ChevronRight, LayoutGrid } from 'lucide-react'
@@ -51,26 +35,6 @@ import {
 } from '~/components/ui/sidebar'
 import { adminNavigation, NavItem } from '~/lib/admin-navigation'
 
-/**
- * Admin Sidebar Component
- *
- * **Features:**
- * - Hierarchical navigation with collapsible submenus
- * - Active route highlighting (exact match for /admin, prefix match for others)
- * - Icon tooltips when sidebar is collapsed
- * - Company branding in header
- * - Quick link to view customer-facing store
- * - Responsive collapse/expand behavior
- *
- * **Active State Logic:**
- * - Dashboard (/admin) requires exact match
- * - Other routes match if current path starts with the menu URL
- * - Parent items are highlighted if any child is active
- *
- * @param {Object} props - Component props
- * @param {string} props.companyName - Name of the company to display in sidebar header
- * @returns {JSX.Element} Collapsible sidebar navigation with all admin menu items
- */
 export const AdminSidebar: FC<{
   companyName: string
 }> = ({ companyName }) => {
@@ -82,22 +46,11 @@ export const AdminSidebar: FC<{
     if (isMobile) setOpenMobile(false)
   }
 
-  /**
-   * Determines if a URL matches the current route.
-   * Special handling for dashboard to require exact match.
-   */
   const isActive = (url: string) => {
     if (url === '/admin') return pathname === '/admin'
     return pathname === url || pathname.startsWith(url + '/')
   }
 
-  /**
-   * Determines if a sub-item URL is the active route, taking siblings into
-   * account. Among all siblings that are a prefix of the current pathname,
-   * only the longest (most specific) one is considered active. This prevents
-   * a parent-like sibling (e.g. /admin/items) from staying highlighted when
-   * a more specific sibling (e.g. /admin/items/categories) is the real match.
-   */
   const isActiveSub = (url: string, siblingUrls: string[]) => {
     if (!isActive(url)) return false
     return !siblingUrls.some(
@@ -105,10 +58,6 @@ export const AdminSidebar: FC<{
     )
   }
 
-  /**
-   * Determines if a navigation group (with subitems) should be highlighted.
-   * Returns true if the group itself or any of its children is active.
-   */
   const isGroupActive = (item: NavItem) => {
     if (isActive(item.url)) return true
     return item.items?.some(sub => isActive(sub.url)) ?? false
@@ -116,7 +65,6 @@ export const AdminSidebar: FC<{
 
   return (
     <Sidebar collapsible="icon" variant="sidebar">
-      {/* Sidebar header with company branding */}
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
@@ -135,9 +83,7 @@ export const AdminSidebar: FC<{
         </SidebarMenu>
       </SidebarHeader>
 
-      {/* Main navigation content */}
       <SidebarContent>
-        {/* Render each navigation group */}
         {adminNavigation.map(group => (
           <SidebarGroup key={group.label}>
             <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
@@ -146,7 +92,6 @@ export const AdminSidebar: FC<{
                 {group.items.map(item =>
                   item.items ? (
                     isCollapsed ? (
-                      /* Collapsed: show dropdown for items with children */
                       <SidebarMenuItem key={item.title}>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
@@ -188,7 +133,6 @@ export const AdminSidebar: FC<{
                         </DropdownMenu>
                       </SidebarMenuItem>
                     ) : (
-                      /* Expanded: show collapsible subitems */
                       <Collapsible
                         key={item.title}
                         asChild
@@ -232,7 +176,6 @@ export const AdminSidebar: FC<{
                       </Collapsible>
                     )
                   ) : (
-                    /* Render simple link for items without subitems */
                     <SidebarMenuItem key={item.title}>
                       <SidebarMenuButton
                         asChild
@@ -252,20 +195,6 @@ export const AdminSidebar: FC<{
           </SidebarGroup>
         ))}
       </SidebarContent>
-
-      {/* Footer with link to customer-facing store */}
-      {/* <SidebarFooter>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild tooltip="View Store">
-              <Link href="/" target="_blank">
-                <ShoppingBag />
-                <span>View Store</span>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarFooter> */}
 
       <SidebarRail />
     </Sidebar>

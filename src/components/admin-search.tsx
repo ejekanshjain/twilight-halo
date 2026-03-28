@@ -1,13 +1,3 @@
-/**
- * @fileoverview Admin Command Search Dialog
- *
- * A global search dialog (⌘K / Ctrl+K) that allows quick navigation
- * across all admin pages. Uses cmdk under the hood via shadcn's
- * CommandDialog component.
- *
- * @module app/(admin)/admin/_components/admin-search
- */
-
 'use client'
 
 import { Search } from 'lucide-react'
@@ -26,28 +16,11 @@ import {
 } from '~/components/ui/command'
 import { adminNavigation } from '~/lib/admin-navigation'
 
-/**
- * Admin Search Component
- *
- * **Features:**
- * - Opens via ⌘K (Mac) / Ctrl+K (Windows/Linux) keyboard shortcut
- * - Can also be opened programmatically via open/onOpenChange props
- * - Searches across all admin navigation items and sub-items
- * - Groups results by navigation section
- * - Navigates to the selected page on selection
- * - Shows parent context for sub-items (e.g. "Items › Categories")
- *
- * @param {Object} props - Component props
- * @param {boolean} props.open - Whether the search dialog is open
- * @param {(open: boolean) => void} props.onOpenChange - Callback when open state changes
- * @returns {JSX.Element} Command palette dialog for admin navigation search
- */
 export const AdminSearch: FC = () => {
   const router = useRouter()
 
   const [searchOpen, setSearchOpen] = useState(false)
 
-  // Register ⌘K / Ctrl+K keyboard shortcut
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
@@ -70,7 +43,6 @@ export const AdminSearch: FC = () => {
 
   return (
     <>
-      {/* Search trigger */}
       <Button
         variant="outline"
         className="text-muted-foreground relative h-9 w-36 justify-start rounded-md text-sm sm:w-64 sm:pr-12"
@@ -84,7 +56,6 @@ export const AdminSearch: FC = () => {
         </kbd>
       </Button>
 
-      {/* Search */}
       <CommandDialog
         open={searchOpen}
         onOpenChange={setSearchOpen}
@@ -101,7 +72,6 @@ export const AdminSearch: FC = () => {
                 {groupIndex > 0 && <CommandSeparator />}
                 <CommandGroup heading={group.label}>
                   {group.items.map(item => {
-                    // If item has sub-items, render each sub-item
                     if (item.items && item.items.length > 0) {
                       return item.items.map(sub => (
                         <CommandItem
@@ -117,7 +87,6 @@ export const AdminSearch: FC = () => {
                       ))
                     }
 
-                    // Render top-level item
                     return (
                       <CommandItem
                         key={item.url}

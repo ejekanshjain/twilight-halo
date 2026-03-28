@@ -1,12 +1,3 @@
-/**
- * @fileoverview Server actions for managing user subscriptions.
- *
- * Provides admin endpoints for querying subscriptions with pagination,
- * search, sorting, and filtering. Includes helper action for distinct statuses.
- *
- * @module app/(admin)/actions/subscriptions
- */
-
 'use server'
 
 import {
@@ -27,25 +18,6 @@ import { plansTable, subscriptionsTable, usersTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { adminActionClient } from '~/lib/safe-action'
 
-/**
- * Fetches paginated subscriptions with user and plan information.
- *
- * **Searchable Fields:**
- * - User email
- * - User name
- * - Plan name
- *
- * **Filterable Fields:**
- * - status: Subscription status (active, canceled, expired, etc.)
- *
- * **Sortable Fields:**
- * - status: Subscription status
- * - createdAt: Subscription creation date
- * - currentPeriodStart: Billing period start
- * - currentPeriodEnd: Billing period end (renewal/expiry date)
- *
- * @returns [subscriptions, totalCount] - Array of subscription objects with user/plan details and total count
- */
 export const getSubscriptions = adminActionClient
   .inputSchema(
     z.object({

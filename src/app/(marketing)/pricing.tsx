@@ -1,17 +1,3 @@
-/**
- * @fileoverview Pricing section component with plan selection and pricing display.
- *
- * Interactive pricing table that allows users to:
- * - Toggle between monthly and annual billing cycles
- * - Choose between USD and INR currencies
- * - Compare features across different plans
- * - See discounts for annual billing
- *
- * Fetches feature definitions from the features list for comparison display.
- *
- * @module app/(marketing)/pricing
- */
-
 'use client'
 
 import { Check, X } from 'lucide-react'
@@ -21,19 +7,12 @@ import { Card } from '~/components/ui/card'
 import { cn } from '~/lib/cn'
 import { features } from '~/lib/features'
 
-/**
- * Type for pricing information per plan and cycle
- */
 type PlanPrice = {
   id: string
   currencyCode: string
   cycle: string
   displayAmount: string
 }
-
-/**
- * Type for a subscription plan
- */
 type Plan = {
   id: string
   name: string
@@ -43,16 +22,6 @@ type Plan = {
   prices: PlanPrice[]
 }
 
-/**
- * Pricing Section Component
- *
- * Displays interactive pricing table with cycle and currency selection.
- * Compares features across plans with checkmarks and values.
- *
- * @param {Object} props - Component props
- * @param {Plan[]} props.plans - Array of plans to display
- * @returns {JSX.Element} Interactive pricing section
- */
 export function PricingSection({ plans }: { plans: Plan[] }) {
   const [cycle, setCycle] = useState<'monthly' | 'annual'>('monthly')
   const [currency, setCurrency] = useState<'USD' | 'INR'>('USD')
@@ -69,7 +38,6 @@ export function PricingSection({ plans }: { plans: Plan[] }) {
         </p>
 
         <div className="relative flex flex-col items-center gap-6 sm:flex-row sm:justify-center">
-          {/* Cycle Toggle */}
           <div className="bg-muted/50 inline-flex rounded-lg border p-1">
             <button
               onClick={() => setCycle('monthly')}
@@ -98,7 +66,6 @@ export function PricingSection({ plans }: { plans: Plan[] }) {
             </button>
           </div>
 
-          {/* Currency Toggle */}
           <div className="bg-muted/50 inline-flex rounded-lg border p-1 sm:absolute sm:right-0">
             <button
               onClick={() => setCurrency('USD')}
@@ -188,7 +155,6 @@ export function PricingSection({ plans }: { plans: Plan[] }) {
                   {features.map(f => {
                     const hasFeature = plan.features[f.key]
 
-                    // Specific displays for int values like max_restaurants
                     let displayValue = hasFeature
                     let isCheck = hasFeature === true
 

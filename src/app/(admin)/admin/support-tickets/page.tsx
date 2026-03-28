@@ -1,20 +1,3 @@
-/**
- * @fileoverview Admin page for viewing and managing customer support tickets.
- *
- * Displays all support tickets submitted by users for technical issues and support requests.
- * Shows ticket number, subject, status, priority, and resolution timeline.
- *
- * **Features:**
- * - Filter by ticket status (Open, In Progress, Waiting, Resolved, Closed)
- * - Filter by priority (Low, Medium, High, Urgent)
- * - Sort by ticket number, subject, or creation date
- * - View ticket details and user information
- * - Display resolution/closure dates
- * - Server-paginated results
- *
- * @module app/(admin)/admin/support-tickets/page
- */
-
 'use client'
 
 import { ColumnDef } from '@tanstack/react-table'
