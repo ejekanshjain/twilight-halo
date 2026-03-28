@@ -13,7 +13,10 @@ import {
 import { toDecimal } from '~/lib/calculation'
 import { CART_COOKIE_MAX_AGE, CART_SESSION_COOKIE_NAME } from '~/lib/constants'
 
-export const handleCartSession = async (restaurantId: string) => {
+export const handleCartSession = async (
+  restaurantId: string,
+  tableId: string
+) => {
   const restaurant = await db.query.restaurantsTable.findFirst({
     where: eq(restaurantsTable.id, restaurantId),
     columns: {
@@ -24,7 +27,7 @@ export const handleCartSession = async (restaurantId: string) => {
 
   if (!restaurant?.enableOrdering) return
 
-  const cookieName = `${CART_SESSION_COOKIE_NAME}_${restaurantId}`
+  const cookieName = `${CART_SESSION_COOKIE_NAME}_${restaurantId}_${tableId}`
   const cookieStore = await cookies()
 
   let cartSessionId = cookieStore.get(cookieName)?.value
@@ -39,7 +42,8 @@ export const handleCartSession = async (restaurantId: string) => {
     .insert(cartsTable)
     .values({
       id: cartSessionId,
-      restaurantId
+      restaurantId,
+      tableId
     })
     .onConflictDoNothing()
 

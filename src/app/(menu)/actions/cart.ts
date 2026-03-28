@@ -17,12 +17,13 @@ import { getCartItemsHelper, handleCartSession } from './lib'
 export const getCartItems = actionClient
   .inputSchema(
     z.object({
-      restaurantId: stringValidation
+      restaurantId: stringValidation,
+      tableId: stringValidation
     })
   )
-  .action(async ({ parsedInput: { restaurantId } }) => {
+  .action(async ({ parsedInput: { restaurantId, tableId } }) => {
     try {
-      const cartSessionId = await handleCartSession(restaurantId)
+      const cartSessionId = await handleCartSession(restaurantId, tableId)
       if (!cartSessionId) return null
 
       return await getCartItemsHelper(cartSessionId)
@@ -36,16 +37,19 @@ export const addToCart = actionClient
   .inputSchema(
     z.object({
       restaurantId: stringValidation,
+      tableId: stringValidation,
       itemId: stringValidation,
       quantity: z.int().positive().min(1).max(MAX_CART_ITEM_QUANTITY),
       addOnIds: z.array(stringValidation).nullish()
     })
   )
   .action(
-    async ({ parsedInput: { restaurantId, itemId, quantity, addOnIds } }) => {
+    async ({
+      parsedInput: { restaurantId, tableId, itemId, quantity, addOnIds }
+    }) => {
       try {
         const [cartSessionId, item] = await Promise.all([
-          handleCartSession(restaurantId),
+          handleCartSession(restaurantId, tableId),
           db.query.menuItemsTable.findFirst({
             where: and(
               eq(menuItemsTable.id, itemId),
@@ -221,53 +225,59 @@ export const updateCartItemQuantity = actionClient
   .inputSchema(
     z.object({
       restaurantId: stringValidation,
+      tableId: stringValidation,
       cartItemId: stringValidation,
       quantity: z.int().gte(0).max(MAX_CART_ITEM_QUANTITY)
     })
   )
-  .action(async ({ parsedInput: { restaurantId, cartItemId, quantity } }) => {
-    try {
-      const cartSessionId = await handleCartSession(restaurantId)
-      if (!cartSessionId) return null
+  .action(
+    async ({
+      parsedInput: { restaurantId, tableId, cartItemId, quantity }
+    }) => {
+      try {
+        const cartSessionId = await handleCartSession(restaurantId, tableId)
+        if (!cartSessionId) return null
 
-      if (!quantity) {
-        await db
-          .delete(cartItemsTable)
-          .where(
-            and(
-              eq(cartItemsTable.id, cartItemId),
-              eq(cartItemsTable.cartId, cartSessionId)
+        if (!quantity) {
+          await db
+            .delete(cartItemsTable)
+            .where(
+              and(
+                eq(cartItemsTable.id, cartItemId),
+                eq(cartItemsTable.cartId, cartSessionId)
+              )
             )
-          )
-      } else {
-        await db
-          .update(cartItemsTable)
-          .set({ quantity })
-          .where(
-            and(
-              eq(cartItemsTable.id, cartItemId),
-              eq(cartItemsTable.cartId, cartSessionId)
+        } else {
+          await db
+            .update(cartItemsTable)
+            .set({ quantity })
+            .where(
+              and(
+                eq(cartItemsTable.id, cartItemId),
+                eq(cartItemsTable.cartId, cartSessionId)
+              )
             )
-          )
+        }
+
+        return true
+      } catch (err) {
+        console.error('Actions Error: updateCartItemQuantity', err)
+        return null
       }
-
-      return true
-    } catch (err) {
-      console.error('Actions Error: updateCartItemQuantity', err)
-      return null
     }
-  })
+  )
 
 export const removeCartItem = actionClient
   .inputSchema(
     z.object({
       restaurantId: stringValidation,
+      tableId: stringValidation,
       cartItemId: stringValidation
     })
   )
-  .action(async ({ parsedInput: { restaurantId, cartItemId } }) => {
+  .action(async ({ parsedInput: { restaurantId, tableId, cartItemId } }) => {
     try {
-      const cartSessionId = await handleCartSession(restaurantId)
+      const cartSessionId = await handleCartSession(restaurantId, tableId)
       if (!cartSessionId) return null
 
       await db
