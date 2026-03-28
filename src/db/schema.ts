@@ -282,6 +282,8 @@ export const restaurantsTable = pgTable('restaurants', {
   currencyCode: varchar('currency_code', { length: 3 }).notNull(),
   timezone: varchar('timezone').notNull(),
 
+  template: varchar('template').notNull().default('default'),
+  themePalette: varchar('theme_palette').notNull().default('default'),
   enableOrdering: boolean('enable_ordering').notNull().default(false),
   enablePayment: boolean('enable_payment').notNull().default(false),
 
@@ -943,6 +945,18 @@ export const paymentsTable = pgTable(
   },
   table => [index().on(table.checkoutId), index().on(table.invoiceId)]
 )
+
+export const restaurantFeedbacksTable = pgTable('restaurant_feedbacks', {
+  id: commonFieldDefs.id('restaurant_feedback'),
+  restaurantId: varchar('restaurant_id')
+    .notNull()
+    .references(() => restaurantsTable.id, {
+      onDelete: 'cascade'
+    }),
+  rating: integer('rating').notNull(),
+  comment: text('comment'),
+  ...commonFieldDefs.dates
+})
 
 export const supportTicketCounterTable = pgTable('support_ticket_counter', {
   id: integer('id').primaryKey().default(1),
