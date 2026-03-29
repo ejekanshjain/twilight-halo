@@ -54,8 +54,6 @@ import {
 import { toastErrorMessage } from '~/lib/toast-message'
 import { MenuData } from './types'
 
-const passthroughImageLoader = ({ src }: { src: string }) => src
-
 type CartItem = {
   id: string
   itemId: string
@@ -506,7 +504,6 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
                       {cat.imageUrl ? (
                         <span className="ring-border relative size-9 overflow-hidden rounded-full ring-1">
                           <Image
-                            loader={passthroughImageLoader}
                             src={cat.imageUrl}
                             alt={cat.name}
                             fill
@@ -584,7 +581,6 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
                             <span className="relative size-full overflow-hidden rounded-full">
                               {cat.imageUrl ? (
                                 <Image
-                                  loader={passthroughImageLoader}
                                   src={cat.imageUrl}
                                   alt={cat.name}
                                   fill
@@ -950,7 +946,6 @@ function MenuItemCard({
             <div className="ring-border relative size-24 overflow-hidden rounded-full ring-1">
               {itemImage?.url ? (
                 <Image
-                  loader={passthroughImageLoader}
                   src={itemImage.url}
                   alt={itemImage.altText || item.name}
                   fill
@@ -1374,7 +1369,6 @@ function CartSheet({
                     {ci.imageUrl ? (
                       <div className="ring-border relative size-12 shrink-0 overflow-hidden rounded-lg ring-1">
                         <Image
-                          loader={passthroughImageLoader}
                           src={ci.imageUrl}
                           alt={ci.imageAltText || ci.name}
                           fill

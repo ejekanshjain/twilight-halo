@@ -12,14 +12,14 @@
         "stepId": "__builtin_response_text"
       }
     },
-    "src/lib/email-service.ts": {
-      "renderEmailTemplate": {
-        "stepId": "step//./src/lib/email-service//renderEmailTemplate"
-      }
-    },
     "src/lib/nodemailer.ts": {
       "sendEmail": {
         "stepId": "step//./src/lib/nodemailer//sendEmail"
+      }
+    },
+    "src/lib/email-service.ts": {
+      "renderEmailTemplate": {
+        "stepId": "step//./src/lib/email-service//renderEmailTemplate"
       }
     }
   },
