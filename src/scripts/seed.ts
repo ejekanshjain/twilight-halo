@@ -501,8 +501,14 @@ async function main() {
     // Create menu groups for each restaurant.
     const menuCategory1Id = menuCategoriesTable.id.defaultFn!()
     const menuCategory2Id = menuCategoriesTable.id.defaultFn!()
+    const menuCategory5Id = menuCategoriesTable.id.defaultFn!()
+    const menuCategory6Id = menuCategoriesTable.id.defaultFn!()
+    const menuCategory7Id = menuCategoriesTable.id.defaultFn!()
     const menuCategory3Id = menuCategoriesTable.id.defaultFn!()
     const menuCategory4Id = menuCategoriesTable.id.defaultFn!()
+    const menuCategory8Id = menuCategoriesTable.id.defaultFn!()
+    const menuCategory9Id = menuCategoriesTable.id.defaultFn!()
+    const menuCategory10Id = menuCategoriesTable.id.defaultFn!()
     await tx.insert(menuCategoriesTable).values([
       // Restaurant 1 categories
       {
@@ -518,6 +524,24 @@ async function main() {
         sortOrder: 1,
         imageUrl: 'https://images.unsplash.com/photo-1758384077164-c00b53cf718f'
       },
+      {
+        id: menuCategory5Id,
+        name: 'Salads',
+        restaurantId: restaurant1Id,
+        sortOrder: 2
+      },
+      {
+        id: menuCategory6Id,
+        name: 'Pasta',
+        restaurantId: restaurant1Id,
+        sortOrder: 3
+      },
+      {
+        id: menuCategory7Id,
+        name: 'Desserts',
+        restaurantId: restaurant1Id,
+        sortOrder: 4
+      },
       // Restaurant 2 categories
       {
         id: menuCategory3Id,
@@ -531,6 +555,24 @@ async function main() {
         restaurantId: restaurant2Id,
         sortOrder: 1,
         imageUrl: 'https://images.unsplash.com/photo-1523677011781-c91d1bbe2f9e'
+      },
+      {
+        id: menuCategory8Id,
+        name: 'Sundaes',
+        restaurantId: restaurant2Id,
+        sortOrder: 2
+      },
+      {
+        id: menuCategory9Id,
+        name: 'Shakes',
+        restaurantId: restaurant2Id,
+        sortOrder: 3
+      },
+      {
+        id: menuCategory10Id,
+        name: 'Snacks',
+        restaurantId: restaurant2Id,
+        sortOrder: 4
       }
     ])
 
@@ -539,12 +581,27 @@ async function main() {
     // -------------------------------------------------------------------------
 
     // Generate IDs for menu items to reference from images and add-on groups.
-    const menuItem1Id = menuCategoriesTable.id.defaultFn!()
-    const menuItem2Id = menuCategoriesTable.id.defaultFn!()
-    const menuItem3Id = menuCategoriesTable.id.defaultFn!()
-    const menuItem4Id = menuCategoriesTable.id.defaultFn!()
-    const menuItem5Id = menuCategoriesTable.id.defaultFn!()
-    const menuItem6Id = menuCategoriesTable.id.defaultFn!()
+    const menuItem1Id = menuItemsTable.id.defaultFn!()
+    const menuItem2Id = menuItemsTable.id.defaultFn!()
+    const menuItem3Id = menuItemsTable.id.defaultFn!()
+    const menuItem4Id = menuItemsTable.id.defaultFn!()
+    const menuItem5Id = menuItemsTable.id.defaultFn!()
+    const menuItem6Id = menuItemsTable.id.defaultFn!()
+    const menuItem7Id = menuItemsTable.id.defaultFn!()
+    const menuItem8Id = menuItemsTable.id.defaultFn!()
+    const menuItem9Id = menuItemsTable.id.defaultFn!()
+    const menuItem10Id = menuItemsTable.id.defaultFn!()
+    const menuItem11Id = menuItemsTable.id.defaultFn!()
+    const menuItem12Id = menuItemsTable.id.defaultFn!()
+    const menuItem13Id = menuItemsTable.id.defaultFn!()
+    const menuItem14Id = menuItemsTable.id.defaultFn!()
+    const menuItem15Id = menuItemsTable.id.defaultFn!()
+    const menuItem16Id = menuItemsTable.id.defaultFn!()
+    const menuItem17Id = menuItemsTable.id.defaultFn!()
+    const menuItem18Id = menuItemsTable.id.defaultFn!()
+    const menuItem19Id = menuItemsTable.id.defaultFn!()
+    const menuItem20Id = menuItemsTable.id.defaultFn!()
+    const menuItem21Id = menuItemsTable.id.defaultFn!()
 
     // Seed representative menu items across categories.
     await tx.insert(menuItemsTable).values([
@@ -560,6 +617,32 @@ async function main() {
         price: '4.99',
         compareAtPrice: '5.99',
         sortOrder: 0,
+        isTaxable: true,
+        taxClassId: salesTaxId
+      },
+      {
+        id: menuItem7Id,
+        restaurantId: restaurant1Id,
+        name: 'Bruschetta',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory1Id,
+        description: 'Grilled bread with tomatoes, basil, and olive oil',
+        price: '6.49',
+        sortOrder: 1,
+        isTaxable: true,
+        taxClassId: salesTaxId
+      },
+      {
+        id: menuItem8Id,
+        restaurantId: restaurant1Id,
+        name: 'Mozzarella Sticks',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory1Id,
+        description: 'Crispy fried mozzarella served with marinara',
+        price: '7.99',
+        sortOrder: 2,
         isTaxable: true,
         taxClassId: salesTaxId
       },
@@ -587,6 +670,97 @@ async function main() {
         description: 'Pizza topped with pepperoni slices',
         price: '14.99',
         compareAtPrice: '16.99',
+        sortOrder: 1,
+        isTaxable: true,
+        taxClassId: salesTaxId
+      },
+      {
+        id: menuItem9Id,
+        restaurantId: restaurant1Id,
+        name: 'BBQ Chicken Pizza',
+        status: 'active',
+        type: 'non_veg',
+        categoryId: menuCategory2Id,
+        description: 'BBQ sauce, chicken, onions, and mozzarella',
+        price: '16.49',
+        sortOrder: 2,
+        isTaxable: true,
+        taxClassId: salesTaxId
+      },
+      {
+        id: menuItem10Id,
+        restaurantId: restaurant1Id,
+        name: 'Caesar Salad',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory5Id,
+        description: 'Romaine, croutons, parmesan, and Caesar dressing',
+        price: '9.49',
+        sortOrder: 0,
+        isTaxable: true,
+        taxClassId: salesTaxId
+      },
+      {
+        id: menuItem11Id,
+        restaurantId: restaurant1Id,
+        name: 'Greek Salad',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory5Id,
+        description: 'Cucumber, tomato, olives, feta, and oregano',
+        price: '9.99',
+        sortOrder: 1,
+        isTaxable: true,
+        taxClassId: salesTaxId
+      },
+      {
+        id: menuItem12Id,
+        restaurantId: restaurant1Id,
+        name: 'Penne Alfredo',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory6Id,
+        description: 'Creamy Alfredo sauce with penne pasta',
+        price: '13.49',
+        sortOrder: 0,
+        isTaxable: true,
+        taxClassId: salesTaxId
+      },
+      {
+        id: menuItem13Id,
+        restaurantId: restaurant1Id,
+        name: 'Spaghetti Arrabbiata',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory6Id,
+        description: 'Spicy tomato sauce with spaghetti',
+        price: '12.99',
+        sortOrder: 1,
+        isTaxable: true,
+        taxClassId: salesTaxId
+      },
+      {
+        id: menuItem14Id,
+        restaurantId: restaurant1Id,
+        name: 'Tiramisu',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory7Id,
+        description: 'Coffee-soaked ladyfingers with mascarpone cream',
+        price: '7.49',
+        sortOrder: 0,
+        isTaxable: true,
+        taxClassId: salesTaxId
+      },
+      {
+        id: menuItem15Id,
+        restaurantId: restaurant1Id,
+        name: 'Chocolate Lava Cake',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory7Id,
+        description: 'Warm chocolate cake with a molten center',
+        price: '7.99',
         sortOrder: 1,
         isTaxable: true,
         taxClassId: salesTaxId
@@ -627,6 +801,85 @@ async function main() {
         categoryId: menuCategory4Id,
         description: 'Refreshing mango yogurt drink with a hint of cardamom',
         price: '35',
+        sortOrder: 0,
+        isTaxable: true,
+        taxClassId: GST5Id
+      },
+      {
+        id: menuItem16Id,
+        restaurantId: restaurant2Id,
+        name: 'Cold Coffee',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory4Id,
+        description: 'Chilled coffee blended with milk and ice',
+        price: '60',
+        sortOrder: 1,
+        isTaxable: true,
+        taxClassId: GST5Id
+      },
+      {
+        id: menuItem17Id,
+        restaurantId: restaurant2Id,
+        name: 'Brownie Sundae',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory8Id,
+        description:
+          'Vanilla ice cream with brownie, chocolate sauce, and nuts',
+        price: '120',
+        sortOrder: 0,
+        isTaxable: true,
+        taxClassId: GST5Id
+      },
+      {
+        id: menuItem18Id,
+        restaurantId: restaurant2Id,
+        name: 'Fruit Sundae',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory8Id,
+        description: 'Assorted fruits with ice cream and honey',
+        price: '110',
+        sortOrder: 1,
+        isTaxable: true,
+        taxClassId: GST5Id
+      },
+      {
+        id: menuItem19Id,
+        restaurantId: restaurant2Id,
+        name: 'Strawberry Milkshake',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory9Id,
+        description: 'Strawberry shake topped with whipped cream',
+        price: '90',
+        sortOrder: 0,
+        isTaxable: true,
+        taxClassId: GST5Id
+      },
+      {
+        id: menuItem20Id,
+        restaurantId: restaurant2Id,
+        name: 'Chocolate Milkshake',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory9Id,
+        description: 'Chocolate shake blended with ice cream',
+        price: '95',
+        sortOrder: 1,
+        isTaxable: true,
+        taxClassId: GST5Id
+      },
+      {
+        id: menuItem21Id,
+        restaurantId: restaurant2Id,
+        name: 'Samosa',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory10Id,
+        description: 'Crispy pastry stuffed with spiced potatoes',
+        price: '25',
         sortOrder: 0,
         isTaxable: true,
         taxClassId: GST5Id
