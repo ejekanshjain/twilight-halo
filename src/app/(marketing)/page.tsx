@@ -36,7 +36,7 @@ export default async function HomePage() {
       max_menu_items: plan.maxMenuItems,
       max_staff_users: plan.maxStaffUsers,
       max_orders_per_month: plan.maxOrdersPerMonth,
-      enable_theme_templates: plan.enableThemeTemplates,
+      enable_theme: plan.enableTheme,
       enable_ordering: plan.enableOrdering,
       enable_invoice_generation: plan.enableInvoicing,
       enable_payments: plan.enablePayments,
