@@ -1,11 +1,13 @@
 import Link from 'next/link'
 
-import { RestaurantOnboarding } from './components/onboarding'
 import { getRestaurants } from './restaurant'
 
+import { Plus } from 'lucide-react'
+import { redirect } from 'next/navigation'
 import { ErrorDisplay } from '~/components/error'
 import { PageHeading } from '~/components/page-heading'
 import { Badge } from '~/components/ui/badge'
+import { Button } from '~/components/ui/button'
 import { Card, CardAction, CardHeader, CardTitle } from '~/components/ui/card'
 
 export default async function AppPage() {
@@ -22,7 +24,7 @@ export default async function AppPage() {
   }
 
   if (!restaurants.data.length) {
-    return <RestaurantOnboarding />
+    return redirect('/app/new')
   }
 
   return (
@@ -30,7 +32,14 @@ export default async function AppPage() {
       <PageHeading
         title="Select a restaurant"
         description="Choose a restaurant to continue to its dashboard."
-      />
+      >
+        <Button variant="outline" size="lg" asChild>
+          <Link href="/app/new">
+            <Plus />
+            New
+          </Link>
+        </Button>
+      </PageHeading>
 
       <div className="mt-6 grid gap-3">
         {restaurants.data.map(restaurant => (
