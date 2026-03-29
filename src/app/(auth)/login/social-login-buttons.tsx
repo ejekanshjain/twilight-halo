@@ -27,7 +27,8 @@ export const SocialLoginButtons = () => {
         variant="outline"
         onClick={async () => {
           await signIn.social({
-            provider: 'google'
+            provider: 'google',
+            callbackURL: '/login'
           })
         }}
       >
@@ -64,7 +65,8 @@ export const SocialLoginButtons = () => {
         variant="outline"
         onClick={async () => {
           await signIn.social({
-            provider: 'github'
+            provider: 'github',
+            callbackURL: '/login'
           })
         }}
       >

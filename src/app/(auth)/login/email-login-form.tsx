@@ -58,7 +58,8 @@ export const EmailLoginForm = () => {
     try {
       const res = await signIn.magicLink({
         email,
-        name: ''
+        name: '',
+        callbackURL: '/login'
       })
       if (res?.error) throw res.error
       setIsSent(email)
