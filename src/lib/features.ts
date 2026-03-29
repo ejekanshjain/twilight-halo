@@ -38,9 +38,9 @@ export const features: {
       'Provides restaurants with insights and analytics on customer behavior, order patterns, and sales performance to help them make informed business decisions.'
   },
   {
-    key: 'enable_theme_templates',
+    key: 'enable_theme',
     description:
-      'Allows restaurants to customize the appearance of their digital menu using pre-designed templates, enhancing the visual appeal and user experience.'
+      'Allows restaurants to customize the appearance of their digital menu enhancing the visual appeal and user experience.'
   },
   {
     key: 'enable_ordering',

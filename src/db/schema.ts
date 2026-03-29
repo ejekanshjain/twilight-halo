@@ -114,9 +114,7 @@ export const plansTable = pgTable(
     maxStaffUsers: integer('max_staff_users').notNull().default(5),
     maxOrdersPerMonth: integer('max_orders_per_month').notNull().default(0),
 
-    enableThemeTemplates: boolean('enable_theme_templates')
-      .notNull()
-      .default(false),
+    enableTheme: boolean('enable_theme').notNull().default(false),
     enableOrdering: boolean('enable_ordering').notNull().default(false),
     enableInvoicing: boolean('enable_invoicing').notNull().default(false),
     enablePayments: boolean('enable_payments').notNull().default(false),
@@ -281,8 +279,6 @@ export const restaurantsTable = pgTable('restaurants', {
   currencyCode: varchar('currency_code', { length: 3 }).notNull(),
   timezone: varchar('timezone').notNull(),
 
-  template: varchar('template').notNull().default('default'),
-  themePalette: varchar('theme_palette').notNull().default('default'),
   enableOrdering: boolean('enable_ordering').notNull().default(false),
   enablePayment: boolean('enable_payment').notNull().default(false),
 
