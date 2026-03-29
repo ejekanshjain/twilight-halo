@@ -159,8 +159,7 @@ export function PricingSection({ plans }: { plans: Plan[] }) {
                     let isCheck = hasFeature === true
 
                     if (typeof hasFeature === 'number') {
-                      if (hasFeature === -1 || hasFeature > 9999)
-                        displayValue = 'Unlimited'
+                      if (hasFeature === -1) displayValue = 'Unlimited'
                       else displayValue = `Up to ${hasFeature}`
                       isCheck = hasFeature > 0
                     }

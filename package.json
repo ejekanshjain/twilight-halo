@@ -20,6 +20,7 @@
     "gen:auth": "bunx @better-auth/cli generate"
   },
   "dependencies": {
+    "@ai-sdk/google": "3.0.53",
     "@ejekanshjain/simple-email-validator": "1.0.4",
     "@hookform/resolvers": "5.2.2",
     "@next/third-parties": "16.2.1",
@@ -33,6 +34,7 @@
     "@tanstack/react-table": "8.21.3",
     "@vercel/otel": "2.1.1",
     "@workflow/world-postgres": "4.1.0-beta.48",
+    "ai": "6.0.141",
     "better-auth": "1.5.6",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
@@ -70,7 +72,7 @@
     "@types/nodemailer": "7.0.11",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
-    "@typescript/native-preview": "7.0.0-dev.20260328.1",
+    "@typescript/native-preview": "7.0.0-dev.20260329.1",
     "babel-plugin-react-compiler": "1.0.0",
     "drizzle-kit": "0.31.10",
     "eslint": "9.39.2",
