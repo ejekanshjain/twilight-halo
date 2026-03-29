@@ -380,6 +380,26 @@ async function main() {
         restaurantId: restaurant2Id,
         userId: user2Id,
         role: 'owner'
+      },
+      {
+        restaurantId: restaurant1Id,
+        userId: admin1Id,
+        role: 'owner'
+      },
+      {
+        restaurantId: restaurant1Id,
+        userId: admin2Id,
+        role: 'owner'
+      },
+      {
+        restaurantId: restaurant2Id,
+        userId: admin1Id,
+        role: 'owner'
+      },
+      {
+        restaurantId: restaurant2Id,
+        userId: admin2Id,
+        role: 'owner'
       }
     ])
 

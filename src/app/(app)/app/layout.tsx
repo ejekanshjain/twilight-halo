@@ -1,4 +1,4 @@
-import { notFound, redirect } from 'next/navigation'
+import { notFound } from 'next/navigation'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import { ImpersonationBanner } from '~/components/impersonation-banner'
 import { TooltipProvider } from '~/components/ui/tooltip'
@@ -15,16 +15,12 @@ export default async function Layout({
     return notFound()
   }
 
-  if (authSession.isAdmin) {
-    return redirect('/admin')
-  }
-
   return (
     <TooltipProvider>
       <NuqsAdapter>
         <div className="flex min-h-screen flex-col">
           {authSession.session.impersonatedBy ? <ImpersonationBanner /> : null}
-          <main className="flex-1">{children}</main>
+          <div className="flex-1">{children}</div>
         </div>
       </NuqsAdapter>
     </TooltipProvider>
