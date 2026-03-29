@@ -41,9 +41,9 @@ export default async function LoginPage() {
   const authSession = await getAuthSession()
 
   if (authSession?.isAdmin) {
-    redirect('/admin')
+    return redirect('/admin')
   } else if (authSession) {
-    redirect('/app')
+    return redirect('/app')
   }
 
   return (
