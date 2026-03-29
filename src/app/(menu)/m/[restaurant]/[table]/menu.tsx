@@ -1,8 +1,1472 @@
 'use client'
 
-import { FC } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import {
+  Check,
+  Drumstick,
+  Egg,
+  Leaf,
+  Minus,
+  Plus,
+  Search,
+  ShoppingBasket
+} from 'lucide-react'
+import Image from 'next/image'
+import { FC, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  addToCart,
+  getCartItems,
+  removeCartItem,
+  updateCartItemQuantity
+} from '~/app/(menu)/actions/cart'
+import { Button } from '~/components/ui/button'
+import { Card } from '~/components/ui/card'
+import { Checkbox } from '~/components/ui/checkbox'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '~/components/ui/dialog'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput
+} from '~/components/ui/input-group'
+import { Separator } from '~/components/ui/separator'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle
+} from '~/components/ui/sheet'
+import { cn } from '~/lib/cn'
+import { MAX_CART_ITEM_QUANTITY } from '~/lib/constants'
+import { formatCurrency } from '~/lib/format-currency'
+import {
+  useSafeActionMutation,
+  useSafeActionQuery
+} from '~/lib/safe-action-client'
+import { toastErrorMessage } from '~/lib/toast-message'
 import { MenuData } from './types'
 
+const passthroughImageLoader = ({ src }: { src: string }) => src
+
+type CartItem = {
+  id: string
+  itemId: string
+  name: string
+  quantity: number
+  price: number
+  compareAtPrice?: number | null
+  imageUrl?: string | null
+  imageAltText?: string | null
+  addOns?: {
+    id: string
+    addOnId: string
+    name: string
+    price: number
+    groupId: string
+  }[]
+  error: boolean
+}
+
+type MenuItem = MenuData['menuItems'][number]['items'][number]
+type MenuCategory = MenuData['menuItems'][number]
+type CartInput = { restaurantId: string; tableId: string }
+
+const CART_QUERY_KEY = 'menu-cart-items'
+
+function money(currencyCode: string, amount: number) {
+  return formatCurrency(currencyCode, amount)
+}
+
+function clampQuantity(value: number) {
+  return Math.max(0, Math.min(MAX_CART_ITEM_QUANTITY, value))
+}
+
+function getTypeMeta(type: MenuItem['type']): {
+  label: string
+  Icon: typeof Leaf
+  className: string
+  markerBorderClassName: string
+  markerDotClassName: string
+} {
+  switch (type) {
+    case 'veg':
+      return {
+        label: 'Vegetarian',
+        Icon: Leaf,
+        className: 'text-emerald-600 dark:text-emerald-400',
+        markerBorderClassName: 'border-emerald-600 dark:border-emerald-400',
+        markerDotClassName: 'bg-emerald-600 dark:bg-emerald-400'
+      }
+    case 'vegan':
+      return {
+        label: 'Vegan',
+        Icon: Leaf,
+        className: 'text-emerald-600 dark:text-emerald-400',
+        markerBorderClassName: 'border-emerald-600 dark:border-emerald-400',
+        markerDotClassName: 'bg-emerald-600 dark:bg-emerald-400'
+      }
+    case 'egg':
+      return {
+        label: 'Contains egg',
+        Icon: Egg,
+        className: 'text-amber-600 dark:text-amber-400',
+        markerBorderClassName: 'border-amber-600 dark:border-amber-400',
+        markerDotClassName: 'bg-amber-600 dark:bg-amber-400'
+      }
+    case 'non_veg':
+      return {
+        label: 'Non-vegetarian',
+        Icon: Drumstick,
+        className: 'text-rose-600 dark:text-rose-400',
+        markerBorderClassName: 'border-rose-600 dark:border-rose-400',
+        markerDotClassName: 'bg-rose-600 dark:bg-rose-400'
+      }
+    default:
+      return {
+        label: String(type),
+        Icon: Leaf,
+        className: 'text-muted-foreground',
+        markerBorderClassName: 'border-muted-foreground',
+        markerDotClassName: 'bg-muted-foreground'
+      }
+  }
+}
+
+function normalize(s: string) {
+  return s.trim().toLowerCase()
+}
+
+function sumAddOns(addOns?: CartItem['addOns']) {
+  if (!addOns?.length) return 0
+  return addOns.reduce((acc, a) => acc + (Number(a.price) || 0), 0)
+}
+
+function groupByCategory(
+  categories: MenuCategory[],
+  predicate: (item: MenuItem) => boolean
+) {
+  return categories
+    .map(cat => ({
+      category: cat,
+      items: cat.items.filter(predicate)
+    }))
+    .filter(group => group.items.length > 0)
+}
+
+function useDebouncedInvalidateCart(
+  queryClient: ReturnType<typeof useQueryClient>,
+  input: CartInput
+) {
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current)
+    }
+  }, [])
+
+  return (delayMs = 300) => {
+    if (timerRef.current) clearTimeout(timerRef.current)
+    timerRef.current = setTimeout(() => {
+      queryClient.invalidateQueries({ queryKey: [CART_QUERY_KEY, input] })
+    }, delayMs)
+  }
+}
+
 export const Menu: FC<{ data: MenuData }> = ({ data }) => {
-  return <div>{JSON.stringify(data)}</div>
+  const enableCart = data.restaurant.enableOrdering
+  const queryClient = useQueryClient()
+  const cartInput = useMemo(
+    () => ({ restaurantId: data.restaurant.id, tableId: data.table.id }),
+    [data.restaurant.id, data.table.id]
+  )
+
+  const invalidateCartDebounced = useDebouncedInvalidateCart(
+    queryClient,
+    cartInput
+  )
+
+  const [activeCategoryId, setActiveCategoryId] = useState(
+    data.menuItems[0]?.id
+  )
+  const [search, setSearch] = useState('')
+
+  const menuItemById = useMemo(() => {
+    const map = new Map<string, MenuItem>()
+    for (const category of data.menuItems) {
+      for (const item of category.items) {
+        map.set(item.id, item)
+      }
+    }
+    return map
+  }, [data.menuItems])
+
+  const { data: cartItems, isPending: cartPending } = useSafeActionQuery(
+    CART_QUERY_KEY,
+    getCartItems,
+    cartInput,
+    {
+      enabled: enableCart,
+      staleTime: 5_000,
+      refetchOnWindowFocus: false
+    }
+  )
+
+  const typedCartItems = useMemo(
+    () => (cartItems || []) as CartItem[],
+    [cartItems]
+  )
+
+  const cartTotals = useMemo(() => {
+    const items = typedCartItems.filter(i => !i.error && i.quantity > 0)
+    const itemCount = items.reduce((acc, i) => acc + i.quantity, 0)
+    const subtotal = items.reduce(
+      (acc, i) => acc + (i.price + sumAddOns(i.addOns)) * i.quantity,
+      0
+    )
+    return { itemCount, subtotal }
+  }, [typedCartItems])
+
+  const simpleCartItemByMenuItemId = useMemo(() => {
+    const map = new Map<string, CartItem>()
+    for (const ci of typedCartItems) {
+      const hasAddOns = (ci.addOns?.length || 0) > 0
+      if (!ci.error && ci.quantity > 0 && !hasAddOns) {
+        map.set(ci.itemId, ci)
+      }
+    }
+    return map
+  }, [typedCartItems])
+
+  const { mutate: mutateAddToCart, isPending: addPending } =
+    useSafeActionMutation(addToCart, {
+      onMutate: async input => {
+        if (!enableCart) return
+
+        await queryClient.cancelQueries({
+          queryKey: [CART_QUERY_KEY, cartInput]
+        })
+
+        const previous = queryClient.getQueryData<CartItem[]>([
+          CART_QUERY_KEY,
+          cartInput
+        ])
+
+        const item = menuItemById.get(input.itemId)
+        if (!previous || !item) return { previous }
+
+        const addOnIds = (input.addOnIds || []).slice().sort()
+        const addOnKey = JSON.stringify(addOnIds)
+
+        const next = [...previous]
+
+        const existingIdx = next.findIndex(ci => {
+          if (ci.itemId !== input.itemId) return false
+          const existingAddOns = (ci.addOns || [])
+            .map(a => a.addOnId)
+            .slice()
+            .sort()
+          return JSON.stringify(existingAddOns) === addOnKey
+        })
+
+        if (existingIdx >= 0) {
+          const existing = next[existingIdx]!
+          next[existingIdx] = {
+            ...existing,
+            quantity: clampQuantity(existing.quantity + input.quantity)
+          }
+        } else {
+          const optimisticId = `optimistic-${Date.now()}`
+          const itemImage = item.images?.[0]
+          const addOns: CartItem['addOns'] = []
+
+          if (addOnIds.length && item.addOnGroups?.length) {
+            const addOnById = new Map(
+              item.addOnGroups.flatMap(group =>
+                group.addOns.map(addOn => [
+                  addOn.id,
+                  { addOn, groupId: group.id }
+                ])
+              )
+            )
+            for (const addOnId of addOnIds) {
+              const found = addOnById.get(addOnId)
+              if (!found) continue
+              addOns.push({
+                id: `optimistic-addon-${addOnId}`,
+                addOnId,
+                name: found.addOn.name,
+                price: Number(found.addOn.price),
+                groupId: found.groupId
+              })
+            }
+          }
+
+          next.unshift({
+            id: optimisticId,
+            itemId: item.id,
+            name: item.name,
+            quantity: clampQuantity(input.quantity),
+            price: Number(item.price),
+            compareAtPrice: item.compareAtPrice
+              ? Number(item.compareAtPrice)
+              : undefined,
+            imageUrl: itemImage?.url,
+            imageAltText: itemImage?.altText,
+            addOns,
+            error: false
+          })
+        }
+
+        queryClient.setQueryData([CART_QUERY_KEY, cartInput], next)
+
+        return { previous }
+      },
+      onError: (err, _input, ctx) => {
+        const previous = (ctx as { previous?: CartItem[] } | undefined)
+          ?.previous
+        if (previous) {
+          queryClient.setQueryData([CART_QUERY_KEY, cartInput], previous)
+        }
+        toastErrorMessage(err.message)
+      },
+      onSettled: () => {
+        invalidateCartDebounced(350)
+      }
+    })
+
+  const { mutate: mutateUpdateQty, isPending: updatePending } =
+    useSafeActionMutation(updateCartItemQuantity, {
+      onMutate: async input => {
+        if (!enableCart) return
+        await queryClient.cancelQueries({
+          queryKey: [CART_QUERY_KEY, cartInput]
+        })
+
+        const previous = queryClient.getQueryData<CartItem[]>([
+          CART_QUERY_KEY,
+          cartInput
+        ])
+        if (!previous) return { previous }
+
+        const next = previous
+          .map(ci => {
+            if (ci.id !== input.cartItemId) return ci
+            const nextQty = clampQuantity(input.quantity)
+            return { ...ci, quantity: nextQty }
+          })
+          .filter(ci => ci.quantity > 0)
+
+        queryClient.setQueryData([CART_QUERY_KEY, cartInput], next)
+        return { previous }
+      },
+      onError: (err, _input, ctx) => {
+        const previous = (ctx as { previous?: CartItem[] } | undefined)
+          ?.previous
+        if (previous) {
+          queryClient.setQueryData([CART_QUERY_KEY, cartInput], previous)
+        }
+        toastErrorMessage(err.message)
+      },
+      onSettled: () => {
+        invalidateCartDebounced(350)
+      }
+    })
+
+  const { mutate: mutateRemove, isPending: removePending } =
+    useSafeActionMutation(removeCartItem, {
+      onMutate: async input => {
+        if (!enableCart) return
+        await queryClient.cancelQueries({
+          queryKey: [CART_QUERY_KEY, cartInput]
+        })
+        const previous = queryClient.getQueryData<CartItem[]>([
+          CART_QUERY_KEY,
+          cartInput
+        ])
+        if (!previous) return { previous }
+        const next = previous.filter(ci => ci.id !== input.cartItemId)
+        queryClient.setQueryData([CART_QUERY_KEY, cartInput], next)
+        return { previous }
+      },
+      onError: (err, _input, ctx) => {
+        const previous = (ctx as { previous?: CartItem[] } | undefined)
+          ?.previous
+        if (previous) {
+          queryClient.setQueryData([CART_QUERY_KEY, cartInput], previous)
+        }
+        toastErrorMessage(err.message)
+      },
+      onSettled: () => {
+        invalidateCartDebounced(350)
+      }
+    })
+
+  const [cartOpen, setCartOpen] = useState(false)
+  const [customizeItemId, setCustomizeItemId] = useState<string | null>(null)
+
+  const activeCategory =
+    data.menuItems.find(c => c.id === activeCategoryId) || data.menuItems[0]
+
+  const searchNorm = normalize(search)
+  const searchedGroups = useMemo(() => {
+    if (!searchNorm)
+      return [] as { category: MenuCategory; items: MenuItem[] }[]
+
+    return groupByCategory(data.menuItems, item => {
+      const name = normalize(item.name)
+      const desc = normalize(item.description || '')
+      return name.includes(searchNorm) || desc.includes(searchNorm)
+    })
+  }, [data.menuItems, searchNorm])
+
+  const visibleItems: MenuItem[] = useMemo(() => {
+    if (!activeCategory) return []
+    return activeCategory.items
+  }, [activeCategory])
+
+  const layoutHasCart = enableCart && cartTotals.itemCount > 0
+  const showCartUI = enableCart
+
+  return (
+    <div className="bg-background text-foreground min-h-dvh">
+      <header className="border-b">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-3 py-2">
+          <div className="min-w-0">
+            <div className="font-heading truncate text-base font-medium">
+              {data.restaurant.name}
+            </div>
+            <div className="text-muted-foreground truncate text-sm">
+              {data.table.name}
+            </div>
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            className="shrink-0"
+            onClick={() => setCartOpen(true)}
+            disabled={!showCartUI}
+            aria-disabled={!showCartUI}
+          >
+            <ShoppingBasket className="mr-2" />
+            Cart
+            {showCartUI && cartTotals.itemCount > 0 ? (
+              <span className="text-muted-foreground ml-2 text-sm">
+                {cartTotals.itemCount}
+              </span>
+            ) : null}
+          </Button>
+        </div>
+      </header>
+
+      <div className="mx-auto w-full max-w-6xl px-3">
+        <div className="grid gap-4 py-3 md:grid-cols-[220px_1fr]">
+          {/* Sidebar (md+) */}
+          <aside className="hidden md:block">
+            <div className="sticky top-3 space-y-3">
+              <InputGroup aria-label="Search menu items">
+                <InputGroupAddon>
+                  <Search />
+                </InputGroupAddon>
+                <InputGroupInput
+                  placeholder="Search item"
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                />
+              </InputGroup>
+
+              <nav aria-label="Categories" className="space-y-1">
+                {data.menuItems.map(cat => {
+                  const selected = cat.id === activeCategoryId
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      className={cn(
+                        'ring-offset-background focus-visible:ring-ring flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none',
+                        selected
+                          ? 'bg-muted text-foreground'
+                          : 'hover:bg-muted/60 text-muted-foreground hover:text-foreground'
+                      )}
+                      onClick={() => {
+                        setActiveCategoryId(cat.id)
+                        setSearch('')
+                      }}
+                      aria-current={selected ? 'page' : undefined}
+                    >
+                      {cat.imageUrl ? (
+                        <span className="ring-border relative size-9 overflow-hidden rounded-full ring-1">
+                          <Image
+                            loader={passthroughImageLoader}
+                            unoptimized
+                            src={cat.imageUrl}
+                            alt={cat.name}
+                            fill
+                            sizes="36px"
+                            className="object-cover"
+                          />
+                        </span>
+                      ) : (
+                        <span className="bg-muted text-muted-foreground ring-border flex size-9 items-center justify-center rounded-full ring-1">
+                          <span className="text-xs font-medium">
+                            {cat.name.slice(0, 1).toUpperCase()}
+                          </span>
+                        </span>
+                      )}
+                      <span className="min-w-0 flex-1 truncate">
+                        {cat.name}
+                      </span>
+                    </button>
+                  )
+                })}
+              </nav>
+
+              {!enableCart ? (
+                <div className="text-muted-foreground text-sm">
+                  Ordering is disabled for this restaurant.
+                </div>
+              ) : null}
+            </div>
+          </aside>
+
+          {/* Main */}
+          <main className={cn(layoutHasCart ? 'pb-24' : 'pb-8')}>
+            {/* Mobile search + category tabs */}
+            <div className="space-y-3 md:hidden">
+              <InputGroup aria-label="Search menu items">
+                <InputGroupAddon>
+                  <Search />
+                </InputGroupAddon>
+                <InputGroupInput
+                  placeholder="Search item"
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                />
+              </InputGroup>
+
+              <div
+                className="-mx-3 overflow-x-auto overflow-y-hidden px-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                role="tablist"
+                aria-label="Categories"
+              >
+                <div className="flex gap-4 pb-1">
+                  {data.menuItems.map(cat => {
+                    const selected = cat.id === activeCategoryId
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={selected}
+                        className={cn(
+                          'ring-offset-background focus-visible:ring-ring group relative flex shrink-0 flex-col items-center gap-1.5 px-1 pb-1.5 text-left focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none'
+                        )}
+                        onClick={() => {
+                          setActiveCategoryId(cat.id)
+                          setSearch('')
+                        }}
+                      >
+                        <span className="relative" aria-hidden="true">
+                          <span
+                            className={cn(
+                              'ring-border bg-muted relative flex size-16 items-center justify-center rounded-full ring-1',
+                              selected ? 'ring-foreground/20 ring-2' : ''
+                            )}
+                          >
+                            <span className="relative size-full overflow-hidden rounded-full">
+                              {cat.imageUrl ? (
+                                <Image
+                                  loader={passthroughImageLoader}
+                                  unoptimized
+                                  src={cat.imageUrl}
+                                  alt=""
+                                  fill
+                                  sizes="64px"
+                                  className="object-cover"
+                                />
+                              ) : (
+                                <span className="text-muted-foreground absolute inset-0 flex items-center justify-center text-sm font-medium">
+                                  {cat.name.slice(0, 1).toUpperCase()}
+                                </span>
+                              )}
+                            </span>
+                          </span>
+
+                          {selected ? (
+                            <span className="bg-primary text-primary-foreground ring-background absolute -top-1 -right-1 inline-flex size-5 items-center justify-center rounded-full shadow-sm ring-2">
+                              <Check className="size-3" />
+                            </span>
+                          ) : null}
+                        </span>
+
+                        <span
+                          className={cn(
+                            'max-w-26 truncate text-sm',
+                            selected
+                              ? 'text-foreground font-medium'
+                              : 'text-muted-foreground group-hover:text-foreground'
+                          )}
+                        >
+                          {cat.name}
+                        </span>
+
+                        <span
+                          className={cn(
+                            'h-0.5 w-9 rounded-full bg-transparent',
+                            selected ? 'bg-foreground' : ''
+                          )}
+                          aria-hidden="true"
+                        />
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4">
+              {searchNorm ? (
+                <div className="space-y-6">
+                  <div>
+                    <div className="font-heading text-lg font-medium">
+                      Search results
+                    </div>
+                    <div className="text-muted-foreground text-sm">
+                      {searchedGroups.reduce(
+                        (acc, g) => acc + g.items.length,
+                        0
+                      )}{' '}
+                      items
+                    </div>
+                  </div>
+
+                  {searchedGroups.length === 0 ? (
+                    <div className="text-muted-foreground text-sm">
+                      No items match your search.
+                    </div>
+                  ) : null}
+
+                  {searchedGroups.map(group => (
+                    <section key={group.category.id} className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="font-heading text-lg font-medium">
+                          {group.category.name}
+                        </h2>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setActiveCategoryId(group.category.id)
+                            setSearch('')
+                          }}
+                        >
+                          View category
+                        </Button>
+                      </div>
+
+                      <div className="grid gap-3 lg:grid-cols-2">
+                        {group.items.map(item => (
+                          <MenuItemCard
+                            key={item.id}
+                            currencyCode={data.restaurant.currencyCode}
+                            enableCart={enableCart}
+                            item={item}
+                            simpleCartItem={simpleCartItemByMenuItemId.get(
+                              item.id
+                            )}
+                            cartBusy={
+                              addPending || updatePending || removePending
+                            }
+                            onAddSimple={() => {
+                              if (!enableCart) return
+                              const existing = simpleCartItemByMenuItemId.get(
+                                item.id
+                              )
+                              if (existing) {
+                                mutateUpdateQty({
+                                  ...cartInput,
+                                  cartItemId: existing.id,
+                                  quantity: clampQuantity(existing.quantity + 1)
+                                })
+                              } else {
+                                mutateAddToCart({
+                                  ...cartInput,
+                                  itemId: item.id,
+                                  quantity: 1,
+                                  addOnIds: null
+                                })
+                              }
+                            }}
+                            onRemoveSimple={() => {
+                              const existing = simpleCartItemByMenuItemId.get(
+                                item.id
+                              )
+                              if (!existing) return
+                              if (existing.id.startsWith('optimistic-')) return
+                              mutateUpdateQty({
+                                ...cartInput,
+                                cartItemId: existing.id,
+                                quantity: clampQuantity(existing.quantity - 1)
+                              })
+                            }}
+                            onCustomize={() => setCustomizeItemId(item.id)}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div>
+                    <h1 className="font-heading text-2xl font-medium">
+                      {activeCategory?.name ?? 'Menu'}
+                    </h1>
+                    {activeCategory?.description ? (
+                      <p className="text-muted-foreground mt-1 text-sm">
+                        {activeCategory.description}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="grid gap-4 lg:grid-cols-2">
+                    {visibleItems.map(item => (
+                      <MenuItemCard
+                        key={item.id}
+                        currencyCode={data.restaurant.currencyCode}
+                        enableCart={enableCart}
+                        item={item}
+                        simpleCartItem={simpleCartItemByMenuItemId.get(item.id)}
+                        cartBusy={addPending || updatePending || removePending}
+                        onAddSimple={() => {
+                          if (!enableCart) return
+                          const existing = simpleCartItemByMenuItemId.get(
+                            item.id
+                          )
+                          if (existing) {
+                            mutateUpdateQty({
+                              ...cartInput,
+                              cartItemId: existing.id,
+                              quantity: clampQuantity(existing.quantity + 1)
+                            })
+                          } else {
+                            mutateAddToCart({
+                              ...cartInput,
+                              itemId: item.id,
+                              quantity: 1,
+                              addOnIds: null
+                            })
+                          }
+                        }}
+                        onRemoveSimple={() => {
+                          const existing = simpleCartItemByMenuItemId.get(
+                            item.id
+                          )
+                          if (!existing) return
+                          if (existing.id.startsWith('optimistic-')) return
+                          mutateUpdateQty({
+                            ...cartInput,
+                            cartItemId: existing.id,
+                            quantity: clampQuantity(existing.quantity - 1)
+                          })
+                        }}
+                        onCustomize={() => setCustomizeItemId(item.id)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </main>
+        </div>
+      </div>
+
+      {/* Cart bottom bar */}
+      {layoutHasCart ? (
+        <div className="fixed inset-x-0 bottom-0 z-40">
+          <div className="mx-auto w-full max-w-6xl px-3 pb-3">
+            <div className="bg-card text-card-foreground ring-foreground/10 flex items-center justify-between gap-2 rounded-xl p-2.5 shadow-lg ring-1">
+              <div className="min-w-0">
+                <div className="truncate text-sm font-medium">
+                  {cartTotals.itemCount} item
+                  {cartTotals.itemCount === 1 ? '' : 's'} in cart
+                </div>
+                <div className="text-muted-foreground text-sm">
+                  Subtotal{' '}
+                  {money(data.restaurant.currencyCode, cartTotals.subtotal)}
+                </div>
+              </div>
+              <Button type="button" onClick={() => setCartOpen(true)}>
+                View cart
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Add-on dialog */}
+      <AddOnDialog
+        open={!!customizeItemId}
+        onOpenChange={open => {
+          if (!open) setCustomizeItemId(null)
+        }}
+        currencyCode={data.restaurant.currencyCode}
+        enableCart={enableCart}
+        item={
+          customizeItemId ? menuItemById.get(customizeItemId) || null : null
+        }
+        busy={addPending}
+        onAdd={(itemId, quantity, addOnIds) => {
+          if (!enableCart) return
+          mutateAddToCart({
+            ...cartInput,
+            itemId,
+            quantity,
+            addOnIds
+          })
+          setCustomizeItemId(null)
+        }}
+      />
+
+      {/* Cart sheet */}
+      <CartSheet
+        open={cartOpen}
+        onOpenChange={setCartOpen}
+        currencyCode={data.restaurant.currencyCode}
+        tableName={data.table.name}
+        enableCart={enableCart}
+        items={typedCartItems}
+        busy={addPending || updatePending || removePending || cartPending}
+        onIncrement={cartItem => {
+          if (cartItem.id.startsWith('optimistic-')) return
+          mutateUpdateQty({
+            ...cartInput,
+            cartItemId: cartItem.id,
+            quantity: clampQuantity(cartItem.quantity + 1)
+          })
+        }}
+        onDecrement={cartItem => {
+          if (cartItem.id.startsWith('optimistic-')) return
+          mutateUpdateQty({
+            ...cartInput,
+            cartItemId: cartItem.id,
+            quantity: clampQuantity(cartItem.quantity - 1)
+          })
+        }}
+        onRemove={cartItem => {
+          if (cartItem.id.startsWith('optimistic-')) return
+          mutateRemove({ ...cartInput, cartItemId: cartItem.id })
+        }}
+      />
+    </div>
+  )
+}
+
+function MenuItemCard({
+  item,
+  currencyCode,
+  enableCart,
+  simpleCartItem,
+  cartBusy,
+  onAddSimple,
+  onRemoveSimple,
+  onCustomize
+}: {
+  item: MenuItem
+  currencyCode: string
+  enableCart: boolean
+  simpleCartItem?: CartItem
+  cartBusy: boolean
+  onAddSimple: () => void
+  onRemoveSimple: () => void
+  onCustomize: () => void
+}) {
+  const itemImage = item.images?.[0]
+  const isCustomizable = (item.addOnGroups?.length || 0) > 0
+  const typeMeta = getTypeMeta(item.type)
+  const disabled = !enableCart || !item.isAvailable
+  const quantity = simpleCartItem?.quantity || 0
+
+  return (
+    <Card size="sm" className="gap-0 py-0">
+      <div className="flex items-start gap-3 p-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start gap-3">
+            <span
+              className={cn(
+                'bg-background mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-sm border',
+                typeMeta.markerBorderClassName
+              )}
+              aria-hidden="true"
+            >
+              <span
+                className={cn(
+                  'size-2.5 rounded-full',
+                  typeMeta.markerDotClassName
+                )}
+              />
+            </span>
+            <span className="sr-only">{typeMeta.label}</span>
+            <div className="min-w-0 flex-1">
+              <div className="font-heading truncate text-base leading-tight font-medium">
+                {item.name}
+              </div>
+              <div className="mt-1 flex items-center gap-2">
+                <div className="text-sm font-medium">
+                  {money(currencyCode, Number(item.price))}
+                </div>
+                {item.compareAtPrice ? (
+                  <div className="text-muted-foreground text-xs line-through">
+                    {money(currencyCode, Number(item.compareAtPrice))}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </div>
+
+          {item.description ? (
+            <div className="text-muted-foreground mt-2 line-clamp-2 text-sm">
+              {item.description}
+            </div>
+          ) : null}
+
+          {!item.isAvailable ? (
+            <div className="text-muted-foreground mt-2 text-sm">
+              Unavailable
+            </div>
+          ) : null}
+        </div>
+
+        <div className="shrink-0">
+          <div className="relative size-24">
+            <div className="ring-border relative size-24 overflow-hidden rounded-full ring-1">
+              {itemImage?.url ? (
+                <Image
+                  loader={passthroughImageLoader}
+                  unoptimized
+                  src={itemImage.url}
+                  alt={itemImage.altText || item.name}
+                  fill
+                  sizes="96px"
+                  className="object-cover"
+                />
+              ) : (
+                <div className="bg-muted text-muted-foreground absolute inset-0 flex items-center justify-center">
+                  <span className="text-sm font-medium">
+                    {item.name.slice(0, 1).toUpperCase()}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="absolute bottom-1 left-1/2 -translate-x-1/2">
+              {isCustomizable ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  className="rounded-full shadow-sm"
+                  onClick={onCustomize}
+                  disabled={disabled || cartBusy}
+                >
+                  <Plus className="mr-1" />
+                  Add
+                </Button>
+              ) : quantity > 0 ? (
+                <div className="border-input bg-background flex items-center justify-between rounded-full border p-1 shadow-sm">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="rounded-full"
+                    onClick={onRemoveSimple}
+                    disabled={
+                      cartBusy || !!simpleCartItem?.id.startsWith('optimistic-')
+                    }
+                    aria-label="Decrease quantity"
+                  >
+                    <Minus />
+                  </Button>
+                  <div className="min-w-7 px-1 text-center text-sm font-medium">
+                    {quantity}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="rounded-full"
+                    onClick={onAddSimple}
+                    disabled={cartBusy || quantity >= MAX_CART_ITEM_QUANTITY}
+                    aria-label="Increase quantity"
+                  >
+                    <Plus />
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  className="rounded-full shadow-sm"
+                  onClick={onAddSimple}
+                  disabled={disabled || cartBusy}
+                >
+                  <Plus className="mr-1" />
+                  Add
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+function AddOnDialog({
+  open,
+  onOpenChange,
+  item,
+  currencyCode,
+  enableCart,
+  busy,
+  onAdd
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  item: MenuItem | null
+  currencyCode: string
+  enableCart: boolean
+  busy: boolean
+  onAdd: (itemId: string, quantity: number, addOnIds: string[] | null) => void
+}) {
+  const groups = useMemo(() => item?.addOnGroups || [], [item])
+
+  const [selected, setSelected] = useState<Record<string, Set<string>>>({})
+  const [quantity, setQuantity] = useState(1)
+
+  useEffect(() => {
+    if (!open) return
+    const next: Record<string, Set<string>> = {}
+    for (const g of groups) next[g.id] = new Set()
+    setSelected(next)
+    setQuantity(1)
+  }, [groups, open, item?.id])
+
+  const allSelectedIds = useMemo(() => {
+    const ids: string[] = []
+    for (const set of Object.values(selected)) {
+      ids.push(...Array.from(set))
+    }
+    return ids
+  }, [selected])
+
+  const addOnPrice = useMemo(() => {
+    if (!item) return 0
+    const addOnById = new Map(
+      groups.flatMap(g => g.addOns.map(a => [a.id, Number(a.price)] as const))
+    )
+    return allSelectedIds.reduce((acc, id) => acc + (addOnById.get(id) || 0), 0)
+  }, [groups, item, allSelectedIds])
+
+  const validation = (() => {
+    if (!item) return { valid: false as const, message: 'No item selected' }
+
+    for (const group of groups) {
+      const chosen = selected[group.id]?.size || 0
+      const min = group.minSelections || 0
+      const max = group.maxSelections ?? Infinity
+
+      if (group.isRequired && chosen === 0) {
+        return {
+          valid: false as const,
+          message: `Select options for “${group.name}”.`
+        }
+      }
+      if (min && chosen < min) {
+        return {
+          valid: false as const,
+          message: `Pick at least ${min} option${min === 1 ? '' : 's'} for “${group.name}”.`
+        }
+      }
+      if (chosen > max) {
+        return {
+          valid: false as const,
+          message: `Pick up to ${max} option${max === 1 ? '' : 's'} for “${group.name}”.`
+        }
+      }
+    }
+
+    return { valid: true as const, message: '' }
+  })()
+
+  const total = item ? (Number(item.price) + addOnPrice) * quantity : 0
+
+  if (!item) {
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Customize item</DialogTitle>
+            <DialogDescription>Item not found.</DialogDescription>
+          </DialogHeader>
+        </DialogContent>
+      </Dialog>
+    )
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[85dvh] overflow-hidden p-0">
+        <div className="p-6 pb-0">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <span className="truncate">{item.name}</span>
+              {!enableCart ? (
+                <span className="text-muted-foreground text-xs">
+                  (Ordering disabled)
+                </span>
+              ) : null}
+            </DialogTitle>
+            <DialogDescription>
+              {money(currencyCode, Number(item.price))}
+              {addOnPrice ? (
+                <span className="text-muted-foreground">
+                  {' '}
+                  + {money(currencyCode, addOnPrice)}
+                </span>
+              ) : null}
+            </DialogDescription>
+          </DialogHeader>
+        </div>
+
+        <div className="px-6">
+          <Separator className="my-4" />
+        </div>
+
+        <div className="max-h-[55dvh] overflow-auto px-6">
+          <div className="space-y-6">
+            {groups.map(group => {
+              const chosen = selected[group.id]?.size || 0
+              const max = group.maxSelections ?? undefined
+              const min = group.minSelections || 0
+              const required = group.isRequired || min > 0
+              const limitReached = max ? chosen >= max : false
+
+              return (
+                <section key={group.id} className="space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="font-medium">
+                        {group.name}
+                        {required ? (
+                          <span className="text-muted-foreground ml-2 text-xs">
+                            Required
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="text-muted-foreground text-xs">
+                        {max
+                          ? `Pick up to ${max}`
+                          : min
+                            ? `Pick at least ${min}`
+                            : 'Optional'}
+                      </div>
+                    </div>
+
+                    <div className="text-muted-foreground text-xs">
+                      {chosen}
+                      {max ? ` / ${max}` : ''}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    {group.addOns
+                      .filter(a => a.isAvailable)
+                      .map(addOn => {
+                        const checked =
+                          selected[group.id]?.has(addOn.id) || false
+                        const disabled = !checked && limitReached
+                        return (
+                          <label
+                            key={addOn.id}
+                            className={cn(
+                              'border-input flex cursor-pointer items-start justify-between gap-3 rounded-lg border p-3 text-sm',
+                              disabled ? 'opacity-60' : 'hover:bg-muted/40'
+                            )}
+                          >
+                            <div className="flex items-start gap-3">
+                              <Checkbox
+                                checked={checked}
+                                disabled={disabled}
+                                onCheckedChange={val => {
+                                  setSelected(prev => {
+                                    const next = { ...prev }
+                                    const set = new Set(next[group.id] || [])
+                                    if (val) {
+                                      if (
+                                        group.maxSelections &&
+                                        set.size >= group.maxSelections
+                                      ) {
+                                        return prev
+                                      }
+                                      set.add(addOn.id)
+                                    } else {
+                                      set.delete(addOn.id)
+                                    }
+                                    next[group.id] = set
+                                    return next
+                                  })
+                                }}
+                                aria-label={addOn.name}
+                              />
+                              <div className="min-w-0">
+                                <div className="truncate font-medium">
+                                  {addOn.name}
+                                </div>
+                                <div className="text-muted-foreground mt-0.5 text-xs">
+                                  {money(currencyCode, Number(addOn.price))}
+                                </div>
+                              </div>
+                            </div>
+
+                            {checked ? (
+                              <Check className="text-muted-foreground mt-0.5 size-4" />
+                            ) : null}
+                          </label>
+                        )
+                      })}
+                  </div>
+                </section>
+              )
+            })}
+          </div>
+
+          {!validation.valid ? (
+            <div className="text-muted-foreground mt-4 text-sm">
+              {validation.message}
+            </div>
+          ) : null}
+        </div>
+
+        <div className="p-6 pt-4">
+          <DialogFooter className="sm:items-center">
+            <div className="border-input bg-background flex items-center justify-between gap-2 rounded-md border p-1 sm:mr-auto">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={() =>
+                  setQuantity(q => Math.max(1, clampQuantity(q - 1)))
+                }
+                disabled={quantity <= 1}
+                aria-label="Decrease quantity"
+              >
+                <Minus />
+              </Button>
+              <div className="min-w-10 text-center text-sm font-medium">
+                {quantity}
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={() =>
+                  setQuantity(q => Math.max(1, clampQuantity(q + 1)))
+                }
+                disabled={quantity >= MAX_CART_ITEM_QUANTITY}
+                aria-label="Increase quantity"
+              >
+                <Plus />
+              </Button>
+            </div>
+
+            <Button
+              type="button"
+              onClick={() => {
+                if (!enableCart) return
+                if (!validation.valid) return
+                onAdd(
+                  item.id,
+                  quantity,
+                  allSelectedIds.length ? allSelectedIds : null
+                )
+              }}
+              disabled={!enableCart || busy || !validation.valid}
+              className="w-full sm:w-auto"
+            >
+              Add to cart · {money(currencyCode, total)}
+            </Button>
+          </DialogFooter>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function CartSheet({
+  open,
+  onOpenChange,
+  currencyCode,
+  tableName,
+  enableCart,
+  items,
+  busy,
+  onIncrement,
+  onDecrement,
+  onRemove
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  currencyCode: string
+  tableName: string
+  enableCart: boolean
+  items: CartItem[]
+  busy: boolean
+  onIncrement: (item: CartItem) => void
+  onDecrement: (item: CartItem) => void
+  onRemove: (item: CartItem) => void
+}) {
+  const usableItems = items.filter(i => !i.error && i.quantity > 0)
+  const subtotal = usableItems.reduce(
+    (acc, i) => acc + (i.price + sumAddOns(i.addOns)) * i.quantity,
+    0
+  )
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="right">
+        <SheetHeader>
+          <SheetTitle>Your cart</SheetTitle>
+          <SheetDescription>{tableName}</SheetDescription>
+        </SheetHeader>
+
+        <div className="flex-1 overflow-auto px-3">
+          {!enableCart ? (
+            <div className="text-muted-foreground text-sm">
+              Ordering is disabled.
+            </div>
+          ) : null}
+
+          {usableItems.length === 0 ? (
+            <div className="text-muted-foreground py-8 text-center text-sm">
+              Your cart is empty.
+            </div>
+          ) : (
+            <div className="space-y-2 pb-3">
+              {usableItems.map(ci => {
+                const lineUnit = ci.price + sumAddOns(ci.addOns)
+                const lineTotal = lineUnit * ci.quantity
+                const optimistic = ci.id.startsWith('optimistic-')
+
+                return (
+                  <div
+                    key={ci.id}
+                    className="border-input bg-card flex items-start gap-2 rounded-xl border p-2.5"
+                  >
+                    {ci.imageUrl ? (
+                      <div className="ring-border relative size-12 shrink-0 overflow-hidden rounded-lg ring-1">
+                        <Image
+                          loader={passthroughImageLoader}
+                          unoptimized
+                          src={ci.imageUrl}
+                          alt={ci.imageAltText || ci.name}
+                          fill
+                          sizes="48px"
+                          className="object-cover"
+                        />
+                      </div>
+                    ) : (
+                      <div className="bg-muted text-muted-foreground ring-border flex size-12 shrink-0 items-center justify-center rounded-lg ring-1">
+                        <span className="text-xs font-medium">
+                          {ci.name.slice(0, 1).toUpperCase()}
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-medium">
+                            {ci.name}
+                          </div>
+                          {ci.addOns?.length ? (
+                            <div className="text-muted-foreground mt-1 text-xs">
+                              {ci.addOns.map(a => a.name).join(', ')}
+                            </div>
+                          ) : null}
+                        </div>
+                        <div className="shrink-0 text-sm font-medium">
+                          {money(currencyCode, lineTotal)}
+                        </div>
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-between gap-3">
+                        <div className="border-input bg-background flex items-center gap-1 rounded-md border p-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            onClick={() => onDecrement(ci)}
+                            disabled={busy || optimistic}
+                            aria-label="Decrease quantity"
+                          >
+                            <Minus />
+                          </Button>
+                          <div className="min-w-8 text-center text-sm font-medium">
+                            {ci.quantity}
+                          </div>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            onClick={() => onIncrement(ci)}
+                            disabled={
+                              busy ||
+                              optimistic ||
+                              ci.quantity >= MAX_CART_ITEM_QUANTITY
+                            }
+                            aria-label="Increase quantity"
+                          >
+                            <Plus />
+                          </Button>
+                        </div>
+
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => onRemove(ci)}
+                          disabled={busy || optimistic}
+                        >
+                          Remove
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+
+        <SheetFooter>
+          <div className="flex items-center justify-between text-sm">
+            <div className="text-muted-foreground">Subtotal</div>
+            <div className="font-medium">{money(currencyCode, subtotal)}</div>
+          </div>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  )
 }

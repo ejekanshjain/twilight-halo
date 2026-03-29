@@ -1,0 +1,93 @@
+{
+  "version": "1.0.0",
+  "steps": {
+    "node_modules/workflow/dist/internal/builtins.js": {
+      "__builtin_response_array_buffer": {
+        "stepId": "__builtin_response_array_buffer"
+      },
+      "__builtin_response_json": {
+        "stepId": "__builtin_response_json"
+      },
+      "__builtin_response_text": {
+        "stepId": "__builtin_response_text"
+      }
+    },
+    "src/lib/email-service.ts": {
+      "renderEmailTemplate": {
+        "stepId": "step//./src/lib/email-service//renderEmailTemplate"
+      }
+    },
+    "src/lib/nodemailer.ts": {
+      "sendEmail": {
+        "stepId": "step//./src/lib/nodemailer//sendEmail"
+      }
+    }
+  },
+  "workflows": {
+    "src/lib/email-service.ts": {
+      "sendMagicLinkEmail": {
+        "workflowId": "workflow//./src/lib/email-service//sendMagicLinkEmail",
+        "graph": {
+          "nodes": [
+            {
+              "id": "start",
+              "type": "workflowStart",
+              "data": {
+                "label": "Start: sendMagicLinkEmail",
+                "nodeKind": "workflow_start"
+              }
+            },
+            {
+              "id": "end",
+              "type": "workflowEnd",
+              "data": {
+                "label": "Return",
+                "nodeKind": "workflow_end"
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e_start_end",
+              "source": "start",
+              "target": "end",
+              "type": "default"
+            }
+          ]
+        }
+      },
+      "sendWelcomeEmail": {
+        "workflowId": "workflow//./src/lib/email-service//sendWelcomeEmail",
+        "graph": {
+          "nodes": [
+            {
+              "id": "start",
+              "type": "workflowStart",
+              "data": {
+                "label": "Start: sendWelcomeEmail",
+                "nodeKind": "workflow_start"
+              }
+            },
+            {
+              "id": "end",
+              "type": "workflowEnd",
+              "data": {
+                "label": "Return",
+                "nodeKind": "workflow_end"
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e_start_end",
+              "source": "start",
+              "target": "end",
+              "type": "default"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "classes": {}
+}

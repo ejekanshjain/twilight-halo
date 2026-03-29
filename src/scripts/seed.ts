@@ -509,6 +509,9 @@ async function main() {
     const menuCategory8Id = menuCategoriesTable.id.defaultFn!()
     const menuCategory9Id = menuCategoriesTable.id.defaultFn!()
     const menuCategory10Id = menuCategoriesTable.id.defaultFn!()
+    const menuCategory11Id = menuCategoriesTable.id.defaultFn!()
+    const menuCategory12Id = menuCategoriesTable.id.defaultFn!()
+    const menuCategory13Id = menuCategoriesTable.id.defaultFn!()
     await tx.insert(menuCategoriesTable).values([
       // Restaurant 1 categories
       {
@@ -542,6 +545,18 @@ async function main() {
         restaurantId: restaurant1Id,
         sortOrder: 4
       },
+      {
+        id: menuCategory11Id,
+        name: 'Sides',
+        restaurantId: restaurant1Id,
+        sortOrder: 5
+      },
+      {
+        id: menuCategory12Id,
+        name: 'Drinks',
+        restaurantId: restaurant1Id,
+        sortOrder: 6
+      },
       // Restaurant 2 categories
       {
         id: menuCategory3Id,
@@ -573,6 +588,12 @@ async function main() {
         name: 'Snacks',
         restaurantId: restaurant2Id,
         sortOrder: 4
+      },
+      {
+        id: menuCategory13Id,
+        name: 'Waffles',
+        restaurantId: restaurant2Id,
+        sortOrder: 5
       }
     ])
 
@@ -602,6 +623,12 @@ async function main() {
     const menuItem19Id = menuItemsTable.id.defaultFn!()
     const menuItem20Id = menuItemsTable.id.defaultFn!()
     const menuItem21Id = menuItemsTable.id.defaultFn!()
+    const menuItem22Id = menuItemsTable.id.defaultFn!()
+    const menuItem23Id = menuItemsTable.id.defaultFn!()
+    const menuItem24Id = menuItemsTable.id.defaultFn!()
+    const menuItem25Id = menuItemsTable.id.defaultFn!()
+    const menuItem26Id = menuItemsTable.id.defaultFn!()
+    const menuItem27Id = menuItemsTable.id.defaultFn!()
 
     // Seed representative menu items across categories.
     await tx.insert(menuItemsTable).values([
@@ -765,6 +792,58 @@ async function main() {
         isTaxable: true,
         taxClassId: salesTaxId
       },
+      {
+        id: menuItem22Id,
+        restaurantId: restaurant1Id,
+        name: 'French Fries',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory11Id,
+        description: 'Crispy golden fries with house seasoning',
+        price: '3.99',
+        sortOrder: 0,
+        isTaxable: true,
+        taxClassId: salesTaxId
+      },
+      {
+        id: menuItem23Id,
+        restaurantId: restaurant1Id,
+        name: 'Onion Rings',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory11Id,
+        description: 'Battered onion rings served with dipping sauce',
+        price: '4.49',
+        sortOrder: 1,
+        isTaxable: true,
+        taxClassId: salesTaxId
+      },
+      {
+        id: menuItem24Id,
+        restaurantId: restaurant1Id,
+        name: 'Cola',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory12Id,
+        description: 'Chilled cola served with ice',
+        price: '2.49',
+        sortOrder: 0,
+        isTaxable: true,
+        taxClassId: salesTaxId
+      },
+      {
+        id: menuItem25Id,
+        restaurantId: restaurant1Id,
+        name: 'Lemonade',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory12Id,
+        description: 'Fresh lemonade with a hint of mint',
+        price: '2.99',
+        sortOrder: 1,
+        isTaxable: true,
+        taxClassId: salesTaxId
+      },
       // Restaurant 2 menu items
       {
         id: menuItem4Id,
@@ -881,6 +960,32 @@ async function main() {
         description: 'Crispy pastry stuffed with spiced potatoes',
         price: '25',
         sortOrder: 0,
+        isTaxable: true,
+        taxClassId: GST5Id
+      },
+      {
+        id: menuItem26Id,
+        restaurantId: restaurant2Id,
+        name: 'Chocolate Waffle',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory13Id,
+        description: 'Warm waffle topped with chocolate sauce',
+        price: '140',
+        sortOrder: 0,
+        isTaxable: true,
+        taxClassId: GST5Id
+      },
+      {
+        id: menuItem27Id,
+        restaurantId: restaurant2Id,
+        name: 'Strawberry Waffle',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory13Id,
+        description: 'Warm waffle topped with strawberry sauce',
+        price: '145',
+        sortOrder: 1,
         isTaxable: true,
         taxClassId: GST5Id
       }
