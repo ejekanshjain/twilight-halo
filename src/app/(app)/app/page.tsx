@@ -1,6 +1,6 @@
 import Link from 'next/link'
 
-import { RestaurantOnboarding } from './components/RestaurantOnboarding'
+import { RestaurantOnboarding } from './components/onboarding'
 import { getRestaurants } from './restaurant'
 
 import { ErrorDisplay } from '~/components/error'
