@@ -19,6 +19,11 @@ const nextConfig: NextConfig = {
         hostname: 'images.unsplash.com'
       }
     ]
+  },
+  experimental: {
+    serverActions: {
+      bodySizeLimit: '64mb'
+    }
   }
 }
 
