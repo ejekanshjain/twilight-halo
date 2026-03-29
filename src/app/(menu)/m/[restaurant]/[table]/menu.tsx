@@ -437,7 +437,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
   const showCartUI = enableCart
 
   return (
-    <div className="bg-background text-foreground min-h-dvh">
+    <div className="bg-background text-foreground min-h-dvh overflow-x-hidden">
       <header className="border-b">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-3 py-2">
           <div className="min-w-0">
@@ -554,7 +554,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
               </InputGroup>
 
               <div
-                className="-mx-3 overflow-x-auto overflow-y-hidden px-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                className="no-scrollbar w-screen overflow-x-scroll py-2"
                 role="tablist"
                 aria-label="Categories"
               >
@@ -969,12 +969,12 @@ function MenuItemCard({
               )}
             </div>
 
-            <div className="absolute bottom-1 left-1/2 -translate-x-1/2">
+            <div className="absolute -bottom-2 left-1/2 -translate-x-1/2">
               {isCustomizable ? (
                 <Button
                   type="button"
                   variant="outline"
-                  size="xs"
+                  size="sm"
                   className="rounded-full shadow-sm"
                   onClick={onCustomize}
                   disabled={disabled || cartBusy}
@@ -1016,7 +1016,7 @@ function MenuItemCard({
                 <Button
                   type="button"
                   variant="outline"
-                  size="xs"
+                  size="sm"
                   className="rounded-full shadow-sm"
                   onClick={onAddSimple}
                   disabled={disabled || cartBusy}
