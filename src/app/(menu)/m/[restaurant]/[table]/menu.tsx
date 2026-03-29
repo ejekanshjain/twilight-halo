@@ -507,7 +507,6 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
                         <span className="ring-border relative size-9 overflow-hidden rounded-full ring-1">
                           <Image
                             loader={passthroughImageLoader}
-                            unoptimized
                             src={cat.imageUrl}
                             alt={cat.name}
                             fill
@@ -586,9 +585,8 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
                               {cat.imageUrl ? (
                                 <Image
                                   loader={passthroughImageLoader}
-                                  unoptimized
                                   src={cat.imageUrl}
-                                  alt=""
+                                  alt={cat.name}
                                   fill
                                   sizes="64px"
                                   className="object-cover"
@@ -953,7 +951,6 @@ function MenuItemCard({
               {itemImage?.url ? (
                 <Image
                   loader={passthroughImageLoader}
-                  unoptimized
                   src={itemImage.url}
                   alt={itemImage.altText || item.name}
                   fill
@@ -1378,7 +1375,6 @@ function CartSheet({
                       <div className="ring-border relative size-12 shrink-0 overflow-hidden rounded-lg ring-1">
                         <Image
                           loader={passthroughImageLoader}
-                          unoptimized
                           src={ci.imageUrl}
                           alt={ci.imageAltText || ci.name}
                           fill
