@@ -1,6 +1,6 @@
 import Link from 'next/link'
 
-import { getRestaurants } from './restaurant'
+import { getRestaurants } from '../actions/restaurants'
 
 import { Plus } from 'lucide-react'
 import { redirect } from 'next/navigation'

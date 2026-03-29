@@ -1,5 +1,5 @@
 import { RestaurantOnboarding } from '../components/onboarding'
 
-export default function Page() {
+export default async function Page() {
   return <RestaurantOnboarding />
 }
