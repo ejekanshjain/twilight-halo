@@ -1,10 +1,7 @@
 'use server'
 
-import { google } from '@ai-sdk/google'
-import { createId } from '@paralleldrive/cuid2'
-import { generateText, Output } from 'ai'
-import { eq } from 'drizzle-orm'
-import { z } from 'zod'
+import { and, eq } from 'drizzle-orm'
+import { cache } from 'react'
 import { db } from '~/db'
 import {
   menuCategoriesTable,
@@ -13,166 +10,112 @@ import {
   restaurantUsersTable
 } from '~/db/schema'
 import { authActionClient } from '~/lib/safe-action'
+import { stringValidation } from '~/lib/validations'
+import { upsertRestaurantWithMenuSchema } from './restaurants.validation'
 
-const normalizeCategoryKey = (value: string) => value.trim().toLowerCase()
+export const upsertRestaurantAction = authActionClient
+  .inputSchema(upsertRestaurantWithMenuSchema)
+  .action(async ({ parsedInput, ctx }) => {
+    try {
+      const { id, menuItems, ...data } = parsedInput
+      const { slug } = data
 
-const slugify = (value: string) =>
-  value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)/g, '')
-
-const menuItemInputSchema = z.object({
-  name: z.string().trim().min(1, 'Item name is required'),
-  type: z.enum(menuItemsTable.type.enumValues),
-  category: z.object({
-    name: z.string().trim().min(1, 'Category name is required'),
-    description: z.string().trim().optional()
-  }),
-  description: z.string().trim().optional(),
-  price: z.number().finite().nonnegative()
-})
-
-export const createRestaurantFromOnboarding = authActionClient
-  .inputSchema(
-    z.object({
-      restaurant: z.object({
-        name: z.string().trim().min(2, 'Restaurant name is required'),
-        slug: z.string().trim().min(2, 'Slug is required'),
-
-        phone: z.string().trim().optional(),
-        email: z.string().trim().email().optional(),
-
-        addressLine1: z.string().trim().min(2, 'Address line 1 is required'),
-        addressLine2: z.string().trim().optional(),
-        city: z.string().trim().min(2, 'City is required'),
-        state: z.string().trim().optional(),
-        postalCode: z.string().trim().min(2, 'Postal code is required'),
-        country: z.string().trim().min(2, 'Country is required'),
-
-        currencyCode: z
-          .string()
-          .trim()
-          .length(3, 'Currency code must be 3 letters'),
-        timezone: z.string().trim().min(1, 'Timezone is required')
-      }),
-      menuItems: z
-        .array(menuItemInputSchema)
-        .min(1, 'At least 1 menu item is required')
-    })
-  )
-  .action(async ({ parsedInput, ctx: { user } }) => {
-    const { restaurant, menuItems } = parsedInput
-
-    const baseSlug = slugify(restaurant.slug || restaurant.name)
-    const slugPrefix = baseSlug || `restaurant-${createId().slice(0, 8)}`
-
-    const existing = await db
-      .select({ id: restaurantsTable.id })
-      .from(restaurantsTable)
-      .where(eq(restaurantsTable.slug, slugPrefix))
-
-    const finalSlug = existing.length
-      ? `${slugPrefix}-${createId().slice(0, 6)}`
-      : slugPrefix
-
-    const created = await db.transaction(async tx => {
-      const [insertedRestaurant] = await tx
-        .insert(restaurantsTable)
-        .values({
-          name: restaurant.name,
-          slug: finalSlug,
-
-          phone: restaurant.phone || null,
-          email: restaurant.email || null,
-
-          addressLine1: restaurant.addressLine1,
-          addressLine2: restaurant.addressLine2 || null,
-          city: restaurant.city,
-          state: restaurant.state || null,
-          postalCode: restaurant.postalCode,
-          country: restaurant.country,
-
-          currencyCode: restaurant.currencyCode.toUpperCase(),
-          timezone: restaurant.timezone,
-
-          ownerId: user.id
-        })
-        .returning({ id: restaurantsTable.id })
-
-      if (!insertedRestaurant?.id) {
-        throw new Error('Failed to create restaurant')
-      }
-
-      await tx.insert(restaurantUsersTable).values({
-        restaurantId: insertedRestaurant.id,
-        userId: user.id,
-        role: 'owner'
+      // Validate unique slug (excluding current if updating)
+      const existing = await db.query.restaurantsTable.findFirst({
+        where: (table, { eq, and, ne }) =>
+          id
+            ? and(eq(table.slug, slug), ne(table.id, id))
+            : eq(table.slug, slug)
       })
 
-      const uniqueCategories = new Map<
-        string,
-        { name: string; description?: string }
-      >()
-
-      for (const item of menuItems) {
-        const key = normalizeCategoryKey(item.category.name)
-        if (!key) continue
-        if (!uniqueCategories.has(key)) {
-          uniqueCategories.set(key, {
-            name: item.category.name.trim(),
-            description: item.category.description?.trim() || undefined
-          })
-        }
+      if (existing) {
+        throw new Error('A restaurant with this slug already exists.')
       }
 
-      const categoryKeyToId = new Map<string, string>()
+      const result = await db.transaction(async tx => {
+        let restaurantId = id
+        let restaurantRecord
 
-      if (uniqueCategories.size) {
-        const insertedCategories = await tx
-          .insert(menuCategoriesTable)
-          .values(
-            Array.from(uniqueCategories.entries()).map(
-              ([, category], index) => ({
-                restaurantId: insertedRestaurant.id,
-                name: category.name,
-                description: category.description || null,
-                sortOrder: index
+        if (id) {
+          // Update existing restaurant
+          const [updated] = await tx
+            .update(restaurantsTable)
+            .set({ ...data })
+            .where(eq(restaurantsTable.id, id))
+            .returning()
+          restaurantRecord = updated
+        } else {
+          // Create new restaurant
+          const [inserted] = await tx
+            .insert(restaurantsTable)
+            .values({
+              ...data,
+              ownerId: ctx.user.id
+            })
+            .returning()
+
+          if (!inserted) throw new Error('Failed to create restaurant record')
+          restaurantId = inserted.id
+          restaurantRecord = inserted
+        }
+
+        if (!restaurantId) throw new Error('Failed to save restaurant record')
+
+        // Handle menu items if provided (Step 3 of onboarding)
+        if (menuItems && menuItems.length > 0) {
+          // 1. Extract unique categories
+          const categoriesMap = new Map<string, string>()
+          const uniqueCategoryNames = [
+            ...new Set(menuItems.map(item => item.category.name.trim()))
+          ]
+
+          for (const catName of uniqueCategoryNames) {
+            const [catRecord] = await tx
+              .insert(menuCategoriesTable)
+              .values({
+                restaurantId,
+                name: catName,
+                sortOrder: 0
               })
-            )
+              .onConflictDoUpdate({
+                target: [
+                  menuCategoriesTable.restaurantId,
+                  menuCategoriesTable.name
+                ],
+                set: { name: catName }
+              })
+              .returning()
+
+            if (catRecord) {
+              categoriesMap.set(catName, catRecord.id)
+            }
+          }
+
+          // 2. Insert items
+          await tx.insert(menuItemsTable).values(
+            menuItems.map((item, index) => ({
+              restaurantId,
+              name: item.name,
+              type: item.type,
+              price: item.price.toString(),
+              description: item.description || null,
+              categoryId: categoriesMap.get(item.category.name) || null,
+              sortOrder: index,
+              status: 'active' as const
+            }))
           )
-          .returning({
-            id: menuCategoriesTable.id,
-            name: menuCategoriesTable.name
-          })
-
-        for (const category of insertedCategories) {
-          categoryKeyToId.set(normalizeCategoryKey(category.name), category.id)
         }
-      }
 
-      await tx.insert(menuItemsTable).values(
-        menuItems.map((item, index) => ({
-          restaurantId: insertedRestaurant.id,
-          name: item.name.trim(),
-          type: item.type,
-          categoryId:
-            categoryKeyToId.get(normalizeCategoryKey(item.category.name)) ||
-            null,
-          description: item.description?.trim() || null,
-          price: String(item.price),
-          sortOrder: index,
-          status: 'active' as const
-        }))
+        return restaurantRecord
+      })
+
+      return result
+    } catch (err: any) {
+      console.error('Failed to upsert restaurant:', err)
+      throw new Error(
+        err.message ||
+          'An unexpected error occurred while saving the restaurant.'
       )
-
-      return insertedRestaurant
-    })
-
-    return {
-      restaurantId: created.id,
-      slug: finalSlug
     }
   })
 
@@ -183,6 +126,7 @@ export const getRestaurants = authActionClient.action(
         .select({
           id: restaurantsTable.id,
           name: restaurantsTable.name,
+          slug: restaurantsTable.slug,
           role: restaurantUsersTable.role
         })
         .from(restaurantsTable)
@@ -200,48 +144,36 @@ export const getRestaurants = authActionClient.action(
   }
 )
 
-export const getItemsFromImages = async (formData: FormData) => {
-  const images = formData.getAll('images') as File[]
+export const getRestaurantsCached = cache(getRestaurants)
 
-  if (!images.length) {
-    return []
-  }
-
-  const imageData = []
-  for (const image of images) {
-    imageData.push({
-      type: 'image' as const,
-      image: await image.arrayBuffer()
-    })
-  }
-
-  const result = await generateText({
-    model: google('gemini-3.1-flash-lite-preview'),
-    system:
-      'You are a helpful assistant for restaurant owners. You help them identify menu items from images of their menu and respond in a JSON format.',
-    messages: [
-      {
-        role: 'user',
-        content: imageData
-      }
-    ],
-    output: Output.object({
-      schema: z.object({
-        items: z.array(
-          z.object({
-            name: z.string(),
-            type: z.enum(menuItemsTable.type.enumValues),
-            category: z.object({
-              name: z.string(),
-              description: z.string().optional()
-            }),
-            description: z.string().optional(),
-            price: z.number()
-          })
+export const getRestaurantById = authActionClient
+  .inputSchema(stringValidation)
+  .action(async ({ parsedInput: restaurantId, ctx: { user } }) => {
+    try {
+      const restaurants = await db
+        .select({
+          id: restaurantsTable.id,
+          name: restaurantsTable.name,
+          slug: restaurantsTable.slug,
+          role: restaurantUsersTable.role
+        })
+        .from(restaurantsTable)
+        .innerJoin(
+          restaurantUsersTable,
+          eq(restaurantsTable.id, restaurantUsersTable.restaurantId)
         )
-      })
-    })
+        .where(
+          and(
+            eq(restaurantUsersTable.userId, user.id),
+            eq(restaurantsTable.id, restaurantId)
+          )
+        )
+        .orderBy(restaurantsTable.name)
+      return restaurants[0]
+    } catch (err) {
+      console.error('Actions Error: getRestaurantById', err)
+      return null
+    }
   })
 
-  return result.output.items
-}
+export const getRestaurantByIdCached = cache(getRestaurantById)

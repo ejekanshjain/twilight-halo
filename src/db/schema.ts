@@ -399,7 +399,13 @@ export const menuCategoriesTable = pgTable(
     sortOrder: integer('sort_order').notNull().default(0),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.restaurantId)]
+  table => [
+    index().on(table.restaurantId),
+    unique('menu_categories_restaurant_id_name_key').on(
+      table.restaurantId,
+      table.name
+    )
+  ]
 )
 
 export const menuItemsTable = pgTable(
