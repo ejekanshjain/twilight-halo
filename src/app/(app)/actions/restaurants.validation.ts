@@ -28,7 +28,7 @@ export const upsertRestaurantSchema = z.object({
     .length(3, 'Must be a 3-letter currency code (e.g. USD, INR)'),
   timezone: stringValidation,
   gstin: z.string().trim().optional().or(z.literal('')),
-  pan: stringValidation.optional()
+  pan: z.string().trim().optional().or(z.literal(''))
 })
 
 export const menuItemSchema = z.object({

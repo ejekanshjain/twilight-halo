@@ -3,14 +3,12 @@ import { getRestaurantByIdCached } from '../../actions/restaurants'
 
 export default async function Layout({
   children,
-  props
+  params
 }: {
   children: React.ReactNode
-  props: {
-    params: Promise<{ restaurantId: string }>
-  }
+  params: Promise<{ restaurantId: string }>
 }) {
-  const { restaurantId } = await props.params
+  const { restaurantId } = await params
 
   const restaurant = await getRestaurantByIdCached(restaurantId)
 

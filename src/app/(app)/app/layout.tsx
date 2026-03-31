@@ -15,6 +15,7 @@ import {
 import { TooltipProvider } from '~/components/ui/tooltip'
 import { getAuthSession } from '~/lib/auth'
 import { getRestaurantsCached } from '../actions/restaurants'
+import { NavMain } from './components/nav-main'
 import { RestaurantSwitcher } from './components/restaurant-switcher'
 import { UserMenu } from './components/user-menu'
 
@@ -53,7 +54,9 @@ export default async function AppLayout({
             <SidebarHeader>
               <RestaurantSwitcher restaurants={restaurants.data} />
             </SidebarHeader>
-            <SidebarContent></SidebarContent>
+            <SidebarContent>
+              <NavMain />
+            </SidebarContent>
             <SidebarRail />
           </Sidebar>
           <SidebarInset>

@@ -1,0 +1,291 @@
+'use client'
+
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useRouter } from 'next/navigation'
+import { useEffect, useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { toast } from 'sonner'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger
+} from '~/components/ui/dialog'
+import {
+  Field,
+  FieldContent,
+  FieldError,
+  FieldTitle
+} from '~/components/ui/field'
+import { Input } from '~/components/ui/input'
+import { Textarea } from '~/components/ui/textarea'
+import { Button } from '~/components/ui/button'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '~/components/ui/select'
+import { upsertMenuItemAction } from '../../../../actions/menu'
+import {
+  upsertMenuItemSchema,
+  type UpsertMenuItemForm
+} from '../../../../actions/validation'
+
+interface UpsertMenuItemDialogProps {
+  restaurantId: string
+  categories: any[]
+  item?: any
+  children: React.ReactNode
+}
+
+const ITEM_TYPES = [
+  { label: 'Veg', value: 'veg' },
+  { label: 'Non-Veg', value: 'non_veg' },
+  { label: 'Egg', value: 'egg' },
+  { label: 'Vegan', value: 'vegan' }
+] as const
+
+const ITEM_STATUS = [
+  { label: 'Draft', value: 'draft' },
+  { label: 'Active', value: 'active' },
+  { label: 'Archived', value: 'archived' }
+] as const
+
+export function UpsertMenuItemDialog({
+  restaurantId,
+  categories,
+  item,
+  children
+}: UpsertMenuItemDialogProps) {
+  const [open, setOpen] = useState(false)
+  const router = useRouter()
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+    reset,
+    watch,
+    setValue
+  } = useForm<UpsertMenuItemForm>({
+    resolver: zodResolver(upsertMenuItemSchema) as any,
+    defaultValues: {
+      id: item?.id,
+      restaurantId: restaurantId,
+      name: item?.name || '',
+      description: item?.description || '',
+      price: item?.price ? parseFloat(item.price) : 0,
+      type: (item?.type as any) || 'veg',
+      status: (item?.status as any) || 'draft',
+      categoryId: item?.categoryId || '',
+      isAvailable: item?.isAvailable ?? true,
+      isFeatured: item?.isFeatured ?? false,
+      sortOrder: item?.sortOrder ?? 0,
+      isTaxable: item?.isTaxable ?? true,
+      taxClassId: item?.taxClassId || ''
+    }
+  })
+
+  // Reset form when dialog opens
+  useEffect(() => {
+    if (open) {
+      reset({
+        id: item?.id,
+        restaurantId: restaurantId,
+        name: item?.name || '',
+        description: item?.description || '',
+        price: item?.price ? parseFloat(item.price) : 0,
+        type: (item?.type as any) || 'veg',
+        status: (item?.status as any) || 'draft',
+        categoryId: item?.categoryId || '',
+        isAvailable: item?.isAvailable ?? true,
+        isFeatured: item?.isFeatured ?? false,
+        sortOrder: item?.sortOrder ?? 0,
+        isTaxable: item?.isTaxable ?? true,
+        taxClassId: item?.taxClassId || ''
+      })
+    }
+  }, [open, item, restaurantId, reset])
+
+  async function onSubmit(values: UpsertMenuItemForm) {
+    try {
+      const result = await upsertMenuItemAction(values)
+
+      if (result?.validationErrors) {
+        toast.error('Please check your input.')
+        return
+      }
+
+      if (result?.serverError) {
+        toast.error(result.serverError)
+        return
+      }
+
+      toast.success(
+        item ? 'Item updated successfully' : 'Item created successfully'
+      )
+      setOpen(false)
+      router.refresh()
+    } catch (error) {
+      toast.error('An unexpected error occurred.')
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogContent className="sm:max-w-[600px]">
+        <DialogHeader>
+          <DialogTitle>{item ? 'Edit Menu Item' : 'Add Menu Item'}</DialogTitle>
+          <DialogDescription>
+            {item
+              ? 'Update your item details here.'
+              : 'Add a new item to your menu.'}
+          </DialogDescription>
+        </DialogHeader>
+
+        <form
+          onSubmit={handleSubmit(onSubmit)}
+          className="grid grid-cols-1 gap-6 sm:grid-cols-2"
+        >
+          <div className="col-span-1 space-y-4 sm:col-span-2">
+            <Field orientation="vertical">
+              <FieldContent>
+                <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+                  Item Name
+                </FieldTitle>
+                <Input
+                  placeholder="e.g. Paneer Tikka"
+                  {...register('name')}
+                  aria-invalid={!!errors.name}
+                />
+                <FieldError errors={[errors.name]} className="mt-1.5 text-[13px]" />
+              </FieldContent>
+            </Field>
+
+            <Field orientation="vertical">
+              <FieldContent>
+                <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+                  Description
+                </FieldTitle>
+                <Textarea
+                  placeholder="Describe your dish..."
+                  className="resize-none"
+                  {...register('description')}
+                  aria-invalid={!!errors.description}
+                />
+                <FieldError
+                  errors={[errors.description]}
+                  className="mt-1.5 text-[13px]"
+                />
+              </FieldContent>
+            </Field>
+          </div>
+
+          <Field orientation="vertical">
+            <FieldContent>
+              <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+                Price (₹)
+              </FieldTitle>
+              <Input
+                type="number"
+                step="0.01"
+                {...register('price', { valueAsNumber: true })}
+                aria-invalid={!!errors.price}
+              />
+              <FieldError errors={[errors.price]} className="mt-1.5 text-[13px]" />
+            </FieldContent>
+          </Field>
+
+          <Field orientation="vertical">
+            <FieldContent>
+              <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+                Category
+              </FieldTitle>
+              <Select
+                value={watch('categoryId') || undefined}
+                onValueChange={val => setValue('categoryId', val)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select category" />
+                </SelectTrigger>
+                <SelectContent>
+                  {categories.map(cat => (
+                    <SelectItem key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FieldError
+                errors={[errors.categoryId]}
+                className="mt-1.5 text-[13px]"
+              />
+            </FieldContent>
+          </Field>
+
+          <Field orientation="vertical">
+            <FieldContent>
+              <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+                Item Type
+              </FieldTitle>
+              <Select
+                value={watch('type')}
+                onValueChange={(val: any) => setValue('type', val)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {ITEM_TYPES.map(type => (
+                    <SelectItem key={type.value} value={type.value}>
+                      {type.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FieldError errors={[errors.type]} className="mt-1.5 text-[13px]" />
+            </FieldContent>
+          </Field>
+
+          <Field orientation="vertical">
+            <FieldContent>
+              <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+                Status
+              </FieldTitle>
+              <Select
+                value={watch('status')}
+                onValueChange={(val: any) => setValue('status', val)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {ITEM_STATUS.map(status => (
+                    <SelectItem key={status.value} value={status.value}>
+                      {status.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FieldError errors={[errors.status]} className="mt-1.5 text-[13px]" />
+            </FieldContent>
+          </Field>
+
+          <div className="col-span-1 flex items-center gap-4 sm:col-span-2">
+            <DialogFooter className="w-full">
+              <Button type="submit" disabled={isSubmitting} className="w-full">
+                {isSubmitting ? 'Saving...' : 'Save Menu Item'}
+              </Button>
+            </DialogFooter>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

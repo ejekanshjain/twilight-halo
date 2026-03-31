@@ -159,7 +159,15 @@ export function NewRestaurantForm({
 
       <FormProvider {...form}>
         <form
-          onSubmit={form.handleSubmit(handleFinalSubmit)}
+          onSubmit={form.handleSubmit(handleFinalSubmit, errors => {
+            console.error('Onboarding Validation Errors:', errors)
+            const errorCount = Object.keys(errors).length
+            if (errorCount > 0) {
+              toast.error(
+                `Please fix ${errorCount} error${errorCount > 1 ? 's' : ''} in the form before submitting.`
+              )
+            }
+          })}
           className="space-y-8"
         >
           {step === 1 && (

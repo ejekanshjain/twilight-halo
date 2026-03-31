@@ -147,12 +147,17 @@ export function ReviewItemsStep({
                     {/* Category */}
                     <div className="col-span-6 flex flex-col justify-start md:col-span-3">
                       <Input
-                        className="h-10 w-full border-transparent bg-transparent text-sm text-gray-600 transition-all hover:border-gray-200 focus:border-gray-300 focus:bg-white focus:ring-2 focus:ring-gray-100"
+                        className={`h-10 w-full border-transparent bg-transparent text-sm text-gray-600 transition-all hover:border-gray-200 focus:border-gray-300 focus:bg-white focus:ring-2 focus:ring-gray-100 ${errors.menuItems?.[index]?.category?.name ? 'border-red-300 bg-red-50/50 focus:border-red-500' : ''}`}
                         placeholder="Category (e.g. Starters)"
                         {...register(
                           `menuItems.${index}.category.name` as const
                         )}
                       />
+                      {errors.menuItems?.[index]?.category?.name && (
+                        <span className="mt-1 px-3 text-[11px] text-red-500">
+                          {errors.menuItems?.[index]?.category?.name?.message}
+                        </span>
+                      )}
                     </div>
 
                     {/* Type Select */}

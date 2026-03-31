@@ -57,6 +57,13 @@ export const upsertRestaurantAction = authActionClient
           if (!inserted) throw new Error('Failed to create restaurant record')
           restaurantId = inserted.id
           restaurantRecord = inserted
+
+          // Link the creator as the admin user
+          await tx.insert(restaurantUsersTable).values({
+            restaurantId: inserted.id,
+            userId: ctx.user.id,
+            role: 'owner'
+          })
         }
 
         if (!restaurantId) throw new Error('Failed to save restaurant record')
@@ -99,7 +106,7 @@ export const upsertRestaurantAction = authActionClient
               type: item.type,
               price: item.price.toString(),
               description: item.description || null,
-              categoryId: categoriesMap.get(item.category.name) || null,
+              categoryId: categoriesMap.get(item.category.name.trim()) || null,
               sortOrder: index,
               status: 'active' as const
             }))
