@@ -39,7 +39,8 @@ export function BasicDetailsStep({
       'postalCode',
       'country',
       'currencyCode',
-      'timezone'
+      'timezone',
+      'numberOfTables'
     ])
     if (isStepValid) onNext()
   }
@@ -134,6 +135,25 @@ export function BasicDetailsStep({
                   />
                   <FieldError
                     errors={[errors.phone]}
+                    className="mt-1.5 text-[13px]"
+                  />
+                </FieldContent>
+              </Field>
+
+              <Field orientation="vertical" data-invalid={!!errors.numberOfTables}>
+                <FieldContent>
+                  <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+                    Number of Tables
+                  </FieldTitle>
+                  <Input
+                    className="h-11 rounded-lg border-gray-300 bg-gray-50/50 transition-colors hover:bg-gray-50 focus:bg-white focus-visible:ring-1 focus-visible:ring-gray-900"
+                    type="number"
+                    placeholder="e.g. 10"
+                    {...register('numberOfTables', { valueAsNumber: true })}
+                    aria-invalid={!!errors.numberOfTables}
+                  />
+                  <FieldError
+                    errors={[errors.numberOfTables]}
                     className="mt-1.5 text-[13px]"
                   />
                 </FieldContent>

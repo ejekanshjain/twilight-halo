@@ -38,11 +38,11 @@ export function NewRestaurantForm({
   const [previews, setPreviews] = useState<string[]>([])
   const [isExtracting, startExtracting] = useTransition()
 
-  const form = useForm<UpsertRestaurantWithMenuForm>({
+  const form = useForm<any>({
     resolver: zodResolver(upsertRestaurantWithMenuSchema),
     mode: 'onChange',
     reValidateMode: 'onChange',
-    defaultValues: initialData || {
+    defaultValues: (initialData || {
       name: '',
       slug: '',
       phone: defaultPhone || '',
@@ -58,8 +58,9 @@ export function NewRestaurantForm({
         Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata',
       gstin: '',
       pan: '',
-      menuItems: []
-    }
+      menuItems: [],
+      numberOfTables: 10
+    }) as any
   })
 
   // Previews management

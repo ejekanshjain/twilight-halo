@@ -82,20 +82,28 @@ export const deleteCategoryAction = authActionClient
 
 /**
  * Fetches all menu categories for a specific restaurant.
+ * Used internally by Server Components and the 'getCategoriesAction'.
+ */
+export async function getCategories(restaurantId: string) {
+  try {
+    const categories = await db
+      .select()
+      .from(menuCategoriesTable)
+      .where(eq(menuCategoriesTable.restaurantId, restaurantId))
+      .orderBy(asc(menuCategoriesTable.sortOrder))
+
+    return categories
+  } catch (err) {
+    console.error('Database Error: getCategories', err)
+    return []
+  }
+}
+
+/**
+ * Action for fetching categories (Client use).
  */
 export const getCategoriesAction = authActionClient
   .inputSchema(z.string())
   .action(async ({ parsedInput: restaurantId }) => {
-    try {
-      const categories = await db
-        .select()
-        .from(menuCategoriesTable)
-        .where(eq(menuCategoriesTable.restaurantId, restaurantId))
-        .orderBy(asc(menuCategoriesTable.sortOrder))
-
-      return categories
-    } catch (err) {
-      console.error('Actions Error: getCategoriesAction', err)
-      return []
-    }
+    return await getCategories(restaurantId)
   })

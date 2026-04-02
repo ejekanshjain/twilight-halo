@@ -7,6 +7,7 @@ import {
   menuCategoriesTable,
   menuItemsTable,
   restaurantsTable,
+  restaurantTablesTable,
   restaurantUsersTable
 } from '~/db/schema'
 import { authActionClient } from '~/lib/safe-action'
@@ -58,12 +59,23 @@ export const upsertRestaurantAction = authActionClient
           restaurantId = inserted.id
           restaurantRecord = inserted
 
-          // Link the creator as the admin user
           await tx.insert(restaurantUsersTable).values({
             restaurantId: inserted.id,
             userId: ctx.user.id,
             role: 'owner'
           })
+
+          const tableCount = parsedInput.numberOfTables || 10
+          if (tableCount > 0) {
+            const tableInserts = Array.from({ length: tableCount }, (_, i) => ({
+              restaurantId: inserted.id,
+              name: `T${i + 1}`,
+              slug: `t${i + 1}`,
+              capacity: 4,
+              isActive: true
+            }))
+            await tx.insert(restaurantTablesTable).values(tableInserts)
+          }
         }
 
         if (!restaurantId) throw new Error('Failed to save restaurant record')

@@ -1,6 +1,11 @@
 'use client'
 
-import { LayoutDashboard, ListTree, UtensilsCrossed } from 'lucide-react'
+import {
+  LayoutDashboard,
+  ListTree,
+  TableProperties,
+  UtensilsCrossed
+} from 'lucide-react'
 import Link from 'next/link'
 import { useParams, usePathname } from 'next/navigation'
 import {
@@ -34,6 +39,11 @@ export function NavMain() {
       title: 'Menu',
       url: `/app/${restaurantId}/menu`,
       icon: UtensilsCrossed
+    },
+    {
+      title: 'Tables',
+      url: `/app/${restaurantId}/tables`,
+      icon: TableProperties
     }
   ]
 

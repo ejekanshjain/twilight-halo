@@ -2,7 +2,7 @@
 
 import { ColumnDef } from '@tanstack/react-table'
 import { Edit2, MoreHorizontal, Trash2 } from 'lucide-react'
-import { useRouter } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { DataTable } from '~/components/data-table'
 import { Button } from '~/components/ui/button'
@@ -21,7 +21,7 @@ interface CategoryListProps {
 }
 
 export function CategoryList({ restaurantId, initialData }: CategoryListProps) {
-  const router = useRouter()
+  const queryClient = useQueryClient()
 
   const handleDelete = async (id: string) => {
     if (!confirm('Are you sure you want to delete this category?')) return
@@ -33,7 +33,9 @@ export function CategoryList({ restaurantId, initialData }: CategoryListProps) {
         return
       }
       toast.success('Category deleted successfully')
-      router.refresh()
+      queryClient.invalidateQueries({
+        queryKey: [`categories-${restaurantId}`]
+      })
     } catch (error) {
       toast.error('Failed to delete category')
     }

@@ -1,27 +1,33 @@
-import { Plus, UtensilsCrossed } from 'lucide-react'
-import { notFound } from 'next/navigation'
+'use client'
+
+import { Plus, UtensilsCrossed, Loader2 } from 'lucide-react'
 import { PageHeading } from '~/components/page-heading'
 import { Button } from '~/components/ui/button'
 import { getCategoriesAction } from '../../../actions/categories'
 import { getMenuItemsAction } from '../../../actions/menu'
-import { getRestaurantByIdCached } from '../../../actions/restaurants'
 import { MenuItemList } from './_components/menu-item-list'
 import { UpsertMenuItemDialog } from './_components/upsert-menu-item-dialog'
+import { useSafeActionQuery } from '~/lib/safe-action-client'
+import { use } from 'react'
 
-export default async function MenuPage(props: {
+export default function MenuPage(props: {
   params: Promise<{ restaurantId: string }>
 }) {
-  const { restaurantId } = await props.params
+  const { restaurantId } = use(props.params)
 
-  const [restaurant, items, categories] = await Promise.all([
-    getRestaurantByIdCached(restaurantId),
-    getMenuItemsAction(restaurantId),
-    getCategoriesAction(restaurantId)
-  ])
+  const { data: menuItems, isLoading: isMenuLoading } = useSafeActionQuery(
+    `menu-items-${restaurantId}`,
+    getMenuItemsAction,
+    restaurantId
+  )
 
-  if (!restaurant.data) {
-    return notFound()
-  }
+  const { data: categories, isLoading: isCategoriesLoading } = useSafeActionQuery(
+    `categories-${restaurantId}`,
+    getCategoriesAction,
+    restaurantId
+  )
+
+  const isLoading = isMenuLoading || isCategoriesLoading
 
   return (
     <div className="flex flex-col gap-8">
@@ -32,7 +38,7 @@ export default async function MenuPage(props: {
       >
         <UpsertMenuItemDialog
           restaurantId={restaurantId}
-          categories={categories?.data || []}
+          categories={categories || []}
         >
           <Button size="sm">
             <Plus className="mr-2 h-4 w-4" />
@@ -41,11 +47,17 @@ export default async function MenuPage(props: {
         </UpsertMenuItemDialog>
       </PageHeading>
 
-      <MenuItemList
-        restaurantId={restaurantId}
-        initialData={items.data || []}
-        categories={categories.data || []}
-      />
+      {isLoading ? (
+        <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-gray-200 bg-white/50">
+          <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
+        </div>
+      ) : (
+        <MenuItemList
+          restaurantId={restaurantId}
+          initialData={menuItems || []}
+          categories={categories || []}
+        />
+      )}
     </div>
   )
 }

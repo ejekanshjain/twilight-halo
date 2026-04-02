@@ -1,9 +1,9 @@
 'use client'
 
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useRouter } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import {
   Dialog,
@@ -62,16 +62,16 @@ export function UpsertMenuItemDialog({
   item,
   children
 }: UpsertMenuItemDialogProps) {
+  const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
-  const router = useRouter()
 
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
     reset,
-    watch,
-    setValue
+    setValue,
+    control
   } = useForm<UpsertMenuItemForm>({
     resolver: zodResolver(upsertMenuItemSchema) as any,
     defaultValues: {
@@ -90,6 +90,11 @@ export function UpsertMenuItemDialog({
       taxClassId: item?.taxClassId || ''
     }
   })
+
+  // Use useWatch to avoid React Compiler warnings and ensure re-renders on selection
+  const categoryId = useWatch({ control, name: 'categoryId' })
+  const itemType = useWatch({ control, name: 'type' })
+  const status = useWatch({ control, name: 'status' })
 
   // Reset form when dialog opens
   useEffect(() => {
@@ -130,7 +135,7 @@ export function UpsertMenuItemDialog({
         item ? 'Item updated successfully' : 'Item created successfully'
       )
       setOpen(false)
-      router.refresh()
+      queryClient.invalidateQueries({ queryKey: [`menu-items-${restaurantId}`] })
     } catch (error) {
       toast.error('An unexpected error occurred.')
     }
@@ -208,7 +213,7 @@ export function UpsertMenuItemDialog({
                 Category
               </FieldTitle>
               <Select
-                value={watch('categoryId') || undefined}
+                value={categoryId || undefined}
                 onValueChange={val => setValue('categoryId', val)}
               >
                 <SelectTrigger>
@@ -235,7 +240,7 @@ export function UpsertMenuItemDialog({
                 Item Type
               </FieldTitle>
               <Select
-                value={watch('type')}
+                value={itemType}
                 onValueChange={(val: any) => setValue('type', val)}
               >
                 <SelectTrigger>
@@ -259,7 +264,7 @@ export function UpsertMenuItemDialog({
                 Status
               </FieldTitle>
               <Select
-                value={watch('status')}
+                value={status}
                 onValueChange={(val: any) => setValue('status', val)}
               >
                 <SelectTrigger>

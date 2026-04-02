@@ -1,7 +1,7 @@
 'use client'
 
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useRouter } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -40,8 +40,8 @@ export function UpsertCategoryDialog({
   category,
   children
 }: UpsertCategoryDialogProps) {
+  const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
-  const router = useRouter()
 
   const {
     register,
@@ -94,7 +94,7 @@ export function UpsertCategoryDialog({
           : 'Category created successfully'
       )
       setOpen(false)
-      router.refresh()
+      queryClient.invalidateQueries({ queryKey: [`categories-${restaurantId}`] })
     } catch (error) {
       toast.error('An unexpected error occurred.')
     }
