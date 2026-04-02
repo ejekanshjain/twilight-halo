@@ -91,12 +91,10 @@ export function UpsertMenuItemDialog({
     }
   })
 
-  // Use useWatch to avoid React Compiler warnings and ensure re-renders on selection
   const categoryId = useWatch({ control, name: 'categoryId' })
   const itemType = useWatch({ control, name: 'type' })
   const status = useWatch({ control, name: 'status' })
 
-  // Reset form when dialog opens
   useEffect(() => {
     if (open) {
       reset({

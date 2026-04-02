@@ -15,11 +15,15 @@ export const upsertTableAction = authActionClient
   .action(async ({ parsedInput }) => {
     try {
       const { id, ...data } = parsedInput
-      
-      const slug = data.slug || data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
+
+      const slug =
+        data.slug ||
+        data.name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/(^-|-$)/g, '')
 
       if (id) {
-        // Update existing table
         const [updated] = await db
           .update(restaurantTablesTable)
           .set({
@@ -34,7 +38,6 @@ export const upsertTableAction = authActionClient
         }
         return updated
       } else {
-        // Create new table
         const [inserted] = await db
           .insert(restaurantTablesTable)
           .values({

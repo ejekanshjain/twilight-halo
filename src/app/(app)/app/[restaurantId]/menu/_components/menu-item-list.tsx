@@ -2,7 +2,7 @@
 
 import { ColumnDef } from '@tanstack/react-table'
 import { Edit2, MoreHorizontal, Trash2 } from 'lucide-react'
-import { useRouter } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { DataTable } from '~/components/data-table'
 import { Badge } from '~/components/ui/badge'
@@ -55,7 +55,7 @@ export function MenuItemList({
   initialData,
   categories
 }: MenuItemListProps) {
-  const router = useRouter()
+  const queryClient = useQueryClient()
 
   const handleDelete = async (id: string) => {
     if (!confirm('Are you sure you want to delete this menu item?')) return
@@ -67,7 +67,7 @@ export function MenuItemList({
         return
       }
       toast.success('Item deleted successfully')
-      router.refresh()
+      queryClient.invalidateQueries({ queryKey: [`menu-items-${restaurantId}`] })
     } catch (error) {
       toast.error('Failed to delete item')
     }

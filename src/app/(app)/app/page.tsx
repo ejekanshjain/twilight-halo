@@ -1,26 +1,37 @@
-import { Plus, Store } from 'lucide-react'
+'use client'
+
+import { Plus, Store, Loader2 } from 'lucide-react'
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
-import { ErrorDisplay } from '~/components/error'
+import { useRouter } from 'next/navigation'
+import { useEffect } from 'react'
 import { Card, CardHeader, CardTitle } from '~/components/ui/card'
 import { siteConfig } from '~/lib/siteConfig'
-import { getRestaurantsCached } from '../actions/restaurants'
+import { getRestaurants } from '../actions/restaurants'
+import { useSafeActionQuery } from '~/lib/safe-action-client'
 
-export default async function AppPage() {
-  const restaurants = await getRestaurantsCached()
+export default function AppPage() {
+  const router = useRouter()
+  const { data: restaurants, isLoading } = useSafeActionQuery(
+    'user-restaurants',
+    getRestaurants
+  )
 
-  if (!restaurants.data) {
+  useEffect(() => {
+    if (!isLoading && restaurants && restaurants.length === 0) {
+      router.replace('/app/new')
+    }
+  }, [restaurants, isLoading, router])
+
+  if (isLoading) {
     return (
-      <ErrorDisplay
-        title="Something went wrong"
-        message="We couldn't load your restaurants. Please try again."
-        link={{ href: '/app', text: 'Retry' }}
-      />
+      <div className="flex h-screen items-center justify-center">
+        <Loader2 className="text-primary h-8 w-8 animate-spin" />
+      </div>
     )
   }
 
-  if (!restaurants.data.length) {
-    return redirect('/app/new')
+  if (!restaurants || restaurants.length === 0) {
+    return null
   }
 
   return (
@@ -36,7 +47,7 @@ export default async function AppPage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {restaurants.data.map(restaurant => (
+        {restaurants.map(restaurant => (
           <Link
             key={restaurant.id}
             href={`/app/${restaurant.id}/dashboard`}

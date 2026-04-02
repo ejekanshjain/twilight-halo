@@ -31,7 +31,7 @@ import {
 
 interface UpsertCategoryDialogProps {
   restaurantId: string
-  category?: any // If provided, we're in "edit" mode
+  category?: any
   children: React.ReactNode
 }
 
@@ -60,7 +60,6 @@ export function UpsertCategoryDialog({
     }
   })
 
-  // Reset form when dialog opens/closes or category changes
   useEffect(() => {
     if (open) {
       reset({

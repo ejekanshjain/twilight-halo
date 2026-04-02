@@ -30,7 +30,6 @@ export function MenuImportStep({
 }) {
   const [isDragging, setIsDragging] = useState(false)
 
-  // Drag & Drop Handlers
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault()
     e.stopPropagation()
@@ -55,7 +54,6 @@ export function MenuImportStep({
     [onFileChange]
   )
 
-  // Global Paste Handler (Cmd+V / Ctrl+V)
   useEffect(() => {
     const handlePaste = (e: ClipboardEvent) => {
       if (e.clipboardData && e.clipboardData.files.length > 0) {
@@ -73,10 +71,8 @@ export function MenuImportStep({
 
   return (
     <div className="mx-auto mt-8 flex h-full w-full max-w-4xl flex-col">
-      {/* Main Upload / Gallery Area */}
       <div className="flex-1">
         {previews.length === 0 ? (
-          // Empty State Dropzone - Made wider and cleaner to match the parent layout
           <label
             htmlFor="menu-upload"
             onDragOver={handleDragOver}
@@ -102,7 +98,6 @@ export function MenuImportStep({
               </p>
             </div>
 
-            {/* Elegant paste hint */}
             <div className="mt-8 flex items-center gap-2.5 rounded-xl border border-gray-100/80 bg-gray-50/80 px-4 py-2 text-[13px] font-medium text-gray-400">
               <span>You can also press</span>
               <div className="flex items-center gap-1">
@@ -118,7 +113,6 @@ export function MenuImportStep({
             </div>
           </label>
         ) : (
-          // Filled State Gallery Grid
           <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
             {previews.map((src, idx) => (
               <div
@@ -149,7 +143,6 @@ export function MenuImportStep({
               </div>
             ))}
 
-            {/* "Add More" Tile */}
             <label
               htmlFor="menu-upload"
               className="flex aspect-3/4 cursor-pointer flex-col items-center justify-center rounded-xl border-[1.5px] border-dashed border-gray-300 bg-gray-50/50 text-gray-500 transition-colors hover:border-gray-400 hover:bg-gray-100 hover:text-gray-700 active:scale-[0.98]"
@@ -160,7 +153,6 @@ export function MenuImportStep({
           </div>
         )}
 
-        {/* Hidden File Input */}
         <input
           type="file"
           accept="image/png, image/jpeg, image/jpg"
@@ -171,7 +163,6 @@ export function MenuImportStep({
         />
       </div>
 
-      {/* Clean Bottom Navigation Bar */}
       <div className="mt-12 flex flex-col-reverse items-center justify-between gap-4 border-t border-gray-100 pt-6 sm:flex-row">
         <Button
           variant="outline"

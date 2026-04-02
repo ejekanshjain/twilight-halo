@@ -69,7 +69,6 @@ export function UpsertTableDialog({
   })
 
 
-  // Reset form when dialog opens
   useEffect(() => {
     if (open) {
       reset({

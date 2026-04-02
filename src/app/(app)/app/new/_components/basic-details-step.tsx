@@ -47,12 +47,9 @@ export function BasicDetailsStep({
 
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-      {/* Scrollable Form Content */}
       <div className="flex-1 overflow-y-auto scroll-smooth p-6 md:p-10">
         <div className="mx-auto max-w-5xl space-y-12">
-          {/* Section 1: Basic Details */}
           <div className="flex flex-col gap-8 xl:flex-row xl:gap-16">
-            {/* Section Header (Sticky on Desktop) */}
             <div className="shrink-0 xl:w-1/3">
               <div className="xl:sticky xl:top-0">
                 <h2 className="text-lg font-bold text-gray-900">
@@ -65,7 +62,6 @@ export function BasicDetailsStep({
               </div>
             </div>
 
-            {/* Form Fields */}
             <div className="grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-2 xl:w-2/3">
               <Field orientation="vertical" data-invalid={!!errors.name}>
                 <FieldContent>
@@ -163,9 +159,7 @@ export function BasicDetailsStep({
 
           <hr className="border-gray-100" />
 
-          {/* Section 2: Location & Configuration */}
           <div className="flex flex-col gap-8 xl:flex-row xl:gap-16">
-            {/* Section Header (Sticky on Desktop) */}
             <div className="shrink-0 xl:w-1/3">
               <div className="xl:sticky xl:top-0">
                 <h2 className="text-lg font-bold text-gray-900">
@@ -178,7 +172,6 @@ export function BasicDetailsStep({
               </div>
             </div>
 
-            {/* Form Fields */}
             <div className="grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-2 xl:w-2/3">
               <Field
                 orientation="vertical"
@@ -297,7 +290,6 @@ export function BasicDetailsStep({
                 </FieldContent>
               </Field>
 
-              {/* Logical divider inside the grid */}
               <div className="my-2 border-t border-dashed border-gray-200 sm:col-span-2" />
 
               <Field
@@ -339,7 +331,6 @@ export function BasicDetailsStep({
                 </FieldContent>
               </Field>
 
-              {/* Tax Details */}
               <Field orientation="vertical" data-invalid={!!errors.gstin}>
                 <FieldContent>
                   <FieldTitle className="mb-1.5 flex justify-between text-[13px] font-semibold text-gray-700">
@@ -382,7 +373,6 @@ export function BasicDetailsStep({
         </div>
       </div>
 
-      {/* Persistent Bottom Action Bar */}
       <div className="-shrink-0 z-10 flex items-center justify-between gap-3 border-t border-gray-200 bg-gray-50/80 p-4 backdrop-blur-sm sm:justify-end sm:px-10">
         <Button
           variant="outline"
