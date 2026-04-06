@@ -83,3 +83,11 @@ export const supportTicketPriorityEnum = pgEnum(
   'support_ticket_priority_enum',
   ['low', 'medium', 'high', 'urgent']
 )
+
+export const salesOrderStatusEnum = pgEnum('sales_order_status_enum', [
+  'pending',
+  'preparing',
+  'ready',
+  'completed',
+  'cancelled'
+])

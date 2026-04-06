@@ -30,6 +30,7 @@ import {
   menuItemTypeEnum,
   paymentGatewayIntegrationEnum,
   restaurantUserRoleEnum,
+  salesOrderStatusEnum,
   supportTicketPriorityEnum,
   supportTicketStatusEnum,
   taxCalculationTypeEnum,
@@ -49,6 +50,7 @@ export const usersTable = pgTable('users', {
   banReason: text('ban_reason'),
   banExpires: commonFieldDefs.date('ban_expires'),
   phone: varchar('phone', { length: 20 }).unique(),
+  isAnonymous: boolean('is_anonymous').default(false).notNull(),
 
   stripeCustomerId: varchar('stripe_customer_id', { length: 255 }).unique(),
   razorpayCustomerId: varchar('razorpay_customer_id', { length: 255 }).unique(),
@@ -681,7 +683,11 @@ export const salesOrdersTable = pgTable(
     tableId: varchar('table_id').references(() => restaurantTablesTable.id, {
       onDelete: 'set null'
     }),
+    userId: varchar('user_id').references(() => usersTable.id, {
+      onDelete: 'set null'
+    }),
     checkoutId: varchar('checkout_id').references(() => checkoutsTable.id),
+    status: salesOrderStatusEnum('status').default('pending').notNull(),
 
     customerName: varchar('customer_name').notNull(),
     customerEmail: varchar('customer_email'),

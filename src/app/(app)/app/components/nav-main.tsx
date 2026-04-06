@@ -3,6 +3,7 @@
 import {
   LayoutDashboard,
   ListTree,
+  ShoppingBag,
   TableProperties,
   UtensilsCrossed
 } from 'lucide-react'
@@ -44,6 +45,11 @@ export function NavMain() {
       title: 'Tables',
       url: `/app/${restaurantId}/tables`,
       icon: TableProperties
+    },
+    {
+      title: 'Orders',
+      url: `/app/${restaurantId}/orders`,
+      icon: ShoppingBag
     }
   ]
 

@@ -1,8 +1,10 @@
 'use client'
 
+import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   Check,
+  Clock,
   Drumstick,
   Egg,
   Leaf,
@@ -13,12 +15,22 @@ import {
 } from 'lucide-react'
 import Image from 'next/image'
 import { FC, useEffect, useMemo, useRef, useState } from 'react'
+import { useForm } from 'react-hook-form'
+import {
+  authSignInGuest as authSignIn,
+  useAuthSessionGuest as useAuthSession
+} from '~/lib/auth-client-guest'
 import {
   addToCart,
   getCartItems,
   removeCartItem,
   updateCartItemQuantity
 } from '~/app/(menu)/actions/cart'
+import { createOrderAction, getOrderStatusAction } from '~/app/(menu)/actions/order'
+import {
+  CheckoutInput,
+  checkoutSchema
+} from '~/app/(menu)/actions/order.validation'
 import { Button } from '~/components/ui/button'
 import { Card } from '~/components/ui/card'
 import { Checkbox } from '~/components/ui/checkbox'
@@ -30,6 +42,13 @@ import {
   DialogHeader,
   DialogTitle
 } from '~/components/ui/dialog'
+import {
+  Field,
+  FieldContent,
+  FieldError,
+  FieldLabel
+} from '~/components/ui/field'
+import { Input } from '~/components/ui/input'
 import {
   InputGroup,
   InputGroupAddon,
@@ -409,6 +428,73 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
     })
 
   const [cartOpen, setCartOpen] = useState(false)
+  const [checkoutOpen, setCheckoutOpen] = useState(false)
+  const [successOrder, setSuccessOrder] = useState<{
+    id: string
+    orderNumber: string
+  } | null>(null)
+  const [activeOrder, setActiveOrder] = useState<{
+    id: string
+    number: string
+    placedAt: string
+  } | null>(null)
+ 
+  const { data: sessionData, isPending: isAuthPending } = useAuthSession()
+ 
+  // Automatic anonymous sign-in
+  useEffect(() => {
+    if (!isAuthPending && !sessionData) {
+      authSignIn.anonymous().catch(err => {
+        console.error('Failed to sign in anonymously:', err)
+      })
+    }
+  }, [sessionData, isAuthPending])
+
+  // Hydrate active order from localStorage
+  useEffect(() => {
+    const saved = localStorage.getItem('twilight-halo:active-order')
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved)
+        // Auto-expire after 2 hours
+        const isExpired =
+          new Date().getTime() - new Date(parsed.placedAt).getTime() >
+          2 * 60 * 60 * 1000
+        if (!isExpired) {
+          setActiveOrder(parsed)
+        } else {
+          localStorage.removeItem('twilight-halo:active-order')
+        }
+      } catch (e) {
+        localStorage.removeItem('twilight-halo:active-order')
+      }
+    }
+  }, [])
+
+  // Poll for order status updates
+  const { data: currentStatus } = useSafeActionQuery(
+    'order-status',
+    getOrderStatusAction,
+    { orderId: activeOrder?.id || '' },
+    {
+      enabled: !!activeOrder?.id,
+      refetchInterval: 10000 // 10s
+    }
+  )
+
+  // Update local message based on status
+  const statusConfig = useMemo(() => {
+    const status = currentStatus || 'pending'
+    switch (status) {
+      case 'pending': return { label: 'Order Received', icon: Clock, color: 'bg-warning' }
+      case 'preparing': return { label: 'Preparing your meal', icon: Drumstick, color: 'bg-info' }
+      case 'ready': return { label: 'Order Ready!', icon: Check, color: 'bg-success' }
+      case 'completed': return { label: 'Enjoy your meal!', icon: Check, color: 'bg-muted' }
+      case 'cancelled': return { label: 'Order Cancelled', icon: Minus, color: 'bg-destructive' }
+      default: return { label: 'Preparing your meal', icon: Clock, color: 'bg-primary' }
+    }
+  }, [currentStatus])
+
   const [customizeItemId, setCustomizeItemId] = useState<string | null>(null)
 
   const activeCategory =
@@ -436,6 +522,41 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
 
   return (
     <div className="bg-background text-foreground min-h-dvh overflow-x-hidden">
+      {/* Active Order Banner */}
+      {activeOrder && (
+        <div className="animate-in fade-in slide-in-from-top-4 sticky top-0 z-50 duration-500">
+          <div className={`${statusConfig.color} text-primary-foreground px-4 py-2.5 shadow-lg transition-colors duration-500`}>
+            <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+              <div className="flex items-center gap-2 overflow-hidden">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/20">
+                  <statusConfig.icon className={cn("h-4 w-4", (currentStatus === 'preparing' || !currentStatus) && "animate-pulse")} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold tracking-wider uppercase opacity-80">
+                    {statusConfig.label}
+                  </p>
+                  <p className="truncate text-sm font-bold">
+                    Order #{activeOrder.number}
+                  </p>
+                </div>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 shrink-0 border-white/20 bg-white/10 hover:bg-white/20"
+                onClick={() => {
+                  setActiveOrder(null)
+                  localStorage.removeItem('twilight-halo:active-order')
+                }}
+              >
+                Dismiss
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Main content header */}
       <header className="border-b">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-3 py-2">
           <div className="min-w-0">
@@ -800,9 +921,24 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
                   {money(data.restaurant.currencyCode, cartTotals.subtotal)}
                 </div>
               </div>
-              <Button type="button" onClick={() => setCartOpen(true)}>
-                View cart
-              </Button>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCartOpen(true)}
+                >
+                  View Cart
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setCheckoutOpen(true)}
+                  className="px-6"
+                >
+                  Place Order
+                </Button>
+              </div>
             </div>
           </div>
         </div>
@@ -861,6 +997,44 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
           if (cartItem.id.startsWith('optimistic-')) return
           mutateRemove({ ...cartInput, cartItemId: cartItem.id })
         }}
+        onCheckout={() => {
+          setCartOpen(false)
+          setCheckoutOpen(true)
+        }}
+      />
+
+      <CheckoutDialog
+        open={checkoutOpen}
+        onOpenChange={setCheckoutOpen}
+        restaurantId={data.restaurant.id}
+        tableId={data.table.id}
+        session={sessionData}
+        onSuccess={order => {
+          setCheckoutOpen(false)
+          setSuccessOrder(order)
+          setActiveOrder({
+            id: order.id,
+            number: order.orderNumber,
+            placedAt: new Date().toISOString()
+          })
+          localStorage.setItem(
+            'twilight-halo:active-order',
+            JSON.stringify({
+              id: order.id,
+              number: order.orderNumber,
+              placedAt: new Date().toISOString()
+            })
+          )
+
+          queryClient.invalidateQueries({
+            queryKey: [CART_QUERY_KEY, cartInput]
+          })
+        }}
+      />
+
+      <SuccessDialog
+        order={successOrder}
+        onOpenChange={() => setSuccessOrder(null)}
       />
     </div>
   )
@@ -1316,7 +1490,8 @@ function CartSheet({
   busy,
   onIncrement,
   onDecrement,
-  onRemove
+  onRemove,
+  onCheckout
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -1328,6 +1503,7 @@ function CartSheet({
   onIncrement: (item: CartItem) => void
   onDecrement: (item: CartItem) => void
   onRemove: (item: CartItem) => void
+  onCheckout: () => void
 }) {
   const usableItems = items.filter(i => !i.error && i.quantity > 0)
   const subtotal = usableItems.reduce(
@@ -1455,8 +1631,182 @@ function CartSheet({
             <div className="text-muted-foreground">Subtotal</div>
             <div className="font-medium">{money(currencyCode, subtotal)}</div>
           </div>
+          <Button
+            type="button"
+            className="w-full"
+            disabled={items.length === 0 || busy}
+            onClick={onCheckout}
+          >
+            Checkout
+          </Button>
         </SheetFooter>
       </SheetContent>
     </Sheet>
+  )
+}
+
+const CheckoutDialog: FC<{
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  restaurantId: string
+  tableId: string
+  session: any | null
+  onSuccess: (order: { id: string; orderNumber: string }) => void
+}> = ({ open, onOpenChange, restaurantId, tableId, session, onSuccess }) => {
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors }
+  } = useForm<CheckoutInput>({
+    resolver: zodResolver(checkoutSchema),
+    defaultValues: {
+      restaurantId,
+      tableId,
+      customerName: session?.user?.name || '',
+      customerPhone: session?.user?.phone || '',
+      customerEmail: session?.user?.email || '',
+      customerNotes: ''
+    }
+  })
+
+  // Pre-fill form when session data changes
+  useEffect(() => {
+    if (session?.user) {
+      reset({
+        restaurantId,
+        tableId,
+        customerName: session.user.name || '',
+        customerPhone: session.user.phone || '',
+        customerEmail: session.user.email || '',
+        customerNotes: ''
+      })
+    }
+  }, [session, reset, restaurantId, tableId])
+
+  const { mutate, isPending } = useSafeActionMutation(createOrderAction, {
+    onSuccess: data => {
+      if (data?.id) {
+        onSuccess(data)
+      }
+    },
+    onError: err => {
+      toastErrorMessage(err.message)
+    }
+  })
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[95dvh] overflow-auto sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Checkout</DialogTitle>
+          <DialogDescription>
+            {session?.user?.name ? (
+              <span className="text-primary font-medium">
+                Welcome back, {session.user.name}! Placing order for your table.
+              </span>
+            ) : (
+              'Enter your details to place the order. You can pay at the counter after your meal.'
+            )}
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit(val => mutate(val))} className="space-y-4">
+          <Field>
+            <FieldLabel>Name</FieldLabel>
+            <FieldContent>
+              <Input
+                {...register('customerName')}
+                placeholder="John Doe"
+                autoComplete="name"
+              />
+              <FieldError errors={[errors.customerName]} />
+            </FieldContent>
+          </Field>
+
+          <Field>
+            <FieldLabel>Phone Number</FieldLabel>
+            <FieldContent>
+              <Input
+                {...register('customerPhone')}
+                placeholder="9876543210"
+                type="tel"
+                autoComplete="tel"
+              />
+              <FieldError errors={[errors.customerPhone]} />
+            </FieldContent>
+          </Field>
+
+          <Field>
+            <FieldLabel>Email (Optional)</FieldLabel>
+            <FieldContent>
+              <Input
+                {...register('customerEmail')}
+                placeholder="john@example.com"
+                type="email"
+                autoComplete="email"
+              />
+              <FieldError errors={[errors.customerEmail]} />
+            </FieldContent>
+          </Field>
+
+          <Field>
+            <FieldLabel>Special Notes (Optional)</FieldLabel>
+            <FieldContent>
+              <Input
+                {...register('customerNotes')}
+                placeholder="E.g. No spicy, extra cheese"
+              />
+              <FieldError errors={[errors.customerNotes]} />
+            </FieldContent>
+          </Field>
+
+          <DialogFooter className="pt-2">
+            <Button type="submit" className="w-full" disabled={isPending}>
+              {isPending ? 'Placing Order...' : 'Confirm Order'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+const SuccessDialog: FC<{
+  order: { id: string; orderNumber: string } | null
+  onOpenChange: (open: boolean) => void
+}> = ({ order, onOpenChange }) => {
+  return (
+    <Dialog open={!!order} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <div className="bg-primary/10 mx-auto flex size-12 items-center justify-center rounded-full">
+            <Check className="text-primary size-6" />
+          </div>
+          <DialogTitle className="text-center">Order Placed!</DialogTitle>
+          <DialogDescription className="text-center text-balance">
+            Your order has been received by the kitchen. Please relax while we
+            prepare your meal.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="bg-muted/50 rounded-lg p-4 text-center">
+          <div className="text-muted-foreground text-xs font-medium uppercase tracking-wider">
+            Order Reference
+          </div>
+          <div className="mt-1 font-mono text-lg font-bold">
+            {order?.orderNumber}
+          </div>
+        </div>
+        <DialogFooter>
+          <Button
+            type="button"
+            className="w-full"
+            onClick={() => onOpenChange(false)}
+          >
+            Back to Menu
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

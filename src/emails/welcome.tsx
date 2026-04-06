@@ -16,7 +16,7 @@
  */
 
 import { Heading, Text } from '@react-email/components'
-import EmailLayout from './components/email-layout'
+import EmailLayout from '~/emails/components/email-layout'
 
 /**
  * Props for the welcome email template

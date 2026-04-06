@@ -12,7 +12,7 @@
  */
 
 import { Button, Heading, Text } from '@react-email/components'
-import EmailLayout from './components/email-layout'
+import EmailLayout from '~/emails/components/email-layout'
 
 /**
  * Props for the test email template
