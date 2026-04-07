@@ -440,7 +440,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
 
   // Hydrate active order from localStorage
   useEffect(() => {
-    const saved = localStorage.getItem('twilight-halo:active-order')
+    const saved = localStorage.getItem('active-order')
     if (saved) {
       try {
         const parsed = JSON.parse(saved)
@@ -451,10 +451,10 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         if (!isExpired) {
           setActiveOrder(parsed)
         } else {
-          localStorage.removeItem('twilight-halo:active-order')
+          localStorage.removeItem('active-order')
         }
       } catch (e) {
-        localStorage.removeItem('twilight-halo:active-order')
+        localStorage.removeItem('active-order')
       }
     }
   }, [])
@@ -560,7 +560,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
                 className="h-8 shrink-0 border-white/20 bg-white/10 hover:bg-white/20"
                 onClick={() => {
                   setActiveOrder(null)
-                  localStorage.removeItem('twilight-halo:active-order')
+                  localStorage.removeItem('active-order')
                 }}
               >
                 Dismiss
@@ -1031,7 +1031,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
             placedAt: new Date().toISOString()
           })
           localStorage.setItem(
-            'twilight-halo:active-order',
+            'active-order',
             JSON.stringify({
               id: order.id,
               number: order.orderNumber,
