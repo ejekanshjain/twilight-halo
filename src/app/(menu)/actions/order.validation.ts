@@ -9,8 +9,8 @@ export const checkoutSchema = z.object({
   restaurantId: stringValidation,
   tableId: stringValidation,
   customerName: stringValidation,
-  customerPhone: phoneValidation.optional(),
-  customerEmail: emailValidation,
+  customerPhone: phoneValidation,
+  customerEmail: emailValidation.optional(),
   customerNotes: z
     .string()
     .trim()
