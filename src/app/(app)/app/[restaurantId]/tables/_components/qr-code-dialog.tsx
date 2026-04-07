@@ -1,0 +1,157 @@
+'use client'
+
+import { Download, Printer, QrCode } from 'lucide-react'
+import { QRCodeSVG } from 'qrcode.react'
+import { useRef } from 'react'
+import { Button } from '~/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger
+} from '~/components/ui/dialog'
+
+interface QRCodeDialogProps {
+  restaurant: { slug: string; name: string } | undefined
+  table: { slug: string; name: string }
+  children: React.ReactNode
+}
+
+export function QRCodeDialog({
+  restaurant,
+  table,
+  children
+}: QRCodeDialogProps) {
+  const qrRef = useRef<SVGSVGElement>(null)
+
+  if (!restaurant) return <>{children}</>
+
+  const menuUrl = `${window.location.origin}/m/${restaurant.slug}/${table.slug}`
+
+  const downloadQRCode = () => {
+    const svg = qrRef.current
+    if (!svg) return
+
+    const svgData = new XMLSerializer().serializeToString(svg)
+    const canvas = document.createElement('canvas')
+    const ctx = canvas.getContext('2d')
+    const img = new Image()
+
+    img.onload = () => {
+      canvas.width = 1000
+      canvas.height = 1000
+      ctx?.drawImage(img, 0, 0, 1000, 1000)
+      const pngFile = canvas.toDataURL('image/png')
+      const downloadLink = document.createElement('a')
+      downloadLink.download = `${restaurant.slug}-${table.slug}-qr.png`
+      downloadLink.href = pngFile
+      downloadLink.click()
+    }
+
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgData)}`
+  }
+
+  const printQRCode = () => {
+    const svg = qrRef.current
+    if (!svg) return
+
+    const svgData = new XMLSerializer().serializeToString(svg)
+
+    // 1. Create a hidden iframe instead of opening a new window
+    const iframe = document.createElement('iframe')
+    iframe.style.display = 'none'
+    document.body.appendChild(iframe)
+
+    const iframeWindow = iframe.contentWindow
+    const iframeDoc = iframeWindow?.document
+
+    if (!iframeWindow || !iframeDoc) {
+      document.body.removeChild(iframe)
+      return
+    }
+
+    iframeDoc.head.innerHTML = `
+      <title>Print QR Code - ${table.name}</title>
+      <style>
+        body { 
+          display: flex; flex-direction: column; align-items: center; 
+          justify-content: center; height: 100vh; margin: 0; font-family: sans-serif;
+        }
+        .container { text-align: center; border: 2px solid #eaeaea; padding: 40px; border-radius: 20px; }
+        h1 { margin-bottom: 5px; font-size: 24px; }
+        p { margin-top: 0; color: #666; font-size: 14px; }
+        .qr-wrapper { margin: 20px 0; }
+        .qr-wrapper svg { width: 400px; height: 400px; }
+      </style>
+    `
+
+    iframeDoc.body.innerHTML = `
+      <div class="container">
+        <h1>${restaurant.name}</h1>
+        <p>${table.name}</p>
+        <div class="qr-wrapper">${svgData}</div>
+        <p>Scan to view Menu & Order</p>
+      </div>
+    `
+
+    setTimeout(() => {
+      iframeWindow.focus()
+      iframeWindow.print()
+
+      setTimeout(() => {
+        document.body.removeChild(iframe)
+      }, 1000)
+    }, 100)
+  }
+
+  return (
+    <Dialog>
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <QrCode className="text-primary h-5 w-5" />
+            Table QR Code
+          </DialogTitle>
+          <DialogDescription>
+            Scan this code to access the digital menu for{' '}
+            <strong>{table.name}</strong>.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex flex-col items-center justify-center space-y-6 py-6">
+          <div className="border-muted rounded-2xl border-4 bg-white p-4 shadow-sm">
+            <QRCodeSVG
+              ref={qrRef}
+              value={menuUrl}
+              size={200}
+              level="H"
+              includeMargin={false}
+            />
+          </div>
+
+          <div className="space-y-1 text-center">
+            <p className="text-sm font-medium">{restaurant.name}</p>
+            <p className="text-muted-foreground text-xs">{table.name}</p>
+            <code className="text-muted-foreground/60 mt-2 block max-w-[280px] text-[10px] break-all">
+              {menuUrl}
+            </code>
+          </div>
+        </div>
+
+        <div className="flex gap-3">
+          <Button variant="outline" className="flex-1" onClick={downloadQRCode}>
+            <Download className="mr-2 h-4 w-4" />
+            Download
+          </Button>
+          <Button className="flex-1" onClick={printQRCode}>
+            <Printer className="mr-2 h-4 w-4" />
+            Print
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}

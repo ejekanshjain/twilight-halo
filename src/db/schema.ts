@@ -50,7 +50,6 @@ export const usersTable = pgTable('users', {
   banReason: text('ban_reason'),
   banExpires: commonFieldDefs.date('ban_expires'),
   phone: varchar('phone', { length: 20 }).unique(),
-  isAnonymous: boolean('is_anonymous').default(false).notNull(),
 
   stripeCustomerId: varchar('stripe_customer_id', { length: 255 }).unique(),
   razorpayCustomerId: varchar('razorpay_customer_id', { length: 255 }).unique(),
@@ -681,9 +680,6 @@ export const salesOrdersTable = pgTable(
       .notNull()
       .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
     tableId: varchar('table_id').references(() => restaurantTablesTable.id, {
-      onDelete: 'set null'
-    }),
-    userId: varchar('user_id').references(() => usersTable.id, {
       onDelete: 'set null'
     }),
     checkoutId: varchar('checkout_id').references(() => checkoutsTable.id),

@@ -1,8 +1,8 @@
 'use client'
 
-import { ColumnDef } from '@tanstack/react-table'
-import { Edit2, MoreHorizontal, Trash2 } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
+import { ColumnDef } from '@tanstack/react-table'
+import { Edit2, MoreHorizontal, QrCode, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { DataTable } from '~/components/data-table'
 import { Badge } from '~/components/ui/badge'
@@ -14,10 +14,12 @@ import {
   DropdownMenuTrigger
 } from '~/components/ui/dropdown-menu'
 import { deleteTableAction } from '../../../../actions/tables'
+import { QRCodeDialog } from './qr-code-dialog'
 import { UpsertTableDialog } from './upsert-table-dialog'
 
 interface TableListProps {
   restaurantId: string
+  restaurant: { slug: string; name: string } | undefined
   initialData: any[]
 }
 
@@ -25,7 +27,11 @@ const statusColor = (status: boolean) => {
   return status ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
 }
 
-export function TableList({ restaurantId, initialData }: TableListProps) {
+export function TableList({
+  restaurantId,
+  restaurant,
+  initialData
+}: TableListProps) {
   const queryClient = useQueryClient()
 
   const handleDelete = async (id: string) => {
@@ -101,6 +107,12 @@ export function TableList({ restaurantId, initialData }: TableListProps) {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              <QRCodeDialog restaurant={restaurant} table={table}>
+                <DropdownMenuItem onSelect={e => e.preventDefault()}>
+                  <QrCode className="mr-2 h-4 w-4" />
+                  Show QR Code
+                </DropdownMenuItem>
+              </QRCodeDialog>
               <UpsertTableDialog restaurantId={restaurantId} table={table}>
                 <DropdownMenuItem onSelect={e => e.preventDefault()}>
                   <Edit2 className="mr-2 h-4 w-4" />

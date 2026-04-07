@@ -3,7 +3,7 @@
 import { asc, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '~/db'
-import { restaurantTablesTable } from '~/db/schema'
+import { restaurantTablesTable, restaurantsTable } from '~/db/schema'
 import { authActionClient } from '~/lib/safe-action'
 import { upsertTableSchema } from './validation'
 
@@ -90,15 +90,26 @@ export const getTablesAction = authActionClient
   .inputSchema(z.string())
   .action(async ({ parsedInput: restaurantId }) => {
     try {
-      const tables = await db
-        .select()
-        .from(restaurantTablesTable)
-        .where(eq(restaurantTablesTable.restaurantId, restaurantId))
-        .orderBy(asc(restaurantTablesTable.name))
+      const [tables, restaurant] = await Promise.all([
+        db
+          .select()
+          .from(restaurantTablesTable)
+          .where(eq(restaurantTablesTable.restaurantId, restaurantId))
+          .orderBy(asc(restaurantTablesTable.name)),
+        db.query.restaurantsTable.findFirst({
+          where: eq(restaurantsTable.id, restaurantId),
+          columns: {
+            slug: true,
+            name: true
+          }
+        })
+      ])
 
-      return tables
+      if (!restaurant) throw new Error('Restaurant not found')
+
+      return { tables, restaurant }
     } catch (err) {
       console.error('Actions Error: getTablesAction', err)
-      return []
+      return { tables: [], restaurant: { slug: '', name: '' } }
     }
   })

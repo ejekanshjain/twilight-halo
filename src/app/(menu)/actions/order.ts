@@ -33,8 +33,7 @@ export const createOrderAction = actionClient
         customerPhone,
         customerEmail,
         customerNotes
-      },
-      ctx: { user }
+      }
     }) => {
       try {
         const [cartId] = await Promise.all([
@@ -131,7 +130,6 @@ export const createOrderAction = actionClient
               customerPhone,
               customerEmail,
               customerNotes,
-              userId: user?.id,
               itemSubtotal: overall.item.subtotal,
               itemTotalDiscount: overall.item.totalDiscount,
               itemTotalTax: overall.item.totalTax,
