@@ -17,16 +17,15 @@ import Image from 'next/image'
 import { FC, useEffect, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import {
-  authSignInGuest as authSignIn,
-  useAuthSessionGuest as useAuthSession
-} from '~/lib/auth-client-guest'
-import {
   addToCart,
   getCartItems,
   removeCartItem,
   updateCartItemQuantity
 } from '~/app/(menu)/actions/cart'
-import { createOrderAction, getOrderStatusAction } from '~/app/(menu)/actions/order'
+import {
+  createOrderAction,
+  getOrderStatusAction
+} from '~/app/(menu)/actions/order'
 import {
   CheckoutInput,
   checkoutSchema
@@ -438,17 +437,6 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
     number: string
     placedAt: string
   } | null>(null)
- 
-  const { data: sessionData, isPending: isAuthPending } = useAuthSession()
- 
-  // Automatic anonymous sign-in
-  useEffect(() => {
-    if (!isAuthPending && !sessionData) {
-      authSignIn.anonymous().catch(err => {
-        console.error('Failed to sign in anonymously:', err)
-      })
-    }
-  }, [sessionData, isAuthPending])
 
   // Hydrate active order from localStorage
   useEffect(() => {
@@ -486,12 +474,30 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
   const statusConfig = useMemo(() => {
     const status = currentStatus || 'pending'
     switch (status) {
-      case 'pending': return { label: 'Order Received', icon: Clock, color: 'bg-warning' }
-      case 'preparing': return { label: 'Preparing your meal', icon: Drumstick, color: 'bg-info' }
-      case 'ready': return { label: 'Order Ready!', icon: Check, color: 'bg-success' }
-      case 'completed': return { label: 'Enjoy your meal!', icon: Check, color: 'bg-muted' }
-      case 'cancelled': return { label: 'Order Cancelled', icon: Minus, color: 'bg-destructive' }
-      default: return { label: 'Preparing your meal', icon: Clock, color: 'bg-primary' }
+      case 'pending':
+        return { label: 'Order Received', icon: Clock, color: 'bg-warning' }
+      case 'preparing':
+        return {
+          label: 'Preparing your meal',
+          icon: Drumstick,
+          color: 'bg-info'
+        }
+      case 'ready':
+        return { label: 'Order Ready!', icon: Check, color: 'bg-success' }
+      case 'completed':
+        return { label: 'Enjoy your meal!', icon: Check, color: 'bg-muted' }
+      case 'cancelled':
+        return {
+          label: 'Order Cancelled',
+          icon: Minus,
+          color: 'bg-destructive'
+        }
+      default:
+        return {
+          label: 'Preparing your meal',
+          icon: Clock,
+          color: 'bg-primary'
+        }
     }
   }, [currentStatus])
 
@@ -525,11 +531,19 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
       {/* Active Order Banner */}
       {activeOrder && (
         <div className="animate-in fade-in slide-in-from-top-4 sticky top-0 z-50 duration-500">
-          <div className={`${statusConfig.color} text-primary-foreground px-4 py-2.5 shadow-lg transition-colors duration-500`}>
+          <div
+            className={`${statusConfig.color} text-primary-foreground px-4 py-2.5 shadow-lg transition-colors duration-500`}
+          >
             <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
               <div className="flex items-center gap-2 overflow-hidden">
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/20">
-                  <statusConfig.icon className={cn("h-4 w-4", (currentStatus === 'preparing' || !currentStatus) && "animate-pulse")} />
+                  <statusConfig.icon
+                    className={cn(
+                      'h-4 w-4',
+                      (currentStatus === 'preparing' || !currentStatus) &&
+                        'animate-pulse'
+                    )}
+                  />
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-semibold tracking-wider uppercase opacity-80">
@@ -1008,7 +1022,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         onOpenChange={setCheckoutOpen}
         restaurantId={data.restaurant.id}
         tableId={data.table.id}
-        session={sessionData}
+        session={null}
         onSuccess={order => {
           setCheckoutOpen(false)
           setSuccessOrder(order)
@@ -1790,7 +1804,7 @@ const SuccessDialog: FC<{
           </DialogDescription>
         </DialogHeader>
         <div className="bg-muted/50 rounded-lg p-4 text-center">
-          <div className="text-muted-foreground text-xs font-medium uppercase tracking-wider">
+          <div className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
             Order Reference
           </div>
           <div className="mt-1 font-mono text-lg font-bold">

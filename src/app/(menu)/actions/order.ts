@@ -12,7 +12,6 @@ import {
   salesOrdersTable,
   taxRatesTable
 } from '~/db/schema'
-import { getGuestSession } from '~/lib/auth-guest'
 import {
   Calc_TaxCalculationType,
   Calc_TaxExemptionType,
@@ -34,12 +33,12 @@ export const createOrderAction = actionClient
         customerPhone,
         customerEmail,
         customerNotes
-      }
+      },
+      ctx: { user }
     }) => {
       try {
-        const [cartId, session] = await Promise.all([
-          handleCartSession(restaurantId, tableId),
-          getGuestSession()
+        const [cartId] = await Promise.all([
+          handleCartSession(restaurantId, tableId)
         ])
         if (!cartId) throw new Error('Cart session not found')
 
@@ -132,7 +131,7 @@ export const createOrderAction = actionClient
               customerPhone,
               customerEmail,
               customerNotes,
-              userId: session?.user.id,
+              userId: user?.id,
               itemSubtotal: overall.item.subtotal,
               itemTotalDiscount: overall.item.totalDiscount,
               itemTotalTax: overall.item.totalTax,
