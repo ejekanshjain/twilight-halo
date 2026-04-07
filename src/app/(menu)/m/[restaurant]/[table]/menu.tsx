@@ -1022,7 +1022,6 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         onOpenChange={setCheckoutOpen}
         restaurantId={data.restaurant.id}
         tableId={data.table.id}
-        session={null}
         onSuccess={order => {
           setCheckoutOpen(false)
           setSuccessOrder(order)
@@ -1664,39 +1663,19 @@ const CheckoutDialog: FC<{
   onOpenChange: (open: boolean) => void
   restaurantId: string
   tableId: string
-  session: any | null
   onSuccess: (order: { id: string; orderNumber: string }) => void
-}> = ({ open, onOpenChange, restaurantId, tableId, session, onSuccess }) => {
+}> = ({ open, onOpenChange, restaurantId, tableId, onSuccess }) => {
   const {
     register,
     handleSubmit,
-    reset,
     formState: { errors }
   } = useForm<CheckoutInput>({
     resolver: zodResolver(checkoutSchema),
     defaultValues: {
       restaurantId,
-      tableId,
-      customerName: session?.user?.name || '',
-      customerPhone: session?.user?.phone || '',
-      customerEmail: session?.user?.email || '',
-      customerNotes: ''
+      tableId
     }
   })
-
-  // Pre-fill form when session data changes
-  useEffect(() => {
-    if (session?.user) {
-      reset({
-        restaurantId,
-        tableId,
-        customerName: session.user.name || '',
-        customerPhone: session.user.phone || '',
-        customerEmail: session.user.email || '',
-        customerNotes: ''
-      })
-    }
-  }, [session, reset, restaurantId, tableId])
 
   const { mutate, isPending } = useSafeActionMutation(createOrderAction, {
     onSuccess: data => {
@@ -1715,13 +1694,8 @@ const CheckoutDialog: FC<{
         <DialogHeader>
           <DialogTitle>Checkout</DialogTitle>
           <DialogDescription>
-            {session?.user?.name ? (
-              <span className="text-primary font-medium">
-                Welcome back, {session.user.name}! Placing order for your table.
-              </span>
-            ) : (
-              'Enter your details to place the order. You can pay at the counter after your meal.'
-            )}
+            Enter your details to place the order. You can pay at the counter
+            after your meal.
           </DialogDescription>
         </DialogHeader>
 
