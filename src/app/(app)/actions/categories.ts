@@ -75,7 +75,8 @@ export const deleteCategoryAction = authActionClient
     } catch (err: any) {
       console.error('Failed to delete category:', err)
       throw new Error(
-        err.message || 'An unexpected error occurred while deleting the category.'
+        err.message ||
+          'An unexpected error occurred while deleting the category.'
       )
     }
   })

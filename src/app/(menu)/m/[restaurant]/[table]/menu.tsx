@@ -117,33 +117,33 @@ function getTypeMeta(type: MenuItem['type']): {
       return {
         label: 'Vegetarian',
         Icon: Leaf,
-        className: 'text-emerald-600 dark:text-emerald-400',
-        markerBorderClassName: 'border-emerald-600 dark:border-emerald-400',
-        markerDotClassName: 'bg-emerald-600 dark:bg-emerald-400'
+        className: 'text-success',
+        markerBorderClassName: 'border-success',
+        markerDotClassName: 'bg-success'
       }
     case 'vegan':
       return {
         label: 'Vegan',
         Icon: Leaf,
-        className: 'text-emerald-600 dark:text-emerald-400',
-        markerBorderClassName: 'border-emerald-600 dark:border-emerald-400',
-        markerDotClassName: 'bg-emerald-600 dark:bg-emerald-400'
+        className: 'text-success',
+        markerBorderClassName: 'border-success',
+        markerDotClassName: 'bg-success'
       }
     case 'egg':
       return {
         label: 'Contains egg',
         Icon: Egg,
-        className: 'text-amber-600 dark:text-amber-400',
-        markerBorderClassName: 'border-amber-600 dark:border-amber-400',
-        markerDotClassName: 'bg-amber-600 dark:bg-amber-400'
+        className: 'text-warning',
+        markerBorderClassName: 'border-warning',
+        markerDotClassName: 'bg-warning'
       }
     case 'non_veg':
       return {
         label: 'Non-vegetarian',
         Icon: Drumstick,
-        className: 'text-rose-600 dark:text-rose-400',
-        markerBorderClassName: 'border-rose-600 dark:border-rose-400',
-        markerDotClassName: 'bg-rose-600 dark:bg-rose-400'
+        className: 'text-destructive',
+        markerBorderClassName: 'border-destructive',
+        markerDotClassName: 'bg-destructive'
       }
     default:
       return {
@@ -536,7 +536,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
           >
             <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
               <div className="flex items-center gap-2 overflow-hidden">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/20">
+                <div className="bg-primary-foreground/20 flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
                   <statusConfig.icon
                     className={cn(
                       'h-4 w-4',
@@ -557,7 +557,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 shrink-0 border-white/20 bg-white/10 hover:bg-white/20"
+                className="border-primary-foreground/20 bg-primary-foreground/10 hover:bg-primary-foreground/20 h-8 shrink-0"
                 onClick={() => {
                   setActiveOrder(null)
                   localStorage.removeItem('active-order')

@@ -1,9 +1,9 @@
 'use client'
 
-import { useState } from 'react'
 import { ColumnDef } from '@tanstack/react-table'
 import { format } from 'date-fns'
 import { Eye } from 'lucide-react'
+import { useState } from 'react'
 import { DataTable } from '~/components/data-table'
 import { Button } from '~/components/ui/button'
 import { OrderDetailsSheet } from './order-details-sheet'
@@ -21,7 +21,7 @@ export function OrderList({ initialData }: OrderListProps) {
       accessorKey: 'orderNumber',
       header: 'Order #',
       cell: ({ row }) => (
-        <div className="font-mono font-bold text-primary">
+        <div className="text-primary font-mono font-bold">
           {row.getValue('orderNumber')}
         </div>
       )
@@ -30,7 +30,7 @@ export function OrderList({ initialData }: OrderListProps) {
       accessorKey: 'table.name',
       header: 'Table',
       cell: ({ row }) => (
-        <div className="font-medium text-gray-900">
+        <div className="text-foreground font-medium">
           {row.original.table?.name || 'N/A'}
         </div>
       )
@@ -42,7 +42,9 @@ export function OrderList({ initialData }: OrderListProps) {
         const order = row.original
         return (
           <div className="flex flex-col">
-            <div className="font-medium text-gray-900">{order.customerName}</div>
+            <div className="text-foreground font-medium">
+              {order.customerName}
+            </div>
             <div className="text-muted-foreground text-xs">
               {order.customerPhone}
             </div>
@@ -61,7 +63,7 @@ export function OrderList({ initialData }: OrderListProps) {
           0
         )
         return (
-          <div className="text-gray-500">
+          <div className="text-muted-foreground">
             {itemCount} {itemCount === 1 ? 'item' : 'items'}
           </div>
         )
@@ -71,7 +73,7 @@ export function OrderList({ initialData }: OrderListProps) {
       accessorKey: 'createdAt',
       header: 'Placed At',
       cell: ({ row }) => (
-        <div className="text-gray-500">
+        <div className="text-muted-foreground">
           {format(new Date(row.getValue('createdAt')), 'MMM d, h:mm a')}
         </div>
       )
@@ -80,7 +82,7 @@ export function OrderList({ initialData }: OrderListProps) {
       accessorKey: 'total',
       header: 'Total',
       cell: ({ row }) => (
-        <div className="font-bold text-gray-900">
+        <div className="text-foreground font-bold">
           ${parseFloat(row.getValue('total')).toFixed(2)}
         </div>
       )
@@ -105,7 +107,7 @@ export function OrderList({ initialData }: OrderListProps) {
   ]
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-1 shadow-sm">
+    <div className="border-border bg-card rounded-xl border p-1 shadow-sm">
       <DataTable
         columns={columns}
         data={initialData}

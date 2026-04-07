@@ -1,13 +1,13 @@
 'use client'
 
-import { ListTree, Plus, Loader2 } from 'lucide-react'
+import { ListTree, Loader2, Plus } from 'lucide-react'
+import { use } from 'react'
 import { PageHeading } from '~/components/page-heading'
 import { Button } from '~/components/ui/button'
+import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { getCategoriesAction } from '../../../actions/categories'
 import { CategoryList } from './_components/category-list'
 import { UpsertCategoryDialog } from './_components/upsert-category-dialog'
-import { useSafeActionQuery } from '~/lib/safe-action-client'
-import { use } from 'react'
 
 export default function CategoriesPage(props: {
   params: Promise<{ restaurantId: string }>
@@ -36,7 +36,7 @@ export default function CategoriesPage(props: {
       </PageHeading>
 
       {isLoading ? (
-        <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-gray-200 bg-white/50">
+        <div className="border-border bg-muted/30 flex h-64 items-center justify-center rounded-xl border border-dashed">
           <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
         </div>
       ) : (

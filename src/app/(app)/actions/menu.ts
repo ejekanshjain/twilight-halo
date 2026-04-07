@@ -125,7 +125,8 @@ export const deleteMenuItemAction = authActionClient
     } catch (err: any) {
       console.error('Failed to delete menu item:', err)
       throw new Error(
-        err.message || 'An unexpected error occurred while deleting the menu item.'
+        err.message ||
+          'An unexpected error occurred while deleting the menu item.'
       )
     }
   })

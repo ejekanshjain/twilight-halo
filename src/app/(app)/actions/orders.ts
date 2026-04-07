@@ -1,11 +1,11 @@
 'use server'
 
 import { desc, eq } from 'drizzle-orm'
+import { z } from 'zod'
 import { db } from '~/db'
 import { salesOrdersTable, salesOrderStatusEnum } from '~/db/schema'
-import { authActionClient, actionClient } from '~/lib/safe-action'
+import { actionClient, authActionClient } from '~/lib/safe-action'
 import { stringValidation } from '~/lib/validations'
-import { z } from 'zod'
 
 export const getOrdersAction = authActionClient
   .inputSchema(stringValidation)

@@ -1,8 +1,8 @@
 'use client'
 
+import { useQueryClient } from '@tanstack/react-query'
 import { ColumnDef } from '@tanstack/react-table'
 import { Edit2, MoreHorizontal, Trash2 } from 'lucide-react'
-import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { DataTable } from '~/components/data-table'
 import { Button } from '~/components/ui/button'
@@ -46,14 +46,16 @@ export function CategoryList({ restaurantId, initialData }: CategoryListProps) {
       accessorKey: 'name',
       header: 'Name',
       cell: ({ row }) => (
-        <div className="font-medium text-gray-900">{row.getValue('name')}</div>
+        <div className="text-foreground font-medium">
+          {row.getValue('name')}
+        </div>
       )
     },
     {
       accessorKey: 'description',
       header: 'Description',
       cell: ({ row }) => (
-        <div className="max-w-[300px] truncate text-gray-500">
+        <div className="text-muted-foreground max-w-[300px] truncate">
           {row.getValue('description') || '-'}
         </div>
       )
@@ -62,7 +64,7 @@ export function CategoryList({ restaurantId, initialData }: CategoryListProps) {
       accessorKey: 'sortOrder',
       header: 'Sort Order',
       cell: ({ row }) => (
-        <div className="text-gray-500">{row.getValue('sortOrder')}</div>
+        <div className="text-muted-foreground">{row.getValue('sortOrder')}</div>
       )
     },
     {
@@ -89,7 +91,7 @@ export function CategoryList({ restaurantId, initialData }: CategoryListProps) {
                 </DropdownMenuItem>
               </UpsertCategoryDialog>
               <DropdownMenuItem
-                className="text-red-600"
+                className="text-destructive"
                 onClick={() => handleDelete(category.id)}
               >
                 <Trash2 className="mr-2 h-4 w-4" />
@@ -103,7 +105,7 @@ export function CategoryList({ restaurantId, initialData }: CategoryListProps) {
   ]
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-1 shadow-sm">
+    <div className="border-border bg-card rounded-xl border p-1 shadow-sm">
       <DataTable
         columns={columns}
         data={initialData}

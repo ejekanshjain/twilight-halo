@@ -41,7 +41,7 @@ export default function TablesPage(props: {
       </PageHeading>
 
       {isLoading ? (
-        <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-gray-200 bg-white/50">
+        <div className="border-border bg-muted/30 flex h-64 items-center justify-center rounded-xl border border-dashed">
           <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
         </div>
       ) : hasTables ? (
@@ -51,7 +51,7 @@ export default function TablesPage(props: {
           initialData={tables}
         />
       ) : (
-        <div className="rounded-xl border border-dashed border-gray-200 bg-white/50 py-12">
+        <div className="border-border bg-muted/30 rounded-xl border border-dashed py-12">
           <ErrorDisplay
             title="No Tables Found"
             message="You haven't added any tables to your restaurant yet."

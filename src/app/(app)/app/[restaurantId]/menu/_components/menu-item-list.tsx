@@ -1,8 +1,8 @@
 'use client'
 
+import { useQueryClient } from '@tanstack/react-query'
 import { ColumnDef } from '@tanstack/react-table'
 import { Edit2, MoreHorizontal, Trash2 } from 'lucide-react'
-import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { DataTable } from '~/components/data-table'
 import { Badge } from '~/components/ui/badge'
@@ -25,28 +25,28 @@ interface MenuItemListProps {
 const statusColor = (status: string) => {
   switch (status) {
     case 'active':
-      return 'bg-green-100 text-green-700'
+      return 'bg-success/15 text-success'
     case 'draft':
-      return 'bg-gray-100 text-gray-700'
+      return 'bg-muted text-muted-foreground'
     case 'archived':
-      return 'bg-red-100 text-red-700'
+      return 'bg-destructive/15 text-destructive'
     default:
-      return 'bg-gray-100 text-gray-700'
+      return 'bg-muted text-muted-foreground'
   }
 }
 
 const typeColor = (type: string) => {
   switch (type) {
     case 'veg':
-      return 'bg-green-50 text-green-600 border-green-200'
+      return 'bg-success/10 text-success border-success/30'
     case 'non_veg':
-      return 'bg-red-50 text-red-600 border-red-200'
+      return 'bg-destructive/10 text-destructive border-destructive/30'
     case 'egg':
-      return 'bg-yellow-50 text-yellow-600 border-yellow-200'
+      return 'bg-warning/10 text-warning border-warning/30'
     case 'vegan':
-      return 'bg-emerald-50 text-emerald-600 border-emerald-200'
+      return 'bg-info/10 text-info border-info/30'
     default:
-      return 'bg-gray-50 text-gray-600 border-gray-200'
+      return 'bg-muted/50 text-muted-foreground border-border'
   }
 }
 
@@ -67,7 +67,9 @@ export function MenuItemList({
         return
       }
       toast.success('Item deleted successfully')
-      queryClient.invalidateQueries({ queryKey: [`menu-items-${restaurantId}`] })
+      queryClient.invalidateQueries({
+        queryKey: [`menu-items-${restaurantId}`]
+      })
     } catch (error) {
       toast.error('Failed to delete item')
     }
@@ -79,8 +81,12 @@ export function MenuItemList({
       header: 'Item',
       cell: ({ row }) => (
         <div className="flex flex-col">
-          <span className="font-medium text-gray-900">{row.getValue('name')}</span>
-          <span className="text-xs text-gray-500">{row.original.categoryName || 'No Category'}</span>
+          <span className="text-foreground font-medium">
+            {row.getValue('name')}
+          </span>
+          <span className="text-muted-foreground text-xs">
+            {row.original.categoryName || 'No Category'}
+          </span>
         </div>
       )
     },
@@ -88,7 +94,9 @@ export function MenuItemList({
       accessorKey: 'price',
       header: 'Price',
       cell: ({ row }) => (
-        <div className="text-gray-900 font-medium">₹{row.getValue('price')}</div>
+        <div className="text-foreground font-medium">
+          ₹{row.getValue('price')}
+        </div>
       )
     },
     {
@@ -97,7 +105,10 @@ export function MenuItemList({
       cell: ({ row }) => {
         const type = row.getValue('type') as string
         return (
-          <Badge variant="outline" className={`capitalize font-normal ${typeColor(type)}`}>
+          <Badge
+            variant="outline"
+            className={`font-normal capitalize ${typeColor(type)}`}
+          >
             {type.replace('_', '-')}
           </Badge>
         )
@@ -109,7 +120,10 @@ export function MenuItemList({
       cell: ({ row }) => {
         const status = row.getValue('status') as string
         return (
-          <Badge variant="secondary" className={`capitalize font-normal border-0 ${statusColor(status)}`}>
+          <Badge
+            variant="secondary"
+            className={`border-0 font-normal capitalize ${statusColor(status)}`}
+          >
             {status}
           </Badge>
         )
@@ -140,7 +154,7 @@ export function MenuItemList({
                 </DropdownMenuItem>
               </UpsertMenuItemDialog>
               <DropdownMenuItem
-                className="text-red-600"
+                className="text-destructive"
                 onClick={() => handleDelete(item.id)}
               >
                 <Trash2 className="mr-2 h-4 w-4" />
@@ -154,7 +168,7 @@ export function MenuItemList({
   ]
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-1 shadow-sm">
+    <div className="border-border bg-card rounded-xl border p-1 shadow-sm">
       <DataTable
         columns={columns}
         data={initialData}

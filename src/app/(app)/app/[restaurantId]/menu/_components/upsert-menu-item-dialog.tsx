@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
+import { Button } from '~/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -21,8 +22,6 @@ import {
   FieldTitle
 } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
-import { Textarea } from '~/components/ui/textarea'
-import { Button } from '~/components/ui/button'
 import {
   Select,
   SelectContent,
@@ -30,6 +29,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '~/components/ui/select'
+import { Textarea } from '~/components/ui/textarea'
 import { upsertMenuItemAction } from '../../../../actions/menu'
 import {
   upsertMenuItemSchema,
@@ -133,7 +133,9 @@ export function UpsertMenuItemDialog({
         item ? 'Item updated successfully' : 'Item created successfully'
       )
       setOpen(false)
-      queryClient.invalidateQueries({ queryKey: [`menu-items-${restaurantId}`] })
+      queryClient.invalidateQueries({
+        queryKey: [`menu-items-${restaurantId}`]
+      })
     } catch (error) {
       toast.error('An unexpected error occurred.')
     }
@@ -159,7 +161,7 @@ export function UpsertMenuItemDialog({
           <div className="col-span-1 space-y-4 sm:col-span-2">
             <Field orientation="vertical">
               <FieldContent>
-                <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+                <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                   Item Name
                 </FieldTitle>
                 <Input
@@ -167,13 +169,16 @@ export function UpsertMenuItemDialog({
                   {...register('name')}
                   aria-invalid={!!errors.name}
                 />
-                <FieldError errors={[errors.name]} className="mt-1.5 text-[13px]" />
+                <FieldError
+                  errors={[errors.name]}
+                  className="mt-1.5 text-[13px]"
+                />
               </FieldContent>
             </Field>
 
             <Field orientation="vertical">
               <FieldContent>
-                <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+                <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                   Description
                 </FieldTitle>
                 <Textarea
@@ -192,7 +197,7 @@ export function UpsertMenuItemDialog({
 
           <Field orientation="vertical">
             <FieldContent>
-              <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+              <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                 Price (₹)
               </FieldTitle>
               <Input
@@ -201,13 +206,16 @@ export function UpsertMenuItemDialog({
                 {...register('price', { valueAsNumber: true })}
                 aria-invalid={!!errors.price}
               />
-              <FieldError errors={[errors.price]} className="mt-1.5 text-[13px]" />
+              <FieldError
+                errors={[errors.price]}
+                className="mt-1.5 text-[13px]"
+              />
             </FieldContent>
           </Field>
 
           <Field orientation="vertical">
             <FieldContent>
-              <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+              <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                 Category
               </FieldTitle>
               <Select
@@ -234,7 +242,7 @@ export function UpsertMenuItemDialog({
 
           <Field orientation="vertical">
             <FieldContent>
-              <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+              <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                 Item Type
               </FieldTitle>
               <Select
@@ -252,13 +260,16 @@ export function UpsertMenuItemDialog({
                   ))}
                 </SelectContent>
               </Select>
-              <FieldError errors={[errors.type]} className="mt-1.5 text-[13px]" />
+              <FieldError
+                errors={[errors.type]}
+                className="mt-1.5 text-[13px]"
+              />
             </FieldContent>
           </Field>
 
           <Field orientation="vertical">
             <FieldContent>
-              <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+              <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                 Status
               </FieldTitle>
               <Select
@@ -276,7 +287,10 @@ export function UpsertMenuItemDialog({
                   ))}
                 </SelectContent>
               </Select>
-              <FieldError errors={[errors.status]} className="mt-1.5 text-[13px]" />
+              <FieldError
+                errors={[errors.status]}
+                className="mt-1.5 text-[13px]"
+              />
             </FieldContent>
           </Field>
 

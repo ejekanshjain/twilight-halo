@@ -1,7 +1,7 @@
 'use client'
 
+import { Loader2, ShoppingBag } from 'lucide-react'
 import { use } from 'react'
-import { ShoppingBag, Loader2 } from 'lucide-react'
 import { PageHeading } from '~/components/page-heading'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { getOrdersAction } from '../../../actions/orders'
@@ -27,7 +27,7 @@ export default function OrdersPage(props: {
       />
 
       {isLoading ? (
-        <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-gray-200 bg-white/50">
+        <div className="border-border bg-muted/30 flex h-64 items-center justify-center rounded-xl border border-dashed">
           <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
         </div>
       ) : (

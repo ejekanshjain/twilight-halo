@@ -76,35 +76,35 @@ export function NewRestaurantForm({
   useEffect(() => {
     if (name && !initialData && !form.getValues('slug')) {
       const suggestedSlug = name
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/(^-|-$)/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '')
       form.setValue('slug', suggestedSlug, { shouldValidate: true })
     }
   }, [name, initialData, form])
 
   const { execute: upsert, isExecuting: isSaving } = useAction(
-      upsertRestaurantAction,
-      {
-        onSuccess: ({ data }) => {
-          toast.success(
-              initialData ? 'Restaurant updated' : 'Restaurant created with menu!'
-          )
-          if (onSuccess) onSuccess()
-          if (!initialData && data?.id) {
-            router.push(`/app/${data.id}/dashboard`)
-          }
-        },
-        onError: ({ error }) => {
-          toast.error(error.serverError || 'Failed to save restaurant')
+    upsertRestaurantAction,
+    {
+      onSuccess: ({ data }) => {
+        toast.success(
+          initialData ? 'Restaurant updated' : 'Restaurant created with menu!'
+        )
+        if (onSuccess) onSuccess()
+        if (!initialData && data?.id) {
+          router.push(`/app/${data.id}/dashboard`)
         }
+      },
+      onError: ({ error }) => {
+        toast.error(error.serverError || 'Failed to save restaurant')
       }
+    }
   )
 
   const handleFileChange = (
-      e:
-          | React.ChangeEvent<HTMLInputElement>
-          | { target: { files: FileList | File[] } }
+    e:
+      | React.ChangeEvent<HTMLInputElement>
+      | { target: { files: FileList | File[] } }
   ) => {
     const files = Array.from(e.target.files || [])
     setImages(prev => [...prev, ...files])
@@ -142,57 +142,57 @@ export function NewRestaurantForm({
   }
 
   return (
-      <div className="space-y-6">
-        {!initialData && (
-            <div className="mb-6 flex flex-wrap items-center gap-2">
-              <Badge variant={step === 1 ? 'default' : 'outline'}>1. Details</Badge>
-              <Badge variant={step === 2 ? 'default' : 'outline'}>
-                2. Import Menu
-              </Badge>
-              <Badge variant={step === 3 ? 'default' : 'outline'}>
-                3. Review Items
-              </Badge>
-            </div>
-        )}
+    <div className="space-y-6">
+      {!initialData && (
+        <div className="mb-6 flex flex-wrap items-center gap-2">
+          <Badge variant={step === 1 ? 'default' : 'outline'}>1. Details</Badge>
+          <Badge variant={step === 2 ? 'default' : 'outline'}>
+            2. Import Menu
+          </Badge>
+          <Badge variant={step === 3 ? 'default' : 'outline'}>
+            3. Review Items
+          </Badge>
+        </div>
+      )}
 
-        <FormProvider {...form}>
-          <form
-              onSubmit={form.handleSubmit(handleFinalSubmit, errors => {
-                console.error('Onboarding Validation Errors:', errors)
-                const errorCount = Object.keys(errors).length
-                if (errorCount > 0) {
-                  toast.error(
-                      `Please fix ${errorCount} error${errorCount > 1 ? 's' : ''} in the form before submitting.`
-                  )
-                }
-              })}
-              className="space-y-8"
-          >
-            {step === 1 && (
-                <BasicDetailsStep
-                    isInitial={!initialData}
-                    onNext={() => setStep(2)}
-                />
-            )}
+      <FormProvider {...form}>
+        <form
+          onSubmit={form.handleSubmit(handleFinalSubmit, errors => {
+            console.error('Onboarding Validation Errors:', errors)
+            const errorCount = Object.keys(errors).length
+            if (errorCount > 0) {
+              toast.error(
+                `Please fix ${errorCount} error${errorCount > 1 ? 's' : ''} in the form before submitting.`
+              )
+            }
+          })}
+          className="space-y-8"
+        >
+          {step === 1 && (
+            <BasicDetailsStep
+              isInitial={!initialData}
+              onNext={() => setStep(2)}
+            />
+          )}
 
-            {step === 2 && (
-                <MenuImportStep
-                    images={images}
-                    previews={previews}
-                    isExtracting={isExtracting}
-                    onFileChange={handleFileChange}
-                    removeImage={handleRemoveImage}
-                    onExtract={handleExtract}
-                    onBack={() => setStep(1)}
-                    onSkip={() => setStep(3)}
-                />
-            )}
+          {step === 2 && (
+            <MenuImportStep
+              images={images}
+              previews={previews}
+              isExtracting={isExtracting}
+              onFileChange={handleFileChange}
+              removeImage={handleRemoveImage}
+              onExtract={handleExtract}
+              onBack={() => setStep(1)}
+              onSkip={() => setStep(3)}
+            />
+          )}
 
-            {step === 3 && (
-                <ReviewItemsStep isSaving={isSaving} onBack={() => setStep(2)} />
-            )}
-          </form>
-        </FormProvider>
-      </div>
+          {step === 3 && (
+            <ReviewItemsStep isSaving={isSaving} onBack={() => setStep(2)} />
+          )}
+        </form>
+      </FormProvider>
+    </div>
   )
 }

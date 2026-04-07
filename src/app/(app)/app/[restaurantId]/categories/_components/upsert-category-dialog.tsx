@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
+import { Button } from '~/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -22,7 +23,6 @@ import {
 } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { Textarea } from '~/components/ui/textarea'
-import { Button } from '~/components/ui/button'
 import { upsertCategoryAction } from '../../../../actions/categories'
 import {
   upsertCategorySchema,
@@ -93,7 +93,9 @@ export function UpsertCategoryDialog({
           : 'Category created successfully'
       )
       setOpen(false)
-      queryClient.invalidateQueries({ queryKey: [`categories-${restaurantId}`] })
+      queryClient.invalidateQueries({
+        queryKey: [`categories-${restaurantId}`]
+      })
     } catch (error) {
       toast.error('An unexpected error occurred.')
     }
@@ -117,7 +119,7 @@ export function UpsertCategoryDialog({
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <Field orientation="vertical">
             <FieldContent>
-              <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+              <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                 Name
               </FieldTitle>
               <Input
@@ -125,13 +127,16 @@ export function UpsertCategoryDialog({
                 {...register('name')}
                 aria-invalid={!!errors.name}
               />
-              <FieldError errors={[errors.name]} className="mt-1.5 text-[13px]" />
+              <FieldError
+                errors={[errors.name]}
+                className="mt-1.5 text-[13px]"
+              />
             </FieldContent>
           </Field>
 
           <Field orientation="vertical">
             <FieldContent>
-              <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+              <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                 Description (Optional)
               </FieldTitle>
               <Textarea
@@ -149,7 +154,7 @@ export function UpsertCategoryDialog({
 
           <Field orientation="vertical">
             <FieldContent>
-              <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+              <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                 Image URL (Optional)
               </FieldTitle>
               <Input
@@ -166,7 +171,7 @@ export function UpsertCategoryDialog({
 
           <Field orientation="vertical">
             <FieldContent>
-              <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+              <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                 Sort Order
               </FieldTitle>
               <Input

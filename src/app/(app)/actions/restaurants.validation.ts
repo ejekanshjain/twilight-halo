@@ -44,7 +44,11 @@ export const menuItemSchema = z.object({
 
 export const upsertRestaurantWithMenuSchema = upsertRestaurantSchema.extend({
   menuItems: z.array(menuItemSchema).optional(),
-  numberOfTables: z.number().int().min(1, 'At least 1 table is required').default(10)
+  numberOfTables: z
+    .number()
+    .int()
+    .min(1, 'At least 1 table is required')
+    .default(10)
 })
 
 export type UpsertRestaurantForm = z.infer<typeof upsertRestaurantSchema>

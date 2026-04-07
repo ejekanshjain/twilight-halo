@@ -56,7 +56,7 @@ export default async function HomePage() {
       <section className="container mx-auto px-4 pt-24 pb-16 text-center md:px-0 md:pt-32">
         <div className="mx-auto max-w-4xl">
           <div className="bg-background/80 text-muted-foreground ring-border/60 mx-auto inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium shadow-sm ring-1 backdrop-blur-sm">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            <span className="bg-success h-1.5 w-1.5 rounded-full" />
             <span>Restaurant QR menus · Orders · Billing</span>
           </div>
         </div>
@@ -86,7 +86,7 @@ export default async function HomePage() {
         </div>
         <div className="text-muted-foreground mx-auto mt-8 flex max-w-3xl flex-col items-center justify-center gap-4 text-sm sm:flex-row">
           <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            <span className="bg-success h-2 w-2 rounded-full" />
             <span>No POS hardware required</span>
           </div>
           <div className="bg-border hidden h-4 w-px sm:block" />
@@ -96,7 +96,7 @@ export default async function HomePage() {
           </div>
           <div className="bg-border hidden h-4 w-px sm:block" />
           <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-sky-500" />
+            <span className="bg-info h-2 w-2 rounded-full" />
             <span>Designed for multi-location teams</span>
           </div>
         </div>

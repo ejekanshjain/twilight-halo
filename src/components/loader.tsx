@@ -11,7 +11,7 @@
  * - High z-index to stay on top
  *
  * **Configuration:**
- * - Gray color (#777777)
+ * - Uses theme primary color
  * - 3px height
  * - Smooth easing animation
  * - Fast 200ms speed
@@ -36,7 +36,7 @@ import { FC } from 'react'
 export const Loader: FC = () => {
   return (
     <NextTopLoader
-      color="#777777"
+      color="var(--primary)"
       initialPosition={0.08}
       crawlSpeed={200}
       height={3}
@@ -44,7 +44,7 @@ export const Loader: FC = () => {
       showSpinner={true}
       easing="ease"
       speed={200}
-      shadow={`0 0 10px '#777777',0 0 5px '#777777'`}
+      shadow="0 0 10px var(--primary), 0 0 5px var(--primary)"
       template='<div class="bar" role="bar"><div class="peg"></div></div> 
   <div class="spinner" role="spinner"><div class="spinner-icon"></div></div>'
       zIndex={10000}

@@ -1,13 +1,13 @@
 'use client'
 
-import { Plus, Store, Loader2 } from 'lucide-react'
+import { Loader2, Plus, Store } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 import { Card, CardHeader, CardTitle } from '~/components/ui/card'
+import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { siteConfig } from '~/lib/siteConfig'
 import { getRestaurants } from '../actions/restaurants'
-import { useSafeActionQuery } from '~/lib/safe-action-client'
 
 export default function AppPage() {
   const router = useRouter()

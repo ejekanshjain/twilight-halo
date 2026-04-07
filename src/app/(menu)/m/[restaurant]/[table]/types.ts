@@ -22,11 +22,13 @@ export type MenuData = {
       name: string
       description?: string | null
       type: (typeof menuItemsTable.type.enumValues)[number]
-      images?: {
-        id: string
-        url: string
-        altText?: string | null
-      }[] | null
+      images?:
+        | {
+            id: string
+            url: string
+            altText?: string | null
+          }[]
+        | null
       price: string
       compareAtPrice?: string | null
       isAvailable: boolean

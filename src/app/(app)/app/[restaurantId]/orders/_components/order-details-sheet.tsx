@@ -1,22 +1,22 @@
 'use client'
 
+import { useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
+import { Loader2 } from 'lucide-react'
+import { toast } from 'sonner'
+import { updateOrderStatusAction } from '~/app/(app)/actions/orders'
+import { Badge } from '~/components/ui/badge'
+import { Button } from '~/components/ui/button'
+import { Separator } from '~/components/ui/separator'
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
   SheetHeader,
-  SheetTitle,
-  SheetDescription
+  SheetTitle
 } from '~/components/ui/sheet'
-import { Badge } from '~/components/ui/badge'
-import { Separator } from '~/components/ui/separator'
-import { Button } from '~/components/ui/button'
-import { updateOrderStatusAction } from '~/app/(app)/actions/orders'
-import { useSafeActionMutation } from '~/lib/safe-action-client'
-import { toast } from 'sonner'
-import { useQueryClient } from '@tanstack/react-query'
 import { salesOrderStatusEnum } from '~/db/schema'
-import { Loader2 } from 'lucide-react'
+import { useSafeActionMutation } from '~/lib/safe-action-client'
 
 interface OrderDetailsSheetProps {
   order: any | null
@@ -31,34 +31,47 @@ export function OrderDetailsSheet({
 }: OrderDetailsSheetProps) {
   const queryClient = useQueryClient()
 
-  const { mutate: updateStatus, isPending: isUpdating } = useSafeActionMutation(updateOrderStatusAction, {
-    onSuccess: (data, variables) => {
-      if (data?.success) {
-        toast.success(`Order marked as ${variables.status}`)
-        queryClient.invalidateQueries({ queryKey: [`orders-${order?.restaurantId}`] })
+  const { mutate: updateStatus, isPending: isUpdating } = useSafeActionMutation(
+    updateOrderStatusAction,
+    {
+      onSuccess: (data, variables) => {
+        if (data?.success) {
+          toast.success(`Order marked as ${variables.status}`)
+          queryClient.invalidateQueries({
+            queryKey: [`orders-${order?.restaurantId}`]
+          })
+        }
+      },
+      onError: err => {
+        toast.error(err.message || 'Failed to update status')
       }
-    },
-    onError: (err) => {
-      toast.error(err.message || 'Failed to update status')
     }
-  })
+  )
 
   if (!order) return null
 
   const items = order.items || []
 
-  const handleUpdateStatus = (status: (typeof salesOrderStatusEnum.enumValues)[number]) => {
+  const handleUpdateStatus = (
+    status: (typeof salesOrderStatusEnum.enumValues)[number]
+  ) => {
     updateStatus({ orderId: order.id, status })
   }
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'pending': return 'bg-warning/15 text-warning border-warning/20'
-      case 'preparing': return 'bg-info/15 text-info border-info/20'
-      case 'ready': return 'bg-success/15 text-success border-success/20'
-      case 'completed': return 'bg-muted text-muted-foreground border-border'
-      case 'cancelled': return 'bg-destructive/15 text-destructive border-destructive/20'
-      default: return ''
+      case 'pending':
+        return 'bg-warning/15 text-warning border-warning/20'
+      case 'preparing':
+        return 'bg-info/15 text-info border-info/20'
+      case 'ready':
+        return 'bg-success/15 text-success border-success/20'
+      case 'completed':
+        return 'bg-muted text-muted-foreground border-border'
+      case 'cancelled':
+        return 'bg-destructive/15 text-destructive border-destructive/20'
+      default:
+        return ''
     }
   }
 
@@ -71,7 +84,10 @@ export function OrderDetailsSheet({
               Order #{order.orderNumber}
             </SheetTitle>
             <div className="flex gap-2">
-              <Badge variant="outline" className={`font-medium ${getStatusColor(order.status || 'pending')}`}>
+              <Badge
+                variant="outline"
+                className={`font-medium ${getStatusColor(order.status || 'pending')}`}
+              >
                 {(order.status || 'pending').toUpperCase()}
               </Badge>
               <Badge variant="outline" className="font-mono">
@@ -85,28 +101,56 @@ export function OrderDetailsSheet({
         </SheetHeader>
 
         {/* Action Bar */}
-        <div className="px-6 py-2 border-y bg-muted/20">
+        <div className="bg-muted/20 border-y px-6 py-2">
           <div className="flex flex-wrap gap-2 py-2">
             {order.status === 'pending' && (
-              <Button size="sm" variant="default" onClick={() => handleUpdateStatus('preparing')} disabled={isUpdating}>
-                {isUpdating ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
+              <Button
+                size="sm"
+                variant="default"
+                onClick={() => handleUpdateStatus('preparing')}
+                disabled={isUpdating}
+              >
+                {isUpdating ? (
+                  <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                ) : null}
                 Start Preparing
               </Button>
             )}
             {order.status === 'preparing' && (
-              <Button size="sm" variant="default" className="bg-success hover:bg-success/90 text-success-foreground" onClick={() => handleUpdateStatus('ready')} disabled={isUpdating}>
-                {isUpdating ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
+              <Button
+                size="sm"
+                variant="default"
+                className="bg-success hover:bg-success/90 text-success-foreground"
+                onClick={() => handleUpdateStatus('ready')}
+                disabled={isUpdating}
+              >
+                {isUpdating ? (
+                  <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                ) : null}
                 Mark Ready
               </Button>
             )}
             {order.status === 'ready' && (
-              <Button size="sm" variant="default" onClick={() => handleUpdateStatus('completed')} disabled={isUpdating}>
-                {isUpdating ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
+              <Button
+                size="sm"
+                variant="default"
+                onClick={() => handleUpdateStatus('completed')}
+                disabled={isUpdating}
+              >
+                {isUpdating ? (
+                  <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                ) : null}
                 Complete Order
               </Button>
             )}
             {['pending', 'preparing'].includes(order.status || 'pending') && (
-              <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => handleUpdateStatus('cancelled')} disabled={isUpdating}>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                onClick={() => handleUpdateStatus('cancelled')}
+                disabled={isUpdating}
+              >
                 Cancel
               </Button>
             )}
@@ -117,10 +161,10 @@ export function OrderDetailsSheet({
           <div className="space-y-6 py-4">
             {/* Customer Info */}
             <section className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <h3 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
                 Customer Details
               </h3>
-              <div className="rounded-lg border bg-muted/30 p-3 text-sm">
+              <div className="bg-muted/30 rounded-lg border p-3 text-sm">
                 <div className="font-medium">{order.customerName}</div>
                 <div className="text-muted-foreground">
                   {order.customerPhone}
@@ -133,7 +177,7 @@ export function OrderDetailsSheet({
                 {order.customerNotes && (
                   <>
                     <Separator className="my-2" />
-                    <div className="text-xs italic text-muted-foreground">
+                    <div className="text-muted-foreground text-xs italic">
                       "{order.customerNotes}"
                     </div>
                   </>
@@ -143,27 +187,27 @@ export function OrderDetailsSheet({
 
             {/* Order Items */}
             <section className="space-y-3">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <h3 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
                 Order Items ({items.length})
               </h3>
               <div className="space-y-4">
                 {items.map((item: any) => (
                   <div key={item.id} className="flex flex-col gap-1 text-sm">
                     <div className="flex items-start justify-between gap-4">
-                      <div className="flex-1 font-medium italic text-gray-900">
-                        <span className="mr-2 text-muted-foreground">
+                      <div className="text-foreground flex-1 font-medium italic">
+                        <span className="text-muted-foreground mr-2">
                           {item.quantity}x
                         </span>
                         {item.itemName}
                       </div>
-                      <div className="font-medium text-foreground">
+                      <div className="text-foreground font-medium">
                         ${parseFloat(item.total).toFixed(2)}
                       </div>
                     </div>
 
                     {/* Add-ons */}
                     {item.addOns && item.addOns.length > 0 && (
-                      <div className="ml-6 space-y-0.5 text-xs text-muted-foreground">
+                      <div className="text-muted-foreground ml-6 space-y-0.5 text-xs">
                         {item.addOns.map((addon: any) => (
                           <div key={addon.id} className="flex justify-between">
                             <span>+ {addon.addOnName}</span>
@@ -184,7 +228,7 @@ export function OrderDetailsSheet({
             {/* Price Summary */}
             <section className="space-y-2 pb-6">
               <div className="space-y-1.5 text-sm">
-                <div className="flex justify-between text-muted-foreground">
+                <div className="text-muted-foreground flex justify-between">
                   <span>Subtotal</span>
                   <span>${parseFloat(order.itemSubtotal).toFixed(2)}</span>
                 </div>
@@ -192,7 +236,7 @@ export function OrderDetailsSheet({
                 {/* Individual Taxes */}
                 {items.some((i: any) => i.taxRates?.length > 0) && (
                   <div className="space-y-1 pt-1">
-                    <div className="text-xs font-medium text-muted-foreground">
+                    <div className="text-muted-foreground text-xs font-medium">
                       Taxes
                     </div>
                     {Array.from(
@@ -216,7 +260,7 @@ export function OrderDetailsSheet({
                     ).map(([name, amount]: any) => (
                       <div
                         key={name}
-                        className="flex justify-between pl-2 text-xs text-muted-foreground/80"
+                        className="text-muted-foreground/80 flex justify-between pl-2 text-xs"
                       >
                         <span>{name}</span>
                         <span>${amount.toFixed(2)}</span>
@@ -225,7 +269,7 @@ export function OrderDetailsSheet({
                   </div>
                 )}
 
-                <div className="flex justify-between pt-2 text-base font-bold text-foreground">
+                <div className="text-foreground flex justify-between pt-2 text-base font-bold">
                   <span>Total</span>
                   <span>${parseFloat(order.total).toFixed(2)}</span>
                 </div>

@@ -24,7 +24,9 @@ interface TableListProps {
 }
 
 const statusColor = (status: boolean) => {
-  return status ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+  return status
+    ? 'bg-success/15 text-success'
+    : 'bg-destructive/15 text-destructive'
 }
 
 export function TableList({
@@ -55,7 +57,7 @@ export function TableList({
       accessorKey: 'name',
       header: 'Table Name',
       cell: ({ row }) => (
-        <span className="font-medium text-gray-900">
+        <span className="text-foreground font-medium">
           {row.getValue('name')}
         </span>
       )
@@ -64,7 +66,7 @@ export function TableList({
       accessorKey: 'capacity',
       header: 'Capacity',
       cell: ({ row }) => (
-        <span className="text-gray-600">
+        <span className="text-muted-foreground">
           {row.getValue('capacity')} persons
         </span>
       )
@@ -73,7 +75,7 @@ export function TableList({
       accessorKey: 'slug',
       header: 'Slug/Identifier',
       cell: ({ row }) => (
-        <code className="rounded bg-gray-100 px-1 py-0.5 text-xs text-gray-700">
+        <code className="bg-muted text-foreground rounded px-1 py-0.5 text-xs">
           {row.getValue('slug')}
         </code>
       )
@@ -120,7 +122,7 @@ export function TableList({
                 </DropdownMenuItem>
               </UpsertTableDialog>
               <DropdownMenuItem
-                className="text-red-600"
+                className="text-destructive"
                 onClick={() => handleDelete(table.id)}
               >
                 <Trash2 className="mr-2 h-4 w-4" />
@@ -134,7 +136,7 @@ export function TableList({
   ]
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-1 shadow-sm">
+    <div className="border-border bg-card rounded-xl border p-1 shadow-sm">
       <DataTable
         columns={columns}
         data={initialData}

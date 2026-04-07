@@ -46,16 +46,16 @@ export function BasicDetailsStep({
   }
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+    <div className="border-border bg-card flex h-full flex-col overflow-hidden rounded-2xl border shadow-sm">
       <div className="flex-1 overflow-y-auto scroll-smooth p-6 md:p-10">
         <div className="mx-auto max-w-5xl space-y-12">
           <div className="flex flex-col gap-8 xl:flex-row xl:gap-16">
             <div className="shrink-0 xl:w-1/3">
               <div className="xl:sticky xl:top-0">
-                <h2 className="text-lg font-bold text-gray-900">
+                <h2 className="text-foreground text-lg font-bold">
                   Basic Details
                 </h2>
-                <p className="mt-2 text-sm leading-relaxed text-gray-500">
+                <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
                   General information and identity of your outlet. This
                   information will be displayed to your customers.
                 </p>
@@ -65,11 +65,11 @@ export function BasicDetailsStep({
             <div className="grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-2 xl:w-2/3">
               <Field orientation="vertical" data-invalid={!!errors.name}>
                 <FieldContent>
-                  <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+                  <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                     Restaurant Name
                   </FieldTitle>
                   <Input
-                    className="h-11 rounded-lg border-gray-300 bg-gray-50/50 transition-colors hover:bg-gray-50 focus:bg-white focus-visible:ring-1 focus-visible:ring-gray-900"
+                    className="border-input bg-background hover:bg-accent/30 focus:bg-background focus-visible:ring-ring h-11 rounded-lg transition-colors focus-visible:ring-1"
                     placeholder="e.g. Moonlight Diner"
                     {...register('name')}
                     aria-invalid={!!errors.name}
@@ -83,11 +83,11 @@ export function BasicDetailsStep({
 
               <Field orientation="vertical" data-invalid={!!errors.slug}>
                 <FieldContent>
-                  <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+                  <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                     URL Slug
                   </FieldTitle>
                   <Input
-                    className="h-11 rounded-lg border-gray-300 bg-gray-50/50 transition-colors hover:bg-gray-50 focus:bg-white focus-visible:ring-1 focus-visible:ring-gray-900"
+                    className="border-input bg-background hover:bg-accent/30 focus:bg-background focus-visible:ring-ring h-11 rounded-lg transition-colors focus-visible:ring-1"
                     placeholder="e.g. moonlight-diner"
                     {...register('slug')}
                     aria-invalid={!!errors.slug}
@@ -101,11 +101,11 @@ export function BasicDetailsStep({
 
               <Field orientation="vertical" data-invalid={!!errors.email}>
                 <FieldContent>
-                  <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+                  <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                     Business Email
                   </FieldTitle>
                   <Input
-                    className="h-11 rounded-lg border-gray-300 bg-gray-50/50 transition-colors hover:bg-gray-50 focus:bg-white focus-visible:ring-1 focus-visible:ring-gray-900"
+                    className="border-input bg-background hover:bg-accent/30 focus:bg-background focus-visible:ring-ring h-11 rounded-lg transition-colors focus-visible:ring-1"
                     type="email"
                     placeholder="hello@moonlight.com"
                     {...register('email')}
@@ -120,11 +120,11 @@ export function BasicDetailsStep({
 
               <Field orientation="vertical" data-invalid={!!errors.phone}>
                 <FieldContent>
-                  <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+                  <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                     Phone Number
                   </FieldTitle>
                   <Input
-                    className="h-11 rounded-lg border-gray-300 bg-gray-50/50 transition-colors hover:bg-gray-50 focus:bg-white focus-visible:ring-1 focus-visible:ring-gray-900"
+                    className="border-input bg-background hover:bg-accent/30 focus:bg-background focus-visible:ring-ring h-11 rounded-lg transition-colors focus-visible:ring-1"
                     placeholder="+91 9999999999"
                     {...register('phone')}
                     aria-invalid={!!errors.phone}
@@ -136,13 +136,16 @@ export function BasicDetailsStep({
                 </FieldContent>
               </Field>
 
-              <Field orientation="vertical" data-invalid={!!errors.numberOfTables}>
+              <Field
+                orientation="vertical"
+                data-invalid={!!errors.numberOfTables}
+              >
                 <FieldContent>
-                  <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+                  <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                     Number of Tables
                   </FieldTitle>
                   <Input
-                    className="h-11 rounded-lg border-gray-300 bg-gray-50/50 transition-colors hover:bg-gray-50 focus:bg-white focus-visible:ring-1 focus-visible:ring-gray-900"
+                    className="border-input bg-background hover:bg-accent/30 focus:bg-background focus-visible:ring-ring h-11 rounded-lg transition-colors focus-visible:ring-1"
                     type="number"
                     placeholder="e.g. 10"
                     {...register('numberOfTables', { valueAsNumber: true })}
@@ -157,15 +160,15 @@ export function BasicDetailsStep({
             </div>
           </div>
 
-          <hr className="border-gray-100" />
+          <hr className="border-border" />
 
           <div className="flex flex-col gap-8 xl:flex-row xl:gap-16">
             <div className="shrink-0 xl:w-1/3">
               <div className="xl:sticky xl:top-0">
-                <h2 className="text-lg font-bold text-gray-900">
+                <h2 className="text-foreground text-lg font-bold">
                   Location & Billing
                 </h2>
-                <p className="mt-2 text-sm leading-relaxed text-gray-500">
+                <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
                   Set up your geographical location, currency, and tax
                   information for billing purposes.
                 </p>
@@ -179,11 +182,11 @@ export function BasicDetailsStep({
                 data-invalid={!!errors.addressLine1}
               >
                 <FieldContent>
-                  <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+                  <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                     Address Line 1
                   </FieldTitle>
                   <Input
-                    className="h-11 rounded-lg border-gray-300 bg-gray-50/50 transition-colors hover:bg-gray-50 focus:bg-white focus-visible:ring-1 focus-visible:ring-gray-900"
+                    className="border-input bg-background hover:bg-accent/30 focus:bg-background focus-visible:ring-ring h-11 rounded-lg transition-colors focus-visible:ring-1"
                     placeholder="123 Street Name"
                     {...register('addressLine1')}
                     aria-invalid={!!errors.addressLine1}
@@ -201,12 +204,14 @@ export function BasicDetailsStep({
                 data-invalid={!!errors.addressLine2}
               >
                 <FieldContent>
-                  <FieldTitle className="mb-1.5 flex justify-between text-[13px] font-semibold text-gray-700">
+                  <FieldTitle className="text-foreground mb-1.5 flex justify-between text-[13px] font-semibold">
                     <span>Address Line 2</span>
-                    <span className="font-normal text-gray-400">Optional</span>
+                    <span className="text-muted-foreground font-normal">
+                      Optional
+                    </span>
                   </FieldTitle>
                   <Input
-                    className="h-11 rounded-lg border-gray-300 bg-gray-50/50 transition-colors hover:bg-gray-50 focus:bg-white focus-visible:ring-1 focus-visible:ring-gray-900"
+                    className="border-input bg-background hover:bg-accent/30 focus:bg-background focus-visible:ring-ring h-11 rounded-lg transition-colors focus-visible:ring-1"
                     placeholder="Apartment, suite, unit etc."
                     {...register('addressLine2')}
                     aria-invalid={!!errors.addressLine2}
@@ -220,11 +225,11 @@ export function BasicDetailsStep({
 
               <Field orientation="vertical" data-invalid={!!errors.city}>
                 <FieldContent>
-                  <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+                  <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                     City
                   </FieldTitle>
                   <Input
-                    className="h-11 rounded-lg border-gray-300 bg-gray-50/50 transition-colors hover:bg-gray-50 focus:bg-white focus-visible:ring-1 focus-visible:ring-gray-900"
+                    className="border-input bg-background hover:bg-accent/30 focus:bg-background focus-visible:ring-ring h-11 rounded-lg transition-colors focus-visible:ring-1"
                     placeholder="Mumbai"
                     {...register('city')}
                     aria-invalid={!!errors.city}
@@ -238,11 +243,11 @@ export function BasicDetailsStep({
 
               <Field orientation="vertical" data-invalid={!!errors.state}>
                 <FieldContent>
-                  <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+                  <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                     State / Province
                   </FieldTitle>
                   <Input
-                    className="h-11 rounded-lg border-gray-300 bg-gray-50/50 transition-colors hover:bg-gray-50 focus:bg-white focus-visible:ring-1 focus-visible:ring-gray-900"
+                    className="border-input bg-background hover:bg-accent/30 focus:bg-background focus-visible:ring-ring h-11 rounded-lg transition-colors focus-visible:ring-1"
                     placeholder="Maharashtra"
                     {...register('state')}
                     aria-invalid={!!errors.state}
@@ -256,11 +261,11 @@ export function BasicDetailsStep({
 
               <Field orientation="vertical" data-invalid={!!errors.postalCode}>
                 <FieldContent>
-                  <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+                  <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                     Postal Code
                   </FieldTitle>
                   <Input
-                    className="h-11 rounded-lg border-gray-300 bg-gray-50/50 transition-colors hover:bg-gray-50 focus:bg-white focus-visible:ring-1 focus-visible:ring-gray-900"
+                    className="border-input bg-background hover:bg-accent/30 focus:bg-background focus-visible:ring-ring h-11 rounded-lg transition-colors focus-visible:ring-1"
                     placeholder="400001"
                     {...register('postalCode')}
                     aria-invalid={!!errors.postalCode}
@@ -274,11 +279,11 @@ export function BasicDetailsStep({
 
               <Field orientation="vertical" data-invalid={!!errors.country}>
                 <FieldContent>
-                  <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+                  <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                     Country
                   </FieldTitle>
                   <Input
-                    className="h-11 rounded-lg border-gray-300 bg-gray-50/50 transition-colors hover:bg-gray-50 focus:bg-white focus-visible:ring-1 focus-visible:ring-gray-900"
+                    className="border-input bg-background hover:bg-accent/30 focus:bg-background focus-visible:ring-ring h-11 rounded-lg transition-colors focus-visible:ring-1"
                     placeholder="India"
                     {...register('country')}
                     aria-invalid={!!errors.country}
@@ -290,18 +295,18 @@ export function BasicDetailsStep({
                 </FieldContent>
               </Field>
 
-              <div className="my-2 border-t border-dashed border-gray-200 sm:col-span-2" />
+              <div className="border-border my-2 border-t border-dashed sm:col-span-2" />
 
               <Field
                 orientation="vertical"
                 data-invalid={!!errors.currencyCode}
               >
                 <FieldContent>
-                  <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+                  <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                     Currency
                   </FieldTitle>
                   <Input
-                    className="h-11 rounded-lg border-gray-300 bg-gray-50/50 transition-colors hover:bg-gray-50 focus:bg-white focus-visible:ring-1 focus-visible:ring-gray-900"
+                    className="border-input bg-background hover:bg-accent/30 focus:bg-background focus-visible:ring-ring h-11 rounded-lg transition-colors focus-visible:ring-1"
                     placeholder="INR"
                     {...register('currencyCode')}
                     aria-invalid={!!errors.currencyCode}
@@ -315,11 +320,11 @@ export function BasicDetailsStep({
 
               <Field orientation="vertical" data-invalid={!!errors.timezone}>
                 <FieldContent>
-                  <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+                  <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                     Timezone
                   </FieldTitle>
                   <Input
-                    className="h-11 rounded-lg border-gray-300 bg-gray-50/50 transition-colors hover:bg-gray-50 focus:bg-white focus-visible:ring-1 focus-visible:ring-gray-900"
+                    className="border-input bg-background hover:bg-accent/30 focus:bg-background focus-visible:ring-ring h-11 rounded-lg transition-colors focus-visible:ring-1"
                     placeholder="Asia/Kolkata"
                     {...register('timezone')}
                     aria-invalid={!!errors.timezone}
@@ -333,12 +338,14 @@ export function BasicDetailsStep({
 
               <Field orientation="vertical" data-invalid={!!errors.gstin}>
                 <FieldContent>
-                  <FieldTitle className="mb-1.5 flex justify-between text-[13px] font-semibold text-gray-700">
+                  <FieldTitle className="text-foreground mb-1.5 flex justify-between text-[13px] font-semibold">
                     <span>GSTIN</span>
-                    <span className="font-normal text-gray-400">Optional</span>
+                    <span className="text-muted-foreground font-normal">
+                      Optional
+                    </span>
                   </FieldTitle>
                   <Input
-                    className="h-11 rounded-lg border-gray-300 bg-gray-50/50 uppercase transition-colors hover:bg-gray-50 focus:bg-white focus-visible:ring-1 focus-visible:ring-gray-900"
+                    className="border-input bg-background hover:bg-accent/30 focus:bg-background focus-visible:ring-ring h-11 rounded-lg uppercase transition-colors focus-visible:ring-1"
                     placeholder="e.g. 22AAAAA0000A1Z5"
                     {...register('gstin')}
                     aria-invalid={!!errors.gstin}
@@ -352,12 +359,14 @@ export function BasicDetailsStep({
 
               <Field orientation="vertical" data-invalid={!!errors.pan}>
                 <FieldContent>
-                  <FieldTitle className="mb-1.5 flex justify-between text-[13px] font-semibold text-gray-700">
+                  <FieldTitle className="text-foreground mb-1.5 flex justify-between text-[13px] font-semibold">
                     <span>PAN</span>
-                    <span className="font-normal text-gray-400">Optional</span>
+                    <span className="text-muted-foreground font-normal">
+                      Optional
+                    </span>
                   </FieldTitle>
                   <Input
-                    className="h-11 rounded-lg border-gray-300 bg-gray-50/50 uppercase transition-colors hover:bg-gray-50 focus:bg-white focus-visible:ring-1 focus-visible:ring-gray-900"
+                    className="border-input bg-background hover:bg-accent/30 focus:bg-background focus-visible:ring-ring h-11 rounded-lg uppercase transition-colors focus-visible:ring-1"
                     placeholder="e.g. ABCDE1234F"
                     {...register('pan')}
                     aria-invalid={!!errors.pan}
@@ -373,11 +382,11 @@ export function BasicDetailsStep({
         </div>
       </div>
 
-      <div className="-shrink-0 z-10 flex items-center justify-between gap-3 border-t border-gray-200 bg-gray-50/80 p-4 backdrop-blur-sm sm:justify-end sm:px-10">
+      <div className="-shrink-0 border-border bg-muted/60 z-10 flex items-center justify-between gap-3 border-t p-4 backdrop-blur-sm sm:justify-end sm:px-10">
         <Button
           variant="outline"
           type="button"
-          className="h-11 w-full rounded-lg border-gray-300 bg-white px-6 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 hover:text-gray-900 sm:w-auto"
+          className="h-11 w-full rounded-lg px-6 text-sm font-semibold sm:w-auto"
           onClick={() => router.back()}
         >
           Cancel
@@ -385,7 +394,7 @@ export function BasicDetailsStep({
         {!isInitial ? (
           <Button
             type="submit"
-            className="h-11 w-full rounded-lg bg-gray-900 px-8 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-gray-800 sm:w-auto"
+            className="h-11 w-full rounded-lg px-8 text-sm font-semibold sm:w-auto"
           >
             Update Details
           </Button>
@@ -393,7 +402,7 @@ export function BasicDetailsStep({
           <Button
             type="button"
             onClick={handleContinue}
-            className="h-11 w-full rounded-lg bg-gray-900 px-8 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-gray-800 sm:w-auto"
+            className="h-11 w-full rounded-lg px-8 text-sm font-semibold sm:w-auto"
           >
             Continue
           </Button>

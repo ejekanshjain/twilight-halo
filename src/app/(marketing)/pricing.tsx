@@ -60,7 +60,7 @@ export function PricingSection({ plans }: { plans: Plan[] }) {
               )}
             >
               Annual{' '}
-              <span className="ml-1 block text-[10px] font-bold tracking-wider text-green-500 uppercase sm:inline">
+              <span className="text-success ml-1 block text-[10px] font-bold tracking-wider uppercase sm:inline">
                 Save 17%
               </span>
             </button>

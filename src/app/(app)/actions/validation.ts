@@ -9,7 +9,12 @@ export const upsertCategorySchema = z.object({
   restaurantId: stringValidation,
   name: stringValidation,
   description: z.string().trim().optional().or(z.literal('')),
-  imageUrl: z.string().trim().url('Must be a valid URL').optional().or(z.literal('')),
+  imageUrl: z
+    .string()
+    .trim()
+    .url('Must be a valid URL')
+    .optional()
+    .or(z.literal('')),
   sortOrder: z.number().int().default(0)
 })
 
@@ -25,7 +30,10 @@ export const upsertMenuItemSchema = z.object({
   categoryId: z.string().trim().optional().or(z.literal('')),
   description: z.string().trim().optional().or(z.literal('')),
   price: z.number().min(0, 'Price must be 0 or greater'),
-  compareAtPrice: z.number().min(0, 'Compare at price must be 0 or greater').optional(),
+  compareAtPrice: z
+    .number()
+    .min(0, 'Compare at price must be 0 or greater')
+    .optional(),
   isAvailable: z.boolean().default(true),
   isFeatured: z.boolean().default(false),
   sortOrder: z.number().int().default(0),

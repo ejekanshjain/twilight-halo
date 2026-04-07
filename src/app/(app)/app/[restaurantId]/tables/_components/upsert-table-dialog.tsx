@@ -68,7 +68,6 @@ export function UpsertTableDialog({
     defaultValue: table?.isActive ?? true
   })
 
-
   useEffect(() => {
     if (open) {
       reset({
@@ -122,7 +121,7 @@ export function UpsertTableDialog({
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 py-4">
           <Field orientation="vertical">
             <FieldContent>
-              <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+              <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                 Table Name / Identifier
               </FieldTitle>
               <Input
@@ -140,7 +139,7 @@ export function UpsertTableDialog({
           <div className="grid grid-cols-2 gap-4">
             <Field orientation="vertical">
               <FieldContent>
-                <FieldTitle className="mb-1.5 text-[13px] font-semibold text-gray-700">
+                <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                   Capacity (Persons)
                 </FieldTitle>
                 <Input
@@ -157,9 +156,11 @@ export function UpsertTableDialog({
 
             <Field orientation="vertical">
               <FieldContent>
-                <FieldTitle className="mb-1.5 flex justify-between text-[13px] font-semibold text-gray-700">
+                <FieldTitle className="text-foreground mb-1.5 flex justify-between text-[13px] font-semibold">
                   <span>Slug</span>
-                  <span className="font-normal text-gray-400">Optional</span>
+                  <span className="text-muted-foreground font-normal">
+                    Optional
+                  </span>
                 </FieldTitle>
                 <Input
                   placeholder="e.g. table-1"
@@ -176,13 +177,13 @@ export function UpsertTableDialog({
 
           <Field
             orientation="horizontal"
-            className="flex items-center justify-between rounded-lg border border-gray-100 bg-gray-50/30 p-3"
+            className="border-border bg-muted/30 flex items-center justify-between rounded-lg border p-3"
           >
             <div className="space-y-0.5">
               <FieldTitle className="text-sm font-medium">
                 Active Status
               </FieldTitle>
-              <p className="text-[12px] text-gray-500">
+              <p className="text-muted-foreground text-[12px]">
                 Enable or disable this table for bookings.
               </p>
             </div>

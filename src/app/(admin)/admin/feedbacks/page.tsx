@@ -63,7 +63,7 @@ const columns: ColumnDef<Feedback, any>[] = [
     cell: ({ row }) => (
       <div className="flex items-center gap-1">
         <span className="font-medium">{row.original.rating}</span>
-        <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
+        <Star className="fill-warning text-warning h-4 w-4" />
       </div>
     )
   },

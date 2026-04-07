@@ -79,9 +79,9 @@ export function QRCodeDialog({
           display: flex; flex-direction: column; align-items: center; 
           justify-content: center; height: 100vh; margin: 0; font-family: sans-serif;
         }
-        .container { text-align: center; border: 2px solid #eaeaea; padding: 40px; border-radius: 20px; }
+        .container { text-align: center; border: 2px solid currentColor; padding: 40px; border-radius: 20px; }
         h1 { margin-bottom: 5px; font-size: 24px; }
-        p { margin-top: 0; color: #666; font-size: 14px; }
+        p { margin-top: 0; opacity: 0.7; font-size: 14px; }
         .qr-wrapper { margin: 20px 0; }
         .qr-wrapper svg { width: 400px; height: 400px; }
       </style>
@@ -122,7 +122,7 @@ export function QRCodeDialog({
         </DialogHeader>
 
         <div className="flex flex-col items-center justify-center space-y-6 py-6">
-          <div className="border-muted rounded-2xl border-4 bg-white p-4 shadow-sm">
+          <div className="border-muted bg-background rounded-2xl border-4 p-4 shadow-sm">
             <QRCodeSVG
               ref={qrRef}
               value={menuUrl}
