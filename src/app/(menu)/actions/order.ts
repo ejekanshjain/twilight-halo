@@ -1,29 +1,27 @@
 'use server'
 
-import { eq, sql } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
+import { z } from 'zod'
 import { db } from '~/db'
 import {
   cartItemsTable,
-  cartsTable,
   restaurantsTable,
-  salesOrderCounterTable,
   salesOrderItemAddOnsTable,
   salesOrderItemsTable,
   salesOrderItemTaxRatesTable,
   salesOrdersTable,
-  taxRatesTable,
-  usersTable
+  taxRatesTable
 } from '~/db/schema'
+import { getGuestSession } from '~/lib/auth-guest'
 import {
   Calc_TaxCalculationType,
+  Calc_TaxExemptionType,
   Calc_TransactionItem,
   calculate
 } from '~/lib/calculation'
 import { actionClient } from '~/lib/safe-action'
-import { getGuestSession } from '~/lib/auth-guest'
 import { getCartItemsHelper, handleCartSession } from './lib'
 import { checkoutSchema } from './order.validation'
-import { z } from 'zod'
 
 export const createOrderAction = actionClient
   .inputSchema(checkoutSchema)
@@ -75,7 +73,7 @@ export const createOrderAction = actionClient
 
         const allTaxRates = taxClassIds.length
           ? await db.query.taxRatesTable.findMany({
-              where: sql`${taxRatesTable.taxClassId} IN ${taxClassIds}`,
+              where: inArray(taxRatesTable.taxClassId, taxClassIds),
               with: {
                 taxClass: true
               }
@@ -107,13 +105,15 @@ export const createOrderAction = actionClient
             taxCalculationType: isInclusive
               ? Calc_TaxCalculationType.inclusive
               : Calc_TaxCalculationType.exclusive,
-            taxRates: rates.map(r => ({
-              sortOrder: r.priority,
-              name: r.name,
-              rate: r.rate,
-              exemptionType: 'none' as any,
-              exemptionValue: '0'
-            }))
+            taxRates: rates
+              .filter(r => r.isDefault)
+              .map(r => ({
+                sortOrder: r.priority,
+                name: r.name,
+                rate: r.rate,
+                exemptionType: Calc_TaxExemptionType.none,
+                exemptionValue: '0'
+              }))
           }
         })
 
@@ -123,43 +123,16 @@ export const createOrderAction = actionClient
         )
 
         const result = await db.transaction(async tx => {
-          const currentYear = new Date().getFullYear()
-
-          const [counterRecord] = await tx
-            .insert(salesOrderCounterTable)
-            .values({
-              restaurantId,
-              year: currentYear,
-              counter: 1
-            })
-            .onConflictDoUpdate({
-              target: [
-                salesOrderCounterTable.restaurantId,
-                salesOrderCounterTable.year
-              ],
-              set: {
-                counter: sql`${salesOrderCounterTable.counter} + 1`
-              }
-            })
-            .returning({
-              counter: salesOrderCounterTable.counter
-            })
-
-          const orderNumber = `ORD-${currentYear}-${String(
-            counterRecord?.counter || 1
-          ).padStart(4, '0')}`
-
           const [order] = await tx
             .insert(salesOrdersTable)
             .values({
-              orderNumber,
               restaurantId,
               tableId,
               customerName,
               customerPhone,
-              customerEmail: customerEmail || null,
-              customerNotes: customerNotes || null,
-              userId: session?.user.id || null,
+              customerEmail,
+              customerNotes,
+              userId: session?.user.id,
               itemSubtotal: overall.item.subtotal,
               itemTotalDiscount: overall.item.totalDiscount,
               itemTotalTax: overall.item.totalTax,
@@ -173,22 +146,19 @@ export const createOrderAction = actionClient
               orderNumber: salesOrdersTable.orderNumber
             })
 
-          // Sync anonymous user profile with checkout details
-          if (session?.user.id) {
-            await tx
-              .update(usersTable)
-              .set({
-                name: customerName,
-                phone: customerPhone
-              })
-              .where(eq(usersTable.id, session.user.id))
+          if (!order) {
+            throw new Error('Failed to create order')
           }
 
-          if (!order) throw new Error('Failed to create order')
-
           for (let i = 0; i < cartItems.length; i++) {
-            const cartItem = cartItems[i]!
-            const calcItem = itemsWithTotal[i]!
+            const cartItem = cartItems[i]
+            const calcItem = itemsWithTotal[i]
+
+            if (!calcItem || !cartItem) {
+              throw new Error(
+                'Calculation error: Mismatch between cart items and calculated items'
+              )
+            }
 
             const [orderItem] = await tx
               .insert(salesOrderItemsTable)
@@ -221,20 +191,11 @@ export const createOrderAction = actionClient
               )
             }
 
-            const rates =
-              cartItem.isTaxable && cartItem.taxClassId
-                ? taxRatesByClassId[cartItem.taxClassId] || []
-                : []
-
-            if (rates.length) {
+            if (calcItem.taxRates) {
               await tx.insert(salesOrderItemTaxRatesTable).values(
-                rates.map(r => ({
-                  salesOrderItemId: orderItem!.id,
-                  sortOrder: r.priority,
-                  name: r.name,
-                  rate: r.rate,
-                  exemptionType: 'none' as 'none' | 'percentage' | 'amount',
-                  exemptionValue: '0'
+                calcItem.taxRates.map(r => ({
+                  ...r,
+                  salesOrderItemId: orderItem!.id
                 }))
               )
             }
@@ -243,8 +204,6 @@ export const createOrderAction = actionClient
           await tx
             .delete(cartItemsTable)
             .where(eq(cartItemsTable.cartId, cartId))
-
-          await tx.delete(cartsTable).where(eq(cartsTable.id, cartId))
 
           return { id: order.id, orderNumber: order.orderNumber }
         })
@@ -258,7 +217,7 @@ export const createOrderAction = actionClient
   )
 
 export const getOrderStatusAction = actionClient
-  .schema(z.object({ orderId: z.string() }))
+  .inputSchema(z.object({ orderId: z.string() }))
   .action(async ({ parsedInput: { orderId } }) => {
     const order = await db.query.salesOrdersTable.findFirst({
       where: eq(salesOrdersTable.id, orderId),
