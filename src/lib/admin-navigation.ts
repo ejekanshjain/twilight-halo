@@ -17,31 +17,20 @@ import {
   Users,
   Utensils
 } from 'lucide-react'
-import { FC } from 'react'
-
-export type NavItem = {
-  title: string
-  url: string
-  icon?: FC<{ className?: string }>
-  items?: { title: string; url: string }[]
-}
-
-export type NavGroup = {
-  label: string
-  items: NavItem[]
-}
+import { SidebarNavGroup } from '~/components/navigation-sidebar'
 
 /**
  * Admin Panel Navigation Structure
  * Organized into logical groups
  */
-export const adminNavigation: NavGroup[] = [
+export const adminNavigation: SidebarNavGroup[] = [
   {
     label: 'Overview',
     items: [
       {
         title: 'Dashboard',
         url: '/admin',
+        exact: true,
         icon: Home
       }
     ]

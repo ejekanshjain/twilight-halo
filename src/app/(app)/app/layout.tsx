@@ -4,19 +4,14 @@ import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import { ErrorDisplay } from '~/components/error'
 import { ImpersonationBanner } from '~/components/impersonation-banner'
 import {
-  Sidebar,
-  SidebarContent,
-  SidebarHeader,
   SidebarInset,
   SidebarProvider,
-  SidebarRail,
   SidebarTrigger
 } from '~/components/ui/sidebar'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import { getAuthSession } from '~/lib/auth'
+import { AppSidebar } from '../../../components/app-sidebar'
 import { getRestaurantsCached } from '../actions/restaurants'
-import { NavMain } from './components/nav-main'
-import { RestaurantSwitcher } from './components/restaurant-switcher'
 import { UserMenu } from './components/user-menu'
 
 export default async function AppLayout({
@@ -50,15 +45,7 @@ export default async function AppLayout({
     <TooltipProvider>
       <NuqsAdapter>
         <SidebarProvider defaultOpen={defaultOpen}>
-          <Sidebar collapsible="icon">
-            <SidebarHeader>
-              <RestaurantSwitcher restaurants={restaurants.data} />
-            </SidebarHeader>
-            <SidebarContent>
-              <NavMain />
-            </SidebarContent>
-            <SidebarRail />
-          </Sidebar>
+          <AppSidebar restaurants={restaurants.data} />
           <SidebarInset>
             {authSession.session.impersonatedBy ? (
               <ImpersonationBanner />

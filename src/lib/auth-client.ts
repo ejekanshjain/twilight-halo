@@ -21,11 +21,10 @@ import type { auth } from './auth'
  * Destructured auth client exports for convenient access to:
  * - signIn: Function to sign in users
  * - signOut: Function to sign out users
- * - useSession: Hook to access current session state
  * - getLastUsedLoginMethod: Function to retrieve the last login method
  * - admin: Admin-related functions
  */
-export const { signIn, signOut, useSession, getLastUsedLoginMethod, admin } =
+export const { signIn, signOut, getLastUsedLoginMethod, admin } =
   createAuthClient({
     plugins: [
       inferAdditionalFields<typeof auth>(),

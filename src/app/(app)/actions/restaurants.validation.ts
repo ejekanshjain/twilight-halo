@@ -51,8 +51,6 @@ export const upsertRestaurantWithMenuSchema = upsertRestaurantSchema.extend({
     .default(10)
 })
 
-export type UpsertRestaurantForm = z.infer<typeof upsertRestaurantSchema>
-export type MenuItemForm = z.infer<typeof menuItemSchema>
 export type UpsertRestaurantWithMenuForm = z.infer<
   typeof upsertRestaurantWithMenuSchema
 >
