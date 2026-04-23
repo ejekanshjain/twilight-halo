@@ -1,6 +1,6 @@
 'use client'
 
-import { FC } from 'react'
+import { ReactNode } from 'react'
 import { Separator } from '~/components/ui/separator'
 import { SidebarTrigger } from '~/components/ui/sidebar'
 import {
@@ -9,15 +9,24 @@ import {
   TooltipTrigger
 } from '~/components/ui/tooltip'
 import { UserMenu } from '~/components/user-menu'
-import { AdminSearch } from './admin-search'
 
-export const AdminHeader: FC<{
+type DashboardHeaderProps = {
   user: {
     name?: string | null
     email?: string | null
     image?: string | null
   }
-}> = ({ user }) => {
+  search?: ReactNode
+  fallbackName?: string
+  fallbackInitials?: string
+}
+
+export function DashboardHeader({
+  user,
+  search,
+  fallbackName,
+  fallbackInitials
+}: DashboardHeaderProps) {
   return (
     <header className="bg-background sticky top-0 z-50 flex h-14 shrink-0 items-center gap-2 border-b px-4">
       <Tooltip>
@@ -33,12 +42,17 @@ export const AdminHeader: FC<{
       </Tooltip>
       <SidebarTrigger className="-ml-1 sm:hidden" />
 
-      <Separator orientation="vertical" className="mr-2" />
-
-      <AdminSearch />
+      {search ? (
+        <>
+          <Separator orientation="vertical" className="mr-2" />
+          {search}
+        </>
+      ) : null}
 
       <UserMenu
         user={user}
+        fallbackName={fallbackName}
+        fallbackInitials={fallbackInitials}
         wrapperClassName="flex flex-1 items-center justify-end gap-2"
       />
     </header>

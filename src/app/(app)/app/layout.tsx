@@ -3,16 +3,12 @@ import { notFound } from 'next/navigation'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import { ErrorDisplay } from '~/components/error'
 import { ImpersonationBanner } from '~/components/impersonation-banner'
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger
-} from '~/components/ui/sidebar'
+import { SidebarInset, SidebarProvider } from '~/components/ui/sidebar'
 import { TooltipProvider } from '~/components/ui/tooltip'
-import { UserMenu } from '~/components/user-menu'
 import { getAuthSession } from '~/lib/auth'
 import { AppSidebar } from '../../../components/app-sidebar'
 import { getRestaurantsCached } from '../actions/restaurants'
+import { AppHeader } from './components/app-header'
 
 export default async function AppLayout({
   children
@@ -50,15 +46,8 @@ export default async function AppLayout({
             {authSession.session.impersonatedBy ? (
               <ImpersonationBanner />
             ) : null}
-            <header className="bg-background sticky top-0 flex h-16 shrink-0 items-center justify-between gap-2 border-b px-4">
-              <div className="flex items-center gap-2">
-                <SidebarTrigger className="-ml-1" />
-              </div>
-              <UserMenu user={authSession.user} />
-            </header>
-            <div className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-8">
-              {children}
-            </div>
+            <AppHeader user={authSession.user} />
+            <div className="flex flex-1 flex-col gap-4 p-4">{children}</div>
           </SidebarInset>
         </SidebarProvider>
       </NuqsAdapter>

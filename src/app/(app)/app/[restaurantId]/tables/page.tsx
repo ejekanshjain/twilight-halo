@@ -81,7 +81,7 @@ export default function TablesPage(props: {
       | undefined,
     sortOrder: (queryState.sortOrder ?? undefined) as SortOrderEnum | undefined,
     search: queryState.search ?? undefined,
-    filters: queryState.filters as { isActive?: boolean[] } | undefined
+    filters: queryState.filters ?? undefined
   }
 
   const { data, isLoading, refetch } = useSafeActionQuery(

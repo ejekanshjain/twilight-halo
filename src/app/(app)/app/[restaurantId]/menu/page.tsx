@@ -101,14 +101,7 @@ export default function MenuPage(props: {
       | undefined,
     sortOrder: (queryState.sortOrder ?? undefined) as SortOrderEnum | undefined,
     search: queryState.search ?? undefined,
-    filters: queryState.filters as
-      | {
-          categoryId?: string[]
-          type?: MenuItem['type'][]
-          status?: MenuItem['status'][]
-          isAvailable?: boolean[]
-        }
-      | undefined
+    filters: queryState.filters ?? undefined
   }
 
   const { data, isLoading, refetch } = useSafeActionQuery(
@@ -282,7 +275,7 @@ export default function MenuPage(props: {
 
       <DataTable
         columns={columns}
-        data={data?.[0] as MenuItem[] | undefined}
+        data={data?.[0]}
         isLoading={isLoading || isCategoriesLoading}
         totalCount={data?.[1]}
         enableSearch

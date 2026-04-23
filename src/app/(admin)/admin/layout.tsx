@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
-import { AdminHeader } from '~/components/admin-header'
+import { AdminHeader } from '~/app/(admin)/admin/components/admin-header'
 import { AdminSidebar } from '~/components/admin-sidebar'
 import { ImpersonationBanner } from '~/components/impersonation-banner'
 import { SidebarInset, SidebarProvider } from '~/components/ui/sidebar'

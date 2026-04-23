@@ -74,7 +74,7 @@ export const getOrdersAction = authActionClient
   })
 
 export const updateOrderStatusAction = authActionClient
-  .schema(
+  .inputSchema(
     z.object({
       orderId: z.string(),
       status: z.enum(salesOrderStatusEnum.enumValues)
@@ -90,7 +90,7 @@ export const updateOrderStatusAction = authActionClient
   })
 
 export const getOrderStatusAction = actionClient
-  .schema(z.object({ orderId: z.string() }))
+  .inputSchema(z.object({ orderId: z.string() }))
   .action(async ({ parsedInput: { orderId } }) => {
     const order = await db.query.salesOrdersTable.findFirst({
       where: eq(salesOrdersTable.id, orderId),

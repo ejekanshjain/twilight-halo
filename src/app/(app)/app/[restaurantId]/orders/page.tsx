@@ -90,7 +90,7 @@ export default function OrdersPage(props: {
       | undefined,
     sortOrder: (queryState.sortOrder ?? undefined) as SortOrderEnum | undefined,
     search: queryState.search ?? undefined,
-    filters: queryState.filters as { status?: OrderStatus[] } | undefined
+    filters: queryState.filters ?? undefined
   }
 
   const { data, isLoading } = useSafeActionQuery(

@@ -21,11 +21,15 @@ type UserMenuProps = {
     email?: string | null
     image?: string | null
   }
+  fallbackName?: string
+  fallbackInitials?: string
   wrapperClassName?: string
 }
 
 export function UserMenu({
   user,
+  fallbackName = 'Unknown',
+  fallbackInitials = 'NA',
   wrapperClassName = 'flex items-center gap-2'
 }: UserMenuProps) {
   const router = useRouter()
@@ -35,7 +39,7 @@ export function UserMenu({
       ?.split(' ')
       .slice(0, 2)
       .map(part => part[0])
-      .join('') || 'NA'
+      .join('') || fallbackInitials
 
   return (
     <div className={wrapperClassName}>
@@ -55,7 +59,7 @@ export function UserMenu({
           <DropdownMenuLabel className="font-normal">
             <div className="flex flex-col space-y-1">
               <p className="text-foreground text-sm leading-none font-medium">
-                {user.name ?? 'Unknown'}
+                {user.name ?? fallbackName}
               </p>
               <p className="text-muted-foreground text-xs leading-none">
                 {user.email ?? ''}

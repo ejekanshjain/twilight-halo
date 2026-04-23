@@ -146,77 +146,72 @@ export const getMenuItemsAction = authActionClient
     })
   )
   .action(async ({ parsedInput }) => {
-    try {
-      const { restaurantId, page, limit, sortBy, sortOrder, search, filters } =
-        parsedInput
+    const { restaurantId, page, limit, sortBy, sortOrder, search, filters } =
+      parsedInput
 
-      const where = and(
-        eq(menuItemsTable.restaurantId, restaurantId),
-        search
-          ? or(
-              ilike(menuItemsTable.name, `%${search}%`),
-              ilike(menuItemsTable.description, `%${search}%`),
-              ilike(menuCategoriesTable.name, `%${search}%`)
-            )
-          : undefined,
-        filters?.categoryId && filters.categoryId.length > 0
-          ? inArray(menuItemsTable.categoryId, filters.categoryId)
-          : undefined,
-        filters?.type && filters.type.length > 0
-          ? inArray(menuItemsTable.type, filters.type)
-          : undefined,
-        filters?.status && filters.status.length > 0
-          ? inArray(menuItemsTable.status, filters.status)
-          : undefined,
-        filters?.isAvailable && filters.isAvailable.length > 0
-          ? inArray(menuItemsTable.isAvailable, filters.isAvailable)
-          : undefined
+    const where = and(
+      eq(menuItemsTable.restaurantId, restaurantId),
+      search
+        ? or(
+            ilike(menuItemsTable.name, `%${search}%`),
+            ilike(menuItemsTable.description, `%${search}%`),
+            ilike(menuCategoriesTable.name, `%${search}%`)
+          )
+        : undefined,
+      filters?.categoryId && filters.categoryId.length > 0
+        ? inArray(menuItemsTable.categoryId, filters.categoryId)
+        : undefined,
+      filters?.type && filters.type.length > 0
+        ? inArray(menuItemsTable.type, filters.type)
+        : undefined,
+      filters?.status && filters.status.length > 0
+        ? inArray(menuItemsTable.status, filters.status)
+        : undefined,
+      filters?.isAvailable && filters.isAvailable.length > 0
+        ? inArray(menuItemsTable.isAvailable, filters.isAvailable)
+        : undefined
+    )
+
+    const sortColumn = menuItemsTable[sortBy || 'sortOrder']
+
+    const items = await db
+      .select({
+        id: menuItemsTable.id,
+        name: menuItemsTable.name,
+        description: menuItemsTable.description,
+        price: menuItemsTable.price,
+        type: menuItemsTable.type,
+        status: menuItemsTable.status,
+        isAvailable: menuItemsTable.isAvailable,
+        isFeatured: menuItemsTable.isFeatured,
+        sortOrder: menuItemsTable.sortOrder,
+        categoryName: menuCategoriesTable.name,
+        categoryId: menuItemsTable.categoryId,
+        isTaxable: menuItemsTable.isTaxable,
+        taxClassId: menuItemsTable.taxClassId,
+        createdAt: menuItemsTable.createdAt
+      })
+      .from(menuItemsTable)
+      .leftJoin(
+        menuCategoriesTable,
+        eq(menuItemsTable.categoryId, menuCategoriesTable.id)
       )
+      .where(where)
+      .orderBy(
+        sortOrder === SortOrderEnum.ASC ? asc(sortColumn) : desc(sortColumn),
+        asc(menuItemsTable.name)
+      )
+      .limit(limit)
+      .offset((page - 1) * limit)
 
-      const sortColumn = menuItemsTable[sortBy || 'sortOrder']
+    const total = await db
+      .select({ count: count() })
+      .from(menuItemsTable)
+      .leftJoin(
+        menuCategoriesTable,
+        eq(menuItemsTable.categoryId, menuCategoriesTable.id)
+      )
+      .where(where)
 
-      const items = await db
-        .select({
-          id: menuItemsTable.id,
-          name: menuItemsTable.name,
-          description: menuItemsTable.description,
-          price: menuItemsTable.price,
-          type: menuItemsTable.type,
-          status: menuItemsTable.status,
-          isAvailable: menuItemsTable.isAvailable,
-          isFeatured: menuItemsTable.isFeatured,
-          sortOrder: menuItemsTable.sortOrder,
-          categoryName: menuCategoriesTable.name,
-          categoryId: menuItemsTable.categoryId,
-          isTaxable: menuItemsTable.isTaxable,
-          taxClassId: menuItemsTable.taxClassId,
-          createdAt: menuItemsTable.createdAt
-        })
-        .from(menuItemsTable)
-        .leftJoin(
-          menuCategoriesTable,
-          eq(menuItemsTable.categoryId, menuCategoriesTable.id)
-        )
-        .where(where)
-        .orderBy(
-          sortOrder === SortOrderEnum.ASC ? asc(sortColumn) : desc(sortColumn),
-          asc(menuItemsTable.name)
-        )
-        .limit(limit)
-        .offset((page - 1) * limit)
-
-      const total = await db
-        .select({ count: count() })
-        .from(menuItemsTable)
-        .leftJoin(
-          menuCategoriesTable,
-          eq(menuItemsTable.categoryId, menuCategoriesTable.id)
-        )
-        .where(where)
-
-      return [items, total[0]?.count || 0] as const
-    } catch (err) {
-      console.error('Actions Error: getMenuItemsAction', err)
-      return [[], 0] as const
-    }
+    return [items, total[0]?.count || 0] as const
   })
