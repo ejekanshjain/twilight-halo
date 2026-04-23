@@ -9,10 +9,10 @@ import {
   SidebarTrigger
 } from '~/components/ui/sidebar'
 import { TooltipProvider } from '~/components/ui/tooltip'
+import { UserMenu } from '~/components/user-menu'
 import { getAuthSession } from '~/lib/auth'
 import { AppSidebar } from '../../../components/app-sidebar'
 import { getRestaurantsCached } from '../actions/restaurants'
-import { UserMenu } from './components/user-menu'
 
 export default async function AppLayout({
   children

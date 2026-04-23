@@ -1,30 +1,153 @@
 'use client'
 
-import { ListTree, Loader2, Plus } from 'lucide-react'
+import { ColumnDef } from '@tanstack/react-table'
+import { Edit2, ListTree, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
+import {
+  parseAsInteger,
+  parseAsJson,
+  parseAsString,
+  useQueryStates
+} from 'nuqs'
 import { use } from 'react'
+import { toast } from 'sonner'
+import { DataTable } from '~/components/data-table'
+import { SortOrderEnum } from '~/components/data-table/enum'
 import { PageHeading } from '~/components/page-heading'
 import { Button } from '~/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger
+} from '~/components/ui/dropdown-menu'
+import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
-import { getCategoriesAction } from '../../../actions/categories'
-import { CategoryList } from './_components/category-list'
+import {
+  deleteCategoryAction,
+  getCategoriesAction
+} from '../../../actions/categories'
 import { UpsertCategoryDialog } from './_components/upsert-category-dialog'
+
+type Category = {
+  id: string
+  restaurantId: string
+  name: string
+  description: string | null
+  imageUrl: string | null
+  sortOrder: number
+  createdAt: Date
+}
 
 export default function CategoriesPage(props: {
   params: Promise<{ restaurantId: string }>
 }) {
   const { restaurantId } = use(props.params)
 
-  const { data: categories, isLoading } = useSafeActionQuery(
+  const [queryState, setQueryState] = useQueryStates({
+    page: parseAsInteger.withDefault(1),
+    limit: parseAsInteger.withDefault(10),
+    sortBy: parseAsString,
+    sortOrder: parseAsString,
+    search: parseAsString,
+    filters: parseAsJson(v => v as Record<string, (string | boolean)[]>)
+  })
+
+  const params = {
+    restaurantId,
+    page: queryState.page,
+    limit: queryState.limit,
+    sortBy: (queryState.sortBy ?? undefined) as
+      | 'name'
+      | 'sortOrder'
+      | 'createdAt'
+      | undefined,
+    sortOrder: (queryState.sortOrder ?? undefined) as SortOrderEnum | undefined,
+    search: queryState.search ?? undefined
+  }
+
+  const { data, isLoading, refetch } = useSafeActionQuery(
     `categories-${restaurantId}`,
     getCategoriesAction,
-    restaurantId
+    params
   )
 
+  const handleDelete = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this category?')) return
+
+    const result = await deleteCategoryAction(id)
+
+    if (result?.serverError) {
+      toast.error(result.serverError)
+      return
+    }
+
+    toast.success('Category deleted successfully')
+    void refetch()
+  }
+
+  const columns: ColumnDef<Category>[] = [
+    {
+      accessorKey: 'name',
+      header: 'Category',
+      enableSorting: true,
+      cell: ({ row }) => (
+        <div className="flex flex-col">
+          <span className="text-sm font-medium">{row.original.name}</span>
+          <span className="text-muted-foreground line-clamp-1 text-xs">
+            {row.original.description || 'No description'}
+          </span>
+        </div>
+      )
+    },
+    {
+      accessorKey: 'sortOrder',
+      header: 'Sort Order',
+      enableSorting: true
+    },
+    {
+      accessorKey: 'createdAt',
+      header: 'Added',
+      enableSorting: true,
+      cell: ({ row }) => formatDate(row.original.createdAt, { short: true })
+    },
+    {
+      id: 'actions',
+      cell: ({ row }) => (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" className="h-8 w-8">
+              <MoreHorizontal className="h-4 w-4" />
+              <span className="sr-only">Open actions</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <UpsertCategoryDialog
+              restaurantId={restaurantId}
+              category={row.original}
+            >
+              <DropdownMenuItem onSelect={event => event.preventDefault()}>
+                <Edit2 className="mr-2 h-4 w-4" />
+                Edit
+              </DropdownMenuItem>
+            </UpsertCategoryDialog>
+            <DropdownMenuItem
+              className="text-destructive"
+              onClick={() => handleDelete(row.original.id)}
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              Delete
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )
+    }
+  ]
+
   return (
-    <div className="flex flex-col gap-8">
+    <div className="space-y-6">
       <PageHeading
         title="Categories"
-        description="Manage your menu categories and their display order."
+        description="Manage your menu categories, order, and grouping."
         icon={ListTree}
       >
         <UpsertCategoryDialog restaurantId={restaurantId}>
@@ -35,16 +158,29 @@ export default function CategoriesPage(props: {
         </UpsertCategoryDialog>
       </PageHeading>
 
-      {isLoading ? (
-        <div className="border-border bg-muted/30 flex h-64 items-center justify-center rounded-xl border border-dashed">
-          <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
-        </div>
-      ) : (
-        <CategoryList
-          restaurantId={restaurantId}
-          initialData={categories || []}
-        />
-      )}
+      <DataTable
+        columns={columns}
+        data={data?.[0]}
+        isLoading={isLoading}
+        totalCount={data?.[1]}
+        enableSearch
+        searchPlaceholder="Search categories by name or description..."
+        manualPagination
+        manualSorting
+        pageIndex={params.page - 1}
+        pageSize={params.limit}
+        activeFilters={{}}
+        onParamsChange={({ page, limit, sortBy, sortOrder, search }) =>
+          setQueryState({
+            page,
+            limit,
+            sortBy: sortBy ?? null,
+            sortOrder: sortOrder ?? null,
+            search: search ?? null,
+            filters: null
+          })
+        }
+      />
     </div>
   )
 }

@@ -1,15 +1,14 @@
 'use server'
 
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, count, desc, eq, ilike, inArray, or } from 'drizzle-orm'
 import { z } from 'zod'
+import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
-import { restaurantTablesTable, restaurantsTable } from '~/db/schema'
+import { restaurantTablesTable } from '~/db/schema'
+import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { authActionClient } from '~/lib/safe-action'
 import { upsertTableSchema } from './validation'
 
-/**
- * Common action for creating or updating a restaurant table.
- */
 export const upsertTableAction = authActionClient
   .inputSchema(upsertTableSchema)
   .action(async ({ parsedInput }) => {
@@ -36,21 +35,23 @@ export const upsertTableAction = authActionClient
         if (!updated) {
           throw new Error('Table not found or failed to update.')
         }
-        return updated
-      } else {
-        const [inserted] = await db
-          .insert(restaurantTablesTable)
-          .values({
-            ...data,
-            slug
-          })
-          .returning()
 
-        if (!inserted) {
-          throw new Error('Failed to create table record.')
-        }
-        return inserted
+        return updated
       }
+
+      const [inserted] = await db
+        .insert(restaurantTablesTable)
+        .values({
+          ...data,
+          slug
+        })
+        .returning()
+
+      if (!inserted) {
+        throw new Error('Failed to create table record.')
+      }
+
+      return inserted
     } catch (err: any) {
       console.error('Failed to upsert table:', err)
       throw new Error(
@@ -59,9 +60,6 @@ export const upsertTableAction = authActionClient
     }
   })
 
-/**
- * Action for deleting a restaurant table.
- */
 export const deleteTableAction = authActionClient
   .inputSchema(z.string())
   .action(async ({ parsedInput: id }) => {
@@ -74,6 +72,7 @@ export const deleteTableAction = authActionClient
       if (!deleted) {
         throw new Error('Table not found or failed to delete.')
       }
+
       return deleted
     } catch (err: any) {
       console.error('Failed to delete table:', err)
@@ -83,33 +82,51 @@ export const deleteTableAction = authActionClient
     }
   })
 
-/**
- * Fetches all tables for a specific restaurant.
- */
 export const getTablesAction = authActionClient
-  .inputSchema(z.string())
-  .action(async ({ parsedInput: restaurantId }) => {
-    try {
-      const [tables, restaurant] = await Promise.all([
-        db
-          .select()
-          .from(restaurantTablesTable)
-          .where(eq(restaurantTablesTable.restaurantId, restaurantId))
-          .orderBy(asc(restaurantTablesTable.name)),
-        db.query.restaurantsTable.findFirst({
-          where: eq(restaurantsTable.id, restaurantId),
-          columns: {
-            slug: true,
-            name: true
-          }
+  .inputSchema(
+    z.object({
+      restaurantId: z.string(),
+      ...getPaginationSchema(),
+      ...getSortSchema(['name', 'capacity', 'createdAt']),
+      search: z.string().trim().optional(),
+      filters: z
+        .object({
+          isActive: z.array(z.boolean()).optional()
         })
-      ])
+        .optional()
+    })
+  )
+  .action(async ({ parsedInput }) => {
+    const { restaurantId, page, limit, sortBy, sortOrder, search, filters } =
+      parsedInput
 
-      if (!restaurant) throw new Error('Restaurant not found')
+    const where = and(
+      eq(restaurantTablesTable.restaurantId, restaurantId),
+      search
+        ? or(
+            ilike(restaurantTablesTable.name, `%${search}%`),
+            ilike(restaurantTablesTable.slug, `%${search}%`)
+          )
+        : undefined,
+      filters?.isActive && filters.isActive.length > 0
+        ? inArray(restaurantTablesTable.isActive, filters.isActive)
+        : undefined
+    )
 
-      return { tables, restaurant }
-    } catch (err) {
-      console.error('Actions Error: getTablesAction', err)
-      return { tables: [], restaurant: { slug: '', name: '' } }
-    }
+    const sortColumn = restaurantTablesTable[sortBy || 'name']
+
+    const [tables, total] = await Promise.all([
+      db.query.restaurantTablesTable.findMany({
+        where,
+        limit,
+        offset: (page - 1) * limit,
+        orderBy: [
+          sortOrder === SortOrderEnum.ASC ? asc(sortColumn) : desc(sortColumn),
+          asc(restaurantTablesTable.name)
+        ]
+      }),
+      db.select({ count: count() }).from(restaurantTablesTable).where(where)
+    ])
+
+    return [tables, total[0]?.count || 0] as const
   })

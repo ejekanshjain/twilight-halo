@@ -1,35 +1,211 @@
 'use client'
 
-import { Loader2, Plus, TableProperties } from 'lucide-react'
+import { ColumnDef } from '@tanstack/react-table'
+import {
+  Edit2,
+  MoreHorizontal,
+  Plus,
+  QrCode,
+  TableProperties,
+  Trash2
+} from 'lucide-react'
+import {
+  parseAsInteger,
+  parseAsJson,
+  parseAsString,
+  useQueryStates
+} from 'nuqs'
 import { use } from 'react'
-import { ErrorDisplay } from '~/components/error'
+import { toast } from 'sonner'
+import { DataTable } from '~/components/data-table'
+import { SortOrderEnum } from '~/components/data-table/enum'
+import { DataTableFilter } from '~/components/data-table/types'
 import { PageHeading } from '~/components/page-heading'
+import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger
+} from '~/components/ui/dropdown-menu'
+import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
-import { getTablesAction } from '../../../actions/tables'
-import { TableList } from './_components/table-list'
+import { getRestaurantById } from '../../../actions/restaurants'
+import { deleteTableAction, getTablesAction } from '../../../actions/tables'
+import { QRCodeDialog } from './_components/qr-code-dialog'
 import { UpsertTableDialog } from './_components/upsert-table-dialog'
+
+type RestaurantSummary = {
+  id: string
+  name: string
+  slug: string
+  role: string
+}
+
+type Table = {
+  id: string
+  restaurantId: string
+  name: string
+  slug: string
+  capacity: number | null
+  isActive: boolean
+  createdAt: Date
+}
+
+const statusColor = (isActive: boolean) =>
+  isActive ? 'bg-success/15 text-success' : 'bg-destructive/15 text-destructive'
 
 export default function TablesPage(props: {
   params: Promise<{ restaurantId: string }>
 }) {
   const { restaurantId } = use(props.params)
 
-  const { data, isLoading } = useSafeActionQuery(
+  const [queryState, setQueryState] = useQueryStates({
+    page: parseAsInteger.withDefault(1),
+    limit: parseAsInteger.withDefault(10),
+    sortBy: parseAsString,
+    sortOrder: parseAsString,
+    search: parseAsString,
+    filters: parseAsJson(v => v as Record<string, (string | boolean)[]>)
+  })
+
+  const params = {
+    restaurantId,
+    page: queryState.page,
+    limit: queryState.limit,
+    sortBy: (queryState.sortBy ?? undefined) as
+      | 'name'
+      | 'capacity'
+      | 'createdAt'
+      | undefined,
+    sortOrder: (queryState.sortOrder ?? undefined) as SortOrderEnum | undefined,
+    search: queryState.search ?? undefined,
+    filters: queryState.filters as { isActive?: boolean[] } | undefined
+  }
+
+  const { data, isLoading, refetch } = useSafeActionQuery(
     `tables-${restaurantId}`,
     getTablesAction,
+    params
+  )
+
+  const { data: restaurant } = useSafeActionQuery(
+    `restaurant-${restaurantId}`,
+    getRestaurantById,
     restaurantId
   )
 
-  const tables = data?.tables || []
-  const restaurant = data?.restaurant
-  const hasTables = tables.length > 0
+  const handleDelete = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this table?')) return
+
+    const result = await deleteTableAction(id)
+
+    if (result?.serverError) {
+      toast.error(result.serverError)
+      return
+    }
+
+    toast.success('Table deleted successfully')
+    void refetch()
+  }
+
+  const filters: DataTableFilter[] = [
+    {
+      id: 'isActive',
+      label: 'Status',
+      options: [
+        { label: 'Active', value: true },
+        { label: 'Inactive', value: false }
+      ]
+    }
+  ]
+
+  const columns: ColumnDef<Table>[] = [
+    {
+      accessorKey: 'name',
+      header: 'Table',
+      enableSorting: true
+    },
+    {
+      accessorKey: 'capacity',
+      header: 'Capacity',
+      enableSorting: true,
+      cell: ({ row }) => `${row.original.capacity ?? '-'} persons`
+    },
+    {
+      accessorKey: 'slug',
+      header: 'Slug',
+      enableSorting: false,
+      cell: ({ row }) => (
+        <code className="bg-muted rounded px-1.5 py-0.5 text-xs">
+          {row.original.slug}
+        </code>
+      )
+    },
+    {
+      accessorKey: 'isActive',
+      header: 'Status',
+      enableSorting: false,
+      cell: ({ row }) => (
+        <Badge
+          variant="secondary"
+          className={`border-0 font-normal ${statusColor(row.original.isActive)}`}
+        >
+          {row.original.isActive ? 'Active' : 'Inactive'}
+        </Badge>
+      )
+    },
+    {
+      accessorKey: 'createdAt',
+      header: 'Added',
+      enableSorting: true,
+      cell: ({ row }) => formatDate(row.original.createdAt, { short: true })
+    },
+    {
+      id: 'actions',
+      cell: ({ row }) => (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" className="h-8 w-8">
+              <MoreHorizontal className="h-4 w-4" />
+              <span className="sr-only">Open actions</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <QRCodeDialog
+              restaurant={restaurant as RestaurantSummary}
+              table={row.original}
+            >
+              <DropdownMenuItem onSelect={event => event.preventDefault()}>
+                <QrCode className="mr-2 h-4 w-4" />
+                Show QR Code
+              </DropdownMenuItem>
+            </QRCodeDialog>
+            <UpsertTableDialog restaurantId={restaurantId} table={row.original}>
+              <DropdownMenuItem onSelect={event => event.preventDefault()}>
+                <Edit2 className="mr-2 h-4 w-4" />
+                Edit
+              </DropdownMenuItem>
+            </UpsertTableDialog>
+            <DropdownMenuItem
+              className="text-destructive"
+              onClick={() => handleDelete(row.original.id)}
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              Delete
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )
+    }
+  ]
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="space-y-6">
       <PageHeading
         title="Tables"
-        description="Manage your restaurant tables, their capacity, and availability."
+        description="Manage table names, capacity, QR access, and availability."
         icon={TableProperties}
       >
         <UpsertTableDialog restaurantId={restaurantId}>
@@ -40,25 +216,30 @@ export default function TablesPage(props: {
         </UpsertTableDialog>
       </PageHeading>
 
-      {isLoading ? (
-        <div className="border-border bg-muted/30 flex h-64 items-center justify-center rounded-xl border border-dashed">
-          <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
-        </div>
-      ) : hasTables ? (
-        <TableList
-          restaurantId={restaurantId}
-          restaurant={restaurant}
-          initialData={tables}
-        />
-      ) : (
-        <div className="border-border bg-muted/30 rounded-xl border border-dashed py-12">
-          <ErrorDisplay
-            title="No Tables Found"
-            message="You haven't added any tables to your restaurant yet."
-            icon={TableProperties}
-          />
-        </div>
-      )}
+      <DataTable
+        columns={columns}
+        data={data?.[0]}
+        isLoading={isLoading}
+        totalCount={data?.[1]}
+        enableSearch
+        searchPlaceholder="Search tables by name or slug..."
+        manualPagination
+        manualSorting
+        pageIndex={params.page - 1}
+        pageSize={params.limit}
+        filters={filters}
+        activeFilters={params.filters ?? {}}
+        onParamsChange={({ page, limit, sortBy, sortOrder, search, filters }) =>
+          setQueryState({
+            page,
+            limit,
+            sortBy: sortBy ?? null,
+            sortOrder: sortOrder ?? null,
+            search: search ?? null,
+            filters: filters ?? null
+          })
+        }
+      />
     </div>
   )
 }

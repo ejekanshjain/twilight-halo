@@ -1,20 +1,6 @@
 'use client'
 
-import { AvatarImage } from '@radix-ui/react-avatar'
-import { LogOut } from 'lucide-react'
-import { useRouter } from 'next/navigation'
 import { FC } from 'react'
-import { ThemeToggle } from '~/components/theme-toggle'
-import { Avatar, AvatarFallback } from '~/components/ui/avatar'
-import { Button } from '~/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger
-} from '~/components/ui/dropdown-menu'
 import { Separator } from '~/components/ui/separator'
 import { SidebarTrigger } from '~/components/ui/sidebar'
 import {
@@ -22,7 +8,7 @@ import {
   TooltipContent,
   TooltipTrigger
 } from '~/components/ui/tooltip'
-import { signOut } from '~/lib/auth-client'
+import { UserMenu } from '~/components/user-menu'
 import { AdminSearch } from './admin-search'
 
 export const AdminHeader: FC<{
@@ -32,8 +18,6 @@ export const AdminHeader: FC<{
     image?: string | null
   }
 }> = ({ user }) => {
-  const router = useRouter()
-
   return (
     <header className="bg-background sticky top-0 z-50 flex h-14 shrink-0 items-center gap-2 border-b px-4">
       <Tooltip>
@@ -53,50 +37,10 @@ export const AdminHeader: FC<{
 
       <AdminSearch />
 
-      <div className="flex flex-1 items-center justify-end gap-2">
-        <ThemeToggle />
-
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="relative size-8 rounded-full">
-              <Avatar className="cursor-pointer">
-                <AvatarFallback className="text-foreground">
-                  {user.name
-                    ?.split(' ')
-                    .slice(0, 2)
-                    .map(n => n[0])
-                    .join('') || 'NA'}
-                </AvatarFallback>
-                {user.image ? (
-                  <AvatarImage src={user.image} alt="User avatar" />
-                ) : null}
-              </Avatar>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent className="w-56" align="end" forceMount>
-            <DropdownMenuLabel className="font-normal">
-              <div className="flex flex-col space-y-1">
-                <p className="text-foreground text-sm leading-none font-medium">
-                  {user?.name ?? 'Admin'}
-                </p>
-                <p className="text-muted-foreground text-xs leading-none">
-                  {user?.email ?? ''}
-                </p>
-              </div>
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onClick={async () => {
-                await signOut()
-                router.push('/login')
-              }}
-            >
-              <LogOut className="mr-2 size-4" />
-              <span>Log out</span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+      <UserMenu
+        user={user}
+        wrapperClassName="flex flex-1 items-center justify-end gap-2"
+      />
     </header>
   )
 }

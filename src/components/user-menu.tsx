@@ -15,26 +15,37 @@ import {
 } from '~/components/ui/dropdown-menu'
 import { signOut } from '~/lib/auth-client'
 
+type UserMenuProps = {
+  user: {
+    name?: string | null
+    email?: string | null
+    image?: string | null
+  }
+  wrapperClassName?: string
+}
+
 export function UserMenu({
-  user
-}: {
-  user: { name?: string | null; email?: string | null; image?: string | null }
-}) {
+  user,
+  wrapperClassName = 'flex items-center gap-2'
+}: UserMenuProps) {
   const router = useRouter()
 
+  const initials =
+    user.name
+      ?.split(' ')
+      .slice(0, 2)
+      .map(part => part[0])
+      .join('') || 'NA'
+
   return (
-    <div className="flex items-center gap-2">
+    <div className={wrapperClassName}>
       <ThemeToggle />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" className="relative size-8 rounded-full">
             <Avatar className="size-8 cursor-pointer">
               <AvatarFallback className="text-foreground">
-                {user.name
-                  ?.split(' ')
-                  .slice(0, 2)
-                  .map(n => n[0])
-                  .join('') || 'U'}
+                {initials}
               </AvatarFallback>
               {user.image ? <AvatarImage src={user.image} alt="User" /> : null}
             </Avatar>
@@ -44,10 +55,10 @@ export function UserMenu({
           <DropdownMenuLabel className="font-normal">
             <div className="flex flex-col space-y-1">
               <p className="text-foreground text-sm leading-none font-medium">
-                {user?.name ?? 'Partner'}
+                {user.name ?? 'Unknown'}
               </p>
               <p className="text-muted-foreground text-xs leading-none">
-                {user?.email ?? ''}
+                {user.email ?? ''}
               </p>
             </div>
           </DropdownMenuLabel>

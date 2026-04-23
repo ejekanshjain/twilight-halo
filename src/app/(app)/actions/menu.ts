@@ -2,16 +2,15 @@
 
 import { google } from '@ai-sdk/google'
 import { generateText, Output } from 'ai'
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, count, desc, eq, ilike, inArray, or } from 'drizzle-orm'
 import z from 'zod'
+import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
 import { menuCategoriesTable, menuItemsTable } from '~/db/schema'
+import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { authActionClient } from '~/lib/safe-action'
 import { upsertMenuItemSchema } from './validation'
 
-/**
- * Common action for creating or updating a menu item.
- */
 export const upsertMenuItemAction = authActionClient
   .inputSchema(upsertMenuItemSchema)
   .action(async ({ parsedInput }) => {
@@ -31,7 +30,6 @@ export const upsertMenuItemAction = authActionClient
       }
 
       if (id) {
-        // Update existing menu item
         const [updated] = await db
           .update(menuItemsTable)
           .set(menuItemData)
@@ -41,19 +39,20 @@ export const upsertMenuItemAction = authActionClient
         if (!updated) {
           throw new Error('Menu item not found or failed to update.')
         }
-        return updated
-      } else {
-        // Create new menu item
-        const [inserted] = await db
-          .insert(menuItemsTable)
-          .values(menuItemData)
-          .returning()
 
-        if (!inserted) {
-          throw new Error('Failed to create menu item record.')
-        }
-        return inserted
+        return updated
       }
+
+      const [inserted] = await db
+        .insert(menuItemsTable)
+        .values(menuItemData)
+        .returning()
+
+      if (!inserted) {
+        throw new Error('Failed to create menu item record.')
+      }
+
+      return inserted
     } catch (err: any) {
       console.error('Failed to upsert menu item:', err)
       throw new Error(
@@ -106,9 +105,6 @@ export async function getItemsFromImages(formData: FormData) {
   }
 }
 
-/**
- * Action for deleting a menu item.
- */
 export const deleteMenuItemAction = authActionClient
   .inputSchema(z.string())
   .action(async ({ parsedInput: id }) => {
@@ -121,6 +117,7 @@ export const deleteMenuItemAction = authActionClient
       if (!deleted) {
         throw new Error('Menu item not found or failed to delete.')
       }
+
       return deleted
     } catch (err: any) {
       console.error('Failed to delete menu item:', err)
@@ -131,36 +128,95 @@ export const deleteMenuItemAction = authActionClient
     }
   })
 
-/**
- * Fetches all menu items for a specific restaurant.
- * Includes category names via a left join.
- */
 export const getMenuItemsAction = authActionClient
-  .inputSchema(z.string())
-  .action(async ({ parsedInput: restaurantId }) => {
+  .inputSchema(
+    z.object({
+      restaurantId: z.string(),
+      ...getPaginationSchema(),
+      ...getSortSchema(['name', 'price', 'sortOrder', 'createdAt']),
+      search: z.string().trim().optional(),
+      filters: z
+        .object({
+          categoryId: z.array(z.string()).optional(),
+          type: z.array(z.enum(['veg', 'non_veg', 'egg', 'vegan'])).optional(),
+          status: z.array(z.enum(['draft', 'active', 'archived'])).optional(),
+          isAvailable: z.array(z.boolean()).optional()
+        })
+        .optional()
+    })
+  )
+  .action(async ({ parsedInput }) => {
     try {
+      const { restaurantId, page, limit, sortBy, sortOrder, search, filters } =
+        parsedInput
+
+      const where = and(
+        eq(menuItemsTable.restaurantId, restaurantId),
+        search
+          ? or(
+              ilike(menuItemsTable.name, `%${search}%`),
+              ilike(menuItemsTable.description, `%${search}%`),
+              ilike(menuCategoriesTable.name, `%${search}%`)
+            )
+          : undefined,
+        filters?.categoryId && filters.categoryId.length > 0
+          ? inArray(menuItemsTable.categoryId, filters.categoryId)
+          : undefined,
+        filters?.type && filters.type.length > 0
+          ? inArray(menuItemsTable.type, filters.type)
+          : undefined,
+        filters?.status && filters.status.length > 0
+          ? inArray(menuItemsTable.status, filters.status)
+          : undefined,
+        filters?.isAvailable && filters.isAvailable.length > 0
+          ? inArray(menuItemsTable.isAvailable, filters.isAvailable)
+          : undefined
+      )
+
+      const sortColumn = menuItemsTable[sortBy || 'sortOrder']
+
       const items = await db
         .select({
           id: menuItemsTable.id,
           name: menuItemsTable.name,
+          description: menuItemsTable.description,
           price: menuItemsTable.price,
           type: menuItemsTable.type,
           status: menuItemsTable.status,
+          isAvailable: menuItemsTable.isAvailable,
+          isFeatured: menuItemsTable.isFeatured,
           sortOrder: menuItemsTable.sortOrder,
           categoryName: menuCategoriesTable.name,
-          categoryId: menuItemsTable.categoryId
+          categoryId: menuItemsTable.categoryId,
+          isTaxable: menuItemsTable.isTaxable,
+          taxClassId: menuItemsTable.taxClassId,
+          createdAt: menuItemsTable.createdAt
         })
         .from(menuItemsTable)
         .leftJoin(
           menuCategoriesTable,
           eq(menuItemsTable.categoryId, menuCategoriesTable.id)
         )
-        .where(eq(menuItemsTable.restaurantId, restaurantId))
-        .orderBy(asc(menuItemsTable.sortOrder))
+        .where(where)
+        .orderBy(
+          sortOrder === SortOrderEnum.ASC ? asc(sortColumn) : desc(sortColumn),
+          asc(menuItemsTable.name)
+        )
+        .limit(limit)
+        .offset((page - 1) * limit)
 
-      return items
+      const total = await db
+        .select({ count: count() })
+        .from(menuItemsTable)
+        .leftJoin(
+          menuCategoriesTable,
+          eq(menuItemsTable.categoryId, menuCategoriesTable.id)
+        )
+        .where(where)
+
+      return [items, total[0]?.count || 0] as const
     } catch (err) {
       console.error('Actions Error: getMenuItemsAction', err)
-      return []
+      return [[], 0] as const
     }
   })

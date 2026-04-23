@@ -1,64 +1,309 @@
 'use client'
 
-import { Loader2, Plus, UtensilsCrossed } from 'lucide-react'
+import { ColumnDef } from '@tanstack/react-table'
+import {
+  Edit2,
+  MoreHorizontal,
+  Plus,
+  Trash2,
+  UtensilsCrossed
+} from 'lucide-react'
+import {
+  parseAsInteger,
+  parseAsJson,
+  parseAsString,
+  useQueryStates
+} from 'nuqs'
 import { use } from 'react'
+import { toast } from 'sonner'
+import { DataTable } from '~/components/data-table'
+import { SortOrderEnum } from '~/components/data-table/enum'
+import { DataTableFilter } from '~/components/data-table/types'
 import { PageHeading } from '~/components/page-heading'
+import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger
+} from '~/components/ui/dropdown-menu'
+import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
-import { getCategoriesAction } from '../../../actions/categories'
-import { getMenuItemsAction } from '../../../actions/menu'
-import { MenuItemList } from './_components/menu-item-list'
+import { getCategoryOptionsAction } from '../../../actions/categories'
+import { deleteMenuItemAction, getMenuItemsAction } from '../../../actions/menu'
 import { UpsertMenuItemDialog } from './_components/upsert-menu-item-dialog'
+
+type MenuItem = {
+  id: string
+  name: string
+  description: string | null
+  price: string
+  type: 'veg' | 'non_veg' | 'egg' | 'vegan'
+  status: 'draft' | 'active' | 'archived'
+  isAvailable: boolean
+  isFeatured: boolean
+  sortOrder: number
+  categoryName: string | null
+  categoryId: string | null
+  isTaxable: boolean
+  taxClassId: string | null
+  createdAt: Date
+}
+
+const statusColor = (status: MenuItem['status']) => {
+  switch (status) {
+    case 'active':
+      return 'bg-success/15 text-success'
+    case 'draft':
+      return 'bg-muted text-muted-foreground'
+    case 'archived':
+      return 'bg-destructive/15 text-destructive'
+  }
+}
+
+const typeColor = (type: MenuItem['type']) => {
+  switch (type) {
+    case 'veg':
+      return 'bg-success/10 text-success border-success/30'
+    case 'non_veg':
+      return 'bg-destructive/10 text-destructive border-destructive/30'
+    case 'egg':
+      return 'bg-warning/10 text-warning border-warning/30'
+    case 'vegan':
+      return 'bg-info/10 text-info border-info/30'
+  }
+}
 
 export default function MenuPage(props: {
   params: Promise<{ restaurantId: string }>
 }) {
   const { restaurantId } = use(props.params)
 
-  const { data: menuItems, isLoading: isMenuLoading } = useSafeActionQuery(
+  const [queryState, setQueryState] = useQueryStates({
+    page: parseAsInteger.withDefault(1),
+    limit: parseAsInteger.withDefault(10),
+    sortBy: parseAsString,
+    sortOrder: parseAsString,
+    search: parseAsString,
+    filters: parseAsJson(v => v as Record<string, (string | boolean)[]>)
+  })
+
+  const params = {
+    restaurantId,
+    page: queryState.page,
+    limit: queryState.limit,
+    sortBy: (queryState.sortBy ?? undefined) as
+      | 'name'
+      | 'price'
+      | 'sortOrder'
+      | 'createdAt'
+      | undefined,
+    sortOrder: (queryState.sortOrder ?? undefined) as SortOrderEnum | undefined,
+    search: queryState.search ?? undefined,
+    filters: queryState.filters as
+      | {
+          categoryId?: string[]
+          type?: MenuItem['type'][]
+          status?: MenuItem['status'][]
+          isAvailable?: boolean[]
+        }
+      | undefined
+  }
+
+  const { data, isLoading, refetch } = useSafeActionQuery(
     `menu-items-${restaurantId}`,
     getMenuItemsAction,
-    restaurantId
+    params
   )
 
-  const { data: categories, isLoading: isCategoriesLoading } =
+  const { data: categories = [], isLoading: isCategoriesLoading } =
     useSafeActionQuery(
-      `categories-${restaurantId}`,
-      getCategoriesAction,
+      `menu-category-options-${restaurantId}`,
+      getCategoryOptionsAction,
       restaurantId
     )
 
-  const isLoading = isMenuLoading || isCategoriesLoading
+  const handleDelete = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this menu item?')) return
+
+    const result = await deleteMenuItemAction(id)
+
+    if (result?.serverError) {
+      toast.error(result.serverError)
+      return
+    }
+
+    toast.success('Item deleted successfully')
+    void refetch()
+  }
+
+  const filters: DataTableFilter[] = [
+    {
+      id: 'categoryId',
+      label: 'Category',
+      options: categories.map(category => ({
+        label: category.name,
+        value: category.id
+      }))
+    },
+    {
+      id: 'type',
+      label: 'Type',
+      options: [
+        { label: 'Veg', value: 'veg' },
+        { label: 'Non-Veg', value: 'non_veg' },
+        { label: 'Egg', value: 'egg' },
+        { label: 'Vegan', value: 'vegan' }
+      ]
+    },
+    {
+      id: 'status',
+      label: 'Status',
+      options: [
+        { label: 'Draft', value: 'draft' },
+        { label: 'Active', value: 'active' },
+        { label: 'Archived', value: 'archived' }
+      ]
+    },
+    {
+      id: 'isAvailable',
+      label: 'Availability',
+      options: [
+        { label: 'Available', value: true },
+        { label: 'Unavailable', value: false }
+      ]
+    }
+  ]
+
+  const columns: ColumnDef<MenuItem>[] = [
+    {
+      accessorKey: 'name',
+      header: 'Item',
+      enableSorting: true,
+      cell: ({ row }) => (
+        <div className="flex flex-col">
+          <span className="text-sm font-medium">{row.original.name}</span>
+          <span className="text-muted-foreground text-xs">
+            {row.original.categoryName || 'No category'}
+          </span>
+        </div>
+      )
+    },
+    {
+      accessorKey: 'price',
+      header: 'Price',
+      enableSorting: true,
+      cell: ({ row }) => <span>₹{row.original.price}</span>
+    },
+    {
+      accessorKey: 'type',
+      header: 'Type',
+      enableSorting: false,
+      cell: ({ row }) => (
+        <Badge
+          variant="outline"
+          className={`font-normal capitalize ${typeColor(row.original.type)}`}
+        >
+          {row.original.type.replace('_', '-')}
+        </Badge>
+      )
+    },
+    {
+      accessorKey: 'status',
+      header: 'Status',
+      enableSorting: false,
+      cell: ({ row }) => (
+        <Badge
+          variant="secondary"
+          className={`border-0 font-normal capitalize ${statusColor(row.original.status)}`}
+        >
+          {row.original.status}
+        </Badge>
+      )
+    },
+    {
+      accessorKey: 'createdAt',
+      header: 'Added',
+      enableSorting: true,
+      cell: ({ row }) => formatDate(row.original.createdAt, { short: true })
+    },
+    {
+      id: 'actions',
+      cell: ({ row }) => (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" className="h-8 w-8">
+              <MoreHorizontal className="h-4 w-4" />
+              <span className="sr-only">Open actions</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <UpsertMenuItemDialog
+              restaurantId={restaurantId}
+              item={row.original}
+              categories={categories}
+            >
+              <DropdownMenuItem onSelect={event => event.preventDefault()}>
+                <Edit2 className="mr-2 h-4 w-4" />
+                Edit
+              </DropdownMenuItem>
+            </UpsertMenuItemDialog>
+            <DropdownMenuItem
+              className="text-destructive"
+              onClick={() => handleDelete(row.original.id)}
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              Delete
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )
+    }
+  ]
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="space-y-6">
       <PageHeading
         title="Menu Items"
-        description="Manage your menu items, prices, and availability."
+        description="Manage menu items, categories, pricing, and availability."
         icon={UtensilsCrossed}
       >
         <UpsertMenuItemDialog
           restaurantId={restaurantId}
-          categories={categories || []}
+          categories={categories}
         >
-          <Button size="sm">
+          <Button size="sm" disabled={isCategoriesLoading}>
             <Plus className="mr-2 h-4 w-4" />
             Add Item
           </Button>
         </UpsertMenuItemDialog>
       </PageHeading>
 
-      {isLoading ? (
-        <div className="border-border bg-muted/30 flex h-64 items-center justify-center rounded-xl border border-dashed">
-          <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
-        </div>
-      ) : (
-        <MenuItemList
-          restaurantId={restaurantId}
-          initialData={menuItems || []}
-          categories={categories || []}
-        />
-      )}
+      <DataTable
+        columns={columns}
+        data={data?.[0] as MenuItem[] | undefined}
+        isLoading={isLoading || isCategoriesLoading}
+        totalCount={data?.[1]}
+        enableSearch
+        searchPlaceholder="Search menu items by name, description, or category..."
+        manualPagination
+        manualSorting
+        pageIndex={params.page - 1}
+        pageSize={params.limit}
+        filters={filters}
+        activeFilters={params.filters ?? {}}
+        onParamsChange={({ page, limit, sortBy, sortOrder, search, filters }) =>
+          setQueryState({
+            page,
+            limit,
+            sortBy: sortBy ?? null,
+            sortOrder: sortOrder ?? null,
+            search: search ?? null,
+            filters: filters ?? null
+          })
+        }
+      />
     </div>
   )
 }
