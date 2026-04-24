@@ -16,7 +16,9 @@ import {
   SheetTitle
 } from '~/components/ui/sheet'
 import { salesOrderStatusEnum } from '~/db/schema'
+import { formatCurrency } from '~/lib/format-currency'
 import { useSafeActionMutation } from '~/lib/safe-action-client'
+import { useRestaurantContext } from '../../../components/restaurant-context'
 
 interface OrderDetailsSheetProps {
   order: any | null
@@ -30,6 +32,7 @@ export function OrderDetailsSheet({
   onOpenChange
 }: OrderDetailsSheetProps) {
   const queryClient = useQueryClient()
+  const { currencyCode } = useRestaurantContext()
 
   const { mutate: updateStatus, isPending: isUpdating } = useSafeActionMutation(
     updateOrderStatusAction,
@@ -201,7 +204,7 @@ export function OrderDetailsSheet({
                         {item.itemName}
                       </div>
                       <div className="text-foreground font-medium">
-                        ${parseFloat(item.total).toFixed(2)}
+                        {formatCurrency(currencyCode, item.total)}
                       </div>
                     </div>
 
@@ -212,7 +215,7 @@ export function OrderDetailsSheet({
                           <div key={addon.id} className="flex justify-between">
                             <span>+ {addon.addOnName}</span>
                             <span>
-                              ${parseFloat(addon.unitPrice).toFixed(2)}
+                              {formatCurrency(currencyCode, addon.unitPrice)}
                             </span>
                           </div>
                         ))}
@@ -230,7 +233,9 @@ export function OrderDetailsSheet({
               <div className="space-y-1.5 text-sm">
                 <div className="text-muted-foreground flex justify-between">
                   <span>Subtotal</span>
-                  <span>${parseFloat(order.itemSubtotal).toFixed(2)}</span>
+                  <span>
+                    {formatCurrency(currencyCode, order.itemSubtotal)}
+                  </span>
                 </div>
 
                 {/* Individual Taxes */}
@@ -263,7 +268,7 @@ export function OrderDetailsSheet({
                         className="text-muted-foreground/80 flex justify-between pl-2 text-xs"
                       >
                         <span>{name}</span>
-                        <span>${amount.toFixed(2)}</span>
+                        <span>{formatCurrency(currencyCode, amount)}</span>
                       </div>
                     ))}
                   </div>
@@ -271,7 +276,7 @@ export function OrderDetailsSheet({
 
                 <div className="text-foreground flex justify-between pt-2 text-base font-bold">
                   <span>Total</span>
-                  <span>${parseFloat(order.total).toFixed(2)}</span>
+                  <span>{formatCurrency(currencyCode, order.total)}</span>
                 </div>
               </div>
             </section>

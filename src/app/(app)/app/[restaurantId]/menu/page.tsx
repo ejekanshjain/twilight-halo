@@ -27,6 +27,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger
 } from '~/components/ui/dropdown-menu'
+import { formatCurrency } from '~/lib/format-currency'
 import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { getCategoryOptionsAction } from '../../../actions/categories'
@@ -76,7 +77,7 @@ const typeColor = (type: MenuItem['type']) => {
 }
 
 export default function MenuPage() {
-  const { id: restaurantId } = useRestaurantContext()
+  const { id: restaurantId, currencyCode } = useRestaurantContext()
 
   const [queryState, setQueryState] = useQueryStates({
     page: parseAsInteger.withDefault(1),
@@ -185,7 +186,9 @@ export default function MenuPage() {
       accessorKey: 'price',
       header: 'Price',
       enableSorting: true,
-      cell: ({ row }) => <span>₹{row.original.price}</span>
+      cell: ({ row }) => (
+        <span>{formatCurrency(currencyCode, row.original.price)}</span>
+      )
     },
     {
       accessorKey: 'type',

@@ -35,6 +35,7 @@ import {
   upsertMenuItemSchema,
   type UpsertMenuItemForm
 } from '../../../../actions/validation'
+import { useRestaurantContext } from '../../../components/restaurant-context'
 
 interface UpsertMenuItemDialogProps {
   restaurantId: string
@@ -64,6 +65,7 @@ export function UpsertMenuItemDialog({
 }: UpsertMenuItemDialogProps) {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
+  const { currencyCode } = useRestaurantContext()
 
   const {
     register,
@@ -198,7 +200,7 @@ export function UpsertMenuItemDialog({
           <Field orientation="vertical">
             <FieldContent>
               <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
-                Price (₹)
+                Price ({currencyCode})
               </FieldTitle>
               <Input
                 type="number"

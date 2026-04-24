@@ -16,6 +16,7 @@ import { DataTableFilter } from '~/components/data-table/types'
 import { PageHeading } from '~/components/page-heading'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
+import { formatCurrency } from '~/lib/format-currency'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { getOrdersAction } from '../../../actions/orders'
 import { useRestaurantContext } from '../../components/restaurant-context'
@@ -66,7 +67,7 @@ const statusColor = (status: OrderStatus) => {
 }
 
 export default function OrdersPage() {
-  const { id: restaurantId } = useRestaurantContext()
+  const { id: restaurantId, currencyCode } = useRestaurantContext()
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
 
   const [queryState, setQueryState] = useQueryStates({
@@ -170,7 +171,7 @@ export default function OrdersPage() {
       accessorKey: 'total',
       header: 'Total',
       enableSorting: true,
-      cell: ({ row }) => `₹${Number(row.original.total).toFixed(2)}`
+      cell: ({ row }) => formatCurrency(currencyCode, row.original.total)
     },
     {
       accessorKey: 'createdAt',
