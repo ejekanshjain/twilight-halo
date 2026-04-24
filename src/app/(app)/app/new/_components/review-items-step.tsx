@@ -11,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '~/components/ui/select'
+import { formatCurrency } from '~/lib/format-currency'
 import type { UpsertRestaurantWithMenuForm } from '../../../actions/restaurants.validation'
 
 const MENU_ITEM_TYPES = ['veg', 'non_veg', 'egg', 'vegan'] as const
@@ -18,6 +19,12 @@ const MENU_ITEM_TYPES = ['veg', 'non_veg', 'egg', 'vegan'] as const
 const formatType = (type: string) => {
   if (type === 'non_veg') return 'Non-Veg'
   return type.charAt(0).toUpperCase() + type.slice(1)
+}
+
+const currencyPrefixFromCode = (currencyCode: string) => {
+  const formatted = formatCurrency(currencyCode, 0)
+  const prefix = formatted.replace(/[0-9\s.,-].*$/, '').trim()
+  return prefix || currencyCode
 }
 
 export function ReviewItemsStep({
@@ -34,6 +41,8 @@ export function ReviewItemsStep({
     setValue,
     formState: { errors }
   } = useFormContext<UpsertRestaurantWithMenuForm>()
+
+  const currencyCode = watch('currencyCode') || 'USD'
 
   const { fields, append, remove } = useFieldArray({
     control,
@@ -124,7 +133,7 @@ export function ReviewItemsStep({
                     <div className="relative col-span-6 flex flex-col justify-start md:col-span-2">
                       <div className="relative">
                         <span className="text-muted-foreground absolute top-1/2 left-3 -translate-y-1/2 text-sm font-medium">
-                          ₹
+                          {currencyPrefixFromCode(currencyCode)}
                         </span>
                         <Input
                           type="number"
