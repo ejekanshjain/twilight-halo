@@ -17,6 +17,7 @@
     "db:push": "bun ./src/scripts/setup-db.ts && drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "db:seed": "bun ./src/scripts/seed.ts",
+    "db:reset": "bun ./src/scripts/reset-db.ts",
     "gen:auth": "bunx @better-auth/cli generate"
   },
   "dependencies": {
