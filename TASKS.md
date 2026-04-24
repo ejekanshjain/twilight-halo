@@ -28,8 +28,6 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started
 - [x] Theme provider + dark/light toggle
 - [x] DB scripts: `db:push`, `db:seed`, `db:reset`, `db:studio` ([src/scripts/](src/scripts/))
 - [x] Workflow async job runtime (`workflow` + `@workflow/world-postgres`)
-- [ ] CI pipeline (lint / type-check / build / test on push)
-- [ ] Test framework setup (no tests in repo)
 - [ ] E2E tests (Playwright) for critical flows (ordering, checkout)
 
 ---
@@ -73,11 +71,6 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started
 - [x] Three-tier server-action clients ([src/lib/safe-action.ts](src/lib/safe-action.ts)): `actionClient`, `authActionClient`, `adminActionClient`
 - [x] Restaurant-level RBAC (owner/staff role on `restaurantUsers`)
 - [x] Plan/quota enforcement for restaurants, tables, menu items, staff, orders ([src/lib/plan-limits.ts](src/lib/plan-limits.ts))
-- [ ] Email verification UX flow (verify-email page + resend)
-- [ ] Password reset flow (forgot password page + email)
-- [ ] Two-factor authentication (TOTP)
-- [ ] Fine-grained per-permission RBAC for staff (e.g., can refund, can void)
-- [ ] Better Auth `organization` plugin (currently single owner per restaurant)
 - [ ] Staff invitation flow (invite by email → accept link)
 
 ---
@@ -90,8 +83,6 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started
 - [x] Terms of service page
 - [x] Site footer
 - [ ] Pricing page (rendered from `plans` table)
-- [ ] Features page
-- [ ] About / blog
 - [ ] SEO metadata + OG images per route
 
 ---
@@ -99,10 +90,6 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started
 ## 5. Auth Pages ([src/app/(auth)/](<src/app/(auth)/>))
 
 - [x] Login page (email, magic-link, GitHub, Google)
-- [ ] Dedicated sign-up page
-- [ ] Forgot-password page
-- [ ] Verify-email page
-- [ ] Accept-invitation page (for staff)
 
 ---
 
@@ -290,25 +277,3 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started
 - [ ] Error tracking (Sentry or similar) wired to OTEL
 - [ ] Health check endpoint
 - [ ] Uptime monitoring
-
----
-
-## Summary
-
-| Area                                     | Status                                   |
-| ---------------------------------------- | ---------------------------------------- |
-| Foundation & schema                      | ✅ Strong, comprehensive                 |
-| Auth (email / OAuth / magic)             | ✅ Working                               |
-| Menu / categories / tables / orders CRUD | ✅ Working                               |
-| Tax & calculation engine                 | ✅ Working                               |
-| Diner ordering UX                        | 🟡 Skeleton — UI + checkout flow needed  |
-| Payments (Stripe / Razorpay)             | 🟡 SDKs wired, no checkout/webhook flows |
-| Subscription billing                     | 🟡 Schema ready, signup flow missing     |
-| Invoicing PDF + dispatch                 | 🔴 Not started                           |
-| SMS / WhatsApp                           | 🔴 Not started                           |
-| Reporting / analytics                    | 🔴 Not started                           |
-| Tests / CI                               | 🔴 Not started                           |
-
-Roughly **~55% feature-complete**. The remaining ~45% is mostly the
-revenue-critical paths (payments, subscriptions, invoice delivery) and the
-operational layer (reporting, notifications beyond email, tests, CI).
