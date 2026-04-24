@@ -10,6 +10,12 @@ import {
   restaurantTablesTable,
   restaurantUsersTable
 } from '~/db/schema'
+import {
+  assertMenuItemQuota,
+  assertRestaurantQuota,
+  getUserActivePlanCached,
+  planRequired
+} from '~/lib/plan-limits'
 import { authActionClient } from '~/lib/safe-action'
 import { stringValidation } from '~/lib/validations'
 import { upsertRestaurantWithMenuSchema } from './restaurants.validation'
@@ -21,7 +27,6 @@ export const upsertRestaurantAction = authActionClient
       const { id, menuItems, ...data } = parsedInput
       const { slug } = data
 
-      // Validate unique slug (excluding current if updating)
       const existing = await db.query.restaurantsTable.findFirst({
         where: (table, { eq, and, ne }) =>
           id
@@ -33,12 +38,33 @@ export const upsertRestaurantAction = authActionClient
         throw new Error('A restaurant with this slug already exists.')
       }
 
+      if (!id) {
+        const plan = await getUserActivePlanCached(ctx.user.id)
+        planRequired(plan)
+
+        await assertRestaurantQuota(ctx.user.id)
+
+        const tableCount = parsedInput.numberOfTables
+        if (tableCount > plan.maxTablesPerRestaurant) {
+          throw new Error(
+            `Your ${plan.name} plan allows up to ${plan.maxTablesPerRestaurant} tables per restaurant.`
+          )
+        }
+
+        if (menuItems && menuItems.length > plan.maxMenuItems) {
+          throw new Error(
+            `Your ${plan.name} plan allows up to ${plan.maxMenuItems} menu items per restaurant.`
+          )
+        }
+      } else if (menuItems && menuItems.length > 0) {
+        await assertMenuItemQuota(id, menuItems.length)
+      }
+
       const result = await db.transaction(async tx => {
         let restaurantId = id
         let restaurantRecord
 
         if (id) {
-          // Update existing restaurant
           const [updated] = await tx
             .update(restaurantsTable)
             .set({ ...data })
@@ -46,7 +72,6 @@ export const upsertRestaurantAction = authActionClient
             .returning()
           restaurantRecord = updated
         } else {
-          // Create new restaurant
           const [inserted] = await tx
             .insert(restaurantsTable)
             .values({
@@ -80,9 +105,7 @@ export const upsertRestaurantAction = authActionClient
 
         if (!restaurantId) throw new Error('Failed to save restaurant record')
 
-        // Handle menu items if provided (Step 3 of onboarding)
         if (menuItems && menuItems.length > 0) {
-          // 1. Extract unique categories
           const categoriesMap = new Map<string, string>()
           const uniqueCategoryNames = [
             ...new Set(menuItems.map(item => item.category.name.trim()))
@@ -110,7 +133,6 @@ export const upsertRestaurantAction = authActionClient
             }
           }
 
-          // 2. Insert items
           await tx.insert(menuItemsTable).values(
             menuItems.map((item, index) => ({
               restaurantId,

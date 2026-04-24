@@ -18,6 +18,7 @@ import {
   Calc_TransactionItem,
   calculate
 } from '~/lib/calculation'
+import { assertOrderQuota } from '~/lib/plan-limits'
 import { actionClient } from '~/lib/safe-action'
 import { getCartItemsHelper, handleCartSession } from './lib'
 import { checkoutSchema } from './order.validation'
@@ -60,6 +61,8 @@ export const createOrderAction = actionClient
         if (!cartItems?.length) {
           throw new Error('Your cart is empty')
         }
+
+        await assertOrderQuota(restaurantId)
 
         const taxClassIds = Array.from(
           new Set(

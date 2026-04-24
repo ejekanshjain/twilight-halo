@@ -6,6 +6,7 @@ import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
 import { restaurantTablesTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
+import { assertTableQuota } from '~/lib/plan-limits'
 import { authActionClient } from '~/lib/safe-action'
 import { upsertTableSchema } from './validation'
 
@@ -38,6 +39,8 @@ export const upsertTableAction = authActionClient
 
         return updated
       }
+
+      await assertTableQuota(data.restaurantId)
 
       const [inserted] = await db
         .insert(restaurantTablesTable)

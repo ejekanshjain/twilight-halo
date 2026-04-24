@@ -128,7 +128,7 @@ async function main() {
         maxRestaurants: 5,
         maxTablesPerRestaurant: 50,
         maxMenuItems: 200,
-        maxStaffUsers: 25,
+        maxStaffUsers: 20,
         maxOrdersPerMonth: 100000,
         enableTheme: true,
         enableOrdering: true,
