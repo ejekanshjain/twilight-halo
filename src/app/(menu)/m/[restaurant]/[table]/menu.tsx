@@ -16,6 +16,7 @@ import {
 import Image from 'next/image'
 import { FC, useEffect, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
+import { useWebHaptics } from 'web-haptics/react'
 import {
   addToCart,
   getCartItems,
@@ -94,6 +95,13 @@ type CartItem = {
 type MenuItem = MenuData['menuItems'][number]['items'][number]
 type MenuCategory = MenuData['menuItems'][number]
 type CartInput = { restaurantId: string; tableId: string }
+
+type Haptics = {
+  tap: () => void
+  nudge: () => void
+  success: () => void
+  error: () => void
+}
 
 const CART_QUERY_KEY = 'menu-cart-items'
 
@@ -204,6 +212,24 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
     () => ({ restaurantId: data.restaurant.id, tableId: data.table.id }),
     [data.restaurant.id, data.table.id]
   )
+
+  const { trigger: triggerHaptic } = useWebHaptics()
+  const haptics = useMemo<Haptics>(() => {
+    return {
+      tap: () => {
+        triggerHaptic(10, { intensity: 0.35 })
+      },
+      nudge: () => {
+        triggerHaptic('nudge')
+      },
+      success: () => {
+        triggerHaptic('success')
+      },
+      error: () => {
+        triggerHaptic('error')
+      }
+    }
+  }, [triggerHaptic])
 
   const invalidateCartDebounced = useDebouncedInvalidateCart(
     queryClient,
@@ -347,6 +373,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         return { previous }
       },
       onError: (err, _input, ctx) => {
+        haptics.error()
         const previous = (ctx as { previous?: CartItem[] } | undefined)
           ?.previous
         if (previous) {
@@ -385,6 +412,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         return { previous }
       },
       onError: (err, _input, ctx) => {
+        haptics.error()
         const previous = (ctx as { previous?: CartItem[] } | undefined)
           ?.previous
         if (previous) {
@@ -414,6 +442,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         return { previous }
       },
       onError: (err, _input, ctx) => {
+        haptics.error()
         const previous = (ctx as { previous?: CartItem[] } | undefined)
           ?.previous
         if (previous) {
@@ -559,6 +588,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
                 size="sm"
                 className="border-primary-foreground/20 bg-primary-foreground/10 hover:bg-primary-foreground/20 h-8 shrink-0"
                 onClick={() => {
+                  haptics.tap()
                   setActiveOrder(null)
                   localStorage.removeItem('active-order')
                 }}
@@ -586,7 +616,10 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
             type="button"
             variant="outline"
             className="shrink-0"
-            onClick={() => setCartOpen(true)}
+            onClick={() => {
+              haptics.tap()
+              setCartOpen(true)
+            }}
             disabled={!showCartUI}
             aria-disabled={!showCartUI}
           >
@@ -631,6 +664,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
                           : 'hover:bg-muted/60 text-muted-foreground hover:text-foreground'
                       )}
                       onClick={() => {
+                        haptics.tap()
                         setActiveCategoryId(cat.id)
                         setSearch('')
                       }}
@@ -702,6 +736,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
                           'ring-offset-background focus-visible:ring-ring group relative flex shrink-0 flex-col items-center gap-1.5 px-1 pb-1.5 text-left focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none'
                         )}
                         onClick={() => {
+                          haptics.tap()
                           setActiveCategoryId(cat.id)
                           setSearch('')
                         }}
@@ -795,6 +830,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
                           variant="ghost"
                           size="sm"
                           onClick={() => {
+                            haptics.tap()
                             setActiveCategoryId(group.category.id)
                             setSearch('')
                           }}
@@ -818,6 +854,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
                             }
                             onAddSimple={() => {
                               if (!enableCart) return
+                              haptics.nudge()
                               const existing = simpleCartItemByMenuItemId.get(
                                 item.id
                               )
@@ -842,13 +879,17 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
                               )
                               if (!existing) return
                               if (existing.id.startsWith('optimistic-')) return
+                              haptics.tap()
                               mutateUpdateQty({
                                 ...cartInput,
                                 cartItemId: existing.id,
                                 quantity: clampQuantity(existing.quantity - 1)
                               })
                             }}
-                            onCustomize={() => setCustomizeItemId(item.id)}
+                            onCustomize={() => {
+                              haptics.tap()
+                              setCustomizeItemId(item.id)
+                            }}
                           />
                         ))}
                       </div>
@@ -879,6 +920,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
                         cartBusy={addPending || updatePending || removePending}
                         onAddSimple={() => {
                           if (!enableCart) return
+                          haptics.nudge()
                           const existing = simpleCartItemByMenuItemId.get(
                             item.id
                           )
@@ -903,13 +945,17 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
                           )
                           if (!existing) return
                           if (existing.id.startsWith('optimistic-')) return
+                          haptics.tap()
                           mutateUpdateQty({
                             ...cartInput,
                             cartItemId: existing.id,
                             quantity: clampQuantity(existing.quantity - 1)
                           })
                         }}
-                        onCustomize={() => setCustomizeItemId(item.id)}
+                        onCustomize={() => {
+                          haptics.tap()
+                          setCustomizeItemId(item.id)
+                        }}
                       />
                     ))}
                   </div>
@@ -940,14 +986,20 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => setCartOpen(true)}
+                  onClick={() => {
+                    haptics.tap()
+                    setCartOpen(true)
+                  }}
                 >
                   View Cart
                 </Button>
                 <Button
                   type="button"
                   size="sm"
-                  onClick={() => setCheckoutOpen(true)}
+                  onClick={() => {
+                    haptics.nudge()
+                    setCheckoutOpen(true)
+                  }}
                   className="px-6"
                 >
                   Place Order
@@ -966,6 +1018,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         }}
         currencyCode={data.restaurant.currencyCode}
         enableCart={enableCart}
+        haptics={haptics}
         item={
           customizeItemId ? menuItemById.get(customizeItemId) || null : null
         }
@@ -989,6 +1042,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         currencyCode={data.restaurant.currencyCode}
         tableName={data.table.name}
         enableCart={enableCart}
+        haptics={haptics}
         items={typedCartItems}
         busy={addPending || updatePending || removePending || cartPending}
         onIncrement={cartItem => {
@@ -1022,6 +1076,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         onOpenChange={setCheckoutOpen}
         restaurantId={data.restaurant.id}
         tableId={data.table.id}
+        haptics={haptics}
         onSuccess={order => {
           setCheckoutOpen(false)
           setSuccessOrder(order)
@@ -1047,6 +1102,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
 
       <SuccessDialog
         order={successOrder}
+        haptics={haptics}
         onOpenChange={() => setSuccessOrder(null)}
       />
     </div>
@@ -1218,6 +1274,7 @@ function AddOnDialog({
   item,
   currencyCode,
   enableCart,
+  haptics,
   busy,
   onAdd
 }: {
@@ -1226,6 +1283,7 @@ function AddOnDialog({
   item: MenuItem | null
   currencyCode: string
   enableCart: boolean
+  haptics: Haptics
   busy: boolean
   onAdd: (itemId: string, quantity: number, addOnIds: string[] | null) => void
 }) {
@@ -1389,6 +1447,7 @@ function AddOnDialog({
                                 checked={checked}
                                 disabled={disabled}
                                 onCheckedChange={val => {
+                                  haptics.tap()
                                   setSelected(prev => {
                                     const next = { ...prev }
                                     const set = new Set(next[group.id] || [])
@@ -1445,9 +1504,10 @@ function AddOnDialog({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                onClick={() =>
+                onClick={() => {
+                  haptics.tap()
                   setQuantity(q => Math.max(1, clampQuantity(q - 1)))
-                }
+                }}
                 disabled={quantity <= 1}
                 aria-label="Decrease quantity"
               >
@@ -1460,9 +1520,10 @@ function AddOnDialog({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                onClick={() =>
+                onClick={() => {
+                  haptics.nudge()
                   setQuantity(q => Math.max(1, clampQuantity(q + 1)))
-                }
+                }}
                 disabled={quantity >= MAX_CART_ITEM_QUANTITY}
                 aria-label="Increase quantity"
               >
@@ -1474,7 +1535,11 @@ function AddOnDialog({
               type="button"
               onClick={() => {
                 if (!enableCart) return
-                if (!validation.valid) return
+                if (!validation.valid) {
+                  haptics.error()
+                  return
+                }
+                haptics.nudge()
                 onAdd(
                   item.id,
                   quantity,
@@ -1499,6 +1564,7 @@ function CartSheet({
   currencyCode,
   tableName,
   enableCart,
+  haptics,
   items,
   busy,
   onIncrement,
@@ -1511,6 +1577,7 @@ function CartSheet({
   currencyCode: string
   tableName: string
   enableCart: boolean
+  haptics: Haptics
   items: CartItem[]
   busy: boolean
   onIncrement: (item: CartItem) => void
@@ -1596,7 +1663,10 @@ function CartSheet({
                             type="button"
                             variant="ghost"
                             size="icon-xs"
-                            onClick={() => onDecrement(ci)}
+                            onClick={() => {
+                              haptics.tap()
+                              onDecrement(ci)
+                            }}
                             disabled={busy || optimistic}
                             aria-label="Decrease quantity"
                           >
@@ -1609,7 +1679,10 @@ function CartSheet({
                             type="button"
                             variant="ghost"
                             size="icon-xs"
-                            onClick={() => onIncrement(ci)}
+                            onClick={() => {
+                              haptics.nudge()
+                              onIncrement(ci)
+                            }}
                             disabled={
                               busy ||
                               optimistic ||
@@ -1625,7 +1698,10 @@ function CartSheet({
                           type="button"
                           variant="ghost"
                           size="sm"
-                          onClick={() => onRemove(ci)}
+                          onClick={() => {
+                            haptics.tap()
+                            onRemove(ci)
+                          }}
                           disabled={busy || optimistic}
                         >
                           Remove
@@ -1648,7 +1724,10 @@ function CartSheet({
             type="button"
             className="w-full"
             disabled={items.length === 0 || busy}
-            onClick={onCheckout}
+            onClick={() => {
+              haptics.tap()
+              onCheckout()
+            }}
           >
             Checkout
           </Button>
@@ -1663,8 +1742,9 @@ const CheckoutDialog: FC<{
   onOpenChange: (open: boolean) => void
   restaurantId: string
   tableId: string
+  haptics: Haptics
   onSuccess: (order: { id: string; orderNumber: string }) => void
-}> = ({ open, onOpenChange, restaurantId, tableId, onSuccess }) => {
+}> = ({ open, onOpenChange, restaurantId, tableId, haptics, onSuccess }) => {
   const {
     register,
     handleSubmit,
@@ -1680,10 +1760,12 @@ const CheckoutDialog: FC<{
   const { mutate, isPending } = useSafeActionMutation(createOrderAction, {
     onSuccess: data => {
       if (data?.id) {
+        haptics.success()
         onSuccess(data)
       }
     },
     onError: err => {
+      haptics.error()
       toastErrorMessage(err.message)
     }
   })
@@ -1699,7 +1781,13 @@ const CheckoutDialog: FC<{
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(val => mutate(val))} className="space-y-4">
+        <form
+          onSubmit={handleSubmit(val => {
+            haptics.nudge()
+            mutate(val)
+          })}
+          className="space-y-4"
+        >
           <Field>
             <FieldLabel>Name</FieldLabel>
             <FieldContent>
@@ -1762,8 +1850,9 @@ const CheckoutDialog: FC<{
 
 const SuccessDialog: FC<{
   order: { id: string; orderNumber: string } | null
+  haptics: Haptics
   onOpenChange: (open: boolean) => void
-}> = ({ order, onOpenChange }) => {
+}> = ({ order, haptics, onOpenChange }) => {
   return (
     <Dialog open={!!order} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -1789,7 +1878,10 @@ const SuccessDialog: FC<{
           <Button
             type="button"
             className="w-full"
-            onClick={() => onOpenChange(false)}
+            onClick={() => {
+              haptics.tap()
+              onOpenChange(false)
+            }}
           >
             Back to Menu
           </Button>
