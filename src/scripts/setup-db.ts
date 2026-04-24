@@ -5,7 +5,7 @@
  * and triggers that cannot be managed by Drizzle ORM migrations.
  *
  * The script sets up per-restaurant auto-incrementing counters for:
- *   - Sales Order Numbers (SO-YYYY-000001)
+ *   - Sales Order Numbers (ORD-YYYY-000001)
  *   - Invoice Numbers    (INV-000001)
  *   - Payment Numbers    (PAY-000001)
  *
@@ -24,7 +24,7 @@
  *
  * @example
  * ```bash
- * # Run via package.json script (typically before drizzle-kit push)
+ * # Run via package.jORDn script (typically before drizzle-kit push)
  * bun db:push
  *
  * # Or run directly
@@ -88,7 +88,7 @@ $$ LANGUAGE plpgsql;`)
    * Atomically increments the per-restaurant, per-year sales order counter
    * and returns a formatted order number.
    *
-   * Format: SO-YYYY-NNNNNN (e.g. SO-2026-000001)
+   * Format: ORD-YYYY-NNNNNN (e.g. ORD-2026-000001)
    *
    * Counter resets to 1 at the start of each calendar year per restaurant,
    * which makes numbers shorter and year-scoped for easy filtering.
@@ -98,7 +98,7 @@ $$ LANGUAGE plpgsql;`)
    *   Postgres — no two concurrent calls can receive the same counter value.
    *
    * @param {TEXT} p_restaurant_id - The restaurant's ID (CUID)
-   * @returns {TEXT} e.g. "SO-2026-000001"
+   * @returns {TEXT} e.g. "ORD-2026-000001"
    */
   await db.execute(sql`
     CREATE OR REPLACE FUNCTION get_next_sales_order_number(p_restaurant_id TEXT)
@@ -113,7 +113,7 @@ $$ LANGUAGE plpgsql;`)
         DO UPDATE SET counter = sales_order_counter.counter + 1
         RETURNING counter INTO new_number;
 
-        RETURN 'SO-' || current_year || '-' || LPAD(new_number::TEXT, 6, '0');
+        RETURN 'ORD-' || current_year || '-' || LPAD(new_number::TEXT, 6, '0');
     END;
     $$ LANGUAGE plpgsql;
   `)
