@@ -18,8 +18,6 @@
 import { db } from '~/db'
 import {
   menuCategoriesTable,
-  menuItemAddOnGroupsTable,
-  menuItemAddOnsTable,
   menuItemImagesTable,
   menuItemsTable,
   paymentGatewaysTable,
@@ -1054,57 +1052,57 @@ async function main() {
     // -------------------------------------------------------------------------
 
     // Create configuration groups used to customize selected items.
-    const addOnGroup1Id = menuItemAddOnGroupsTable.id.defaultFn!()
-    const addOnGroup2Id = menuItemAddOnGroupsTable.id.defaultFn!()
-    await tx.insert(menuItemAddOnGroupsTable).values([
-      {
-        id: addOnGroup1Id,
-        menuItemId: menuItem2Id,
-        name: 'Extra Toppings'
-      },
-      {
-        id: addOnGroup2Id,
-        menuItemId: menuItem6Id,
-        name: 'Size Options',
-        isRequired: true,
-        minSelections: 1,
-        maxSelections: 1
-      }
-    ])
+    // const addOnGroup1Id = menuItemAddOnGroupsTable.id.defaultFn!()
+    // const addOnGroup2Id = menuItemAddOnGroupsTable.id.defaultFn!()
+    // await tx.insert(menuItemAddOnGroupsTable).values([
+    //   {
+    //     id: addOnGroup1Id,
+    //     menuItemId: menuItem2Id,
+    //     name: 'Extra Toppings'
+    //   },
+    //   {
+    //     id: addOnGroup2Id,
+    //     menuItemId: menuItem6Id,
+    //     name: 'Size Options',
+    //     isRequired: true,
+    //     minSelections: 1,
+    //     maxSelections: 1
+    //   }
+    // ])
 
     // Seed choices for each add-on group with display order and price delta.
-    await tx.insert(menuItemAddOnsTable).values([
-      {
-        groupId: addOnGroup1Id,
-        name: 'Olives',
-        price: '1.5',
-        sortOrder: 0
-      },
-      {
-        groupId: addOnGroup1Id,
-        name: 'Mushrooms',
-        price: '1.5',
-        sortOrder: 1
-      },
-      {
-        groupId: addOnGroup1Id,
-        name: 'Extra Cheese',
-        price: '2',
-        sortOrder: 2
-      },
-      {
-        groupId: addOnGroup2Id,
-        name: 'Regular',
-        price: '0',
-        sortOrder: 0
-      },
-      {
-        groupId: addOnGroup2Id,
-        name: 'Large',
-        price: '10',
-        sortOrder: 1
-      }
-    ])
+    // await tx.insert(menuItemAddOnsTable).values([
+    //   {
+    //     groupId: addOnGroup1Id,
+    //     name: 'Olives',
+    //     price: '1.5',
+    //     sortOrder: 0
+    //   },
+    //   {
+    //     groupId: addOnGroup1Id,
+    //     name: 'Mushrooms',
+    //     price: '1.5',
+    //     sortOrder: 1
+    //   },
+    //   {
+    //     groupId: addOnGroup1Id,
+    //     name: 'Extra Cheese',
+    //     price: '2',
+    //     sortOrder: 2
+    //   },
+    //   {
+    //     groupId: addOnGroup2Id,
+    //     name: 'Regular',
+    //     price: '0',
+    //     sortOrder: 0
+    //   },
+    //   {
+    //     groupId: addOnGroup2Id,
+    //     name: 'Large',
+    //     price: '10',
+    //     sortOrder: 1
+    //   }
+    // ])
   })
 }
 
