@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import { getRestaurantByIdCached } from '../../actions/restaurants'
+import { RestaurantContextProvider } from '../components/restaurant-context'
 
 export default async function Layout({
   children,
@@ -16,5 +17,16 @@ export default async function Layout({
     return notFound()
   }
 
-  return children
+  return (
+    <RestaurantContextProvider
+      value={{
+        id: restaurant.data.id,
+        name: restaurant.data.name,
+        currencyCode: restaurant.data.currencyCode,
+        timezone: restaurant.data.timezone
+      }}
+    >
+      {children}
+    </RestaurantContextProvider>
+  )
 }

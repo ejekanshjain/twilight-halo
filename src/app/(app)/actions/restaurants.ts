@@ -174,7 +174,9 @@ export const getRestaurantById = authActionClient
           id: restaurantsTable.id,
           name: restaurantsTable.name,
           slug: restaurantsTable.slug,
-          role: restaurantUsersTable.role
+          role: restaurantUsersTable.role,
+          currencyCode: restaurantsTable.currencyCode,
+          timezone: restaurantsTable.timezone
         })
         .from(restaurantsTable)
         .innerJoin(

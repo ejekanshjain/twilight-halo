@@ -1,14 +1,12 @@
 'use client'
 
 import { Loader2 } from 'lucide-react'
-import { use } from 'react'
 import { getRestaurantById } from '~/app/(app)/actions/restaurants'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
+import { useRestaurantContext } from '../../components/restaurant-context'
 
-export default function RestaurantDashboardPage(props: {
-  params: Promise<{ restaurantId: string }>
-}) {
-  const { restaurantId } = use(props.params)
+export default function RestaurantDashboardPage() {
+  const { id: restaurantId } = useRestaurantContext()
 
   const { data: restaurant, isLoading } = useSafeActionQuery(
     `restaurant-${restaurantId}`,

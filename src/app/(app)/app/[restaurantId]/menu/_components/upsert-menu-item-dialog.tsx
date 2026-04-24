@@ -144,7 +144,7 @@ export function UpsertMenuItemDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="sm:max-w-[600px]">
+      <DialogContent className="sm:max-w-150">
         <DialogHeader>
           <DialogTitle>{item ? 'Edit Menu Item' : 'Add Menu Item'}</DialogTitle>
           <DialogDescription>
@@ -222,7 +222,7 @@ export function UpsertMenuItemDialog({
                 value={categoryId || undefined}
                 onValueChange={val => setValue('categoryId', val)}
               >
-                <SelectTrigger>
+                <SelectTrigger className="w-full">
                   <SelectValue placeholder="Select category" />
                 </SelectTrigger>
                 <SelectContent>
@@ -249,7 +249,7 @@ export function UpsertMenuItemDialog({
                 value={itemType}
                 onValueChange={(val: any) => setValue('type', val)}
               >
-                <SelectTrigger>
+                <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -276,7 +276,7 @@ export function UpsertMenuItemDialog({
                 value={status}
                 onValueChange={(val: any) => setValue('status', val)}
               >
-                <SelectTrigger>
+                <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

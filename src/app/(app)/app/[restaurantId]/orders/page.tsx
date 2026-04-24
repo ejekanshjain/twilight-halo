@@ -9,7 +9,7 @@ import {
   parseAsString,
   useQueryStates
 } from 'nuqs'
-import { use, useState } from 'react'
+import { useState } from 'react'
 import { DataTable } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { DataTableFilter } from '~/components/data-table/types'
@@ -18,6 +18,7 @@ import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { getOrdersAction } from '../../../actions/orders'
+import { useRestaurantContext } from '../../components/restaurant-context'
 import { OrderDetailsSheet } from './_components/order-details-sheet'
 
 type OrderStatus = 'pending' | 'preparing' | 'ready' | 'completed' | 'cancelled'
@@ -64,10 +65,8 @@ const statusColor = (status: OrderStatus) => {
   }
 }
 
-export default function OrdersPage(props: {
-  params: Promise<{ restaurantId: string }>
-}) {
-  const { restaurantId } = use(props.params)
+export default function OrdersPage() {
+  const { id: restaurantId } = useRestaurantContext()
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
 
   const [queryState, setQueryState] = useQueryStates({

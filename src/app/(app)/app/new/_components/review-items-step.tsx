@@ -85,7 +85,7 @@ export function ReviewItemsStep({
             </p>
           </div>
         ) : (
-          <div className="w-full min-w-[800px] px-6 py-6 md:px-8">
+          <div className="w-full min-w-200 px-6 py-6 md:px-8">
             <div className="text-muted-foreground border-border grid grid-cols-12 gap-4 border-b px-4 pb-3 text-xs font-semibold tracking-wider uppercase">
               <div className="col-span-4">Item Name</div>
               <div className="col-span-2">Price</div>

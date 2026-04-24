@@ -14,7 +14,6 @@ import {
   parseAsString,
   useQueryStates
 } from 'nuqs'
-import { use } from 'react'
 import { toast } from 'sonner'
 import { DataTable } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
@@ -32,6 +31,7 @@ import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { getCategoryOptionsAction } from '../../../actions/categories'
 import { deleteMenuItemAction, getMenuItemsAction } from '../../../actions/menu'
+import { useRestaurantContext } from '../../components/restaurant-context'
 import { UpsertMenuItemDialog } from './_components/upsert-menu-item-dialog'
 
 type MenuItem = {
@@ -75,10 +75,8 @@ const typeColor = (type: MenuItem['type']) => {
   }
 }
 
-export default function MenuPage(props: {
-  params: Promise<{ restaurantId: string }>
-}) {
-  const { restaurantId } = use(props.params)
+export default function MenuPage() {
+  const { id: restaurantId } = useRestaurantContext()
 
   const [queryState, setQueryState] = useQueryStates({
     page: parseAsInteger.withDefault(1),

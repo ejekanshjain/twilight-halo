@@ -15,7 +15,6 @@ import {
   parseAsString,
   useQueryStates
 } from 'nuqs'
-import { use } from 'react'
 import { toast } from 'sonner'
 import { DataTable } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
@@ -33,6 +32,7 @@ import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { getRestaurantById } from '../../../actions/restaurants'
 import { deleteTableAction, getTablesAction } from '../../../actions/tables'
+import { useRestaurantContext } from '../../components/restaurant-context'
 import { QRCodeDialog } from './_components/qr-code-dialog'
 import { UpsertTableDialog } from './_components/upsert-table-dialog'
 
@@ -56,10 +56,8 @@ type Table = {
 const statusColor = (isActive: boolean) =>
   isActive ? 'bg-success/15 text-success' : 'bg-destructive/15 text-destructive'
 
-export default function TablesPage(props: {
-  params: Promise<{ restaurantId: string }>
-}) {
-  const { restaurantId } = use(props.params)
+export default function TablesPage() {
+  const { id: restaurantId } = useRestaurantContext()
 
   const [queryState, setQueryState] = useQueryStates({
     page: parseAsInteger.withDefault(1),
@@ -173,21 +171,21 @@ export default function TablesPage(props: {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <QRCodeDialog
-              restaurant={restaurant as RestaurantSummary}
-              table={row.original}
-            >
-              <DropdownMenuItem onSelect={event => event.preventDefault()}>
-                <QrCode className="mr-2 h-4 w-4" />
-                Show QR Code
-              </DropdownMenuItem>
-            </QRCodeDialog>
             <UpsertTableDialog restaurantId={restaurantId} table={row.original}>
               <DropdownMenuItem onSelect={event => event.preventDefault()}>
                 <Edit2 className="mr-2 h-4 w-4" />
                 Edit
               </DropdownMenuItem>
             </UpsertTableDialog>
+            <QRCodeDialog
+              restaurant={restaurant as RestaurantSummary}
+              table={row.original}
+            >
+              <DropdownMenuItem onSelect={event => event.preventDefault()}>
+                <QrCode className="mr-2 h-4 w-4" />
+                QR Code
+              </DropdownMenuItem>
+            </QRCodeDialog>
             <DropdownMenuItem
               className="text-destructive"
               onClick={() => handleDelete(row.original.id)}

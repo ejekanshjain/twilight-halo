@@ -8,7 +8,6 @@ import {
   parseAsString,
   useQueryStates
 } from 'nuqs'
-import { use } from 'react'
 import { toast } from 'sonner'
 import { DataTable } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
@@ -26,6 +25,7 @@ import {
   deleteCategoryAction,
   getCategoriesAction
 } from '../../../actions/categories'
+import { useRestaurantContext } from '../../components/restaurant-context'
 import { UpsertCategoryDialog } from './_components/upsert-category-dialog'
 
 type Category = {
@@ -38,10 +38,8 @@ type Category = {
   createdAt: Date
 }
 
-export default function CategoriesPage(props: {
-  params: Promise<{ restaurantId: string }>
-}) {
-  const { restaurantId } = use(props.params)
+export default function CategoriesPage() {
+  const { id: restaurantId } = useRestaurantContext()
 
   const [queryState, setQueryState] = useQueryStates({
     page: parseAsInteger.withDefault(1),
