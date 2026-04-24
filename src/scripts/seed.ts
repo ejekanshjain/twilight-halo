@@ -160,7 +160,7 @@ async function main() {
       }
     ])
 
-    const proPlanUSDPriceId = planPricesTable.id.defaultFn!()
+    // const proPlanUSDPriceId = planPricesTable.id.defaultFn!()
     const ultimatePlanINRPriceId = planPricesTable.id.defaultFn!()
     await tx.insert(planPricesTable).values([
       {
@@ -181,24 +181,24 @@ async function main() {
         effectiveFrom: today,
         razorpayPlanId: 'test'
       },
-      {
-        planId: plan1Id,
-        currencyCode: 'USD',
-        cycle: 'monthly',
-        amountInSmallestUnit: 999,
-        displayAmount: '9.99',
-        effectiveFrom: today,
-        stripePriceId: 'test'
-      },
-      {
-        planId: plan1Id,
-        currencyCode: 'USD',
-        cycle: 'annual',
-        amountInSmallestUnit: 9999,
-        displayAmount: '99.99',
-        effectiveFrom: today,
-        stripePriceId: 'test'
-      },
+      // {
+      //   planId: plan1Id,
+      //   currencyCode: 'USD',
+      //   cycle: 'monthly',
+      //   amountInSmallestUnit: 999,
+      //   displayAmount: '9.99',
+      //   effectiveFrom: today,
+      //   stripePriceId: 'test'
+      // },
+      // {
+      //   planId: plan1Id,
+      //   currencyCode: 'USD',
+      //   cycle: 'annual',
+      //   amountInSmallestUnit: 9999,
+      //   displayAmount: '99.99',
+      //   effectiveFrom: today,
+      //   stripePriceId: 'test'
+      // },
       {
         planId: plan2Id,
         currencyCode: 'INR',
@@ -217,25 +217,25 @@ async function main() {
         effectiveFrom: today,
         razorpayPlanId: 'test'
       },
-      {
-        planId: plan2Id,
-        currencyCode: 'USD',
-        cycle: 'monthly',
-        amountInSmallestUnit: 2999,
-        displayAmount: '29.99',
-        effectiveFrom: today,
-        stripePriceId: 'test'
-      },
-      {
-        id: proPlanUSDPriceId,
-        planId: plan2Id,
-        currencyCode: 'USD',
-        cycle: 'annual',
-        amountInSmallestUnit: 29999,
-        displayAmount: '299.99',
-        effectiveFrom: today,
-        stripePriceId: 'test'
-      },
+      // {
+      //   planId: plan2Id,
+      //   currencyCode: 'USD',
+      //   cycle: 'monthly',
+      //   amountInSmallestUnit: 2999,
+      //   displayAmount: '29.99',
+      //   effectiveFrom: today,
+      //   stripePriceId: 'test'
+      // },
+      // {
+      //   id: proPlanUSDPriceId,
+      //   planId: plan2Id,
+      //   currencyCode: 'USD',
+      //   cycle: 'annual',
+      //   amountInSmallestUnit: 29999,
+      //   displayAmount: '299.99',
+      //   effectiveFrom: today,
+      //   stripePriceId: 'test'
+      // },
       {
         planId: plan3Id,
         currencyCode: 'INR',
@@ -254,25 +254,25 @@ async function main() {
         displayAmount: '39999',
         effectiveFrom: today,
         razorpayPlanId: 'test'
-      },
-      {
-        planId: plan3Id,
-        currencyCode: 'USD',
-        cycle: 'monthly',
-        amountInSmallestUnit: 9999,
-        displayAmount: '99.99',
-        effectiveFrom: today,
-        stripePriceId: 'test'
-      },
-      {
-        planId: plan3Id,
-        currencyCode: 'USD',
-        cycle: 'annual',
-        amountInSmallestUnit: 99999,
-        displayAmount: '999.99',
-        effectiveFrom: today,
-        stripePriceId: 'test'
       }
+      // {
+      //   planId: plan3Id,
+      //   currencyCode: 'USD',
+      //   cycle: 'monthly',
+      //   amountInSmallestUnit: 9999,
+      //   displayAmount: '99.99',
+      //   effectiveFrom: today,
+      //   stripePriceId: 'test'
+      // },
+      // {
+      //   planId: plan3Id,
+      //   currencyCode: 'USD',
+      //   cycle: 'annual',
+      //   amountInSmallestUnit: 99999,
+      //   displayAmount: '999.99',
+      //   effectiveFrom: today,
+      //   stripePriceId: 'test'
+      // }
     ])
 
     // Insert payment gateways
@@ -301,15 +301,15 @@ async function main() {
 
     // Assign plans to users
     await tx.insert(subscriptionsTable).values([
-      {
-        userId: user1Id,
-        status: 'active',
-        planId: plan2Id,
-        currentPeriodStart: today,
-        currentPeriodEnd: oneYearLater,
-        paymentGatewayId: stripePgId,
-        priceId: proPlanUSDPriceId
-      },
+      // {
+      //   userId: user1Id,
+      //   status: 'active',
+      //   planId: plan2Id,
+      //   currentPeriodStart: today,
+      //   currentPeriodEnd: oneYearLater,
+      //   paymentGatewayId: stripePgId,
+      //   priceId: proPlanUSDPriceId
+      // },
       {
         userId: user2Id,
         status: 'active',
@@ -317,7 +317,7 @@ async function main() {
         currentPeriodStart: today,
         currentPeriodEnd: oneYearLater,
         paymentGatewayId: stripePgId,
-        priceId: proPlanUSDPriceId
+        priceId: ultimatePlanINRPriceId
       }
     ])
 
