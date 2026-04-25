@@ -171,7 +171,7 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
                             className={cn(
                               !isCheck &&
                                 (hasFeature === false || hasFeature === 0) &&
-                                'line-through opacity-50'
+                                'line-through'
                             )}
                           >
                             {getFeatureLabel(f.key)}
