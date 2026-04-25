@@ -49,6 +49,8 @@ import {
   sessionsTable,
   subscriptionInvoicesTable,
   subscriptionsTable,
+  supportTicketMessagesTable,
+  supportTicketsTable,
   taxClassesTable,
   taxRatesTable,
   usersTable
@@ -578,6 +580,31 @@ export const subscriptionInvoicesRelations = relations(
     price: one(planPricesTable, {
       fields: [subscriptionInvoicesTable.priceId],
       references: [planPricesTable.id]
+    })
+  })
+)
+
+export const supportTicketsRelations = relations(
+  supportTicketsTable,
+  ({ one, many }) => ({
+    user: one(usersTable, {
+      fields: [supportTicketsTable.userId],
+      references: [usersTable.id]
+    }),
+    messages: many(supportTicketMessagesTable)
+  })
+)
+
+export const supportTicketMessagesRelations = relations(
+  supportTicketMessagesTable,
+  ({ one }) => ({
+    ticket: one(supportTicketsTable, {
+      fields: [supportTicketMessagesTable.ticketId],
+      references: [supportTicketsTable.id]
+    }),
+    user: one(usersTable, {
+      fields: [supportTicketMessagesTable.userId],
+      references: [usersTable.id]
     })
   })
 )
