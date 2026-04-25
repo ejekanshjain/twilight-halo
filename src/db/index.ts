@@ -19,3 +19,5 @@ import * as schema from './schema'
 export const db = drizzle(env.DATABASE_URL, {
   schema: { ...schema, ...relations }
 })
+
+export type DbTx = Parameters<Parameters<(typeof db)['transaction']>[0]>[0]

@@ -17,6 +17,7 @@ import {
   planRequired
 } from '~/lib/plan-limits'
 import { authActionClient } from '~/lib/safe-action'
+import { setupIndiaTaxConfig } from '~/lib/setup-india-tax-config'
 import { stringValidation } from '~/lib/validations'
 import { upsertRestaurantWithMenuSchema } from './restaurants.validation'
 
@@ -76,6 +77,8 @@ export const upsertRestaurantAction = authActionClient
         let restaurantId = id
         let restaurantRecord
 
+        let taxClassId: string | undefined
+
         if (id) {
           const [updated] = await tx
             .update(restaurantsTable)
@@ -95,6 +98,11 @@ export const upsertRestaurantAction = authActionClient
           if (!inserted) throw new Error('Failed to create restaurant record')
           restaurantId = inserted.id
           restaurantRecord = inserted
+
+          if (inserted.country === 'India') {
+            const { GST5Id } = await setupIndiaTaxConfig(tx, restaurantId)
+            taxClassId = GST5Id as string
+          }
 
           await tx.insert(restaurantUsersTable).values({
             restaurantId: inserted.id,
@@ -155,7 +163,9 @@ export const upsertRestaurantAction = authActionClient
               categoryId: categoriesMap.get(item.category.name.trim()) || null,
               sortOrder: index,
               status: 'active' as const,
-              isAvailable: true
+              isAvailable: true,
+              isTaxable: !!taxClassId,
+              taxClassId
             }))
           )
         }
