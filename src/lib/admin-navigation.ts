@@ -9,7 +9,7 @@
 
 import {
   CreditCard,
-  Home,
+  LayoutDashboard,
   MessageSquare,
   Package,
   Repeat,
@@ -31,7 +31,7 @@ export const adminNavigation: SidebarNavGroup[] = [
         title: 'Dashboard',
         url: '/admin',
         exact: true,
-        icon: Home
+        icon: LayoutDashboard
       }
     ]
   },
