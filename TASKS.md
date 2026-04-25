@@ -82,7 +82,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started
 - [x] Privacy policy page
 - [x] Terms of service page
 - [x] Site footer
-- [ ] Pricing page (rendered from `plans` table)
+- [x] Pricing page (rendered from `plans` table)
 - [ ] SEO metadata + OG images per route
 
 ---
