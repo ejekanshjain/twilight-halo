@@ -114,8 +114,8 @@ export const upsertRestaurantAction = authActionClient
           if (tableCount > 0) {
             const tableInserts = Array.from({ length: tableCount }, (_, i) => ({
               restaurantId: inserted.id,
-              name: `T${i + 1}`,
-              slug: `t${i + 1}`,
+              name: `Table ${i + 1}`,
+              slug: `table-${i + 1}`,
               capacity: 4,
               isActive: true
             }))
