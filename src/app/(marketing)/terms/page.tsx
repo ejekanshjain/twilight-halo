@@ -75,7 +75,10 @@ export default function TermsPage() {
         </h2>
         <p>
           If you have any questions about these Terms, please{' '}
-          <Link href="/contact-us" className="text-primary hover:underline">
+          <Link
+            href="/contact-us"
+            className="text-primary underline underline-offset-4"
+          >
             contact us
           </Link>
           .

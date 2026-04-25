@@ -1,4 +1,3 @@
-import { and, asc, eq } from 'drizzle-orm'
 import {
   Globe,
   Palette,
@@ -9,47 +8,13 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { Button } from '~/components/ui/button'
-import { db } from '~/db'
-import { plansTable } from '~/db/schema'
+import { getPublicPlans } from '~/lib/public-pricing'
 import { siteConfig } from '~/lib/siteConfig'
+import { ContactCTA } from './contact-cta'
 import { PricingSection } from './pricing'
 
 export default async function HomePage() {
-  const plansData = await db.query.plansTable.findMany({
-    where: and(eq(plansTable.isActive, true), eq(plansTable.hidden, false)),
-    orderBy: [asc(plansTable.sortOrder)],
-    with: {
-      prices: true
-    }
-  })
-
-  const plans = plansData.map(plan => ({
-    id: plan.id,
-    name: plan.name,
-    description: plan.description,
-    popular: plan.popular,
-    features: {
-      enable_menu_management: true,
-      enable_qr_menu: true,
-      max_restaurants: plan.maxRestaurants,
-      max_tables_per_restaurant: plan.maxTablesPerRestaurant,
-      max_menu_items: plan.maxMenuItems,
-      max_staff_users: plan.maxStaffUsers,
-      max_orders_per_month: plan.maxOrdersPerMonth,
-      enable_theme: plan.enableTheme,
-      enable_ordering: plan.enableOrdering,
-      enable_invoice_generation: plan.enableInvoicing,
-      enable_payments: plan.enablePayments,
-      enable_email_integration: plan.enableEmailIntegration,
-      enable_whatsapp_integration: plan.enableWhatsappIntegration
-    },
-    prices: plan.prices.map(price => ({
-      id: price.id,
-      currencyCode: price.currencyCode,
-      cycle: price.cycle,
-      displayAmount: price.displayAmount
-    }))
-  }))
+  const plans = await getPublicPlans()
 
   return (
     <>
@@ -92,7 +57,7 @@ export default async function HomePage() {
           <div className="bg-border hidden h-4 w-px sm:block" />
           <div className="flex items-center gap-2">
             <span className="bg-primary h-2 w-2 rounded-full" />
-            <span>Go live in under 30 minutes</span>
+            <span>Go live in under 5 minutes</span>
           </div>
           <div className="bg-border hidden h-4 w-px sm:block" />
           <div className="flex items-center gap-2">
@@ -304,36 +269,7 @@ export default async function HomePage() {
 
       <PricingSection plans={plans} />
 
-      <section className="bg-muted/20 border-t py-16">
-        <div className="container mx-auto px-4 text-center md:px-0">
-          <h2 className="mx-auto mb-4 max-w-2xl text-3xl font-bold tracking-tight text-balance sm:text-4xl">
-            Ready to see {siteConfig.name} in action?
-          </h2>
-          <p className="text-muted-foreground mx-auto mb-8 max-w-2xl text-lg">
-            Start with a free account and explore digital menus, QR ordering,
-            and smart billing. Reach out to us anytime if you need a tailored
-            setup.
-          </p>
-          <div className="flex flex-col items-center justify-center gap-4 sm:flex-row sm:justify-center">
-            <Button size="lg" className="h-11 px-8" asChild>
-              <Link href="/login">Get started</Link>
-            </Button>
-            <Button size="lg" variant="outline" className="h-11 px-8" asChild>
-              <Link href="/contact-us">Contact us</Link>
-            </Button>
-          </div>
-          <p className="text-muted-foreground mt-6 text-xs sm:text-sm">
-            Prefer talking first? Email us at{' '}
-            <a
-              href={`mailto:${siteConfig.contact.email}`}
-              className="hover:text-primary underline underline-offset-4"
-            >
-              {siteConfig.contact.email}
-            </a>
-            .
-          </p>
-        </div>
-      </section>
+      <ContactCTA />
     </>
   )
 }

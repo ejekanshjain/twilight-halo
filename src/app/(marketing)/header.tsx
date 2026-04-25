@@ -15,10 +15,10 @@ export function MarketingHeader() {
         </Link>
         <nav className="flex items-center gap-4">
           <Link
-            href="/contact-us"
+            href="/pricing"
             className="text-sm font-medium underline-offset-4 hover:underline"
           >
-            Contact
+            Pricing
           </Link>
           <ThemeToggle />
           <Button asChild>

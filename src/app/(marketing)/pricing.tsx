@@ -1,82 +1,25 @@
 'use client'
 
 import { Check, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
 import { Button } from '~/components/ui/button'
 import { Card } from '~/components/ui/card'
+import { usePricingSelector } from '~/hooks/use-pricing-selector'
 import { cn } from '~/lib/cn'
 import { features } from '~/lib/features'
 import { formatCurrency } from '~/lib/format-currency'
+import { type PublicPlan } from '~/lib/public-pricing'
+import { getFeatureLabel } from '~/lib/public-pricing-client'
 
-type PlanPrice = {
-  id: string
-  currencyCode: string
-  cycle: string
-  displayAmount: string
-}
-type Plan = {
-  id: string
-  name: string
-  description: string | null
-  popular: boolean | null
-  features: Record<string, any>
-  prices: PlanPrice[]
-}
-
-export function PricingSection({ plans }: { plans: Plan[] }) {
-  const availableCycles = useMemo(() => {
-    const set = new Set<string>()
-    for (const plan of plans) {
-      for (const price of plan.prices) set.add(price.cycle)
-    }
-
-    const order = ['monthly', 'annual']
-    return Array.from(set).sort((a, b) => {
-      const ai = order.indexOf(a)
-      const bi = order.indexOf(b)
-      if (ai === -1 && bi === -1) return a.localeCompare(b)
-      if (ai === -1) return 1
-      if (bi === -1) return -1
-      return ai - bi
-    })
-  }, [plans])
-
-  const [cycle, setCycle] = useState<'monthly' | 'annual'>(() =>
-    availableCycles.includes('monthly')
-      ? 'monthly'
-      : availableCycles.includes('annual')
-        ? 'annual'
-        : 'monthly'
-  )
-
-  const availableCurrencies = useMemo(() => {
-    const set = new Set<string>()
-    for (const plan of plans) {
-      for (const price of plan.prices) {
-        if (price.cycle === cycle) set.add(price.currencyCode)
-      }
-    }
-    return Array.from(set).sort((a, b) => a.localeCompare(b))
-  }, [plans, cycle])
-
-  const [currency, setCurrency] = useState<string>(
-    () => availableCurrencies[0] ?? 'NA'
-  )
-
-  useEffect(() => {
-    if (availableCycles.length === 0) return
-    if (!availableCycles.includes(cycle)) {
-      const next = availableCycles[0]
-      if (next === 'monthly' || next === 'annual') setCycle(next)
-    }
-  }, [availableCycles, cycle])
-
-  useEffect(() => {
-    if (availableCurrencies.length === 0) return
-    if (!availableCurrencies.includes(currency)) {
-      setCurrency(availableCurrencies[0]!)
-    }
-  }, [availableCurrencies, currency])
+export function PricingSection({ plans }: { plans: PublicPlan[] }) {
+  const {
+    cycle,
+    setCycle,
+    currency,
+    setCurrency,
+    availableCycles,
+    availableCurrencies,
+    getPlanPrice
+  } = usePricingSelector(plans)
 
   return (
     <section className="container mx-auto px-4 py-24 md:px-0" id="pricing">
@@ -145,9 +88,7 @@ export function PricingSection({ plans }: { plans: Plan[] }) {
 
       <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3 xl:gap-12">
         {plans.map(plan => {
-          const price = plan.prices.find(
-            p => p.currencyCode === currency && p.cycle === cycle
-          )
+          const price = getPlanPrice(plan)
 
           return (
             <Card
@@ -204,7 +145,7 @@ export function PricingSection({ plans }: { plans: Plan[] }) {
                   {features.map(f => {
                     const hasFeature = plan.features[f.key]
 
-                    let displayValue = hasFeature
+                    let displayValue = hasFeature?.toString()
                     let isCheck = hasFeature === true
 
                     if (typeof hasFeature === 'number') {
@@ -233,14 +174,7 @@ export function PricingSection({ plans }: { plans: Plan[] }) {
                                 'line-through opacity-50'
                             )}
                           >
-                            {f.key
-                              .split('_')
-                              .slice(1)
-                              .map(
-                                (w: string) =>
-                                  w.charAt(0).toUpperCase() + w.slice(1)
-                              )
-                              .join(' ')}
+                            {getFeatureLabel(f.key)}
                           </span>
                           {typeof hasFeature === 'number' && hasFeature > 0 && (
                             <span className="xs text-foreground font-medium">

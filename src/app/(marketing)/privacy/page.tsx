@@ -69,7 +69,10 @@ export default function PrivacyPage() {
         <p>
           If you have any questions or concerns about our Privacy Policy or our
           data practices, please{' '}
-          <Link href="/contact-us" className="text-primary hover:underline">
+          <Link
+            href="/contact-us"
+            className="text-primary underline underline-offset-4"
+          >
             contact us
           </Link>
           .

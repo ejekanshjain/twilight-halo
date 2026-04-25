@@ -165,8 +165,8 @@ async function main() {
         planId: plan1Id,
         currencyCode: 'INR',
         cycle: 'monthly',
-        amountInSmallestUnit: 49900,
-        displayAmount: '499',
+        amountInSmallestUnit: 59900,
+        displayAmount: '599',
         effectiveFrom: today,
         razorpayPlanId: 'test'
       },
@@ -174,8 +174,8 @@ async function main() {
         planId: plan1Id,
         currencyCode: 'INR',
         cycle: 'annual',
-        amountInSmallestUnit: 499900,
-        displayAmount: '4999',
+        amountInSmallestUnit: 599900,
+        displayAmount: '5999',
         effectiveFrom: today,
         razorpayPlanId: 'test'
       },
