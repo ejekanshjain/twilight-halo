@@ -10,7 +10,7 @@ import { menuCategoriesTable, menuItemsTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { assertMenuItemQuota } from '~/lib/plan-limits'
 import { authActionClient } from '~/lib/safe-action'
-import { upsertMenuItemSchema } from './validation'
+import { upsertMenuItemSchema } from './menu.validation'
 
 export const upsertMenuItemAction = authActionClient
   .inputSchema(upsertMenuItemSchema)

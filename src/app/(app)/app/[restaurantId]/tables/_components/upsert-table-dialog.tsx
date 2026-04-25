@@ -27,7 +27,7 @@ import { upsertTableAction } from '../../../../actions/tables'
 import {
   upsertTableSchema,
   type UpsertTableForm
-} from '../../../../actions/validation'
+} from '../../../../actions/tables.validation'
 
 interface UpsertTableDialogProps {
   restaurantId: string
@@ -108,7 +108,7 @@ export function UpsertTableDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent className="sm:max-w-125">
         <DialogHeader>
           <DialogTitle>{table ? 'Edit Table' : 'Add New Table'}</DialogTitle>
           <DialogDescription>

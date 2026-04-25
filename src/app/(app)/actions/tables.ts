@@ -8,7 +8,7 @@ import { restaurantTablesTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { assertTableQuota } from '~/lib/plan-limits'
 import { authActionClient } from '~/lib/safe-action'
-import { upsertTableSchema } from './validation'
+import { upsertTableSchema } from './tables.validation'
 
 export const upsertTableAction = authActionClient
   .inputSchema(upsertTableSchema)

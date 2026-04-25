@@ -34,7 +34,7 @@ import { upsertMenuItemAction } from '../../../../actions/menu'
 import {
   upsertMenuItemSchema,
   type UpsertMenuItemForm
-} from '../../../../actions/validation'
+} from '../../../../actions/menu.validation'
 import { useRestaurantContext } from '../../../components/restaurant-context'
 
 interface UpsertMenuItemDialogProps {

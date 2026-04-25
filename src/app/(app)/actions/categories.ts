@@ -8,7 +8,7 @@ import { menuCategoriesTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { assertMenuCategoriesQuota } from '~/lib/plan-limits'
 import { authActionClient } from '~/lib/safe-action'
-import { upsertCategorySchema } from './validation'
+import { upsertCategorySchema } from './categories.validation'
 
 export const upsertCategoryAction = authActionClient
   .inputSchema(upsertCategorySchema)

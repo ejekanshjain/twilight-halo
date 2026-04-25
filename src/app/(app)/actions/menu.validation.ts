@@ -1,0 +1,27 @@
+import { z } from 'zod'
+import { stringValidation } from '~/lib/validations'
+
+/**
+ * Schema for creating or updating a menu item.
+ */
+export const upsertMenuItemSchema = z.object({
+  id: z.string().trim().optional(),
+  restaurantId: stringValidation,
+  name: stringValidation,
+  status: z.enum(['draft', 'active', 'archived']).default('draft'),
+  type: z.enum(['veg', 'non_veg', 'egg', 'vegan']),
+  categoryId: z.string().trim().optional().or(z.literal('')),
+  description: z.string().trim().optional().or(z.literal('')),
+  price: z.number().min(0, 'Price must be 0 or greater'),
+  compareAtPrice: z
+    .number()
+    .min(0, 'Compare at price must be 0 or greater')
+    .optional(),
+  isAvailable: z.boolean().default(true),
+  isFeatured: z.boolean().default(false),
+  sortOrder: z.number().int().default(0),
+  isTaxable: z.boolean().default(true),
+  taxClassId: z.string().trim().optional().or(z.literal(''))
+})
+
+export type UpsertMenuItemForm = z.infer<typeof upsertMenuItemSchema>

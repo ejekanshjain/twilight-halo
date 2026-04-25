@@ -18,7 +18,7 @@ import { db } from '~/db'
 import { paymentGatewaysTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { authActionClient } from '~/lib/safe-action'
-import { upsertPaymentGatewaySchema } from './validation'
+import { upsertPaymentGatewaySchema } from './payment-gateways.validation'
 
 export const upsertPaymentGatewayAction = authActionClient
   .inputSchema(upsertPaymentGatewaySchema)

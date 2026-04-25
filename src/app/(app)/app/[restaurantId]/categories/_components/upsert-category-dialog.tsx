@@ -27,7 +27,7 @@ import { upsertCategoryAction } from '../../../../actions/categories'
 import {
   upsertCategorySchema,
   type UpsertCategoryForm
-} from '../../../../actions/validation'
+} from '../../../../actions/categories.validation'
 
 interface UpsertCategoryDialogProps {
   restaurantId: string
@@ -104,7 +104,7 @@ export function UpsertCategoryDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-106.25">
         <DialogHeader>
           <DialogTitle>
             {category ? 'Edit Category' : 'Add New Category'}

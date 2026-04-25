@@ -33,7 +33,7 @@ import { upsertPaymentGatewayAction } from '../../../../actions/payment-gateways
 import {
   upsertPaymentGatewaySchema,
   type UpsertPaymentGatewayForm
-} from '../../../../actions/validation'
+} from '../../../../actions/payment-gateways.validation'
 
 type PaymentGatewayIntegration = 'Test' | 'Razorpay' | 'Stripe'
 
