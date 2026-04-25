@@ -56,6 +56,18 @@ export const upsertRestaurantAction = authActionClient
             `Your ${plan.name} plan allows up to ${plan.maxMenuItems} menu items per restaurant.`
           )
         }
+        if (menuItems && menuItems.length > 0) {
+          const uniqueCategoryNames = [
+            ...new Set(menuItems.map(item => item.category.name.trim()))
+          ]
+
+          const categoryLimit = Math.ceil(plan.maxMenuItems / 4)
+          if (uniqueCategoryNames.length > categoryLimit) {
+            throw new Error(
+              `Your ${plan.name} plan allows up to ${categoryLimit} categories per restaurant.`
+            )
+          }
+        }
       } else if (menuItems && menuItems.length > 0) {
         await assertMenuItemQuota(id, menuItems.length)
       }
