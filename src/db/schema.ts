@@ -1001,7 +1001,7 @@ export const supportTicketMessagesTable = pgTable(
       onDelete: 'set null'
     }),
     message: text('message').notNull(),
-    isStaff: boolean('is_staff').notNull().default(false),
+    isAdmin: boolean('is_admin').notNull().default(false),
 
     ...commonFieldDefs.dates
   },
