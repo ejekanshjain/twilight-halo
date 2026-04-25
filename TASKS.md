@@ -101,7 +101,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started
 - [x] Create new restaurant ([app/new](<src/app/(app)/app/new/>))
 - [x] Update restaurant settings (address, timezone, GSTIN/PAN, currency)
 - [ ] Delete / archive restaurant
-- [ ] Restaurant logo upload + branding
+- [x] Restaurant logo upload + branding
 
 ### Per-restaurant features
 
@@ -113,11 +113,10 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started
 - [x] AI-assisted menu extraction (parse uploaded menu via `@ai-sdk/google`)
 - [x] Tables CRUD + slug generation for QR
 - [x] Order list + status transitions (pending → preparing → ready → completed → cancelled)
-- [ ] QR code rendering / printable QR sheet (`qrcode.react` is installed but no QR component found)
+- [x] QR code rendering / printable QR sheet (`qrcode.react` is installed but no QR component found)
 - [ ] Real-time order notifications (push / sound) for staff
 - [ ] Order detail / edit page (currently only list view)
 - [ ] Tax classes & tax rates UI (schema present, no admin UI)
-- [ ] Discount / coupon UI (schema supports inline discounts only)
 - [ ] Staff management (invite, list, remove staff per restaurant)
 - [ ] Payment gateway connect UI per restaurant (Razorpay / Stripe keys)
 - [ ] Restaurant subscription / billing page

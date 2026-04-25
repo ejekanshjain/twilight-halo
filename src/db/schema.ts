@@ -291,6 +291,8 @@ export const restaurantsTable = pgTable('restaurants', {
     .notNull()
     .references(() => usersTable.id),
 
+  logoUrl: text('logo_url'),
+
   ...commonFieldDefs.dates
 })
 
