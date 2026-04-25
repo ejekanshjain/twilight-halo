@@ -445,7 +445,6 @@ async function main() {
         id: salesTaxId,
         name: 'Sales Tax',
         isDefault: true,
-        isGST: false,
         includedInPrice: false,
         restaurantId: restaurant1Id
       },
@@ -453,18 +452,10 @@ async function main() {
         id: GST5Id,
         name: 'GST 5%',
         isDefault: true,
-        isGST: true,
         includedInPrice: true,
         restaurantId: restaurant2Id
       }
     ])
-
-    /**
-     * Tax rates validity period.
-     * Set a long validity to avoid rate expiration issues during development.
-     */
-    const validFrom = new Date()
-    const validUntil = new Date('2099-07-20')
 
     /**
      * Seed tax rates for each tax class:
@@ -476,39 +467,19 @@ async function main() {
         taxClassId: salesTaxId,
         name: 'CA Sales Tax',
         rate: '8.25',
-        priority: 0,
-        validFrom,
-        validUntil,
-        isDefault: true
+        priority: 0
       },
       {
         taxClassId: GST5Id,
         name: 'CGST',
         rate: '2.5', // Half of 5%
-        priority: 0,
-        validFrom,
-        validUntil,
-        isDefault: true,
-        gstApplicableRule: 'intrastate'
+        priority: 0
       },
       {
         taxClassId: GST5Id,
         name: 'SGST',
         rate: '2.5', // Half of 5%
-        priority: 1,
-        validFrom,
-        validUntil,
-        isDefault: true,
-        gstApplicableRule: 'intrastate'
-      },
-      {
-        taxClassId: GST5Id,
-        name: 'IGST',
-        rate: '5',
-        priority: 0,
-        validFrom,
-        validUntil,
-        gstApplicableRule: 'interstate'
+        priority: 1
       }
     ])
 

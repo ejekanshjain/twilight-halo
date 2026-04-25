@@ -106,15 +106,13 @@ export const createOrderAction = actionClient
             taxCalculationType: isInclusive
               ? Calc_TaxCalculationType.inclusive
               : Calc_TaxCalculationType.exclusive,
-            taxRates: rates
-              .filter(r => r.isDefault)
-              .map(r => ({
-                sortOrder: r.priority,
-                name: r.name,
-                rate: r.rate,
-                exemptionType: Calc_TaxExemptionType.none,
-                exemptionValue: '0'
-              }))
+            taxRates: rates.map(r => ({
+              sortOrder: r.priority,
+              name: r.name,
+              rate: r.rate,
+              exemptionType: Calc_TaxExemptionType.none,
+              exemptionValue: '0'
+            }))
           }
         })
 

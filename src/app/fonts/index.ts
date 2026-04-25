@@ -17,7 +17,7 @@
 import localFont from 'next/font/local'
 
 /**
- * Geist Sans — primary variable font for body and UI text.
+ * Geist Sans - primary variable font for body and UI text.
  *
  * Exposed as the CSS custom property `--font-geist-sans` so it can be
  * referenced in Tailwind via `font-sans`.
@@ -31,7 +31,7 @@ export const geistSans = localFont({
 })
 
 /**
- * Geist Mono — monospace variable font for code blocks, badges, and
+ * Geist Mono - monospace variable font for code blocks, badges, and
  * any UI element that benefits from fixed-width rendering.
  *
  * Exposed as the CSS custom property `--font-geist-mono`.

@@ -33,7 +33,7 @@ export default async function HomePage() {
         </h1>
         <p className="text-muted-foreground mx-auto mt-6 max-w-2xl text-lg leading-relaxed">
           A single platform to manage digital menus, table-side ordering,
-          payments, and invoices—so your team can focus on hospitality instead
+          payments, and invoices-so your team can focus on hospitality instead
           of handling chaos.
         </p>
         <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">

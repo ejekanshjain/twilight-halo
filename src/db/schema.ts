@@ -25,7 +25,6 @@ import {
   billingCycleEnum,
   discountApplyEnum,
   discountTypeEnum,
-  gstApplicableRuleEnum,
   menuItemStatusEnum,
   menuItemTypeEnum,
   paymentGatewayIntegrationEnum,
@@ -360,7 +359,6 @@ export const taxClassesTable = pgTable(
     name: varchar('name').notNull(),
     description: text('description'),
     isDefault: boolean('is_default').notNull().default(false),
-    isGST: boolean('is_gst').notNull().default(false),
     includedInPrice: boolean('included_in_price').notNull().default(false),
     restaurantId: varchar('restaurant_id')
       .notNull()
@@ -380,10 +378,6 @@ export const taxRatesTable = pgTable(
     name: varchar('name').notNull(),
     rate: decimal('rate', { precision: 10, scale: 4 }).notNull(),
     priority: integer('priority').notNull().default(0),
-    validFrom: commonFieldDefs.date('valid_from').notNull(),
-    validUntil: commonFieldDefs.date('valid_until').notNull(),
-    isDefault: boolean('is_default').notNull().default(false),
-    gstApplicableRule: gstApplicableRuleEnum('gst_applicable_rule'),
     ...commonFieldDefs.dates
   },
   table => [index().on(table.taxClassId)]

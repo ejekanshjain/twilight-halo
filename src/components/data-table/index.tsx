@@ -372,7 +372,7 @@ export function DataTable<TData, TValue>({
       isLoading && totalCount === 0 && lastTotalCountRef.current !== undefined
         ? lastTotalCountRef.current
         : totalCount,
-    // lastTotalCountRef is a ref — intentionally omitted from deps
+    // lastTotalCountRef is a ref - intentionally omitted from deps
     [isLoading, totalCount]
   )
 

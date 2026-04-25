@@ -51,7 +51,7 @@ function renderFeatureValue(value: boolean | number | undefined) {
     )
   }
 
-  return <span className="text-muted-foreground">—</span>
+  return <span className="text-muted-foreground">-</span>
 }
 
 export function PricingComparison({ plans }: { plans: PublicPlan[] }) {

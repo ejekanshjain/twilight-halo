@@ -1,0 +1,21 @@
+import { z } from 'zod'
+import { stringValidation } from '~/lib/validations'
+
+export const upsertTaxRateSchema = z.object({
+  name: stringValidation,
+  rate: z.number().min(0, 'Rate must be 0 or greater')
+})
+
+export const upsertTaxClassSchema = z.object({
+  id: z.string().trim().optional(),
+  restaurantId: stringValidation,
+  name: stringValidation,
+  description: z.string().trim().optional().or(z.literal('')),
+  isDefault: z.boolean().default(false),
+  includedInPrice: z.boolean().default(false),
+  rates: z
+    .array(upsertTaxRateSchema)
+    .min(1, 'Add at least one tax rate to this class')
+})
+
+export type UpsertTaxClassForm = z.infer<typeof upsertTaxClassSchema>

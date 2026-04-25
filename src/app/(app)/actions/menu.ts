@@ -6,7 +6,11 @@ import { and, asc, count, desc, eq, ilike, inArray, or } from 'drizzle-orm'
 import z from 'zod'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
-import { menuCategoriesTable, menuItemsTable } from '~/db/schema'
+import {
+  menuCategoriesTable,
+  menuItemsTable,
+  taxClassesTable
+} from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { assertMenuItemQuota } from '~/lib/plan-limits'
 import { authActionClient } from '~/lib/safe-action'
@@ -18,6 +22,22 @@ export const upsertMenuItemAction = authActionClient
     try {
       const { id, ...data } = parsedInput
 
+      let taxClassId: string | null = data.taxClassId ? data.taxClassId : null
+
+      if (!data.isTaxable) {
+        taxClassId = null
+      } else if (!taxClassId) {
+        const defaultTaxClass = await db.query.taxClassesTable.findFirst({
+          where: and(
+            eq(taxClassesTable.restaurantId, data.restaurantId),
+            eq(taxClassesTable.isDefault, true)
+          ),
+          columns: { id: true }
+        })
+
+        taxClassId = defaultTaxClass?.id ?? null
+      }
+
       const menuItemData = {
         ...data,
         price: data.price.toString(),
@@ -27,7 +47,7 @@ export const upsertMenuItemAction = authActionClient
             : null,
         categoryId: data.categoryId || null,
         description: data.description || null,
-        taxClassId: data.taxClassId || null
+        taxClassId
       }
 
       if (id) {

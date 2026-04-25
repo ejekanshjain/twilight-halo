@@ -15,7 +15,7 @@
  *   - Triggers           → auto-fill number columns without any app-level raw SQL
  *
  * This means Drizzle `.insert()` calls never need to pass orderNumber /
- * invoiceNumber / paymentNumber — the DB fills them automatically.
+ * invoiceNumber / paymentNumber - the DB fills them automatically.
  *
  * All functions and triggers are idempotent (CREATE OR REPLACE).
  *
@@ -39,7 +39,7 @@ import { db } from '~/db'
 
 /**
  * Executes all DB setup statements.
- * Safe to re-run at any time — everything is CREATE OR REPLACE.
+ * Safe to re-run at any time - everything is CREATE OR REPLACE.
  *
  * @async
  * @returns {Promise<void>}
@@ -95,7 +95,7 @@ $$ LANGUAGE plpgsql;`)
    *
    * Atomicity guarantee:
    *   INSERT ... ON CONFLICT ... DO UPDATE is a single atomic operation in
-   *   Postgres — no two concurrent calls can receive the same counter value.
+   *   Postgres - no two concurrent calls can receive the same counter value.
    *
    * @param {TEXT} p_restaurant_id - The restaurant's ID (CUID)
    * @returns {TEXT} e.g. "ORD-2026-000001"
@@ -158,7 +158,7 @@ $$ LANGUAGE plpgsql;`)
    *
    * Format: INV-NNNNNN (e.g. INV-000001)
    *
-   * Globally sequential per restaurant — no year reset. Simpler for customers
+   * Globally sequential per restaurant - no year reset. Simpler for customers
    * to reference and easier for bank/payment reconciliation.
    *
    * @param {TEXT} p_restaurant_id - The restaurant's ID (CUID)
@@ -216,7 +216,7 @@ $$ LANGUAGE plpgsql;`)
    *
    * Format: PAY-NNNNNN (e.g. PAY-000001)
    *
-   * Payment numbers are intentionally NOT year-scoped — a globally sequential
+   * Payment numbers are intentionally NOT year-scoped - a globally sequential
    * PAY number per restaurant is easier for reconciliation with Razorpay /
    * Stripe webhooks and bank statements.
    *

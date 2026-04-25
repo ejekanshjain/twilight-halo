@@ -1,4 +1,5 @@
 import {
+  BadgePercent,
   CreditCard,
   Home,
   ListTree,
@@ -27,6 +28,11 @@ export function getAppNavigation(restaurantId: string): SidebarNavGroup[] {
           title: 'Menu',
           url: `/app/${restaurantId}/menu`,
           icon: UtensilsCrossed
+        },
+        {
+          title: 'Tax Classes',
+          url: `/app/${restaurantId}/tax-classes`,
+          icon: BadgePercent
         },
         {
           title: 'Tables',

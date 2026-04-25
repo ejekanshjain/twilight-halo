@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { Button } from '~/components/ui/button'
+import { Checkbox } from '~/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -22,6 +23,7 @@ import {
   FieldTitle
 } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
+import { Label } from '~/components/ui/label'
 import {
   Select,
   SelectContent,
@@ -40,6 +42,7 @@ import { useRestaurantContext } from '../../../components/restaurant-context'
 interface UpsertMenuItemDialogProps {
   restaurantId: string
   categories: any[]
+  taxClasses: Array<{ id: string; name: string; isDefault?: boolean }>
   item?: any
   children: React.ReactNode
 }
@@ -60,6 +63,7 @@ const ITEM_STATUS = [
 export function UpsertMenuItemDialog({
   restaurantId,
   categories,
+  taxClasses,
   item,
   children
 }: UpsertMenuItemDialogProps) {
@@ -89,13 +93,16 @@ export function UpsertMenuItemDialog({
       isFeatured: item?.isFeatured ?? false,
       sortOrder: item?.sortOrder ?? 0,
       isTaxable: item?.isTaxable ?? true,
-      taxClassId: item?.taxClassId || ''
+      taxClassId:
+        item?.taxClassId || taxClasses.find(t => t.isDefault)?.id || ''
     }
   })
 
   const categoryId = useWatch({ control, name: 'categoryId' })
   const itemType = useWatch({ control, name: 'type' })
   const status = useWatch({ control, name: 'status' })
+  const isTaxable = useWatch({ control, name: 'isTaxable' })
+  const taxClassId = useWatch({ control, name: 'taxClassId' })
 
   useEffect(() => {
     if (open) {
@@ -112,10 +119,11 @@ export function UpsertMenuItemDialog({
         isFeatured: item?.isFeatured ?? false,
         sortOrder: item?.sortOrder ?? 0,
         isTaxable: item?.isTaxable ?? true,
-        taxClassId: item?.taxClassId || ''
+        taxClassId:
+          item?.taxClassId || taxClasses.find(t => t.isDefault)?.id || ''
       })
     }
-  }, [open, item, restaurantId, reset])
+  }, [open, item, restaurantId, reset, taxClasses])
 
   async function onSubmit(values: UpsertMenuItemForm) {
     try {
@@ -295,6 +303,62 @@ export function UpsertMenuItemDialog({
               />
             </FieldContent>
           </Field>
+
+          <div className="col-span-1 space-y-4 sm:col-span-2">
+            <div className="flex items-center gap-2">
+              <Checkbox
+                checked={!!isTaxable}
+                onCheckedChange={checked => {
+                  const next = !!checked
+                  setValue('isTaxable', next, { shouldValidate: true })
+
+                  if (!next) {
+                    setValue('taxClassId', '', { shouldValidate: true })
+                  } else if (!taxClassId) {
+                    const defaultId = taxClasses.find(t => t.isDefault)?.id
+                    if (defaultId) {
+                      setValue('taxClassId', defaultId, {
+                        shouldValidate: true
+                      })
+                    }
+                  }
+                }}
+              />
+              <Label className="text-sm">Taxable</Label>
+            </div>
+
+            <Field orientation="vertical">
+              <FieldContent>
+                <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
+                  Tax Class
+                </FieldTitle>
+                <Select
+                  value={taxClassId || undefined}
+                  onValueChange={val => setValue('taxClassId', val)}
+                  disabled={!isTaxable}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue
+                      placeholder={
+                        isTaxable ? 'Select tax class' : 'Taxable is disabled'
+                      }
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {taxClasses.map(tc => (
+                      <SelectItem key={tc.id} value={tc.id}>
+                        {tc.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FieldError
+                  errors={[errors.taxClassId]}
+                  className="mt-1.5 text-[13px]"
+                />
+              </FieldContent>
+            </Field>
+          </div>
 
           <div className="col-span-1 flex items-center gap-4 sm:col-span-2">
             <DialogFooter className="w-full">

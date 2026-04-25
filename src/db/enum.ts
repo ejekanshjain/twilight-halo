@@ -36,11 +36,6 @@ export const menuItemTypeEnum = pgEnum('menu_item_type_enum', [
 
 // ─── Tax & pricing enums ─────────────────────────────────────────────────────
 
-export const gstApplicableRuleEnum = pgEnum('gst_applicable_rule_enum', [
-  'interstate',
-  'intrastate'
-])
-
 export const discountTypeEnum = pgEnum('discount_type_enum', [
   'percentage',
   'flat'

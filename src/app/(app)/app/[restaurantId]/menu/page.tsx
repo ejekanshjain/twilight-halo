@@ -32,6 +32,7 @@ import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { getCategoryOptionsAction } from '../../../actions/categories'
 import { deleteMenuItemAction, getMenuItemsAction } from '../../../actions/menu'
+import { getTaxClassOptionsAction } from '../../../actions/tax-classes'
 import { useRestaurantContext } from '../../components/restaurant-context'
 import { UpsertMenuItemDialog } from './_components/upsert-menu-item-dialog'
 
@@ -113,6 +114,13 @@ export default function MenuPage() {
     useSafeActionQuery(
       `menu-category-options-${restaurantId}`,
       getCategoryOptionsAction,
+      restaurantId
+    )
+
+  const { data: taxClasses = [], isLoading: isTaxClassesLoading } =
+    useSafeActionQuery(
+      `tax-class-options-${restaurantId}`,
+      getTaxClassOptionsAction,
       restaurantId
     )
 
@@ -237,6 +245,7 @@ export default function MenuPage() {
               restaurantId={restaurantId}
               item={row.original}
               categories={categories}
+              taxClasses={taxClasses}
             >
               <DropdownMenuItem onSelect={event => event.preventDefault()}>
                 <Edit2 className="mr-2 h-4 w-4" />
@@ -266,8 +275,12 @@ export default function MenuPage() {
         <UpsertMenuItemDialog
           restaurantId={restaurantId}
           categories={categories}
+          taxClasses={taxClasses}
         >
-          <Button size="sm" disabled={isCategoriesLoading}>
+          <Button
+            size="sm"
+            disabled={isCategoriesLoading || isTaxClassesLoading}
+          >
             <Plus className="mr-2 h-4 w-4" />
             Add Item
           </Button>
@@ -277,7 +290,7 @@ export default function MenuPage() {
       <DataTable
         columns={columns}
         data={data?.[0]}
-        isLoading={isLoading || isCategoriesLoading}
+        isLoading={isLoading || isCategoriesLoading || isTaxClassesLoading}
         totalCount={data?.[1]}
         enableSearch
         searchPlaceholder="Search menu items by name, description, or category..."
