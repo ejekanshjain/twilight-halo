@@ -2,6 +2,7 @@ import { and, count, eq, gt, gte, lt } from 'drizzle-orm'
 import { cache } from 'react'
 import { db } from '~/db'
 import {
+  menuCategoriesTable,
   menuItemsTable,
   plansTable,
   restaurantsTable,
@@ -65,6 +66,14 @@ const getMenuItemCount = async (restaurantId: string) => {
   return row?.count || 0
 }
 
+const getMenuCategoryCount = async (restaurantId: string) => {
+  const [row] = await db
+    .select({ count: count() })
+    .from(menuCategoriesTable)
+    .where(eq(menuCategoriesTable.restaurantId, restaurantId))
+  return row?.count || 0
+}
+
 const getStaffCount = async (restaurantId: string) => {
   const [row] = await db
     .select({ count: count() })
@@ -106,6 +115,7 @@ export function planRequired(plan?: Plan): asserts plan is Plan {
 export async function assertRestaurantQuota(userId: string, adding = 1) {
   const plan = await getUserActivePlanCached(userId)
   planRequired(plan)
+  if (plan.maxRestaurants < 0) return
   const current = await getRestaurantCount(userId)
   if (current + adding > plan.maxRestaurants) {
     throw new Error(
@@ -119,6 +129,7 @@ export async function assertRestaurantQuota(userId: string, adding = 1) {
 export async function assertTableQuota(restaurantId: string, adding = 1) {
   const plan = await getRestaurantPlanCached(restaurantId)
   planRequired(plan)
+  if (plan.maxTablesPerRestaurant < 0) return
   const current = await getTableCount(restaurantId)
   if (current + adding > plan.maxTablesPerRestaurant) {
     throw new Error(
@@ -130,6 +141,7 @@ export async function assertTableQuota(restaurantId: string, adding = 1) {
 export async function assertMenuItemQuota(restaurantId: string, adding = 1) {
   const plan = await getRestaurantPlanCached(restaurantId)
   planRequired(plan)
+  if (plan.maxMenuItems < 0) return
   const current = await getMenuItemCount(restaurantId)
   if (current + adding > plan.maxMenuItems) {
     throw new Error(
@@ -138,9 +150,26 @@ export async function assertMenuItemQuota(restaurantId: string, adding = 1) {
   }
 }
 
+export async function assertMenuCategoriesQuota(
+  restaurantId: string,
+  adding = 1
+) {
+  const plan = await getRestaurantPlanCached(restaurantId)
+  planRequired(plan)
+  if (plan.maxMenuItems < 0) return
+  const current = await getMenuCategoryCount(restaurantId)
+  const categoryLimit = Math.ceil(plan.maxMenuItems / 4)
+  if (current + adding > categoryLimit) {
+    throw new Error(
+      `Your ${plan.name} plan allows up to ${categoryLimit} menu categories per restaurant. Upgrade your plan to add more.`
+    )
+  }
+}
+
 export async function assertStaffQuota(restaurantId: string, adding = 1) {
   const plan = await getRestaurantPlanCached(restaurantId)
   planRequired(plan)
+  if (plan.maxStaffUsers < 0) return
   const current = await getStaffCount(restaurantId)
   if (current + adding > plan.maxStaffUsers) {
     throw new Error(
@@ -152,7 +181,7 @@ export async function assertStaffQuota(restaurantId: string, adding = 1) {
 export async function assertOrderQuota(restaurantId: string, adding = 1) {
   const plan = await getRestaurantPlanCached(restaurantId)
   planRequired(plan)
-  if (plan.maxOrdersPerMonth <= 0) return
+  if (plan.maxOrdersPerMonth < 0) return
   const current = await getMonthlyOrderCount(restaurantId)
   if (current + adding > plan.maxOrdersPerMonth) {
     throw new Error(
