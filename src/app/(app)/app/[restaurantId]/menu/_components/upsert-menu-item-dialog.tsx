@@ -103,6 +103,8 @@ export function UpsertMenuItemDialog({
   const status = useWatch({ control, name: 'status' })
   const isTaxable = useWatch({ control, name: 'isTaxable' })
   const taxClassId = useWatch({ control, name: 'taxClassId' })
+  const isAvailable = useWatch({ control, name: 'isAvailable' })
+  const isFeatured = useWatch({ control, name: 'isFeatured' })
 
   useEffect(() => {
     if (open) {
@@ -305,26 +307,76 @@ export function UpsertMenuItemDialog({
           </Field>
 
           <div className="col-span-1 space-y-4 sm:col-span-2">
-            <div className="flex items-center gap-2">
-              <Checkbox
-                checked={!!isTaxable}
-                onCheckedChange={checked => {
-                  const next = !!checked
-                  setValue('isTaxable', next, { shouldValidate: true })
-
-                  if (!next) {
-                    setValue('taxClassId', '', { shouldValidate: true })
-                  } else if (!taxClassId) {
-                    const defaultId = taxClasses.find(t => t.isDefault)?.id
-                    if (defaultId) {
-                      setValue('taxClassId', defaultId, {
-                        shouldValidate: true
-                      })
-                    }
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="flex items-center gap-2.5 rounded-lg border px-3 py-2.5">
+                <Checkbox
+                  id="isAvailable"
+                  checked={!!isAvailable}
+                  onCheckedChange={checked =>
+                    setValue('isAvailable', !!checked, {
+                      shouldValidate: true
+                    })
                   }
-                }}
-              />
-              <Label className="text-sm">Taxable</Label>
+                />
+                <div className="flex flex-col gap-0.5">
+                  <Label htmlFor="isAvailable" className="cursor-pointer text-sm font-medium">
+                    Available
+                  </Label>
+                  <span className="text-muted-foreground text-[11px] leading-tight">
+                    Show on menu
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 rounded-lg border px-3 py-2.5">
+                <Checkbox
+                  id="isFeatured"
+                  checked={!!isFeatured}
+                  onCheckedChange={checked =>
+                    setValue('isFeatured', !!checked, {
+                      shouldValidate: true
+                    })
+                  }
+                />
+                <div className="flex flex-col gap-0.5">
+                  <Label htmlFor="isFeatured" className="cursor-pointer text-sm font-medium">
+                    Featured
+                  </Label>
+                  <span className="text-muted-foreground text-[11px] leading-tight">
+                    Highlight item
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 rounded-lg border px-3 py-2.5">
+                <Checkbox
+                  id="isTaxable"
+                  checked={!!isTaxable}
+                  onCheckedChange={checked => {
+                    const next = !!checked
+                    setValue('isTaxable', next, { shouldValidate: true })
+
+                    if (!next) {
+                      setValue('taxClassId', '', { shouldValidate: true })
+                    } else if (!taxClassId) {
+                      const defaultId = taxClasses.find(t => t.isDefault)?.id
+                      if (defaultId) {
+                        setValue('taxClassId', defaultId, {
+                          shouldValidate: true
+                        })
+                      }
+                    }
+                  }}
+                />
+                <div className="flex flex-col gap-0.5">
+                  <Label htmlFor="isTaxable" className="cursor-pointer text-sm font-medium">
+                    Taxable
+                  </Label>
+                  <span className="text-muted-foreground text-[11px] leading-tight">
+                    Apply tax
+                  </span>
+                </div>
+              </div>
             </div>
 
             <Field orientation="vertical">

@@ -225,6 +225,23 @@ export default function MenuPage() {
       )
     },
     {
+      accessorKey: 'isAvailable',
+      header: 'Available',
+      enableSorting: false,
+      cell: ({ row }) => (
+        <Badge
+          variant="secondary"
+          className={`border-0 font-normal ${
+            row.original.isAvailable
+              ? 'bg-success/15 text-success'
+              : 'bg-muted text-muted-foreground'
+          }`}
+        >
+          {row.original.isAvailable ? 'Yes' : 'No'}
+        </Badge>
+      )
+    },
+    {
       accessorKey: 'createdAt',
       header: 'Added',
       enableSorting: true,
