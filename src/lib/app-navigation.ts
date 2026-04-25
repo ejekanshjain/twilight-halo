@@ -1,4 +1,5 @@
 import {
+  CreditCard,
   LayoutDashboard,
   ListTree,
   ShoppingBag,
@@ -36,6 +37,11 @@ export function getAppNavigation(restaurantId: string): SidebarNavGroup[] {
           title: 'Orders',
           url: `/app/${restaurantId}/orders`,
           icon: ShoppingBag
+        },
+        {
+          title: 'Payment Gateways',
+          url: `/app/${restaurantId}/payment-gateways`,
+          icon: CreditCard
         }
       ]
     }

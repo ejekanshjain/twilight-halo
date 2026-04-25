@@ -57,3 +57,35 @@ export const upsertTableSchema = z.object({
 })
 
 export type UpsertTableForm = z.infer<typeof upsertTableSchema>
+
+/**
+ * Schema for creating or updating a restaurant payment gateway.
+ *
+ * - `configSecret` is required on create.
+ * - On update, leaving `configSecret` empty keeps the existing secret.
+ */
+export const upsertPaymentGatewaySchema = z
+  .object({
+    id: z.string().trim().optional(),
+    restaurantId: stringValidation,
+    name: stringValidation,
+    integration: z.enum(['Test', 'Razorpay', 'Stripe']),
+    configId: stringValidation,
+    configSecret: z.string().trim().optional().or(z.literal(''))
+  })
+  .superRefine((val, ctx) => {
+    if (
+      !val.id &&
+      (!val.configSecret || val.configSecret.trim().length === 0)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Secret is required when creating a new gateway.',
+        path: ['configSecret']
+      })
+    }
+  })
+
+export type UpsertPaymentGatewayForm = z.infer<
+  typeof upsertPaymentGatewaySchema
+>

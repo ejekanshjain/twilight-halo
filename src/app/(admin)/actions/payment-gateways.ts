@@ -1,12 +1,25 @@
 'use server'
 
-import { and, asc, count, desc, ilike, inArray, isNull } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNull,
+  ne,
+  or,
+  sql
+} from 'drizzle-orm'
 import { z } from 'zod'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
 import { paymentGatewaysTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { adminActionClient } from '~/lib/safe-action'
+import { upsertAdminPaymentGatewaySchema } from './payment-gateways.validation'
 
 export const getPaymentGateways = adminActionClient
   .inputSchema(
@@ -28,7 +41,12 @@ export const getPaymentGateways = adminActionClient
     }) => {
       const where = and(
         isNull(paymentGatewaysTable.restaurantId),
-        search ? ilike(paymentGatewaysTable.name, `%${search}%`) : undefined,
+        search
+          ? or(
+              ilike(paymentGatewaysTable.name, `%${search}%`),
+              ilike(paymentGatewaysTable.integration, `%${search}%`)
+            )
+          : undefined,
         filters?.isActive && filters.isActive.length > 0
           ? inArray(paymentGatewaysTable.isActive, filters.isActive)
           : undefined,
@@ -41,19 +59,222 @@ export const getPaymentGateways = adminActionClient
       )
 
       const [results, total] = await Promise.all([
-        db.query.paymentGatewaysTable.findMany({
-          where,
-          limit,
-          offset: (page - 1) * limit,
-          orderBy: [
+        db
+          .select({
+            id: paymentGatewaysTable.id,
+            name: paymentGatewaysTable.name,
+            integration: paymentGatewaysTable.integration,
+            isActive: paymentGatewaysTable.isActive,
+            createdAt: paymentGatewaysTable.createdAt,
+            configId: sql<string>`(${paymentGatewaysTable.config} ->> 'id')`.as(
+              'config_id'
+            )
+          })
+          .from(paymentGatewaysTable)
+          .where(where)
+          .limit(limit)
+          .offset((page - 1) * limit)
+          .orderBy(
             sortOrder === SortOrderEnum.ASC
               ? asc(paymentGatewaysTable[sortBy || 'createdAt'])
               : desc(paymentGatewaysTable[sortBy || 'createdAt'])
-          ]
-        }),
+          ),
         db.select({ count: count() }).from(paymentGatewaysTable).where(where)
       ])
 
       return [results, total[0]?.count || 0] as const
     }
   )
+
+export const upsertAdminPaymentGatewayAction = adminActionClient
+  .inputSchema(upsertAdminPaymentGatewaySchema)
+  .action(async ({ parsedInput }) => {
+    try {
+      const { id, name, integration, configId, configSecret } = parsedInput
+
+      if (id) {
+        const updated = await db.transaction(async tx => {
+          const existing = await tx.query.paymentGatewaysTable.findFirst({
+            where: and(
+              eq(paymentGatewaysTable.id, id),
+              isNull(paymentGatewaysTable.restaurantId)
+            )
+          })
+
+          if (!existing) {
+            throw new Error('Payment gateway not found.')
+          }
+
+          const nextSecret =
+            configSecret && configSecret.trim().length > 0
+              ? configSecret.trim()
+              : existing.config.secret
+
+          const [row] = await tx
+            .update(paymentGatewaysTable)
+            .set({
+              name,
+              integration,
+              config: {
+                id: configId,
+                secret: nextSecret
+              }
+            })
+            .where(
+              and(
+                eq(paymentGatewaysTable.id, id),
+                isNull(paymentGatewaysTable.restaurantId)
+              )
+            )
+            .returning()
+
+          if (!row) {
+            throw new Error('Payment gateway not found or failed to update.')
+          }
+
+          return row
+        })
+
+        return updated
+      }
+
+      const secret = (configSecret ?? '').trim()
+
+      const [inserted] = await db
+        .insert(paymentGatewaysTable)
+        .values({
+          name,
+          integration,
+          config: {
+            id: configId,
+            secret
+          },
+          isActive: false
+        })
+        .returning()
+
+      if (!inserted) {
+        throw new Error('Failed to create payment gateway record.')
+      }
+
+      return inserted
+    } catch (err: any) {
+      console.error('Failed to upsert admin payment gateway:', err)
+      throw new Error(
+        err.message ||
+          'An unexpected error occurred while saving the payment gateway.'
+      )
+    }
+  })
+
+export const deleteAdminPaymentGatewayAction = adminActionClient
+  .inputSchema(z.string().trim().min(1))
+  .action(async ({ parsedInput: id }) => {
+    try {
+      const [deleted] = await db
+        .delete(paymentGatewaysTable)
+        .where(
+          and(
+            eq(paymentGatewaysTable.id, id),
+            isNull(paymentGatewaysTable.restaurantId)
+          )
+        )
+        .returning()
+
+      if (!deleted) {
+        throw new Error('Payment gateway not found or failed to delete.')
+      }
+
+      return deleted
+    } catch (err: any) {
+      console.error('Failed to delete admin payment gateway:', err)
+      throw new Error(
+        err.message ||
+          'An unexpected error occurred while deleting the payment gateway.'
+      )
+    }
+  })
+
+export const setAdminPaymentGatewayActiveAction = adminActionClient
+  .inputSchema(z.string().trim().min(1))
+  .action(async ({ parsedInput: id }) => {
+    try {
+      const updated = await db.transaction(async tx => {
+        const existing = await tx.query.paymentGatewaysTable.findFirst({
+          where: and(
+            eq(paymentGatewaysTable.id, id),
+            isNull(paymentGatewaysTable.restaurantId)
+          )
+        })
+
+        if (!existing) {
+          throw new Error('Payment gateway not found.')
+        }
+
+        await tx
+          .update(paymentGatewaysTable)
+          .set({ isActive: false })
+          .where(
+            and(
+              isNull(paymentGatewaysTable.restaurantId),
+              eq(paymentGatewaysTable.integration, existing.integration),
+              ne(paymentGatewaysTable.id, existing.id)
+            )
+          )
+
+        const [row] = await tx
+          .update(paymentGatewaysTable)
+          .set({ isActive: true })
+          .where(
+            and(
+              eq(paymentGatewaysTable.id, existing.id),
+              isNull(paymentGatewaysTable.restaurantId)
+            )
+          )
+          .returning()
+
+        if (!row) {
+          throw new Error('Payment gateway not found or failed to activate.')
+        }
+
+        return row
+      })
+
+      return updated
+    } catch (err: any) {
+      console.error('Failed to activate admin payment gateway:', err)
+      throw new Error(
+        err.message ||
+          'An unexpected error occurred while activating the payment gateway.'
+      )
+    }
+  })
+
+export const setAdminPaymentGatewayInactiveAction = adminActionClient
+  .inputSchema(z.string().trim().min(1))
+  .action(async ({ parsedInput: id }) => {
+    try {
+      const [updated] = await db
+        .update(paymentGatewaysTable)
+        .set({ isActive: false })
+        .where(
+          and(
+            eq(paymentGatewaysTable.id, id),
+            isNull(paymentGatewaysTable.restaurantId)
+          )
+        )
+        .returning()
+
+      if (!updated) {
+        throw new Error('Payment gateway not found or failed to update.')
+      }
+
+      return updated
+    } catch (err: any) {
+      console.error('Failed to deactivate admin payment gateway:', err)
+      throw new Error(
+        err.message ||
+          'An unexpected error occurred while deactivating the payment gateway.'
+      )
+    }
+  })
