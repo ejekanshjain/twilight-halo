@@ -55,6 +55,7 @@ export default function robots(): MetadataRoute.Robots {
         disallow: [
           '/api/', // API endpoints
           '/admin/', // Admin panel
+          '/app/', // Restaurant App
           '/m/' // Menu pages
         ]
       }
