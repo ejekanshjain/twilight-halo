@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import type { PublicPlan, PublicPlanPrice } from '~/lib/pricing'
+import type { PublicPlan, PublicPlanPrice } from '~/lib/public-pricing'
 
 type UsePricingSelectorResult = {
   cycle: string
