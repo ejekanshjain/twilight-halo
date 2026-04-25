@@ -704,7 +704,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
           </aside>
 
           {/* Main */}
-          <main className={cn(layoutHasCart ? 'pb-24' : 'pb-8')}>
+          <main className={cn(layoutHasCart ? 'pb-24' : 'pb-8', 'min-w-0')}>
             {/* Mobile search + category tabs */}
             <div className="space-y-3 md:hidden">
               <InputGroup aria-label="Search menu items">
@@ -719,11 +719,11 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
               </InputGroup>
 
               <div
-                className="no-scrollbar w-screen overflow-x-scroll py-2"
+                className="no-scrollbar w-full touch-pan-x overflow-x-auto py-2"
                 role="tablist"
                 aria-label="Categories"
               >
-                <div className="flex gap-4 pb-1">
+                <div className="flex w-max flex-nowrap gap-4 pb-1">
                   {data.menuItems.map(cat => {
                     const selected = cat.id === activeCategoryId
                     return (
@@ -1890,3 +1890,5 @@ const SuccessDialog: FC<{
     </Dialog>
   )
 }
+
+// In this, there is an aria-label="Categories" a slider for categories. Now what happening is that it is going out of screen and I want it to be scrollable. How to do it?
