@@ -154,7 +154,8 @@ export const upsertRestaurantAction = authActionClient
               description: item.description || null,
               categoryId: categoriesMap.get(item.category.name.trim()) || null,
               sortOrder: index,
-              status: 'active' as const
+              status: 'active' as const,
+              isAvailable: true
             }))
           )
         }
