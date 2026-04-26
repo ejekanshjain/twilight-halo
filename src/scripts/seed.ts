@@ -363,6 +363,8 @@ async function main() {
         enablePayment: false,
         gstin: '27ABCDE1234F1Z5',
         pan: 'ABCDE1234F',
+        logoUrl:
+          'https://plus.unsplash.com/premium_photo-1684952851239-a9cc9567884e',
         ownerId: user2Id
       }
     ])

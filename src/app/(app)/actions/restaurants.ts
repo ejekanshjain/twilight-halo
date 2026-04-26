@@ -328,6 +328,32 @@ export const getRestaurantSettingsAction = authActionClient
     }
   })
 
+export const deleteRestaurantAction = authActionClient
+  .inputSchema(stringValidation)
+  .action(async ({ parsedInput: restaurantId, ctx: { user } }) => {
+    try {
+      const membership = await db.query.restaurantUsersTable.findFirst({
+        where: and(
+          eq(restaurantUsersTable.restaurantId, restaurantId),
+          eq(restaurantUsersTable.userId, user.id),
+          eq(restaurantUsersTable.role, 'owner')
+        ),
+        columns: { id: true }
+      })
+
+      if (!membership) {
+        throw new Error('You do not have permission to delete this restaurant.')
+      }
+
+      await db
+        .delete(restaurantsTable)
+        .where(eq(restaurantsTable.id, restaurantId))
+    } catch (err: any) {
+      console.error('Actions Error: deleteRestaurantAction', err)
+      throw new Error(err.message || 'Failed to delete restaurant.')
+    }
+  })
+
 export const updateRestaurantSettingsAction = authActionClient
   .inputSchema(updateRestaurantSettingsSchema)
   .action(async ({ parsedInput, ctx: { user } }) => {
