@@ -35,12 +35,11 @@ import {
 } from '~/components/ui/select'
 import { upsertAdminPaymentGatewayAction } from '../../../../actions/payment-gateways'
 
-type PaymentGatewayIntegration = 'Test' | 'Razorpay' | 'Stripe'
+type PaymentGatewayIntegration = 'Razorpay' | 'Stripe'
 
 const INTEGRATIONS: { label: string; value: PaymentGatewayIntegration }[] = [
   { label: 'Stripe', value: 'Stripe' },
-  { label: 'Razorpay', value: 'Razorpay' },
-  { label: 'Test', value: 'Test' }
+  { label: 'Razorpay', value: 'Razorpay' }
 ]
 
 interface UpsertPaymentGatewayDialogProps {

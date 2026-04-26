@@ -41,7 +41,7 @@ import {
 import { useRestaurantContext } from '../../components/restaurant-context'
 import { UpsertPaymentGatewayDialog } from './_components/upsert-payment-gateway-dialog'
 
-type PaymentGatewayIntegration = 'Test' | 'Razorpay' | 'Stripe'
+type PaymentGatewayIntegration = 'Razorpay' | 'Stripe'
 
 type PaymentGateway = {
   id: string

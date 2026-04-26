@@ -43,7 +43,7 @@ import { UpsertPaymentGatewayDialog } from './_components/upsert-payment-gateway
 type PaymentGateway = {
   id: string
   name: string
-  integration: 'Test' | 'Razorpay' | 'Stripe'
+  integration: 'Razorpay' | 'Stripe'
   isActive: boolean
   createdAt: Date
   configId: string
