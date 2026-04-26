@@ -3,16 +3,22 @@
 import { useParams } from 'next/navigation'
 import { NavigationSearch } from '~/components/navigation-search'
 import { getAppNavigation } from '~/lib/app-navigation'
-import { useRestaurantContext } from './restaurant-context'
 
-export function AppSearch() {
+type Restaurant = {
+  id: string
+  name: string
+  role: string
+}
+
+export function AppSearch({ restaurants }: { restaurants: Restaurant[] }) {
   const params = useParams()
   const restaurantId = params?.restaurantId as string | undefined
-  const { role } = useRestaurantContext()
 
   if (!restaurantId) {
     return null
   }
+
+  const role = restaurants.find(r => r.id === restaurantId)?.role ?? 'member'
 
   return (
     <NavigationSearch
