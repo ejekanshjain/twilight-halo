@@ -158,7 +158,7 @@ async function main() {
       }
     ])
 
-    // const proPlanUSDPriceId = planPricesTable.id.defaultFn!()
+    // const ultimatePlanUSDPriceId = planPricesTable.id.defaultFn!()
     const ultimatePlanINRPriceId = planPricesTable.id.defaultFn!()
     await tx.insert(planPricesTable).values([
       {
@@ -225,7 +225,6 @@ async function main() {
       //   stripePriceId: 'test'
       // },
       // {
-      //   id: proPlanUSDPriceId,
       //   planId: plan2Id,
       //   currencyCode: 'USD',
       //   cycle: 'annual',
@@ -263,6 +262,7 @@ async function main() {
       //   stripePriceId: 'test'
       // },
       // {
+      //   id: ultimatePlanUSDPriceId,
       //   planId: plan3Id,
       //   currencyCode: 'USD',
       //   cycle: 'annual',
@@ -306,7 +306,7 @@ async function main() {
       //   currentPeriodStart: today,
       //   currentPeriodEnd: oneYearLater,
       //   paymentGatewayId: stripePgId,
-      //   priceId: proPlanUSDPriceId
+      //   priceId: ultimatePlanUSDPriceId
       // },
       {
         userId: user2Id,
