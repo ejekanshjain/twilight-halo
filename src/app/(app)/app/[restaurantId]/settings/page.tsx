@@ -1,6 +1,7 @@
 import { Settings } from 'lucide-react'
 import { notFound } from 'next/navigation'
 import { PageHeading } from '~/components/page-heading'
+import { canManageSettings } from '~/lib/rbac'
 import { getRestaurantSettingsAction } from '../../../actions/restaurants'
 import { RestaurantSettingsForm } from './_components/restaurant-settings-form'
 
@@ -16,7 +17,7 @@ export default async function RestaurantSettingsPage({
     return notFound()
   }
 
-  if (settings.data.restaurant.role !== 'owner') {
+  if (!canManageSettings(settings.data.restaurant.role)) {
     return notFound()
   }
 

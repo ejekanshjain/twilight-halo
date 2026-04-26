@@ -7,6 +7,7 @@ import {
   Loader2,
   MapPin,
   Save,
+  ShieldCheck,
   ShoppingBag,
   Store,
   Trash2
@@ -52,10 +53,12 @@ import {
   SelectValue
 } from '~/components/ui/select'
 import { Switch } from '~/components/ui/switch'
+import { TransferOwnershipDialog } from './transfer-ownership-dialog'
 
 type RestaurantSettings = UpdateRestaurantSettingsForm & {
   ownerId: string
   role: string
+  isOwner: boolean
 }
 
 type PlanCapabilities = {
@@ -483,82 +486,132 @@ export function RestaurantSettingsForm({
         />
       </Section>
 
-      <section className="border-destructive/30 bg-card rounded-lg border shadow-sm">
-        <div className="grid gap-6 p-5 lg:grid-cols-[260px_1fr] lg:p-6">
-          <div className="flex gap-3">
-            <div className="text-destructive flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
-              <Trash2 className="h-4 w-4" />
+      {restaurant.isOwner ? (
+        <section className="border-border bg-card rounded-lg border shadow-sm">
+          <div className="grid gap-6 p-5 lg:grid-cols-[260px_1fr] lg:p-6">
+            <div className="flex gap-3">
+              <div className="bg-primary/10 text-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
+                <ShieldCheck className="h-4 w-4" />
+              </div>
+              <div>
+                <h2 className="text-base font-semibold">Ownership</h2>
+                <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
+                  You are the owner of this restaurant. Transfer ownership to
+                  hand over full control to another member.
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-base font-semibold">Danger Zone</h2>
-              <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
-                Permanent actions that cannot be undone.
-              </p>
-            </div>
-          </div>
-          <div className="flex items-start">
-            <div className="border-border w-full rounded-lg border p-4">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-sm font-medium">Delete this restaurant</p>
-                  <p className="text-muted-foreground mt-1 text-sm">
-                    Permanently remove this restaurant and all its data. This
-                    cannot be undone.
-                  </p>
-                </div>
-                <Dialog
-                  open={deleteDialogOpen}
-                  onOpenChange={setDeleteDialogOpen}
-                >
-                  <DialogTrigger asChild>
+            <div className="flex items-start">
+              <div className="border-border w-full rounded-lg border p-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-medium">Transfer ownership</p>
+                    <p className="text-muted-foreground mt-1 text-sm">
+                      Make another member the owner. You will be demoted to
+                      admin and keep manager-level access.
+                    </p>
+                  </div>
+                  <TransferOwnershipDialog
+                    restaurantId={restaurant.id}
+                    restaurantName={restaurant.name}
+                  >
                     <Button
                       type="button"
-                      variant="destructive"
+                      variant="outline"
                       size="sm"
                       className="shrink-0"
                     >
-                      <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                      Delete
+                      <ShieldCheck className="mr-1.5 h-3.5 w-3.5" />
+                      Transfer
                     </Button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>Delete restaurant?</DialogTitle>
-                      <DialogDescription>
-                        This will permanently delete{' '}
-                        <strong>{restaurant.name}</strong> and all associated
-                        data — menu items, tables, orders, and settings. This
-                        action cannot be undone.
-                      </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => setDeleteDialogOpen(false)}
-                        disabled={isDeleting}
-                      >
-                        Cancel
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        disabled={isDeleting}
-                        onClick={() => executeDelete(restaurant.id)}
-                      >
-                        {isDeleting ? (
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        ) : null}
-                        Yes, delete restaurant
-                      </Button>
-                    </DialogFooter>
-                  </DialogContent>
-                </Dialog>
+                  </TransferOwnershipDialog>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      ) : null}
+
+      {restaurant.isOwner ? (
+        <section className="border-destructive/30 bg-card rounded-lg border shadow-sm">
+          <div className="grid gap-6 p-5 lg:grid-cols-[260px_1fr] lg:p-6">
+            <div className="flex gap-3">
+              <div className="text-destructive flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
+                <Trash2 className="h-4 w-4" />
+              </div>
+              <div>
+                <h2 className="text-base font-semibold">Danger Zone</h2>
+                <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
+                  Permanent actions that cannot be undone.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-start">
+              <div className="border-border w-full rounded-lg border p-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-medium">
+                      Delete this restaurant
+                    </p>
+                    <p className="text-muted-foreground mt-1 text-sm">
+                      Permanently remove this restaurant and all its data. This
+                      cannot be undone.
+                    </p>
+                  </div>
+                  <Dialog
+                    open={deleteDialogOpen}
+                    onOpenChange={setDeleteDialogOpen}
+                  >
+                    <DialogTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        className="shrink-0"
+                      >
+                        <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                        Delete
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Delete restaurant?</DialogTitle>
+                        <DialogDescription>
+                          This will permanently delete{' '}
+                          <strong>{restaurant.name}</strong> and all associated
+                          data - menu items, tables, orders, and settings. This
+                          action cannot be undone.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <DialogFooter>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => setDeleteDialogOpen(false)}
+                          disabled={isDeleting}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          disabled={isDeleting}
+                          onClick={() => executeDelete(restaurant.id)}
+                        >
+                          {isDeleting ? (
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          ) : null}
+                          Yes, delete restaurant
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       <div className="bg-background/95 sticky bottom-0 flex justify-end border-t py-4 backdrop-blur">
         <Button type="submit" disabled={isExecuting} className="h-10">

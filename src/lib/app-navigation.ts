@@ -7,15 +7,17 @@ import {
   ShoppingBag,
   TableProperties,
   Ticket,
+  Users,
   UtensilsCrossed
 } from 'lucide-react'
 import { SidebarNavGroup } from '~/components/navigation-sidebar'
+import { isManagerRole } from './rbac'
 
 export function getAppNavigation(
   restaurantId: string,
   role: string
 ): SidebarNavGroup[] {
-  const isOwner = role === 'owner'
+  const canManage = isManagerRole(role)
 
   const groups: SidebarNavGroup[] = [
     {
@@ -70,7 +72,7 @@ export function getAppNavigation(
     }
   ]
 
-  if (isOwner) {
+  if (canManage) {
     groups.splice(3, 0, {
       label: 'Billing',
       items: [
@@ -90,6 +92,11 @@ export function getAppNavigation(
     groups.push({
       label: 'Configuration',
       items: [
+        {
+          title: 'Members',
+          url: `/app/${restaurantId}/members`,
+          icon: Users
+        },
         {
           title: 'Settings',
           url: `/app/${restaurantId}/settings`,
