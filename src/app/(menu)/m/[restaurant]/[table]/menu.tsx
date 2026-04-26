@@ -11,7 +11,8 @@ import {
   Minus,
   Plus,
   Search,
-  ShoppingBasket
+  ShoppingBasket,
+  SlidersHorizontal
 } from 'lucide-react'
 import Image from 'next/image'
 import { FC, useEffect, useMemo, useRef, useState } from 'react'
@@ -42,6 +43,14 @@ import {
   DialogHeader,
   DialogTitle
 } from '~/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from '~/components/ui/dropdown-menu'
 import {
   Field,
   FieldContent,
@@ -240,6 +249,11 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
     data.menuItems[0]?.id
   )
   const [search, setSearch] = useState('')
+  const [filterOpen, setFilterOpen] = useState(false)
+  const [selectedTypes, setSelectedTypes] = useState<Set<MenuItem['type']>>(
+    () => new Set()
+  )
+  const filterCount = selectedTypes.size
 
   const menuItemById = useMemo(() => {
     const map = new Map<string, MenuItem>()
@@ -541,16 +555,18 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
       return [] as { category: MenuCategory; items: MenuItem[] }[]
 
     return groupByCategory(data.menuItems, item => {
+      if (filterCount > 0 && !selectedTypes.has(item.type)) return false
       const name = normalize(item.name)
       const desc = normalize(item.description || '')
       return name.includes(searchNorm) || desc.includes(searchNorm)
     })
-  }, [data.menuItems, searchNorm])
+  }, [data.menuItems, searchNorm, selectedTypes, filterCount])
 
   const visibleItems: MenuItem[] = useMemo(() => {
     if (!activeCategory) return []
-    return activeCategory.items
-  }, [activeCategory])
+    if (filterCount === 0) return activeCategory.items
+    return activeCategory.items.filter(item => selectedTypes.has(item.type))
+  }, [activeCategory, selectedTypes, filterCount])
 
   const layoutHasCart = enableCart && cartTotals.itemCount > 0
   const showCartUI = enableCart
@@ -639,16 +655,26 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
           {/* Sidebar (md+) */}
           <aside className="hidden md:block">
             <div className="sticky top-3 space-y-3">
-              <InputGroup aria-label="Search menu items">
-                <InputGroupAddon>
-                  <Search />
-                </InputGroupAddon>
-                <InputGroupInput
-                  placeholder="Search item"
-                  value={search}
-                  onChange={e => setSearch(e.target.value)}
+              <div className="flex items-center gap-2">
+                <InputGroup
+                  aria-label="Search menu items"
+                  className="flex-1"
+                >
+                  <InputGroupAddon>
+                    <Search />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    placeholder="Search item"
+                    value={search}
+                    onChange={e => setSearch(e.target.value)}
+                  />
+                </InputGroup>
+                <FilterDropdown
+                  selectedTypes={selectedTypes}
+                  onChange={setSelectedTypes}
+                  haptics={haptics}
                 />
-              </InputGroup>
+              </div>
 
               <nav aria-label="Categories" className="space-y-1">
                 {data.menuItems.map(cat => {
@@ -707,16 +733,28 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
           <main className={cn(layoutHasCart ? 'pb-24' : 'pb-8', 'min-w-0')}>
             {/* Mobile search + category tabs */}
             <div className="space-y-3 md:hidden">
-              <InputGroup aria-label="Search menu items">
-                <InputGroupAddon>
-                  <Search />
-                </InputGroupAddon>
-                <InputGroupInput
-                  placeholder="Search item"
-                  value={search}
-                  onChange={e => setSearch(e.target.value)}
+              <div className="flex items-center gap-2">
+                <InputGroup
+                  aria-label="Search menu items"
+                  className="flex-1"
+                >
+                  <InputGroupAddon>
+                    <Search />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    placeholder="Search item"
+                    value={search}
+                    onChange={e => setSearch(e.target.value)}
+                  />
+                </InputGroup>
+                <FilterButton
+                  count={filterCount}
+                  onClick={() => {
+                    haptics.tap()
+                    setFilterOpen(true)
+                  }}
                 />
-              </InputGroup>
+              </div>
 
               <div
                 className="no-scrollbar w-full touch-pan-x overflow-x-auto py-2"
@@ -909,56 +947,66 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
                     ) : null}
                   </div>
 
-                  <div className="grid gap-4 lg:grid-cols-2">
-                    {visibleItems.map(item => (
-                      <MenuItemCard
-                        key={item.id}
-                        currencyCode={data.restaurant.currencyCode}
-                        enableCart={enableCart}
-                        item={item}
-                        simpleCartItem={simpleCartItemByMenuItemId.get(item.id)}
-                        cartBusy={addPending || updatePending || removePending}
-                        onAddSimple={() => {
-                          if (!enableCart) return
-                          haptics.nudge()
-                          const existing = simpleCartItemByMenuItemId.get(
+                  {visibleItems.length === 0 ? (
+                    <div className="text-muted-foreground py-8 text-center text-sm">
+                      No items match the selected filters.
+                    </div>
+                  ) : (
+                    <div className="grid gap-4 lg:grid-cols-2">
+                      {visibleItems.map(item => (
+                        <MenuItemCard
+                          key={item.id}
+                          currencyCode={data.restaurant.currencyCode}
+                          enableCart={enableCart}
+                          item={item}
+                          simpleCartItem={simpleCartItemByMenuItemId.get(
                             item.id
-                          )
-                          if (existing) {
+                          )}
+                          cartBusy={
+                            addPending || updatePending || removePending
+                          }
+                          onAddSimple={() => {
+                            if (!enableCart) return
+                            haptics.nudge()
+                            const existing = simpleCartItemByMenuItemId.get(
+                              item.id
+                            )
+                            if (existing) {
+                              mutateUpdateQty({
+                                ...cartInput,
+                                cartItemId: existing.id,
+                                quantity: clampQuantity(existing.quantity + 1)
+                              })
+                            } else {
+                              mutateAddToCart({
+                                ...cartInput,
+                                itemId: item.id,
+                                quantity: 1,
+                                addOnIds: null
+                              })
+                            }
+                          }}
+                          onRemoveSimple={() => {
+                            const existing = simpleCartItemByMenuItemId.get(
+                              item.id
+                            )
+                            if (!existing) return
+                            if (existing.id.startsWith('optimistic-')) return
+                            haptics.tap()
                             mutateUpdateQty({
                               ...cartInput,
                               cartItemId: existing.id,
-                              quantity: clampQuantity(existing.quantity + 1)
+                              quantity: clampQuantity(existing.quantity - 1)
                             })
-                          } else {
-                            mutateAddToCart({
-                              ...cartInput,
-                              itemId: item.id,
-                              quantity: 1,
-                              addOnIds: null
-                            })
-                          }
-                        }}
-                        onRemoveSimple={() => {
-                          const existing = simpleCartItemByMenuItemId.get(
-                            item.id
-                          )
-                          if (!existing) return
-                          if (existing.id.startsWith('optimistic-')) return
-                          haptics.tap()
-                          mutateUpdateQty({
-                            ...cartInput,
-                            cartItemId: existing.id,
-                            quantity: clampQuantity(existing.quantity - 1)
-                          })
-                        }}
-                        onCustomize={() => {
-                          haptics.tap()
-                          setCustomizeItemId(item.id)
-                        }}
-                      />
-                    ))}
-                  </div>
+                          }}
+                          onCustomize={() => {
+                            haptics.tap()
+                            setCustomizeItemId(item.id)
+                          }}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -1105,7 +1153,244 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         haptics={haptics}
         onOpenChange={() => setSuccessOrder(null)}
       />
+
+      <FilterSheet
+        open={filterOpen}
+        onOpenChange={setFilterOpen}
+        selectedTypes={selectedTypes}
+        onChange={setSelectedTypes}
+        haptics={haptics}
+      />
     </div>
+  )
+}
+
+function FilterButton({
+  count,
+  onClick
+}: {
+  count: number
+  onClick: () => void
+}) {
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="icon"
+      className="relative shrink-0"
+      onClick={onClick}
+      aria-label={
+        count > 0 ? `Filters (${count} active)` : 'Filters'
+      }
+    >
+      <SlidersHorizontal />
+      {count > 0 ? (
+        <span className="bg-primary text-primary-foreground ring-background absolute -top-1 -right-1 inline-flex size-4 items-center justify-center rounded-full text-[10px] font-semibold ring-2">
+          {count}
+        </span>
+      ) : null}
+    </Button>
+  )
+}
+
+const FILTER_TYPES: MenuItem['type'][] = ['veg', 'non_veg', 'egg', 'vegan']
+
+function FilterDropdown({
+  selectedTypes,
+  onChange,
+  haptics
+}: {
+  selectedTypes: Set<MenuItem['type']>
+  onChange: (next: Set<MenuItem['type']>) => void
+  haptics: Haptics
+}) {
+  const count = selectedTypes.size
+
+  const toggle = (t: MenuItem['type']) => {
+    const next = new Set(selectedTypes)
+    if (next.has(t)) next.delete(t)
+    else next.add(t)
+    onChange(next)
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="relative shrink-0"
+          onClick={() => haptics.tap()}
+          aria-label={count > 0 ? `Filters (${count} active)` : 'Filters'}
+        >
+          <SlidersHorizontal />
+          {count > 0 ? (
+            <span className="bg-primary text-primary-foreground ring-background absolute -top-1 -right-1 inline-flex size-4 items-center justify-center rounded-full text-[10px] font-semibold ring-2">
+              {count}
+            </span>
+          ) : null}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuLabel className="flex items-center justify-between gap-2">
+          <span>Dietary filters</span>
+          {count > 0 ? (
+            <button
+              type="button"
+              className="text-muted-foreground hover:text-foreground text-xs font-medium"
+              onClick={e => {
+                e.preventDefault()
+                haptics.tap()
+                onChange(new Set())
+              }}
+            >
+              Clear
+            </button>
+          ) : null}
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {FILTER_TYPES.map(t => {
+          const meta = getTypeMeta(t)
+          const checked = selectedTypes.has(t)
+          return (
+            <DropdownMenuCheckboxItem
+              key={t}
+              checked={checked}
+              onCheckedChange={() => {
+                haptics.tap()
+                toggle(t)
+              }}
+              onSelect={e => e.preventDefault()}
+            >
+              <span
+                className={cn(
+                  'bg-background inline-flex size-5 shrink-0 items-center justify-center rounded-sm border',
+                  meta.markerBorderClassName
+                )}
+                aria-hidden="true"
+              >
+                <span
+                  className={cn(
+                    'size-2 rounded-full',
+                    meta.markerDotClassName
+                  )}
+                />
+              </span>
+              <span>{meta.label}</span>
+            </DropdownMenuCheckboxItem>
+          )
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function FilterSheet({
+  open,
+  onOpenChange,
+  selectedTypes,
+  onChange,
+  haptics
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  selectedTypes: Set<MenuItem['type']>
+  onChange: (next: Set<MenuItem['type']>) => void
+  haptics: Haptics
+}) {
+  const toggle = (t: MenuItem['type']) => {
+    const next = new Set(selectedTypes)
+    if (next.has(t)) next.delete(t)
+    else next.add(t)
+    onChange(next)
+  }
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="bottom">
+        <SheetHeader>
+          <SheetTitle>Filters</SheetTitle>
+          <SheetDescription>Filter menu items by dietary type</SheetDescription>
+        </SheetHeader>
+
+        <div className="space-y-2 px-4">
+          {FILTER_TYPES.map(t => {
+            const meta = getTypeMeta(t)
+            const checked = selectedTypes.has(t)
+            return (
+              <button
+                key={t}
+                type="button"
+                onClick={() => {
+                  haptics.tap()
+                  toggle(t)
+                }}
+                className={cn(
+                  'border-input flex w-full items-center gap-3 rounded-lg border p-3 text-left text-sm transition-colors',
+                  checked ? 'bg-muted/50 border-foreground/20' : 'hover:bg-muted/40'
+                )}
+                aria-pressed={checked}
+              >
+                <span
+                  className={cn(
+                    'bg-background inline-flex size-6 shrink-0 items-center justify-center rounded-sm border',
+                    meta.markerBorderClassName
+                  )}
+                  aria-hidden="true"
+                >
+                  <span
+                    className={cn(
+                      'size-2.5 rounded-full',
+                      meta.markerDotClassName
+                    )}
+                  />
+                </span>
+                <span className="flex-1 font-medium">{meta.label}</span>
+                <span
+                  className={cn(
+                    'flex size-5 shrink-0 items-center justify-center rounded-full border',
+                    checked
+                      ? 'bg-primary text-primary-foreground border-primary'
+                      : 'border-input'
+                  )}
+                  aria-hidden="true"
+                >
+                  {checked ? <Check className="size-3.5" /> : null}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+
+        <SheetFooter>
+          <div className="flex w-full gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="flex-1"
+              onClick={() => {
+                haptics.tap()
+                onChange(new Set())
+              }}
+              disabled={selectedTypes.size === 0}
+            >
+              Clear all
+            </Button>
+            <Button
+              type="button"
+              className="flex-1"
+              onClick={() => {
+                haptics.tap()
+                onOpenChange(false)
+              }}
+            >
+              Apply
+            </Button>
+          </div>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   )
 }
 
