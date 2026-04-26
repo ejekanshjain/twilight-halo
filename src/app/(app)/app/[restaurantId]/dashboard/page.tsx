@@ -1,7 +1,7 @@
 'use client'
 
 import { Loader2 } from 'lucide-react'
-import { getRestaurantById } from '~/app/(app)/actions/restaurants'
+import { getRestaurantByIdCached } from '~/app/(app)/actions/restaurants'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { useRestaurantContext } from '../../components/restaurant-context'
 
@@ -10,7 +10,7 @@ export default function RestaurantDashboardPage() {
 
   const { data: restaurant, isLoading } = useSafeActionQuery(
     `restaurant-${restaurantId}`,
-    getRestaurantById,
+    getRestaurantByIdCached,
     restaurantId
   )
 
