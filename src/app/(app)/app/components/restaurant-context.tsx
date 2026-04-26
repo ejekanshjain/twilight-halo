@@ -7,13 +7,15 @@ type RestaurantContextType = {
   name: string
   currencyCode: string
   timezone: string
+  role: string
 }
 
 const RestaurantContext = createContext({
   id: '',
   name: '',
   currencyCode: 'INR',
-  timezone: 'Asia/Kolkata'
+  timezone: 'Asia/Kolkata',
+  role: 'member'
 })
 
 export const RestaurantContextProvider = ({

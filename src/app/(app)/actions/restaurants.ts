@@ -332,16 +332,15 @@ export const deleteRestaurantAction = authActionClient
   .inputSchema(stringValidation)
   .action(async ({ parsedInput: restaurantId, ctx: { user } }) => {
     try {
-      const membership = await db.query.restaurantUsersTable.findFirst({
+      const restaurant = await db.query.restaurantsTable.findFirst({
         where: and(
-          eq(restaurantUsersTable.restaurantId, restaurantId),
-          eq(restaurantUsersTable.userId, user.id),
-          eq(restaurantUsersTable.role, 'owner')
+          eq(restaurantsTable.id, restaurantId),
+          eq(restaurantsTable.ownerId, user.id)
         ),
         columns: { id: true }
       })
 
-      if (!membership) {
+      if (!restaurant) {
         throw new Error('You do not have permission to delete this restaurant.')
       }
 

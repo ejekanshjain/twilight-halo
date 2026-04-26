@@ -16,6 +16,10 @@ export default async function RestaurantSettingsPage({
     return notFound()
   }
 
+  if (settings.data.restaurant.role !== 'owner') {
+    return notFound()
+  }
+
   return (
     <div className="space-y-6">
       <PageHeading

@@ -11,8 +11,13 @@ import {
 } from 'lucide-react'
 import { SidebarNavGroup } from '~/components/navigation-sidebar'
 
-export function getAppNavigation(restaurantId: string): SidebarNavGroup[] {
-  return [
+export function getAppNavigation(
+  restaurantId: string,
+  role: string
+): SidebarNavGroup[] {
+  const isOwner = role === 'owner'
+
+  const groups: SidebarNavGroup[] = [
     {
       label: 'Workspace',
       items: [
@@ -54,6 +59,19 @@ export function getAppNavigation(restaurantId: string): SidebarNavGroup[] {
       ]
     },
     {
+      label: 'Help',
+      items: [
+        {
+          title: 'Support',
+          url: `/app/${restaurantId}/support-tickets`,
+          icon: Ticket
+        }
+      ]
+    }
+  ]
+
+  if (isOwner) {
+    groups.splice(3, 0, {
       label: 'Billing',
       items: [
         {
@@ -67,18 +85,9 @@ export function getAppNavigation(restaurantId: string): SidebarNavGroup[] {
           icon: CreditCard
         }
       ]
-    },
-    {
-      label: 'Help',
-      items: [
-        {
-          title: 'Support',
-          url: `/app/${restaurantId}/support-tickets`,
-          icon: Ticket
-        }
-      ]
-    },
-    {
+    })
+
+    groups.push({
       label: 'Configuration',
       items: [
         {
@@ -87,6 +96,8 @@ export function getAppNavigation(restaurantId: string): SidebarNavGroup[] {
           icon: Settings
         }
       ]
-    }
-  ]
+    })
+  }
+
+  return groups
 }

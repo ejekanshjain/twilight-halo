@@ -19,9 +19,11 @@ export function AppSidebar({ restaurants }: { restaurants: Restaurant[] }) {
     return null
   }
 
+  const role = restaurants.find(r => r.id === restaurantId)?.role ?? 'member'
+
   return (
     <NavigationSidebar
-      groups={getAppNavigation(restaurantId)}
+      groups={getAppNavigation(restaurantId, role)}
       header={<RestaurantSwitcher restaurants={restaurants} />}
     />
   )

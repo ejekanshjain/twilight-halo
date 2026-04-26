@@ -23,7 +23,8 @@ export default async function Layout({
         id: restaurant.data.id,
         name: restaurant.data.name,
         currencyCode: restaurant.data.currencyCode,
-        timezone: restaurant.data.timezone
+        timezone: restaurant.data.timezone,
+        role: restaurant.data.role
       }}
     >
       {children}
