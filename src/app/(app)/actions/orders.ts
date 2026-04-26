@@ -6,7 +6,7 @@ import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
 import { salesOrdersTable, salesOrderStatusEnum } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
-import { actionClient, authActionClient } from '~/lib/safe-action'
+import { authActionClient } from '~/lib/safe-action'
 import { stringValidation } from '~/lib/validations'
 
 export const getOrdersAction = authActionClient
@@ -87,18 +87,4 @@ export const updateOrderStatusAction = authActionClient
       .where(eq(salesOrdersTable.id, orderId))
 
     return { success: true }
-  })
-
-export const getOrderStatusAction = actionClient
-  .inputSchema(z.object({ orderId: z.string() }))
-  .action(async ({ parsedInput: { orderId } }) => {
-    const order = await db.query.salesOrdersTable.findFirst({
-      where: eq(salesOrdersTable.id, orderId),
-      columns: {
-        status: true
-      }
-    })
-
-    if (!order) throw new Error('Order not found')
-    return order.status
   })
