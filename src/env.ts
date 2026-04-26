@@ -17,7 +17,10 @@ export const env = createEnv({
     EMAIL_SERVER_HOST: z.string(),
     EMAIL_SERVER_PORT: z.string(),
     EMAIL_FROM: z.email(),
-    GOOGLE_GENERATIVE_AI_API_KEY: z.string()
+    GOOGLE_GENERATIVE_AI_API_KEY: z.string(),
+    PAYMENT_GATEWAY_ENCRYPTION_KEY: z
+      .string()
+      .length(64, 'Must be a 64-character hex string (32 bytes)')
   },
 
   client: {},
@@ -37,7 +40,8 @@ export const env = createEnv({
     EMAIL_SERVER_HOST: process.env.EMAIL_SERVER_HOST,
     EMAIL_SERVER_PORT: process.env.EMAIL_SERVER_PORT,
     EMAIL_FROM: process.env.EMAIL_FROM,
-    GOOGLE_GENERATIVE_AI_API_KEY: process.env.GOOGLE_GENERATIVE_AI_API_KEY
+    GOOGLE_GENERATIVE_AI_API_KEY: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+    PAYMENT_GATEWAY_ENCRYPTION_KEY: process.env.PAYMENT_GATEWAY_ENCRYPTION_KEY
   },
 
   emptyStringAsUndefined: true

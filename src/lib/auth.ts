@@ -3,12 +3,7 @@ import { createId } from '@paralleldrive/cuid2'
 import { APIError, betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { createAuthMiddleware } from 'better-auth/api'
-import {
-  admin,
-  anonymous,
-  lastLoginMethod,
-  magicLink
-} from 'better-auth/plugins'
+import { admin, lastLoginMethod, magicLink } from 'better-auth/plugins'
 import { headers } from 'next/headers'
 import { cache } from 'react'
 import { start } from 'workflow/api'
@@ -56,10 +51,6 @@ export const auth = betterAuth({
     additionalFields: {
       phone: {
         type: 'string',
-        input: true
-      },
-      isAnonymous: {
-        type: 'boolean',
         input: true
       }
     },
@@ -115,8 +106,7 @@ export const auth = betterAuth({
       }
     }),
     admin(),
-    lastLoginMethod(),
-    anonymous()
+    lastLoginMethod()
   ],
   hooks: {
     before: createAuthMiddleware(async ctx => {

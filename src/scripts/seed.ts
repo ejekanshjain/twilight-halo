@@ -31,6 +31,7 @@ import {
   taxRatesTable,
   usersTable
 } from '~/db/schema'
+import { encryptGatewaySecret } from '~/lib/payment-gateway-crypto'
 
 /**
  * Main seeding entry point.
@@ -283,7 +284,7 @@ async function main() {
         integration: 'Stripe',
         config: {
           id: 'stripe',
-          secret: 'secret'
+          secret: encryptGatewaySecret('secret')
         }
       },
       {
@@ -291,8 +292,8 @@ async function main() {
         name: 'Razorpay Test',
         integration: 'Razorpay',
         config: {
-          id: 'rzp_test_AYcT46RD3JMYfM',
-          secret: 'Wk3oa06FfqLjHdPwh7d8uxRy'
+          id: 'razorpay',
+          secret: encryptGatewaySecret('secret')
         }
       }
     ])

@@ -17,15 +17,22 @@ import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
 import { paymentGatewaysTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
+import { encryptGatewaySecret } from '~/lib/payment-gateway-crypto'
+import {
+  assertCanManageRestaurant,
+  assertMember
+} from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
 import { upsertPaymentGatewaySchema } from './payment-gateways.validation'
 
 export const upsertPaymentGatewayAction = authActionClient
   .inputSchema(upsertPaymentGatewaySchema)
-  .action(async ({ parsedInput }) => {
+  .action(async ({ parsedInput, ctx: { user } }) => {
     try {
       const { id, restaurantId, name, integration, configId, configSecret } =
         parsedInput
+
+      await assertCanManageRestaurant(restaurantId, user.id)
 
       if (id) {
         const updated = await db.transaction(async tx => {
@@ -42,7 +49,7 @@ export const upsertPaymentGatewayAction = authActionClient
 
           const nextSecret =
             configSecret && configSecret.trim().length > 0
-              ? configSecret.trim()
+              ? encryptGatewaySecret(configSecret.trim())
               : existing.config.secret
 
           const [row] = await tx
@@ -73,7 +80,7 @@ export const upsertPaymentGatewayAction = authActionClient
         return updated
       }
 
-      const secret = (configSecret ?? '').trim()
+      const secret = encryptGatewaySecret((configSecret ?? '').trim())
 
       const [inserted] = await db
         .insert(paymentGatewaysTable)
@@ -110,8 +117,10 @@ export const deletePaymentGatewayAction = authActionClient
       id: z.string().trim().min(1)
     })
   )
-  .action(async ({ parsedInput: { restaurantId, id } }) => {
+  .action(async ({ parsedInput: { restaurantId, id }, ctx: { user } }) => {
     try {
+      await assertCanManageRestaurant(restaurantId, user.id)
+
       const [deleted] = await db
         .delete(paymentGatewaysTable)
         .where(
@@ -143,8 +152,10 @@ export const setPaymentGatewayActiveAction = authActionClient
       id: z.string().trim().min(1)
     })
   )
-  .action(async ({ parsedInput: { restaurantId, id } }) => {
+  .action(async ({ parsedInput: { restaurantId, id }, ctx: { user } }) => {
     try {
+      await assertCanManageRestaurant(restaurantId, user.id)
+
       const updated = await db.transaction(async tx => {
         await tx
           .update(paymentGatewaysTable)
@@ -191,8 +202,10 @@ export const setPaymentGatewayInactiveAction = authActionClient
       id: z.string().trim().min(1)
     })
   )
-  .action(async ({ parsedInput: { restaurantId, id } }) => {
+  .action(async ({ parsedInput: { restaurantId, id }, ctx: { user } }) => {
     try {
+      await assertCanManageRestaurant(restaurantId, user.id)
+
       const [updated] = await db
         .update(paymentGatewaysTable)
         .set({ isActive: false })
@@ -233,9 +246,11 @@ export const getPaymentGatewaysAction = authActionClient
         .optional()
     })
   )
-  .action(async ({ parsedInput }) => {
+  .action(async ({ parsedInput, ctx: { user } }) => {
     const { restaurantId, page, limit, sortBy, sortOrder, search, filters } =
       parsedInput
+
+    await assertMember(restaurantId, user.id)
 
     const where = and(
       eq(paymentGatewaysTable.restaurantId, restaurantId),
