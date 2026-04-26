@@ -6,6 +6,10 @@ import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
 import { salesOrdersTable, salesOrderStatusEnum } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
+import {
+  assertCanOperateRestaurant,
+  assertMember
+} from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
 import { stringValidation } from '~/lib/validations'
 
@@ -23,9 +27,11 @@ export const getOrdersAction = authActionClient
         .optional()
     })
   )
-  .action(async ({ parsedInput }) => {
+  .action(async ({ parsedInput, ctx: { user } }) => {
     const { restaurantId, page, limit, sortBy, sortOrder, search, filters } =
       parsedInput
+
+    await assertMember(restaurantId, user.id)
 
     const where = and(
       eq(salesOrdersTable.restaurantId, restaurantId),
@@ -77,14 +83,32 @@ export const updateOrderStatusAction = authActionClient
   .inputSchema(
     z.object({
       orderId: z.string(),
+      restaurantId: stringValidation,
       status: z.enum(salesOrderStatusEnum.enumValues)
     })
   )
-  .action(async ({ parsedInput: { orderId, status } }) => {
-    await db
-      .update(salesOrdersTable)
-      .set({ status, updatedAt: new Date() })
-      .where(eq(salesOrdersTable.id, orderId))
+  .action(
+    async ({
+      parsedInput: { orderId, restaurantId, status },
+      ctx: { user }
+    }) => {
+      await assertCanOperateRestaurant(restaurantId, user.id)
 
-    return { success: true }
-  })
+      const [updated] = await db
+        .update(salesOrdersTable)
+        .set({ status, updatedAt: new Date() })
+        .where(
+          and(
+            eq(salesOrdersTable.id, orderId),
+            eq(salesOrdersTable.restaurantId, restaurantId)
+          )
+        )
+        .returning({ id: salesOrdersTable.id })
+
+      if (!updated) {
+        throw new Error('Order not found.')
+      }
+
+      return { success: true }
+    }
+  )

@@ -29,6 +29,20 @@ import {
 
 const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
+/**
+ * Mask an email for display to a user who isn't the intended recipient.
+ * "jane.doe@example.com" -> "j***@example.com". Enough hint for the real
+ * recipient to recognize the account, but doesn't disclose the full PII.
+ */
+function maskEmail(email: string) {
+  const at = email.indexOf('@')
+  if (at <= 0) return '***'
+  const local = email.slice(0, at)
+  const domain = email.slice(at + 1)
+  const head = local.slice(0, 1)
+  return `${head}${'*'.repeat(Math.max(local.length - 1, 1))}@${domain}`
+}
+
 async function assertCanManageMembers(restaurantId: string, userId: string) {
   const membership = await db.query.restaurantUsersTable.findFirst({
     where: and(
@@ -225,6 +239,10 @@ export const inviteMemberAction = authActionClient
   .inputSchema(inviteMemberSchema)
   .action(async ({ parsedInput, ctx: { user } }) => {
     const { restaurantId, email, role } = parsedInput
+
+    if (email === user.email.toLowerCase()) {
+      throw new Error('You cannot invite yourself.')
+    }
 
     await assertCanManageMembers(restaurantId, user.id)
 
@@ -535,14 +553,26 @@ export const getInvitationByTokenAction = authActionClient
       }
     }
 
+    const emailMatches =
+      user.email.toLowerCase() === invitation.email.toLowerCase()
+
+    // Don't disclose the invitee's identity, the restaurant, or the inviter
+    // to anyone other than the intended recipient. Possessing the token is
+    // not enough; the caller must actually be the invited account.
+    if (!emailMatches) {
+      return {
+        ok: false as const,
+        reason: 'wrong_account' as const,
+        maskedEmail: maskEmail(invitation.email),
+        currentUserEmail: user.email
+      }
+    }
+
     let status: 'pending' | 'accepted' | 'revoked' | 'expired' =
       invitation.status
     if (status === 'pending' && invitation.expiresAt.getTime() < Date.now()) {
       status = 'expired'
     }
-
-    const emailMatches =
-      user.email.toLowerCase() === invitation.email.toLowerCase()
 
     return {
       ok: true as const,
@@ -555,8 +585,7 @@ export const getInvitationByTokenAction = authActionClient
         restaurant: invitation.restaurant,
         invitedBy: invitation.invitedBy
       },
-      currentUserEmail: user.email,
-      emailMatches
+      currentUserEmail: user.email
     }
   })
 

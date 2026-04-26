@@ -67,6 +67,53 @@ export function AcceptInvitation({ token }: { token: string }) {
   }
 
   if (!data.ok) {
+    if (data.reason === 'wrong_account') {
+      return (
+        <Card className="w-full max-w-md">
+          <CardHeader className="text-center">
+            <div className="bg-destructive/10 mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full">
+              <AlertCircle className="text-destructive size-6" />
+            </div>
+            <CardTitle className="text-xl">Wrong account</CardTitle>
+            <CardDescription className="space-y-2">
+              <span className="block">
+                This invitation was sent to{' '}
+                <strong className="text-foreground">{data.maskedEmail}</strong>.
+              </span>
+              <span className="block">
+                You are signed in as{' '}
+                <strong className="text-foreground">
+                  {data.currentUserEmail}
+                </strong>
+                .
+              </span>
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p className="text-muted-foreground text-center text-sm">
+              Sign out and sign back in with the invited account to accept this
+              invitation.
+            </p>
+          </CardContent>
+          <CardFooter>
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={async () => {
+                await signOut()
+                router.replace(
+                  `/login?callbackUrl=${encodeURIComponent(`/invite/${token}`)}`
+                )
+              }}
+            >
+              <LogOut className="mr-2 h-4 w-4" />
+              Sign out and switch account
+            </Button>
+          </CardFooter>
+        </Card>
+      )
+    }
+
     return (
       <InvitationError
         title="Invitation not found"
@@ -75,7 +122,7 @@ export function AcceptInvitation({ token }: { token: string }) {
     )
   }
 
-  const { invitation, currentUserEmail, emailMatches } = data
+  const { invitation } = data
 
   if (invitation.status === 'accepted') {
     return (
@@ -115,50 +162,6 @@ export function AcceptInvitation({ token }: { token: string }) {
         title="Invitation expired"
         message="This invitation link has expired. Ask the restaurant owner to send you a new one."
       />
-    )
-  }
-
-  if (!emailMatches) {
-    return (
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <div className="bg-destructive/10 mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full">
-            <AlertCircle className="text-destructive size-6" />
-          </div>
-          <CardTitle className="text-xl">Wrong account</CardTitle>
-          <CardDescription className="space-y-2">
-            <span className="block">
-              This invitation was sent to{' '}
-              <strong className="text-foreground">{invitation.email}</strong>.
-            </span>
-            <span className="block">
-              You are signed in as{' '}
-              <strong className="text-foreground">{currentUserEmail}</strong>.
-            </span>
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <p className="text-muted-foreground text-center text-sm">
-            Please sign out and sign back in using {invitation.email} to accept
-            this invitation.
-          </p>
-        </CardContent>
-        <CardFooter>
-          <Button
-            variant="outline"
-            className="w-full"
-            onClick={async () => {
-              await signOut()
-              router.replace(
-                `/login?callbackUrl=${encodeURIComponent(`/invite/${token}`)}`
-              )
-            }}
-          >
-            <LogOut className="mr-2 h-4 w-4" />
-            Sign out and switch account
-          </Button>
-        </CardFooter>
-      </Card>
     )
   }
 

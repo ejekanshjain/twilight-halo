@@ -97,7 +97,7 @@ export default function TablesPage() {
   const handleDelete = async (id: string) => {
     if (!confirm('Are you sure you want to delete this table?')) return
 
-    const result = await deleteTableAction(id)
+    const result = await deleteTableAction({ id, restaurantId })
 
     if (result?.serverError) {
       toast.error(result.serverError)

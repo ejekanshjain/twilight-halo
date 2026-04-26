@@ -127,7 +127,7 @@ export default function MenuPage() {
   const handleDelete = async (id: string) => {
     if (!confirm('Are you sure you want to delete this menu item?')) return
 
-    const result = await deleteMenuItemAction(id)
+    const result = await deleteMenuItemAction({ id, restaurantId })
 
     if (result?.serverError) {
       toast.error(result.serverError)

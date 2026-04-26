@@ -131,9 +131,11 @@ export function UpsertMenuItemDialog({
       })
 
       if (item?.id) {
-        getMenuItemImagesAction(item.id).then(result => {
-          setImageUrls(result?.data ?? [])
-        })
+        getMenuItemImagesAction({ menuItemId: item.id, restaurantId }).then(
+          result => {
+            setImageUrls(result?.data ?? [])
+          }
+        )
       } else {
         setImageUrls([])
       }

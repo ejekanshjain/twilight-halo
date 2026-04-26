@@ -7,14 +7,20 @@ import { db } from '~/db'
 import { menuCategoriesTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { assertMenuCategoriesQuota } from '~/lib/plan-limits'
+import {
+  assertCanManageRestaurant,
+  assertMember
+} from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
 import { upsertCategorySchema } from './categories.validation'
 
 export const upsertCategoryAction = authActionClient
   .inputSchema(upsertCategorySchema)
-  .action(async ({ parsedInput }) => {
+  .action(async ({ parsedInput, ctx: { user } }) => {
     try {
       const { id, ...data } = parsedInput
+
+      await assertCanManageRestaurant(data.restaurantId, user.id)
 
       if (id) {
         const [updated] = await db
@@ -24,7 +30,12 @@ export const upsertCategoryAction = authActionClient
             imageUrl: data.imageUrl || null,
             description: data.description || null
           })
-          .where(eq(menuCategoriesTable.id, id))
+          .where(
+            and(
+              eq(menuCategoriesTable.id, id),
+              eq(menuCategoriesTable.restaurantId, data.restaurantId)
+            )
+          )
           .returning()
 
         if (!updated) {
@@ -59,12 +70,19 @@ export const upsertCategoryAction = authActionClient
   })
 
 export const deleteCategoryAction = authActionClient
-  .inputSchema(z.string())
-  .action(async ({ parsedInput: id }) => {
+  .inputSchema(z.object({ id: z.string(), restaurantId: z.string() }))
+  .action(async ({ parsedInput: { id, restaurantId }, ctx: { user } }) => {
     try {
+      await assertCanManageRestaurant(restaurantId, user.id)
+
       const [deleted] = await db
         .delete(menuCategoriesTable)
-        .where(eq(menuCategoriesTable.id, id))
+        .where(
+          and(
+            eq(menuCategoriesTable.id, id),
+            eq(menuCategoriesTable.restaurantId, restaurantId)
+          )
+        )
         .returning()
 
       if (!deleted) {
@@ -110,8 +128,11 @@ export const getCategoriesAction = authActionClient
   )
   .action(
     async ({
-      parsedInput: { restaurantId, page, limit, sortBy, sortOrder, search }
+      parsedInput: { restaurantId, page, limit, sortBy, sortOrder, search },
+      ctx: { user }
     }) => {
+      await assertMember(restaurantId, user.id)
+
       const where = and(
         eq(menuCategoriesTable.restaurantId, restaurantId),
         search
@@ -145,6 +166,7 @@ export const getCategoriesAction = authActionClient
 
 export const getCategoryOptionsAction = authActionClient
   .inputSchema(z.string())
-  .action(async ({ parsedInput: restaurantId }) => {
+  .action(async ({ parsedInput: restaurantId, ctx: { user } }) => {
+    await assertMember(restaurantId, user.id)
     return await getCategories(restaurantId)
   })

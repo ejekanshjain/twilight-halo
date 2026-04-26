@@ -14,15 +14,21 @@ import {
 } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { assertMenuItemQuota } from '~/lib/plan-limits'
+import {
+  assertCanManageRestaurant,
+  assertMember
+} from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
 import { upsertMenuItemSchema } from './menu.validation'
 
 export const upsertMenuItemAction = authActionClient
   .inputSchema(upsertMenuItemSchema)
-  .action(async ({ parsedInput }) => {
+  .action(async ({ parsedInput, ctx: { user } }) => {
     try {
       const { id, imageUrls: rawImageUrls, ...data } = parsedInput
       const imageUrls = (rawImageUrls ?? []).filter(url => url.trim() !== '')
+
+      await assertCanManageRestaurant(data.restaurantId, user.id)
 
       let taxClassId: string | null = data.taxClassId ? data.taxClassId : null
 
@@ -59,7 +65,12 @@ export const upsertMenuItemAction = authActionClient
           const [updated] = await tx
             .update(menuItemsTable)
             .set(menuItemData)
-            .where(eq(menuItemsTable.id, id))
+            .where(
+              and(
+                eq(menuItemsTable.id, id),
+                eq(menuItemsTable.restaurantId, data.restaurantId)
+              )
+            )
             .returning()
 
           if (!updated)
@@ -105,15 +116,30 @@ export const upsertMenuItemAction = authActionClient
   })
 
 export const getMenuItemImagesAction = authActionClient
-  .inputSchema(z.string())
-  .action(async ({ parsedInput: menuItemId }) => {
-    const images = await db
-      .select({ url: menuItemImagesTable.url })
-      .from(menuItemImagesTable)
-      .where(eq(menuItemImagesTable.menuItemId, menuItemId))
-      .orderBy(asc(menuItemImagesTable.sortOrder))
-    return images.map(img => img.url)
-  })
+  .inputSchema(z.object({ menuItemId: z.string(), restaurantId: z.string() }))
+  .action(
+    async ({ parsedInput: { menuItemId, restaurantId }, ctx: { user } }) => {
+      await assertMember(restaurantId, user.id)
+
+      const item = await db.query.menuItemsTable.findFirst({
+        where: and(
+          eq(menuItemsTable.id, menuItemId),
+          eq(menuItemsTable.restaurantId, restaurantId)
+        ),
+        columns: { id: true }
+      })
+      if (!item) {
+        throw new Error('Menu item not found.')
+      }
+
+      const images = await db
+        .select({ url: menuItemImagesTable.url })
+        .from(menuItemImagesTable)
+        .where(eq(menuItemImagesTable.menuItemId, menuItemId))
+        .orderBy(asc(menuItemImagesTable.sortOrder))
+      return images.map(img => img.url)
+    }
+  )
 
 export async function getItemsFromImages(formData: FormData) {
   try {
@@ -159,12 +185,19 @@ export async function getItemsFromImages(formData: FormData) {
 }
 
 export const deleteMenuItemAction = authActionClient
-  .inputSchema(z.string())
-  .action(async ({ parsedInput: id }) => {
+  .inputSchema(z.object({ id: z.string(), restaurantId: z.string() }))
+  .action(async ({ parsedInput: { id, restaurantId }, ctx: { user } }) => {
     try {
+      await assertCanManageRestaurant(restaurantId, user.id)
+
       const [deleted] = await db
         .delete(menuItemsTable)
-        .where(eq(menuItemsTable.id, id))
+        .where(
+          and(
+            eq(menuItemsTable.id, id),
+            eq(menuItemsTable.restaurantId, restaurantId)
+          )
+        )
         .returning()
 
       if (!deleted) {
@@ -198,9 +231,11 @@ export const getMenuItemsAction = authActionClient
         .optional()
     })
   )
-  .action(async ({ parsedInput }) => {
+  .action(async ({ parsedInput, ctx: { user } }) => {
     const { restaurantId, page, limit, sortBy, sortOrder, search, filters } =
       parsedInput
+
+    await assertMember(restaurantId, user.id)
 
     const where = and(
       eq(menuItemsTable.restaurantId, restaurantId),

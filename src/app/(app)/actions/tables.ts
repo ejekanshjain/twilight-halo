@@ -7,14 +7,20 @@ import { db } from '~/db'
 import { restaurantTablesTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { assertTableQuota } from '~/lib/plan-limits'
+import {
+  assertCanManageRestaurant,
+  assertMember
+} from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
 import { upsertTableSchema } from './tables.validation'
 
 export const upsertTableAction = authActionClient
   .inputSchema(upsertTableSchema)
-  .action(async ({ parsedInput }) => {
+  .action(async ({ parsedInput, ctx: { user } }) => {
     try {
       const { id, ...data } = parsedInput
+
+      await assertCanManageRestaurant(data.restaurantId, user.id)
 
       const slug =
         data.slug ||
@@ -30,7 +36,12 @@ export const upsertTableAction = authActionClient
             ...data,
             slug
           })
-          .where(eq(restaurantTablesTable.id, id))
+          .where(
+            and(
+              eq(restaurantTablesTable.id, id),
+              eq(restaurantTablesTable.restaurantId, data.restaurantId)
+            )
+          )
           .returning()
 
         if (!updated) {
@@ -64,12 +75,19 @@ export const upsertTableAction = authActionClient
   })
 
 export const deleteTableAction = authActionClient
-  .inputSchema(z.string())
-  .action(async ({ parsedInput: id }) => {
+  .inputSchema(z.object({ id: z.string(), restaurantId: z.string() }))
+  .action(async ({ parsedInput: { id, restaurantId }, ctx: { user } }) => {
     try {
+      await assertCanManageRestaurant(restaurantId, user.id)
+
       const [deleted] = await db
         .delete(restaurantTablesTable)
-        .where(eq(restaurantTablesTable.id, id))
+        .where(
+          and(
+            eq(restaurantTablesTable.id, id),
+            eq(restaurantTablesTable.restaurantId, restaurantId)
+          )
+        )
         .returning()
 
       if (!deleted) {
@@ -99,9 +117,11 @@ export const getTablesAction = authActionClient
         .optional()
     })
   )
-  .action(async ({ parsedInput }) => {
+  .action(async ({ parsedInput, ctx: { user } }) => {
     const { restaurantId, page, limit, sortBy, sortOrder, search, filters } =
       parsedInput
+
+    await assertMember(restaurantId, user.id)
 
     const where = and(
       eq(restaurantTablesTable.restaurantId, restaurantId),

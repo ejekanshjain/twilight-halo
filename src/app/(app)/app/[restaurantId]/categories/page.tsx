@@ -72,7 +72,7 @@ export default function CategoriesPage() {
   const handleDelete = async (id: string) => {
     if (!confirm('Are you sure you want to delete this category?')) return
 
-    const result = await deleteCategoryAction(id)
+    const result = await deleteCategoryAction({ id, restaurantId })
 
     if (result?.serverError) {
       toast.error(result.serverError)

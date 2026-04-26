@@ -32,7 +32,7 @@ export function OrderDetailsSheet({
   onOpenChange
 }: OrderDetailsSheetProps) {
   const queryClient = useQueryClient()
-  const { currencyCode } = useRestaurantContext()
+  const { id: restaurantId, currencyCode } = useRestaurantContext()
 
   const { mutate: updateStatus, isPending: isUpdating } = useSafeActionMutation(
     updateOrderStatusAction,
@@ -58,7 +58,7 @@ export function OrderDetailsSheet({
   const handleUpdateStatus = (
     status: (typeof salesOrderStatusEnum.enumValues)[number]
   ) => {
-    updateStatus({ orderId: order.id, status })
+    updateStatus({ orderId: order.id, restaurantId, status })
   }
 
   const getStatusColor = (status: string) => {
