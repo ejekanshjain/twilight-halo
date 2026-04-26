@@ -187,19 +187,121 @@ export function UpsertMenuItemDialog({
           className="flex min-h-0 flex-1 flex-col"
         >
           <div className="grid flex-1 grid-cols-1 gap-6 overflow-y-auto py-2 sm:grid-cols-2">
-          <div className="col-span-1 space-y-4 sm:col-span-2">
+            <div className="col-span-1 space-y-4 sm:col-span-2">
+              <Field orientation="vertical">
+                <FieldContent>
+                  <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
+                    Item Name
+                  </FieldTitle>
+                  <Input
+                    placeholder="e.g. Paneer Tikka"
+                    {...register('name')}
+                    aria-invalid={!!errors.name}
+                  />
+                  <FieldError
+                    errors={[errors.name]}
+                    className="mt-1.5 text-[13px]"
+                  />
+                </FieldContent>
+              </Field>
+
+              <Field orientation="vertical">
+                <FieldContent>
+                  <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
+                    Description
+                  </FieldTitle>
+                  <Textarea
+                    placeholder="Describe your dish..."
+                    className="resize-none"
+                    {...register('description')}
+                    aria-invalid={!!errors.description}
+                  />
+                  <FieldError
+                    errors={[errors.description]}
+                    className="mt-1.5 text-[13px]"
+                  />
+                </FieldContent>
+              </Field>
+
+              <div className="space-y-2">
+                <p className="text-foreground text-[13px] font-semibold">
+                  Images
+                </p>
+                <div className="space-y-2">
+                  {imageUrls.map((url, index) => (
+                    <div key={index} className="flex items-center gap-2">
+                      <div className="bg-muted flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border">
+                        {url.trim() ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={url}
+                            alt=""
+                            className="h-full w-full object-cover"
+                            onError={e => {
+                              e.currentTarget.style.display = 'none'
+                              if (e.currentTarget.nextElementSibling) {
+                                ;(
+                                  e.currentTarget
+                                    .nextElementSibling as HTMLElement
+                                ).style.display = 'flex'
+                              }
+                            }}
+                          />
+                        ) : null}
+                        {!url.trim() ? (
+                          <ImageIcon className="text-muted-foreground h-4 w-4" />
+                        ) : null}
+                      </div>
+                      <Input
+                        placeholder="https://example.com/image.jpg"
+                        value={url}
+                        onChange={e => {
+                          const next = [...imageUrls]
+                          next[index] = e.target.value
+                          setImageUrls(next)
+                        }}
+                        className="h-9 flex-1 text-sm"
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() =>
+                          setImageUrls(imageUrls.filter((_, i) => i !== index))
+                        }
+                      >
+                        <X className="h-4 w-4" />
+                        <span className="sr-only">Remove image</span>
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8"
+                  onClick={() => setImageUrls([...imageUrls, ''])}
+                >
+                  <Plus className="mr-1.5 h-3.5 w-3.5" />
+                  Add image
+                </Button>
+              </div>
+            </div>
+
             <Field orientation="vertical">
               <FieldContent>
                 <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
-                  Item Name
+                  Price ({currencyCode})
                 </FieldTitle>
                 <Input
-                  placeholder="e.g. Paneer Tikka"
-                  {...register('name')}
-                  aria-invalid={!!errors.name}
+                  type="number"
+                  step="0.01"
+                  {...register('price', { valueAsNumber: true })}
+                  aria-invalid={!!errors.price}
                 />
                 <FieldError
-                  errors={[errors.name]}
+                  errors={[errors.price]}
                   className="mt-1.5 text-[13px]"
                 />
               </FieldContent>
@@ -208,289 +310,198 @@ export function UpsertMenuItemDialog({
             <Field orientation="vertical">
               <FieldContent>
                 <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
-                  Description
-                </FieldTitle>
-                <Textarea
-                  placeholder="Describe your dish..."
-                  className="resize-none"
-                  {...register('description')}
-                  aria-invalid={!!errors.description}
-                />
-                <FieldError
-                  errors={[errors.description]}
-                  className="mt-1.5 text-[13px]"
-                />
-              </FieldContent>
-            </Field>
-
-            <div className="space-y-2">
-              <p className="text-foreground text-[13px] font-semibold">
-                Images
-              </p>
-              <div className="space-y-2">
-                {imageUrls.map((url, index) => (
-                  <div key={index} className="flex items-center gap-2">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted">
-                      {url.trim() ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={url}
-                          alt=""
-                          className="h-full w-full object-cover"
-                          onError={e => {
-                            e.currentTarget.style.display = 'none'
-                            if (e.currentTarget.nextElementSibling) {
-                              (e.currentTarget.nextElementSibling as HTMLElement).style.display = 'flex'
-                            }
-                          }}
-                        />
-                      ) : null}
-                      {!url.trim() ? (
-                        <ImageIcon className="text-muted-foreground h-4 w-4" />
-                      ) : null}
-                    </div>
-                    <Input
-                      placeholder="https://example.com/image.jpg"
-                      value={url}
-                      onChange={e => {
-                        const next = [...imageUrls]
-                        next[index] = e.target.value
-                        setImageUrls(next)
-                      }}
-                      className="h-9 flex-1 text-sm"
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      onClick={() =>
-                        setImageUrls(imageUrls.filter((_, i) => i !== index))
-                      }
-                    >
-                      <X className="h-4 w-4" />
-                      <span className="sr-only">Remove image</span>
-                    </Button>
-                  </div>
-                ))}
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-8"
-                onClick={() => setImageUrls([...imageUrls, ''])}
-              >
-                <Plus className="mr-1.5 h-3.5 w-3.5" />
-                Add image
-              </Button>
-            </div>
-          </div>
-
-          <Field orientation="vertical">
-            <FieldContent>
-              <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
-                Price ({currencyCode})
-              </FieldTitle>
-              <Input
-                type="number"
-                step="0.01"
-                {...register('price', { valueAsNumber: true })}
-                aria-invalid={!!errors.price}
-              />
-              <FieldError
-                errors={[errors.price]}
-                className="mt-1.5 text-[13px]"
-              />
-            </FieldContent>
-          </Field>
-
-          <Field orientation="vertical">
-            <FieldContent>
-              <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
-                Category
-              </FieldTitle>
-              <Select
-                value={categoryId || undefined}
-                onValueChange={val => setValue('categoryId', val)}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Select category" />
-                </SelectTrigger>
-                <SelectContent>
-                  {categories.map(cat => (
-                    <SelectItem key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FieldError
-                errors={[errors.categoryId]}
-                className="mt-1.5 text-[13px]"
-              />
-            </FieldContent>
-          </Field>
-
-          <Field orientation="vertical">
-            <FieldContent>
-              <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
-                Item Type
-              </FieldTitle>
-              <Select
-                value={itemType}
-                onValueChange={(val: any) => setValue('type', val)}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {ITEM_TYPES.map(type => (
-                    <SelectItem key={type.value} value={type.value}>
-                      {type.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FieldError
-                errors={[errors.type]}
-                className="mt-1.5 text-[13px]"
-              />
-            </FieldContent>
-          </Field>
-
-          <Field orientation="vertical">
-            <FieldContent>
-              <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
-                Status
-              </FieldTitle>
-              <Select
-                value={status}
-                onValueChange={(val: any) => setValue('status', val)}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {ITEM_STATUS.map(status => (
-                    <SelectItem key={status.value} value={status.value}>
-                      {status.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FieldError
-                errors={[errors.status]}
-                className="mt-1.5 text-[13px]"
-              />
-            </FieldContent>
-          </Field>
-
-          <div className="col-span-1 space-y-4 sm:col-span-2">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="flex items-center gap-2.5 rounded-lg border px-3 py-2.5">
-                <Checkbox
-                  id="isAvailable"
-                  checked={!!isAvailable}
-                  onCheckedChange={checked =>
-                    setValue('isAvailable', !!checked, {
-                      shouldValidate: true
-                    })
-                  }
-                />
-                <div className="flex flex-col gap-0.5">
-                  <Label htmlFor="isAvailable" className="cursor-pointer text-sm font-medium">
-                    Available
-                  </Label>
-                  <span className="text-muted-foreground text-[11px] leading-tight">
-                    Show on menu
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2.5 rounded-lg border px-3 py-2.5">
-                <Checkbox
-                  id="isFeatured"
-                  checked={!!isFeatured}
-                  onCheckedChange={checked =>
-                    setValue('isFeatured', !!checked, {
-                      shouldValidate: true
-                    })
-                  }
-                />
-                <div className="flex flex-col gap-0.5">
-                  <Label htmlFor="isFeatured" className="cursor-pointer text-sm font-medium">
-                    Featured
-                  </Label>
-                  <span className="text-muted-foreground text-[11px] leading-tight">
-                    Highlight item
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2.5 rounded-lg border px-3 py-2.5">
-                <Checkbox
-                  id="isTaxable"
-                  checked={!!isTaxable}
-                  onCheckedChange={checked => {
-                    const next = !!checked
-                    setValue('isTaxable', next, { shouldValidate: true })
-
-                    if (!next) {
-                      setValue('taxClassId', '', { shouldValidate: true })
-                    } else if (!taxClassId) {
-                      const defaultId = taxClasses.find(t => t.isDefault)?.id
-                      if (defaultId) {
-                        setValue('taxClassId', defaultId, {
-                          shouldValidate: true
-                        })
-                      }
-                    }
-                  }}
-                />
-                <div className="flex flex-col gap-0.5">
-                  <Label htmlFor="isTaxable" className="cursor-pointer text-sm font-medium">
-                    Taxable
-                  </Label>
-                  <span className="text-muted-foreground text-[11px] leading-tight">
-                    Apply tax
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <Field orientation="vertical">
-              <FieldContent>
-                <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
-                  Tax Class
+                  Category
                 </FieldTitle>
                 <Select
-                  value={taxClassId || undefined}
-                  onValueChange={val => setValue('taxClassId', val)}
-                  disabled={!isTaxable}
+                  value={categoryId || undefined}
+                  onValueChange={val => setValue('categoryId', val)}
                 >
                   <SelectTrigger className="w-full">
-                    <SelectValue
-                      placeholder={
-                        isTaxable ? 'Select tax class' : 'Taxable is disabled'
-                      }
-                    />
+                    <SelectValue placeholder="Select category" />
                   </SelectTrigger>
                   <SelectContent>
-                    {taxClasses.map(tc => (
-                      <SelectItem key={tc.id} value={tc.id}>
-                        {tc.name}
+                    {categories.map(cat => (
+                      <SelectItem key={cat.id} value={cat.id}>
+                        {cat.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 <FieldError
-                  errors={[errors.taxClassId]}
+                  errors={[errors.categoryId]}
                   className="mt-1.5 text-[13px]"
                 />
               </FieldContent>
             </Field>
-          </div>
 
+            <Field orientation="vertical">
+              <FieldContent>
+                <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
+                  Item Type
+                </FieldTitle>
+                <Select
+                  value={itemType}
+                  onValueChange={(val: any) => setValue('type', val)}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ITEM_TYPES.map(type => (
+                      <SelectItem key={type.value} value={type.value}>
+                        {type.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FieldError
+                  errors={[errors.type]}
+                  className="mt-1.5 text-[13px]"
+                />
+              </FieldContent>
+            </Field>
+
+            <Field orientation="vertical">
+              <FieldContent>
+                <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
+                  Status
+                </FieldTitle>
+                <Select
+                  value={status}
+                  onValueChange={(val: any) => setValue('status', val)}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ITEM_STATUS.map(status => (
+                      <SelectItem key={status.value} value={status.value}>
+                        {status.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FieldError
+                  errors={[errors.status]}
+                  className="mt-1.5 text-[13px]"
+                />
+              </FieldContent>
+            </Field>
+
+            <div className="col-span-1 space-y-4 sm:col-span-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="flex items-center gap-2.5 rounded-lg border px-3 py-2.5">
+                  <Checkbox
+                    id="isAvailable"
+                    checked={!!isAvailable}
+                    onCheckedChange={checked =>
+                      setValue('isAvailable', !!checked, {
+                        shouldValidate: true
+                      })
+                    }
+                  />
+                  <div className="flex flex-col gap-0.5">
+                    <Label
+                      htmlFor="isAvailable"
+                      className="cursor-pointer text-sm font-medium"
+                    >
+                      Available
+                    </Label>
+                    <span className="text-muted-foreground text-[11px] leading-tight">
+                      Show on menu
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2.5 rounded-lg border px-3 py-2.5">
+                  <Checkbox
+                    id="isFeatured"
+                    checked={!!isFeatured}
+                    onCheckedChange={checked =>
+                      setValue('isFeatured', !!checked, {
+                        shouldValidate: true
+                      })
+                    }
+                  />
+                  <div className="flex flex-col gap-0.5">
+                    <Label
+                      htmlFor="isFeatured"
+                      className="cursor-pointer text-sm font-medium"
+                    >
+                      Featured
+                    </Label>
+                    <span className="text-muted-foreground text-[11px] leading-tight">
+                      Highlight item
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2.5 rounded-lg border px-3 py-2.5">
+                  <Checkbox
+                    id="isTaxable"
+                    checked={!!isTaxable}
+                    onCheckedChange={checked => {
+                      const next = !!checked
+                      setValue('isTaxable', next, { shouldValidate: true })
+
+                      if (!next) {
+                        setValue('taxClassId', '', { shouldValidate: true })
+                      } else if (!taxClassId) {
+                        const defaultId = taxClasses.find(t => t.isDefault)?.id
+                        if (defaultId) {
+                          setValue('taxClassId', defaultId, {
+                            shouldValidate: true
+                          })
+                        }
+                      }
+                    }}
+                  />
+                  <div className="flex flex-col gap-0.5">
+                    <Label
+                      htmlFor="isTaxable"
+                      className="cursor-pointer text-sm font-medium"
+                    >
+                      Taxable
+                    </Label>
+                    <span className="text-muted-foreground text-[11px] leading-tight">
+                      Apply tax
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <Field orientation="vertical">
+                <FieldContent>
+                  <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
+                    Tax Class
+                  </FieldTitle>
+                  <Select
+                    value={taxClassId || undefined}
+                    onValueChange={val => setValue('taxClassId', val)}
+                    disabled={!isTaxable}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue
+                        placeholder={
+                          isTaxable ? 'Select tax class' : 'Taxable is disabled'
+                        }
+                      />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {taxClasses.map(tc => (
+                        <SelectItem key={tc.id} value={tc.id}>
+                          {tc.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FieldError
+                    errors={[errors.taxClassId]}
+                    className="mt-1.5 text-[13px]"
+                  />
+                </FieldContent>
+              </Field>
+            </div>
           </div>
 
           <div className="shrink-0 pt-2">

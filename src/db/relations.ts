@@ -39,6 +39,7 @@ import {
   paymentsTable,
   planPricesTable,
   plansTable,
+  restaurantInvitationsTable,
   restaurantTablesTable,
   restaurantUsersTable,
   restaurantsTable,
@@ -88,6 +89,7 @@ export const restaurantsRelations = relations(
       references: [usersTable.id]
     }),
     users: many(restaurantUsersTable),
+    invitations: many(restaurantInvitationsTable),
     tables: many(restaurantTablesTable),
     paymentGateways: many(paymentGatewaysTable),
     taxClasses: many(taxClassesTable),
@@ -122,6 +124,24 @@ export const restaurantUsersRelations = relations(
     }),
     user: one(usersTable, {
       fields: [restaurantUsersTable.userId],
+      references: [usersTable.id]
+    })
+  })
+)
+
+export const restaurantInvitationsRelations = relations(
+  restaurantInvitationsTable,
+  ({ one }) => ({
+    restaurant: one(restaurantsTable, {
+      fields: [restaurantInvitationsTable.restaurantId],
+      references: [restaurantsTable.id]
+    }),
+    invitedBy: one(usersTable, {
+      fields: [restaurantInvitationsTable.invitedById],
+      references: [usersTable.id]
+    }),
+    acceptedBy: one(usersTable, {
+      fields: [restaurantInvitationsTable.acceptedById],
       references: [usersTable.id]
     })
   })

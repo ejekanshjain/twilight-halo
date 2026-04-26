@@ -1,6 +1,6 @@
 'use server'
 
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { cache } from 'react'
 import { db } from '~/db'
 import {
@@ -312,7 +312,8 @@ export const getRestaurantSettingsAction = authActionClient
           state: restaurant.state ?? '',
           gstin: restaurant.gstin ?? '',
           pan: restaurant.pan ?? '',
-          logoUrl: restaurant.logoUrl ?? ''
+          logoUrl: restaurant.logoUrl ?? '',
+          isOwner: restaurant.ownerId === user.id
         },
         plan: plan
           ? {
@@ -370,13 +371,15 @@ export const updateRestaurantSettingsAction = authActionClient
         where: and(
           eq(restaurantUsersTable.restaurantId, parsedInput.id),
           eq(restaurantUsersTable.userId, user.id),
-          eq(restaurantUsersTable.role, 'owner')
+          inArray(restaurantUsersTable.role, ['owner', 'admin'])
         ),
         columns: { id: true }
       })
 
       if (!membership) {
-        throw new Error('You do not have access to this restaurant.')
+        throw new Error(
+          'Only owners and admins can update restaurant settings.'
+        )
       }
 
       const slugExists = await db.query.restaurantsTable.findFirst({

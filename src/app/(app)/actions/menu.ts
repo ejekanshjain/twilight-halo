@@ -62,7 +62,8 @@ export const upsertMenuItemAction = authActionClient
             .where(eq(menuItemsTable.id, id))
             .returning()
 
-          if (!updated) throw new Error('Menu item not found or failed to update.')
+          if (!updated)
+            throw new Error('Menu item not found or failed to update.')
           menuItem = updated
 
           await tx

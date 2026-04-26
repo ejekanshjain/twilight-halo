@@ -1,4 +1,4 @@
-import { and, count, eq, gt, gte, lt } from 'drizzle-orm'
+import { and, count, eq, gt, gte, inArray, lt } from 'drizzle-orm'
 import { cache } from 'react'
 import { db } from '~/db'
 import {
@@ -81,7 +81,7 @@ const getStaffCount = async (restaurantId: string) => {
     .where(
       and(
         eq(restaurantUsersTable.restaurantId, restaurantId),
-        eq(restaurantUsersTable.role, 'staff')
+        inArray(restaurantUsersTable.role, ['admin', 'staff'])
       )
     )
   return row?.count || 0

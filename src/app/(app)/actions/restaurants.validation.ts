@@ -68,12 +68,14 @@ export const upsertRestaurantSchema = z
     }
   })
 
-export const updateRestaurantSettingsSchema = upsertRestaurantSchema.safeExtend({
-  id: z.string().trim().min(1, 'Restaurant is required'),
-  logoUrl: z.url('Must be a valid logo URL').optional().or(z.literal('')),
-  enableOrdering: z.boolean(),
-  enablePayment: z.boolean()
-})
+export const updateRestaurantSettingsSchema = upsertRestaurantSchema.safeExtend(
+  {
+    id: z.string().trim().min(1, 'Restaurant is required'),
+    logoUrl: z.url('Must be a valid logo URL').optional().or(z.literal('')),
+    enableOrdering: z.boolean(),
+    enablePayment: z.boolean()
+  }
+)
 
 export const menuItemSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -86,14 +88,16 @@ export const menuItemSchema = z.object({
   price: z.number().min(0, 'Price must be positive')
 })
 
-export const upsertRestaurantWithMenuSchema = upsertRestaurantSchema.safeExtend({
-  menuItems: z.array(menuItemSchema).optional(),
-  numberOfTables: z
-    .number()
-    .int()
-    .min(1, 'At least 1 table is required')
-    .default(10)
-})
+export const upsertRestaurantWithMenuSchema = upsertRestaurantSchema.safeExtend(
+  {
+    menuItems: z.array(menuItemSchema).optional(),
+    numberOfTables: z
+      .number()
+      .int()
+      .min(1, 'At least 1 table is required')
+      .default(10)
+  }
+)
 
 export type UpsertRestaurantWithMenuForm = z.infer<
   typeof upsertRestaurantWithMenuSchema

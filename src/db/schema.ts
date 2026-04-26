@@ -28,6 +28,7 @@ import {
   menuItemStatusEnum,
   menuItemTypeEnum,
   paymentGatewayIntegrationEnum,
+  restaurantInvitationStatusEnum,
   restaurantUserRoleEnum,
   salesOrderStatusEnum,
   supportTicketPriorityEnum,
@@ -309,6 +310,38 @@ export const restaurantUsersTable = pgTable(
     ...commonFieldDefs.dates
   },
   table => [index().on(table.restaurantId), index().on(table.userId)]
+)
+
+export const restaurantInvitationsTable = pgTable(
+  'restaurant_invitations',
+  {
+    id: commonFieldDefs.id('restaurant_invitation'),
+    restaurantId: varchar('restaurant_id')
+      .notNull()
+      .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
+    email: varchar('email').notNull(),
+    role: restaurantUserRoleEnum('role').notNull().default('staff'),
+    token: varchar('token').notNull().unique(),
+    status: restaurantInvitationStatusEnum('status')
+      .notNull()
+      .default('pending'),
+    invitedById: varchar('invited_by_id')
+      .notNull()
+      .references(() => usersTable.id, { onDelete: 'cascade' }),
+    acceptedById: varchar('accepted_by_id').references(() => usersTable.id, {
+      onDelete: 'set null'
+    }),
+    expiresAt: commonFieldDefs.date('expires_at').notNull(),
+    acceptedAt: commonFieldDefs.date('accepted_at'),
+    ...commonFieldDefs.dates
+  },
+  table => [
+    index().on(table.restaurantId),
+    index().on(table.email),
+    uniqueIndex('restaurant_invitations_pending_email_idx')
+      .on(table.restaurantId, table.email)
+      .where(sql`${table.status} = 'pending'`)
+  ]
 )
 
 export const restaurantTablesTable = pgTable(

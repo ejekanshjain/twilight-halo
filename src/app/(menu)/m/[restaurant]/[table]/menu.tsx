@@ -656,10 +656,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
           <aside className="hidden md:block">
             <div className="sticky top-3 space-y-3">
               <div className="flex items-center gap-2">
-                <InputGroup
-                  aria-label="Search menu items"
-                  className="flex-1"
-                >
+                <InputGroup aria-label="Search menu items" className="flex-1">
                   <InputGroupAddon>
                     <Search />
                   </InputGroupAddon>
@@ -734,10 +731,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
             {/* Mobile search + category tabs */}
             <div className="space-y-3 md:hidden">
               <div className="flex items-center gap-2">
-                <InputGroup
-                  aria-label="Search menu items"
-                  className="flex-1"
-                >
+                <InputGroup aria-label="Search menu items" className="flex-1">
                   <InputGroupAddon>
                     <Search />
                   </InputGroupAddon>
@@ -1179,9 +1173,7 @@ function FilterButton({
       size="icon"
       className="relative shrink-0"
       onClick={onClick}
-      aria-label={
-        count > 0 ? `Filters (${count} active)` : 'Filters'
-      }
+      aria-label={count > 0 ? `Filters (${count} active)` : 'Filters'}
     >
       <SlidersHorizontal />
       {count > 0 ? (
@@ -1271,10 +1263,7 @@ function FilterDropdown({
                 aria-hidden="true"
               >
                 <span
-                  className={cn(
-                    'size-2 rounded-full',
-                    meta.markerDotClassName
-                  )}
+                  className={cn('size-2 rounded-full', meta.markerDotClassName)}
                 />
               </span>
               <span>{meta.label}</span>
@@ -1328,7 +1317,9 @@ function FilterSheet({
                 }}
                 className={cn(
                   'border-input flex w-full items-center gap-3 rounded-lg border p-3 text-left text-sm transition-colors',
-                  checked ? 'bg-muted/50 border-foreground/20' : 'hover:bg-muted/40'
+                  checked
+                    ? 'bg-muted/50 border-foreground/20'
+                    : 'hover:bg-muted/40'
                 )}
                 aria-pressed={checked}
               >

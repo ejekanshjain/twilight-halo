@@ -18,8 +18,13 @@ import { getLastUsedLoginMethod, signIn } from '~/lib/auth-client'
  *
  * @returns {JSX.Element} Flex container with OAuth provider buttons
  */
-export const SocialLoginButtons = () => {
+export const SocialLoginButtons = ({
+  callbackUrl
+}: {
+  callbackUrl?: string | null
+}) => {
   const lastUsedLoginMethod = getLastUsedLoginMethod()
+  const target = callbackUrl || '/login'
 
   return (
     <div className="flex flex-col space-y-2">
@@ -28,7 +33,7 @@ export const SocialLoginButtons = () => {
         onClick={async () => {
           await signIn.social({
             provider: 'google',
-            callbackURL: '/login'
+            callbackURL: target
           })
         }}
       >
@@ -66,7 +71,7 @@ export const SocialLoginButtons = () => {
         onClick={async () => {
           await signIn.social({
             provider: 'github',
-            callbackURL: '/login'
+            callbackURL: target
           })
         }}
       >

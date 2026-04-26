@@ -29,6 +29,12 @@ import { getAuthSession } from '~/lib/auth'
 import { EmailLoginForm } from './email-login-form'
 import { SocialLoginButtons } from './social-login-buttons'
 
+function sanitizeCallback(value: string | string[] | undefined) {
+  if (typeof value !== 'string') return null
+  if (!value.startsWith('/') || value.startsWith('//')) return null
+  return value
+}
+
 /**
  * Login Page Component
  *
@@ -37,13 +43,19 @@ import { SocialLoginButtons } from './social-login-buttons'
  *
  * @returns {JSX.Element} Login form with email and OAuth options
  */
-export default async function LoginPage() {
+export default async function LoginPage({
+  searchParams
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>
+}) {
   const authSession = await getAuthSession()
+  const resolvedParams = (await searchParams) ?? {}
+  const callbackUrl = sanitizeCallback(resolvedParams.callbackUrl)
 
   if (authSession?.isAdmin) {
-    return redirect('/admin')
+    return redirect(callbackUrl ?? '/admin')
   } else if (authSession) {
-    return redirect('/app')
+    return redirect(callbackUrl ?? '/app')
   }
 
   return (
@@ -67,7 +79,7 @@ export default async function LoginPage() {
             </p>
           </div>
 
-          <EmailLoginForm />
+          <EmailLoginForm callbackUrl={callbackUrl} />
 
           <div className="relative">
             <div className="absolute inset-0 flex items-center">
@@ -80,7 +92,7 @@ export default async function LoginPage() {
             </div>
           </div>
 
-          <SocialLoginButtons />
+          <SocialLoginButtons callbackUrl={callbackUrl} />
         </CardContent>
         <CardFooter className="flex flex-col space-y-4">
           <Separator className="my-2" />

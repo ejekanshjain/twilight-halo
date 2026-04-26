@@ -16,8 +16,14 @@ export const billingCycleEnum = pgEnum('billing_cycle_enum', [
 // ─── Restaurant enums ────────────────────────────────────────────────────
 export const restaurantUserRoleEnum = pgEnum('restaurant_user_role_enum', [
   'owner',
+  'admin',
   'staff'
 ])
+
+export const restaurantInvitationStatusEnum = pgEnum(
+  'restaurant_invitation_status_enum',
+  ['pending', 'accepted', 'revoked', 'expired']
+)
 
 // ─── Menu Item enums ────────────────────────────────────────────────────
 

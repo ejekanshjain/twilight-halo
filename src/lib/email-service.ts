@@ -1,4 +1,5 @@
 import { render, toPlainText } from '@react-email/render'
+import InvitationEmail, { InvitationEmailProps } from '~/emails/invitation'
 import MagicLinkEmail, { MagicLinkEmailProps } from '~/emails/magic-link'
 import WelcomeEmail, { WelcomeEmailProps } from '~/emails/welcome'
 import { sendEmail } from './nodemailer'
@@ -9,6 +10,7 @@ import { sendEmail } from './nodemailer'
 type EmailTemplateMap = {
   welcome: WelcomeEmailProps
   magicLink: MagicLinkEmailProps
+  invitation: InvitationEmailProps
 }
 
 type EmailTemplateType = keyof EmailTemplateMap
@@ -19,7 +21,8 @@ const componentMap: Record<
   (props: EmailTemplateMap[EmailTemplateType]) => React.ReactElement
 > = {
   welcome: props => WelcomeEmail(props as WelcomeEmailProps),
-  magicLink: props => MagicLinkEmail(props as MagicLinkEmailProps)
+  magicLink: props => MagicLinkEmail(props as MagicLinkEmailProps),
+  invitation: props => InvitationEmail(props as InvitationEmailProps)
 }
 
 /**
@@ -83,6 +86,30 @@ export async function sendMagicLinkEmail(
   return await sendEmail({
     to,
     subject: `Sign in to ${props.companyName}`,
+    html,
+    text
+  })
+}
+
+/**
+ * Sends a restaurant invitation email
+ *
+ * @param to - Recipient email address
+ * @param props - Invitation email template props
+ * @returns Promise resolving to SentMessageInfo from nodemailer
+ * @throws Error if sending the email fails
+ */
+export async function sendInvitationEmail(
+  to: string,
+  props: InvitationEmailProps
+) {
+  'use workflow'
+
+  const { html, text } = await renderEmailTemplate('invitation', props)
+
+  return await sendEmail({
+    to,
+    subject: `${props.inviterName} invited you to join ${props.restaurantName}`,
     html,
     text
   })

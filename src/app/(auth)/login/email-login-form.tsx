@@ -38,7 +38,11 @@ const emailLoginFormSchema = z.object({
  *
  * @returns {JSX.Element} Email input form or confirmation message
  */
-export const EmailLoginForm = () => {
+export const EmailLoginForm = ({
+  callbackUrl
+}: {
+  callbackUrl?: string | null
+}) => {
   const form = useForm<z.infer<typeof emailLoginFormSchema>>({
     resolver: zodResolver(emailLoginFormSchema),
     defaultValues: {
@@ -59,7 +63,7 @@ export const EmailLoginForm = () => {
       const res = await signIn.magicLink({
         email,
         name: '',
-        callbackURL: '/login'
+        callbackURL: callbackUrl || '/login'
       })
       if (res?.error) throw res.error
       setIsSent(email)
