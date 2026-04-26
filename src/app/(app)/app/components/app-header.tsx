@@ -2,6 +2,7 @@
 
 import { DashboardHeader } from '~/components/dashboard-header'
 import { AppSearch } from './app-search'
+import { FeedbackDialog } from './feedback-dialog'
 
 type AppHeaderProps = {
   user: {
@@ -12,5 +13,11 @@ type AppHeaderProps = {
 }
 
 export function AppHeader({ user }: AppHeaderProps) {
-  return <DashboardHeader user={user} search={<AppSearch />} />
+  return (
+    <DashboardHeader
+      user={user}
+      search={<AppSearch />}
+      actions={<FeedbackDialog />}
+    />
+  )
 }

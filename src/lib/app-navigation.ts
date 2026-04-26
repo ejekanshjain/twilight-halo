@@ -6,6 +6,7 @@ import {
   Settings,
   ShoppingBag,
   TableProperties,
+  Ticket,
   UtensilsCrossed
 } from 'lucide-react'
 import { SidebarNavGroup } from '~/components/navigation-sidebar'
@@ -49,6 +50,11 @@ export function getAppNavigation(restaurantId: string): SidebarNavGroup[] {
           title: 'Payment Gateways',
           url: `/app/${restaurantId}/payment-gateways`,
           icon: CreditCard
+        },
+        {
+          title: 'Support',
+          url: `/app/${restaurantId}/support-tickets`,
+          icon: Ticket
         }
       ]
     },

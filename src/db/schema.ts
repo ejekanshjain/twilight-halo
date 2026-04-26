@@ -1015,6 +1015,11 @@ export const feedbacksTable = pgTable('feedbacks', {
     .references(() => usersTable.id, {
       onDelete: 'cascade'
     }),
+  restaurantId: varchar('restaurant_id')
+    .notNull()
+    .references(() => restaurantsTable.id, {
+      onDelete: 'cascade'
+    }),
   rating: integer('rating').notNull(),
   comment: text('comment'),
   ...commonFieldDefs.dates

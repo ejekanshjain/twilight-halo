@@ -17,6 +17,7 @@ type DashboardHeaderProps = {
     image?: string | null
   }
   search?: ReactNode
+  actions?: ReactNode
   fallbackName?: string
   fallbackInitials?: string
 }
@@ -24,6 +25,7 @@ type DashboardHeaderProps = {
 export function DashboardHeader({
   user,
   search,
+  actions,
   fallbackName,
   fallbackInitials
 }: DashboardHeaderProps) {
@@ -49,12 +51,14 @@ export function DashboardHeader({
         </>
       ) : null}
 
-      <UserMenu
-        user={user}
-        fallbackName={fallbackName}
-        fallbackInitials={fallbackInitials}
-        wrapperClassName="flex flex-1 items-center justify-end gap-2"
-      />
+      <div className="flex flex-1 items-center justify-end gap-2">
+        {actions}
+        <UserMenu
+          user={user}
+          fallbackName={fallbackName}
+          fallbackInitials={fallbackInitials}
+        />
+      </div>
     </header>
   )
 }

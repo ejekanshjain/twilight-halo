@@ -4,7 +4,7 @@ import { and, asc, count, desc, eq, ilike, inArray, or } from 'drizzle-orm'
 import { z } from 'zod'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
-import { feedbacksTable, usersTable } from '~/db/schema'
+import { feedbacksTable, restaurantsTable, usersTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { adminActionClient } from '~/lib/safe-action'
 
@@ -32,11 +32,17 @@ export const getFeedbacks = adminActionClient
           comment: feedbacksTable.comment,
           createdAt: feedbacksTable.createdAt,
           userId: feedbacksTable.userId,
+          restaurantId: feedbacksTable.restaurantId,
           userEmail: usersTable.email,
-          userName: usersTable.name
+          userName: usersTable.name,
+          restaurantName: restaurantsTable.name
         })
         .from(feedbacksTable)
         .leftJoin(usersTable, eq(feedbacksTable.userId, usersTable.id))
+        .leftJoin(
+          restaurantsTable,
+          eq(feedbacksTable.restaurantId, restaurantsTable.id)
+        )
 
       const ratingFilters = filters?.rating
         ?.map(r => parseInt(r, 10))
@@ -47,7 +53,8 @@ export const getFeedbacks = adminActionClient
           ? or(
               ilike(feedbacksTable.comment, `%${search}%`),
               ilike(usersTable.email, `%${search}%`),
-              ilike(usersTable.name, `%${search}%`)
+              ilike(usersTable.name, `%${search}%`),
+              ilike(restaurantsTable.name, `%${search}%`)
             )
           : undefined,
         ratingFilters && ratingFilters.length > 0
@@ -69,6 +76,10 @@ export const getFeedbacks = adminActionClient
           .select({ count: count() })
           .from(feedbacksTable)
           .leftJoin(usersTable, eq(feedbacksTable.userId, usersTable.id))
+          .leftJoin(
+            restaurantsTable,
+            eq(feedbacksTable.restaurantId, restaurantsTable.id)
+          )
           .where(where)
       ])
 
