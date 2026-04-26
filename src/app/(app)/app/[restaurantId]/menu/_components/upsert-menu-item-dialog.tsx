@@ -2,6 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
+import { ImageIcon, Plus, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -32,7 +33,10 @@ import {
   SelectValue
 } from '~/components/ui/select'
 import { Textarea } from '~/components/ui/textarea'
-import { upsertMenuItemAction } from '../../../../actions/menu'
+import {
+  getMenuItemImagesAction,
+  upsertMenuItemAction
+} from '../../../../actions/menu'
 import {
   upsertMenuItemSchema,
   type UpsertMenuItemForm
@@ -69,6 +73,7 @@ export function UpsertMenuItemDialog({
 }: UpsertMenuItemDialogProps) {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
+  const [imageUrls, setImageUrls] = useState<string[]>([])
   const { currencyCode } = useRestaurantContext()
 
   const {
@@ -124,12 +129,23 @@ export function UpsertMenuItemDialog({
         taxClassId:
           item?.taxClassId || taxClasses.find(t => t.isDefault)?.id || ''
       })
+
+      if (item?.id) {
+        getMenuItemImagesAction(item.id).then(result => {
+          setImageUrls(result?.data ?? [])
+        })
+      } else {
+        setImageUrls([])
+      }
     }
   }, [open, item, restaurantId, reset, taxClasses])
 
   async function onSubmit(values: UpsertMenuItemForm) {
     try {
-      const result = await upsertMenuItemAction(values)
+      const result = await upsertMenuItemAction({
+        ...values,
+        imageUrls: imageUrls.filter(url => url.trim() !== '')
+      })
 
       if (result?.validationErrors) {
         toast.error('Please check your input.')
@@ -156,8 +172,8 @@ export function UpsertMenuItemDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="sm:max-w-150">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-150">
+        <DialogHeader className="shrink-0">
           <DialogTitle>{item ? 'Edit Menu Item' : 'Add Menu Item'}</DialogTitle>
           <DialogDescription>
             {item
@@ -168,8 +184,9 @@ export function UpsertMenuItemDialog({
 
         <form
           onSubmit={handleSubmit(onSubmit)}
-          className="grid grid-cols-1 gap-6 sm:grid-cols-2"
+          className="flex min-h-0 flex-1 flex-col"
         >
+          <div className="grid flex-1 grid-cols-1 gap-6 overflow-y-auto py-2 sm:grid-cols-2">
           <div className="col-span-1 space-y-4 sm:col-span-2">
             <Field orientation="vertical">
               <FieldContent>
@@ -205,6 +222,68 @@ export function UpsertMenuItemDialog({
                 />
               </FieldContent>
             </Field>
+
+            <div className="space-y-2">
+              <p className="text-foreground text-[13px] font-semibold">
+                Images
+              </p>
+              <div className="space-y-2">
+                {imageUrls.map((url, index) => (
+                  <div key={index} className="flex items-center gap-2">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted">
+                      {url.trim() ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={url}
+                          alt=""
+                          className="h-full w-full object-cover"
+                          onError={e => {
+                            e.currentTarget.style.display = 'none'
+                            if (e.currentTarget.nextElementSibling) {
+                              (e.currentTarget.nextElementSibling as HTMLElement).style.display = 'flex'
+                            }
+                          }}
+                        />
+                      ) : null}
+                      {!url.trim() ? (
+                        <ImageIcon className="text-muted-foreground h-4 w-4" />
+                      ) : null}
+                    </div>
+                    <Input
+                      placeholder="https://example.com/image.jpg"
+                      value={url}
+                      onChange={e => {
+                        const next = [...imageUrls]
+                        next[index] = e.target.value
+                        setImageUrls(next)
+                      }}
+                      className="h-9 flex-1 text-sm"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() =>
+                        setImageUrls(imageUrls.filter((_, i) => i !== index))
+                      }
+                    >
+                      <X className="h-4 w-4" />
+                      <span className="sr-only">Remove image</span>
+                    </Button>
+                  </div>
+                ))}
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8"
+                onClick={() => setImageUrls([...imageUrls, ''])}
+              >
+                <Plus className="mr-1.5 h-3.5 w-3.5" />
+                Add image
+              </Button>
+            </div>
           </div>
 
           <Field orientation="vertical">
@@ -412,8 +491,10 @@ export function UpsertMenuItemDialog({
             </Field>
           </div>
 
-          <div className="col-span-1 flex items-center gap-4 sm:col-span-2">
-            <DialogFooter className="w-full">
+          </div>
+
+          <div className="shrink-0 pt-2">
+            <DialogFooter>
               <Button type="submit" disabled={isSubmitting} className="w-full">
                 {isSubmitting ? 'Saving...' : 'Save Menu Item'}
               </Button>

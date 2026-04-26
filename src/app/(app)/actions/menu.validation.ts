@@ -21,7 +21,8 @@ export const upsertMenuItemSchema = z.object({
   isFeatured: z.boolean().default(false),
   sortOrder: z.number().int().default(0),
   isTaxable: z.boolean().default(true),
-  taxClassId: z.string().trim().optional().or(z.literal(''))
+  taxClassId: z.string().trim().optional().or(z.literal('')),
+  imageUrls: z.array(z.string().trim()).optional().default([])
 })
 
 export type UpsertMenuItemForm = z.infer<typeof upsertMenuItemSchema>

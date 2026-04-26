@@ -8,6 +8,7 @@ import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
 import {
   menuCategoriesTable,
+  menuItemImagesTable,
   menuItemsTable,
   taxClassesTable
 } from '~/db/schema'
@@ -20,7 +21,8 @@ export const upsertMenuItemAction = authActionClient
   .inputSchema(upsertMenuItemSchema)
   .action(async ({ parsedInput }) => {
     try {
-      const { id, ...data } = parsedInput
+      const { id, imageUrls: rawImageUrls, ...data } = parsedInput
+      const imageUrls = (rawImageUrls ?? []).filter(url => url.trim() !== '')
 
       let taxClassId: string | null = data.taxClassId ? data.taxClassId : null
 
@@ -50,32 +52,48 @@ export const upsertMenuItemAction = authActionClient
         taxClassId
       }
 
-      if (id) {
-        const [updated] = await db
-          .update(menuItemsTable)
-          .set(menuItemData)
-          .where(eq(menuItemsTable.id, id))
-          .returning()
+      const result = await db.transaction(async tx => {
+        let menuItem
 
-        if (!updated) {
-          throw new Error('Menu item not found or failed to update.')
+        if (id) {
+          const [updated] = await tx
+            .update(menuItemsTable)
+            .set(menuItemData)
+            .where(eq(menuItemsTable.id, id))
+            .returning()
+
+          if (!updated) throw new Error('Menu item not found or failed to update.')
+          menuItem = updated
+
+          await tx
+            .delete(menuItemImagesTable)
+            .where(eq(menuItemImagesTable.menuItemId, id))
+        } else {
+          await assertMenuItemQuota(data.restaurantId)
+
+          const [inserted] = await tx
+            .insert(menuItemsTable)
+            .values(menuItemData)
+            .returning()
+
+          if (!inserted) throw new Error('Failed to create menu item record.')
+          menuItem = inserted
         }
 
-        return updated
-      }
+        if (imageUrls.length > 0) {
+          await tx.insert(menuItemImagesTable).values(
+            imageUrls.map((url, index) => ({
+              menuItemId: menuItem.id,
+              url,
+              sortOrder: index
+            }))
+          )
+        }
 
-      await assertMenuItemQuota(data.restaurantId)
+        return menuItem
+      })
 
-      const [inserted] = await db
-        .insert(menuItemsTable)
-        .values(menuItemData)
-        .returning()
-
-      if (!inserted) {
-        throw new Error('Failed to create menu item record.')
-      }
-
-      return inserted
+      return result
     } catch (err: any) {
       console.error('Failed to upsert menu item:', err)
       throw new Error(
@@ -83,6 +101,17 @@ export const upsertMenuItemAction = authActionClient
           'An unexpected error occurred while saving the menu item.'
       )
     }
+  })
+
+export const getMenuItemImagesAction = authActionClient
+  .inputSchema(z.string())
+  .action(async ({ parsedInput: menuItemId }) => {
+    const images = await db
+      .select({ url: menuItemImagesTable.url })
+      .from(menuItemImagesTable)
+      .where(eq(menuItemImagesTable.menuItemId, menuItemId))
+      .orderBy(asc(menuItemImagesTable.sortOrder))
+    return images.map(img => img.url)
   })
 
 export async function getItemsFromImages(formData: FormData) {
