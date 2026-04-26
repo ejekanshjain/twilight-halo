@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useFormContext } from 'react-hook-form'
+import { Controller, useFormContext, useWatch } from 'react-hook-form'
 import { Button } from '~/components/ui/button'
 import {
   Field,
@@ -10,7 +10,17 @@ import {
   FieldTitle
 } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '~/components/ui/select'
 import type { UpsertRestaurantWithMenuForm } from '../../../actions/restaurants.validation'
+
+const selectTriggerClass =
+  'border-input bg-background hover:bg-accent/30 focus:bg-background focus-visible:ring-ring h-11 w-full rounded-lg transition-colors focus-visible:ring-1'
 
 export function BasicDetailsStep({
   isInitial,
@@ -22,9 +32,11 @@ export function BasicDetailsStep({
   const router = useRouter()
   const {
     register,
+    control,
     formState: { errors },
     trigger
   } = useFormContext<UpsertRestaurantWithMenuForm>()
+  const country = useWatch({ control, name: 'country' })
 
   const handleContinue = async () => {
     const isStepValid = await trigger([
@@ -40,6 +52,8 @@ export function BasicDetailsStep({
       'country',
       'currencyCode',
       'timezone',
+      'gstin',
+      'pan',
       'numberOfTables'
     ])
     if (isStepValid) onNext()
@@ -266,7 +280,7 @@ export function BasicDetailsStep({
                   </FieldTitle>
                   <Input
                     className="border-input bg-background hover:bg-accent/30 focus:bg-background focus-visible:ring-ring h-11 rounded-lg transition-colors focus-visible:ring-1"
-                    placeholder="400001"
+                    placeholder={country === 'USA' ? '10001' : '400001'}
                     {...register('postalCode')}
                     aria-invalid={!!errors.postalCode}
                   />
@@ -282,11 +296,26 @@ export function BasicDetailsStep({
                   <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                     Country
                   </FieldTitle>
-                  <Input
-                    className="border-input bg-background hover:bg-accent/30 focus:bg-background focus-visible:ring-ring h-11 rounded-lg transition-colors focus-visible:ring-1"
-                    placeholder="India"
-                    {...register('country')}
-                    aria-invalid={!!errors.country}
+                  <Controller
+                    control={control}
+                    name="country"
+                    render={({ field }) => (
+                      <Select
+                        value={field.value}
+                        onValueChange={field.onChange}
+                      >
+                        <SelectTrigger
+                          className={selectTriggerClass}
+                          aria-invalid={!!errors.country}
+                        >
+                          <SelectValue placeholder="Select country" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="India">India</SelectItem>
+                          <SelectItem value="USA">USA</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
                   />
                   <FieldError
                     errors={[errors.country]}
@@ -305,11 +334,26 @@ export function BasicDetailsStep({
                   <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
                     Currency
                   </FieldTitle>
-                  <Input
-                    className="border-input bg-background hover:bg-accent/30 focus:bg-background focus-visible:ring-ring h-11 rounded-lg transition-colors focus-visible:ring-1"
-                    placeholder="INR"
-                    {...register('currencyCode')}
-                    aria-invalid={!!errors.currencyCode}
+                  <Controller
+                    control={control}
+                    name="currencyCode"
+                    render={({ field }) => (
+                      <Select
+                        value={field.value}
+                        onValueChange={field.onChange}
+                      >
+                        <SelectTrigger
+                          className={selectTriggerClass}
+                          aria-invalid={!!errors.currencyCode}
+                        >
+                          <SelectValue placeholder="Select currency" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="INR">INR</SelectItem>
+                          <SelectItem value="USD">USD</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
                   />
                   <FieldError
                     errors={[errors.currencyCode]}
@@ -336,47 +380,45 @@ export function BasicDetailsStep({
                 </FieldContent>
               </Field>
 
-              <Field orientation="vertical" data-invalid={!!errors.gstin}>
-                <FieldContent>
-                  <FieldTitle className="text-foreground mb-1.5 flex justify-between text-[13px] font-semibold">
-                    <span>GSTIN</span>
-                    <span className="text-muted-foreground font-normal">
-                      Optional
-                    </span>
-                  </FieldTitle>
-                  <Input
-                    className="border-input bg-background hover:bg-accent/30 focus:bg-background focus-visible:ring-ring h-11 rounded-lg uppercase transition-colors focus-visible:ring-1"
-                    placeholder="e.g. 22AAAAA0000A1Z5"
-                    {...register('gstin')}
-                    aria-invalid={!!errors.gstin}
-                  />
-                  <FieldError
-                    errors={[errors.gstin]}
-                    className="mt-1.5 text-[13px]"
-                  />
-                </FieldContent>
-              </Field>
+              {country === 'India' ? (
+                <>
+                  <Field orientation="vertical" data-invalid={!!errors.gstin}>
+                    <FieldContent>
+                      <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
+                        GSTIN
+                      </FieldTitle>
+                      <Input
+                        className="border-input bg-background hover:bg-accent/30 focus:bg-background focus-visible:ring-ring h-11 rounded-lg uppercase transition-colors focus-visible:ring-1"
+                        placeholder="e.g. 22AAAAA0000A1Z5"
+                        {...register('gstin')}
+                        aria-invalid={!!errors.gstin}
+                      />
+                      <FieldError
+                        errors={[errors.gstin]}
+                        className="mt-1.5 text-[13px]"
+                      />
+                    </FieldContent>
+                  </Field>
 
-              <Field orientation="vertical" data-invalid={!!errors.pan}>
-                <FieldContent>
-                  <FieldTitle className="text-foreground mb-1.5 flex justify-between text-[13px] font-semibold">
-                    <span>PAN</span>
-                    <span className="text-muted-foreground font-normal">
-                      Optional
-                    </span>
-                  </FieldTitle>
-                  <Input
-                    className="border-input bg-background hover:bg-accent/30 focus:bg-background focus-visible:ring-ring h-11 rounded-lg uppercase transition-colors focus-visible:ring-1"
-                    placeholder="e.g. ABCDE1234F"
-                    {...register('pan')}
-                    aria-invalid={!!errors.pan}
-                  />
-                  <FieldError
-                    errors={[errors.pan]}
-                    className="mt-1.5 text-[13px]"
-                  />
-                </FieldContent>
-              </Field>
+                  <Field orientation="vertical" data-invalid={!!errors.pan}>
+                    <FieldContent>
+                      <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
+                        PAN
+                      </FieldTitle>
+                      <Input
+                        className="border-input bg-background hover:bg-accent/30 focus:bg-background focus-visible:ring-ring h-11 rounded-lg uppercase transition-colors focus-visible:ring-1"
+                        placeholder="e.g. ABCDE1234F"
+                        {...register('pan')}
+                        aria-invalid={!!errors.pan}
+                      />
+                      <FieldError
+                        errors={[errors.pan]}
+                        className="mt-1.5 text-[13px]"
+                      />
+                    </FieldContent>
+                  </Field>
+                </>
+              ) : null}
             </div>
           </div>
         </div>

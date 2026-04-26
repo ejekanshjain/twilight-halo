@@ -3,6 +3,7 @@ import {
   CreditCard,
   Home,
   ListTree,
+  Settings,
   ShoppingBag,
   TableProperties,
   UtensilsCrossed
@@ -48,6 +49,16 @@ export function getAppNavigation(restaurantId: string): SidebarNavGroup[] {
           title: 'Payment Gateways',
           url: `/app/${restaurantId}/payment-gateways`,
           icon: CreditCard
+        }
+      ]
+    },
+    {
+      label: 'Configuration',
+      items: [
+        {
+          title: 'Settings',
+          url: `/app/${restaurantId}/settings`,
+          icon: Settings
         }
       ]
     }

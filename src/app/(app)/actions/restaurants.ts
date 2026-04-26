@@ -19,7 +19,10 @@ import {
 import { authActionClient } from '~/lib/safe-action'
 import { setupIndiaTaxConfig } from '~/lib/setup-india-tax-config'
 import { stringValidation } from '~/lib/validations'
-import { upsertRestaurantWithMenuSchema } from './restaurants.validation'
+import {
+  updateRestaurantSettingsSchema,
+  upsertRestaurantWithMenuSchema
+} from './restaurants.validation'
 
 export const upsertRestaurantAction = authActionClient
   .inputSchema(upsertRestaurantWithMenuSchema)
@@ -27,6 +30,11 @@ export const upsertRestaurantAction = authActionClient
     try {
       const { id, menuItems, ...data } = parsedInput
       const { slug } = data
+      const restaurantData = {
+        ...data,
+        gstin: data.country === 'India' ? data.gstin : null,
+        pan: data.country === 'India' ? data.pan : null
+      }
 
       const existing = await db.query.restaurantsTable.findFirst({
         where: (table, { eq, and, ne }) =>
@@ -82,7 +90,7 @@ export const upsertRestaurantAction = authActionClient
         if (id) {
           const [updated] = await tx
             .update(restaurantsTable)
-            .set({ ...data })
+            .set(restaurantData)
             .where(eq(restaurantsTable.id, id))
             .returning()
           restaurantRecord = updated
@@ -90,7 +98,7 @@ export const upsertRestaurantAction = authActionClient
           const [inserted] = await tx
             .insert(restaurantsTable)
             .values({
-              ...data,
+              ...restaurantData,
               ownerId: ctx.user.id
             })
             .returning()
@@ -243,3 +251,160 @@ export const getRestaurantById = authActionClient
   })
 
 export const getRestaurantByIdCached = cache(getRestaurantById)
+
+export const getRestaurantSettingsAction = authActionClient
+  .inputSchema(stringValidation)
+  .action(async ({ parsedInput: restaurantId, ctx: { user } }) => {
+    try {
+      const [restaurant] = await db
+        .select({
+          id: restaurantsTable.id,
+          name: restaurantsTable.name,
+          slug: restaurantsTable.slug,
+          phone: restaurantsTable.phone,
+          email: restaurantsTable.email,
+          addressLine1: restaurantsTable.addressLine1,
+          addressLine2: restaurantsTable.addressLine2,
+          city: restaurantsTable.city,
+          state: restaurantsTable.state,
+          postalCode: restaurantsTable.postalCode,
+          country: restaurantsTable.country,
+          currencyCode: restaurantsTable.currencyCode,
+          timezone: restaurantsTable.timezone,
+          enableOrdering: restaurantsTable.enableOrdering,
+          enablePayment: restaurantsTable.enablePayment,
+          gstin: restaurantsTable.gstin,
+          pan: restaurantsTable.pan,
+          logoUrl: restaurantsTable.logoUrl,
+          ownerId: restaurantsTable.ownerId,
+          role: restaurantUsersTable.role
+        })
+        .from(restaurantsTable)
+        .innerJoin(
+          restaurantUsersTable,
+          eq(restaurantsTable.id, restaurantUsersTable.restaurantId)
+        )
+        .where(
+          and(
+            eq(restaurantsTable.id, restaurantId),
+            eq(restaurantUsersTable.userId, user.id)
+          )
+        )
+
+      if (!restaurant) {
+        throw new Error('Restaurant not found.')
+      }
+
+      const plan = await getUserActivePlanCached(restaurant.ownerId)
+
+      return {
+        restaurant: {
+          ...restaurant,
+          country: (restaurant.country === 'USA' ? 'USA' : 'India') as
+            | 'India'
+            | 'USA',
+          currencyCode: (restaurant.currencyCode === 'USD' ? 'USD' : 'INR') as
+            | 'INR'
+            | 'USD',
+          phone: restaurant.phone ?? '',
+          email: restaurant.email ?? '',
+          addressLine2: restaurant.addressLine2 ?? '',
+          state: restaurant.state ?? '',
+          gstin: restaurant.gstin ?? '',
+          pan: restaurant.pan ?? '',
+          logoUrl: restaurant.logoUrl ?? ''
+        },
+        plan: plan
+          ? {
+              name: plan.name,
+              enableOrdering: plan.enableOrdering,
+              enablePayments: plan.enablePayments
+            }
+          : null
+      }
+    } catch (err: any) {
+      console.error('Actions Error: getRestaurantSettingsAction', err)
+      throw new Error(err.message || 'Failed to load restaurant settings.')
+    }
+  })
+
+export const updateRestaurantSettingsAction = authActionClient
+  .inputSchema(updateRestaurantSettingsSchema)
+  .action(async ({ parsedInput, ctx: { user } }) => {
+    try {
+      const restaurant = await db.query.restaurantsTable.findFirst({
+        where: eq(restaurantsTable.id, parsedInput.id),
+        columns: { id: true, ownerId: true, slug: true }
+      })
+
+      if (!restaurant) {
+        throw new Error('Restaurant not found.')
+      }
+
+      const membership = await db.query.restaurantUsersTable.findFirst({
+        where: and(
+          eq(restaurantUsersTable.restaurantId, parsedInput.id),
+          eq(restaurantUsersTable.userId, user.id),
+          eq(restaurantUsersTable.role, 'owner')
+        ),
+        columns: { id: true }
+      })
+
+      if (!membership) {
+        throw new Error('You do not have access to this restaurant.')
+      }
+
+      const slugExists = await db.query.restaurantsTable.findFirst({
+        where: (table, { and, eq, ne }) =>
+          and(eq(table.slug, parsedInput.slug), ne(table.id, parsedInput.id)),
+        columns: { id: true }
+      })
+
+      if (slugExists) {
+        throw new Error('A restaurant with this slug already exists.')
+      }
+
+      const plan = await getUserActivePlanCached(restaurant.ownerId)
+      planRequired(plan)
+
+      if (parsedInput.enableOrdering && !plan.enableOrdering) {
+        throw new Error(
+          `Your ${plan.name} plan does not include online ordering.`
+        )
+      }
+
+      if (parsedInput.enablePayment && !plan.enablePayments) {
+        throw new Error(`Your ${plan.name} plan does not include payments.`)
+      }
+
+      const [updated] = await db
+        .update(restaurantsTable)
+        .set({
+          name: parsedInput.name,
+          slug: parsedInput.slug,
+          phone: parsedInput.phone || null,
+          email: parsedInput.email || null,
+          addressLine1: parsedInput.addressLine1,
+          addressLine2: parsedInput.addressLine2 || null,
+          city: parsedInput.city,
+          state: parsedInput.state || null,
+          postalCode: parsedInput.postalCode,
+          country: parsedInput.country,
+          currencyCode: parsedInput.currencyCode,
+          timezone: parsedInput.timezone,
+          gstin: parsedInput.country === 'India' ? parsedInput.gstin : null,
+          pan: parsedInput.country === 'India' ? parsedInput.pan : null,
+          logoUrl: parsedInput.logoUrl || null,
+          enableOrdering: parsedInput.enableOrdering,
+          enablePayment: parsedInput.enablePayment,
+          updatedAt: new Date()
+        })
+        .where(eq(restaurantsTable.id, parsedInput.id))
+        .returning()
+
+      return updated
+    } catch (err: any) {
+      console.error('Actions Error: updateRestaurantSettingsAction', err)
+      return null
+    }
+  })

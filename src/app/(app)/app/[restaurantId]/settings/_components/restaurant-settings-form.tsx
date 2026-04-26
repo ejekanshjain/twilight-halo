@@ -1,0 +1,469 @@
+'use client'
+
+import { zodResolver } from '@hookform/resolvers/zod'
+import {
+  BadgeCheck,
+  ImageIcon,
+  Loader2,
+  MapPin,
+  Save,
+  ShoppingBag,
+  Store
+} from 'lucide-react'
+import { useAction } from 'next-safe-action/hooks'
+import { useRouter } from 'next/navigation'
+import type { ComponentType, ReactNode } from 'react'
+import { Controller, useForm, useWatch } from 'react-hook-form'
+import { toast } from 'sonner'
+import { updateRestaurantSettingsAction } from '~/app/(app)/actions/restaurants'
+import {
+  updateRestaurantSettingsSchema,
+  type UpdateRestaurantSettingsForm
+} from '~/app/(app)/actions/restaurants.validation'
+import { Badge } from '~/components/ui/badge'
+import { Button } from '~/components/ui/button'
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldError,
+  FieldTitle
+} from '~/components/ui/field'
+import { Input } from '~/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '~/components/ui/select'
+import { Switch } from '~/components/ui/switch'
+
+type RestaurantSettings = UpdateRestaurantSettingsForm & {
+  ownerId: string
+  role: string
+}
+
+type PlanCapabilities = {
+  name: string
+  enableOrdering: boolean
+  enablePayments: boolean
+} | null
+
+const inputClass =
+  'h-11 rounded-lg bg-background transition-colors hover:bg-accent/30 focus-visible:ring-1'
+const selectTriggerClass =
+  'h-11 w-full rounded-lg bg-background transition-colors hover:bg-accent/30 focus-visible:ring-1'
+
+function Section({
+  icon: Icon,
+  title,
+  description,
+  children
+}: {
+  icon: ComponentType<{ className?: string }>
+  title: string
+  description: string
+  children: ReactNode
+}) {
+  return (
+    <section className="border-border bg-card rounded-lg border shadow-sm">
+      <div className="grid gap-6 p-5 lg:grid-cols-[260px_1fr] lg:p-6">
+        <div className="flex gap-3">
+          <div className="bg-primary/10 text-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
+            <Icon className="h-4 w-4" />
+          </div>
+          <div>
+            <h2 className="text-base font-semibold">{title}</h2>
+            <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
+              {description}
+            </p>
+          </div>
+        </div>
+        <div className="grid gap-5 sm:grid-cols-2">{children}</div>
+      </div>
+    </section>
+  )
+}
+
+function TextField({
+  label,
+  optional,
+  error,
+  className,
+  ...props
+}: React.ComponentProps<typeof Input> & {
+  label: string
+  optional?: boolean
+  error?: { message?: string }
+}) {
+  return (
+    <Field orientation="vertical" data-invalid={!!error} className={className}>
+      <FieldContent>
+        <FieldTitle className="mb-1.5 flex w-full justify-between text-[13px] font-semibold">
+          <span>{label}</span>
+          {optional ? (
+            <span className="text-muted-foreground font-normal">Optional</span>
+          ) : null}
+        </FieldTitle>
+        <Input className={inputClass} aria-invalid={!!error} {...props} />
+        <FieldError errors={[error]} className="text-[13px]" />
+      </FieldContent>
+    </Field>
+  )
+}
+
+function SelectField({
+  label,
+  error,
+  value,
+  placeholder,
+  options,
+  onValueChange
+}: {
+  label: string
+  error?: { message?: string }
+  value: string
+  placeholder: string
+  options: { label: string; value: string }[]
+  onValueChange: (value: string) => void
+}) {
+  return (
+    <Field orientation="vertical" data-invalid={!!error}>
+      <FieldContent>
+        <FieldTitle className="mb-1.5 text-[13px] font-semibold">
+          {label}
+        </FieldTitle>
+        <Select value={value} onValueChange={onValueChange}>
+          <SelectTrigger className={selectTriggerClass} aria-invalid={!!error}>
+            <SelectValue placeholder={placeholder} />
+          </SelectTrigger>
+          <SelectContent>
+            {options.map(option => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <FieldError errors={[error]} className="text-[13px]" />
+      </FieldContent>
+    </Field>
+  )
+}
+
+export function RestaurantSettingsForm({
+  restaurant,
+  plan
+}: {
+  restaurant: RestaurantSettings
+  plan: PlanCapabilities
+}) {
+  const router = useRouter()
+  const canEnableOrdering = !!plan?.enableOrdering
+  const canEnablePayment = !!plan?.enablePayments
+
+  const {
+    register,
+    handleSubmit,
+    control,
+    formState: { errors }
+  } = useForm<UpdateRestaurantSettingsForm>({
+    resolver: zodResolver(updateRestaurantSettingsSchema),
+    defaultValues: {
+      id: restaurant.id,
+      name: restaurant.name,
+      slug: restaurant.slug,
+      phone: restaurant.phone,
+      email: restaurant.email,
+      addressLine1: restaurant.addressLine1,
+      addressLine2: restaurant.addressLine2,
+      city: restaurant.city,
+      state: restaurant.state,
+      postalCode: restaurant.postalCode,
+      country: restaurant.country,
+      currencyCode: restaurant.currencyCode,
+      timezone: restaurant.timezone,
+      gstin: restaurant.gstin,
+      pan: restaurant.pan,
+      logoUrl: restaurant.logoUrl,
+      enableOrdering: canEnableOrdering && restaurant.enableOrdering,
+      enablePayment: canEnablePayment && restaurant.enablePayment
+    }
+  })
+
+  const logoUrl = useWatch({ control, name: 'logoUrl' })
+  const country = useWatch({ control, name: 'country' })
+
+  const { execute, isExecuting } = useAction(updateRestaurantSettingsAction, {
+    onSuccess: () => {
+      toast.success('Restaurant settings updated')
+      router.refresh()
+    },
+    onError: ({ error }) => {
+      toast.error(error.serverError || 'Failed to update restaurant settings')
+    }
+  })
+
+  const onSubmit = (data: UpdateRestaurantSettingsForm) => {
+    execute({
+      ...data,
+      enableOrdering: canEnableOrdering && data.enableOrdering,
+      enablePayment: canEnablePayment && data.enablePayment
+    })
+  }
+
+  return (
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+      <Section
+        icon={Store}
+        title="Identity"
+        description="The name, public menu link, and logo shown to guests."
+      >
+        <TextField
+          label="Restaurant Name"
+          placeholder="Moonlight Diner"
+          error={errors.name}
+          {...register('name')}
+        />
+        <TextField
+          label="URL Slug"
+          placeholder="moonlight-diner"
+          error={errors.slug}
+          {...register('slug')}
+        />
+        <TextField
+          label="Logo URL"
+          optional
+          placeholder="https://example.com/logo.png"
+          error={errors.logoUrl}
+          className="sm:col-span-2"
+          {...register('logoUrl')}
+        />
+        <div className="border-border bg-muted/30 flex min-h-24 items-center gap-4 rounded-lg border p-4 sm:col-span-2">
+          <div className="bg-background flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border">
+            {logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={logoUrl}
+                alt=""
+                className="h-full w-full object-cover"
+                onError={event => {
+                  event.currentTarget.style.display = 'none'
+                }}
+              />
+            ) : (
+              <ImageIcon className="text-muted-foreground h-6 w-6" />
+            )}
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-medium">Logo preview</p>
+            <p className="text-muted-foreground truncate text-sm">
+              {logoUrl || 'No logo URL set'}
+            </p>
+          </div>
+        </div>
+      </Section>
+
+      <Section
+        icon={BadgeCheck}
+        title="Contact"
+        description="Business contact details for receipts and customer reference."
+      >
+        <TextField
+          label="Business Email"
+          type="email"
+          placeholder="hello@moonlight.com"
+          error={errors.email}
+          {...register('email')}
+        />
+        <TextField
+          label="Phone Number"
+          placeholder="+91 9999999999"
+          error={errors.phone}
+          {...register('phone')}
+        />
+      </Section>
+
+      <Section
+        icon={MapPin}
+        title="Location"
+        description="Address, currency, and timezone used across operations."
+      >
+        <TextField
+          label="Address Line 1"
+          placeholder="123 Street Name"
+          error={errors.addressLine1}
+          className="sm:col-span-2"
+          {...register('addressLine1')}
+        />
+        <TextField
+          label="Address Line 2"
+          optional
+          placeholder="Apartment, suite, unit etc."
+          error={errors.addressLine2}
+          className="sm:col-span-2"
+          {...register('addressLine2')}
+        />
+        <TextField
+          label="City"
+          placeholder="Mumbai"
+          error={errors.city}
+          {...register('city')}
+        />
+        <TextField
+          label="State / Province"
+          optional
+          placeholder="Maharashtra"
+          error={errors.state}
+          {...register('state')}
+        />
+        <TextField
+          label="Postal Code"
+          placeholder={country === 'USA' ? '10001' : '400001'}
+          error={errors.postalCode}
+          {...register('postalCode')}
+        />
+        <Controller
+          control={control}
+          name="country"
+          render={({ field }) => (
+            <SelectField
+              label="Country"
+              placeholder="Select country"
+              value={field.value}
+              onValueChange={field.onChange}
+              error={errors.country}
+              options={[
+                { label: 'India', value: 'India' },
+                { label: 'USA', value: 'USA' }
+              ]}
+            />
+          )}
+        />
+        <Controller
+          control={control}
+          name="currencyCode"
+          render={({ field }) => (
+            <SelectField
+              label="Currency"
+              placeholder="Select currency"
+              value={field.value}
+              onValueChange={field.onChange}
+              error={errors.currencyCode}
+              options={[
+                { label: 'INR', value: 'INR' },
+                { label: 'USD', value: 'USD' }
+              ]}
+            />
+          )}
+        />
+        <TextField
+          label="Timezone"
+          placeholder="Asia/Kolkata"
+          error={errors.timezone}
+          {...register('timezone')}
+        />
+      </Section>
+
+      {country === 'India' ? (
+        <Section
+          icon={BadgeCheck}
+          title="Tax"
+          description="Required Indian tax identifiers for invoices and reports."
+        >
+          <TextField
+            label="GSTIN"
+            placeholder="22AAAAA0000A1Z5"
+            error={errors.gstin}
+            className="uppercase"
+            {...register('gstin')}
+          />
+          <TextField
+            label="PAN"
+            placeholder="ABCDE1234F"
+            error={errors.pan}
+            className="uppercase"
+            {...register('pan')}
+          />
+        </Section>
+      ) : null}
+
+      <Section
+        icon={ShoppingBag}
+        title="Features"
+        description={`Controlled by ${plan?.name || 'your active'} plan.`}
+      >
+        <Controller
+          control={control}
+          name="enableOrdering"
+          render={({ field }) => (
+            <Field
+              orientation="horizontal"
+              data-disabled={!canEnableOrdering}
+              className="border-border rounded-lg border p-4"
+            >
+              <Switch
+                checked={field.value}
+                disabled={!canEnableOrdering}
+                onCheckedChange={field.onChange}
+                aria-label="Enable ordering"
+              />
+              <FieldContent>
+                <div className="flex items-center gap-2">
+                  <FieldTitle>Online Ordering</FieldTitle>
+                  {!canEnableOrdering ? (
+                    <Badge variant="secondary">Plan locked</Badge>
+                  ) : null}
+                </div>
+                <FieldDescription>
+                  Accept customer carts from the public table menu.
+                </FieldDescription>
+              </FieldContent>
+            </Field>
+          )}
+        />
+        <Controller
+          control={control}
+          name="enablePayment"
+          render={({ field }) => (
+            <Field
+              orientation="horizontal"
+              data-disabled={!canEnablePayment}
+              className="border-border rounded-lg border p-4"
+            >
+              <Switch
+                checked={field.value}
+                disabled={!canEnablePayment}
+                onCheckedChange={field.onChange}
+                aria-label="Enable payment"
+              />
+              <FieldContent>
+                <div className="flex items-center gap-2">
+                  <FieldTitle>Payments</FieldTitle>
+                  {!canEnablePayment ? (
+                    <Badge variant="secondary">Plan locked</Badge>
+                  ) : null}
+                </div>
+                <FieldDescription>
+                  Let guests pay online when a payment gateway is active.
+                </FieldDescription>
+              </FieldContent>
+            </Field>
+          )}
+        />
+      </Section>
+
+      <div className="bg-background/95 sticky bottom-0 flex justify-end border-t py-4 backdrop-blur">
+        <Button type="submit" disabled={isExecuting} className="h-10">
+          {isExecuting ? (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          ) : (
+            <Save className="mr-2 h-4 w-4" />
+          )}
+          Save Settings
+        </Button>
+      </div>
+    </form>
+  )
+}

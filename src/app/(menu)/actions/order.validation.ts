@@ -10,7 +10,7 @@ export const checkoutSchema = z.object({
   tableId: stringValidation,
   customerName: stringValidation,
   customerPhone: phoneValidation,
-  customerEmail: emailValidation.optional(),
+  customerEmail: emailValidation.or(z.literal('')).optional(),
   customerNotes: z
     .string()
     .trim()
