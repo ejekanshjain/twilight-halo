@@ -78,7 +78,7 @@ export function MenuImportStep({
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
-            className={`flex min-h-[400px] w-full cursor-pointer flex-col items-center justify-center rounded-2xl border-[1.5px] border-dashed transition-all ${
+            className={`flex min-h-100 w-full cursor-pointer flex-col items-center justify-center rounded-2xl border-[1.5px] border-dashed transition-all ${
               isDragging
                 ? 'border-ring bg-muted/80 scale-[1.01]'
                 : 'border-border bg-background hover:border-ring/50 hover:bg-muted/40'

@@ -135,7 +135,7 @@ export function QRCodeDialog({
           <div className="space-y-1 text-center">
             <p className="text-sm font-medium">{restaurant.name}</p>
             <p className="text-muted-foreground text-xs">{table.name}</p>
-            <code className="text-muted-foreground/60 mt-2 block max-w-[280px] text-[10px] break-all">
+            <code className="text-muted-foreground/60 mt-2 block max-w-70 text-[10px] break-all">
               {menuUrl}
             </code>
           </div>
