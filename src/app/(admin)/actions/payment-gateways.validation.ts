@@ -12,7 +12,7 @@ export const upsertAdminPaymentGatewaySchema = z
   .object({
     id: z.string().trim().optional(),
     name: stringValidation,
-    integration: z.enum(['Test', 'Razorpay', 'Stripe']),
+    integration: z.enum(['Razorpay', 'Stripe']),
     configId: stringValidation,
     configSecret: z.string().trim().optional().or(z.literal(''))
   })

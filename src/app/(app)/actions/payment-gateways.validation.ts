@@ -12,7 +12,7 @@ export const upsertPaymentGatewaySchema = z
     id: z.string().trim().optional(),
     restaurantId: stringValidation,
     name: stringValidation,
-    integration: z.enum(['Test', 'Razorpay', 'Stripe']),
+    integration: z.enum(['Razorpay', 'Stripe']),
     configId: stringValidation,
     configSecret: z.string().trim().optional().or(z.literal(''))
   })
