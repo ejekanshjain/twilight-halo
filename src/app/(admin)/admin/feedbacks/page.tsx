@@ -22,8 +22,10 @@ type Feedback = {
   comment: string | null
   createdAt: Date
   userId: string
+  restaurantId: string | null
   userName: string | null
   userEmail: string | null
+  restaurantName: string | null
 }
 
 const filters: DataTableFilter[] = [
@@ -65,6 +67,18 @@ const columns: ColumnDef<Feedback, any>[] = [
         <span className="font-medium">{row.original.rating}</span>
         <Star className="fill-warning text-warning h-4 w-4" />
       </div>
+    )
+  },
+  {
+    accessorKey: 'restaurant',
+    header: 'Restaurant',
+    enableSorting: false,
+    cell: ({ row }) => (
+      <span className="text-sm">
+        {row.original.restaurantName || (
+          <span className="text-muted-foreground italic">Not attached</span>
+        )}
+      </span>
     )
   },
   {
