@@ -3,6 +3,7 @@ import {
   CreditCard,
   Home,
   ListTree,
+  Palette,
   Settings,
   ShoppingBag,
   TableProperties,
@@ -96,6 +97,11 @@ export function getAppNavigation(
           title: 'Members',
           url: `/app/${restaurantId}/members`,
           icon: Users
+        },
+        {
+          title: 'Menu Appearance',
+          url: `/app/${restaurantId}/menu-appearance`,
+          icon: Palette
         },
         {
           title: 'Settings',

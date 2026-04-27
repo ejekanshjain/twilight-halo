@@ -16,6 +16,10 @@ import { env } from '~/env'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { sendInvitationEmail } from '~/lib/email-service'
 import { assertStaffQuota } from '~/lib/plan-limits'
+import {
+  assertCanManageRestaurant,
+  assertMember
+} from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
 import { siteConfig } from '~/lib/siteConfig'
 import { stringValidation } from '~/lib/validations'
@@ -41,35 +45,6 @@ function maskEmail(email: string) {
   const domain = email.slice(at + 1)
   const head = local.slice(0, 1)
   return `${head}${'*'.repeat(Math.max(local.length - 1, 1))}@${domain}`
-}
-
-async function assertCanManageMembers(restaurantId: string, userId: string) {
-  const membership = await db.query.restaurantUsersTable.findFirst({
-    where: and(
-      eq(restaurantUsersTable.restaurantId, restaurantId),
-      eq(restaurantUsersTable.userId, userId),
-      inArray(restaurantUsersTable.role, ['owner', 'admin'])
-    ),
-    columns: { id: true, role: true }
-  })
-  if (!membership) {
-    throw new Error('Only owners and admins can manage members.')
-  }
-  return membership
-}
-
-async function assertMember(restaurantId: string, userId: string) {
-  const membership = await db.query.restaurantUsersTable.findFirst({
-    where: and(
-      eq(restaurantUsersTable.restaurantId, restaurantId),
-      eq(restaurantUsersTable.userId, userId)
-    ),
-    columns: { id: true, role: true }
-  })
-  if (!membership) {
-    throw new Error('You do not have access to this restaurant.')
-  }
-  return membership
 }
 
 export const getMembersAction = authActionClient
@@ -179,7 +154,7 @@ export const getInvitationsAction = authActionClient
     const { restaurantId, page, limit, sortBy, sortOrder, search, filters } =
       parsedInput
 
-    await assertCanManageMembers(restaurantId, user.id)
+    await assertCanManageRestaurant(restaurantId, user.id)
 
     const where = and(
       eq(restaurantInvitationsTable.restaurantId, restaurantId),
@@ -244,7 +219,7 @@ export const inviteMemberAction = authActionClient
       throw new Error('You cannot invite yourself.')
     }
 
-    await assertCanManageMembers(restaurantId, user.id)
+    await assertCanManageRestaurant(restaurantId, user.id)
 
     const restaurant = await db.query.restaurantsTable.findFirst({
       where: eq(restaurantsTable.id, restaurantId),
@@ -334,7 +309,7 @@ export const resendInvitationAction = authActionClient
   .action(async ({ parsedInput, ctx: { user } }) => {
     const { restaurantId, invitationId } = parsedInput
 
-    await assertCanManageMembers(restaurantId, user.id)
+    await assertCanManageRestaurant(restaurantId, user.id)
 
     const invitation = await db.query.restaurantInvitationsTable.findFirst({
       where: and(
@@ -409,7 +384,7 @@ export const cancelInvitationAction = authActionClient
   .action(async ({ parsedInput, ctx: { user } }) => {
     const { restaurantId, invitationId } = parsedInput
 
-    await assertCanManageMembers(restaurantId, user.id)
+    await assertCanManageRestaurant(restaurantId, user.id)
 
     const [updated] = await db
       .update(restaurantInvitationsTable)
@@ -435,7 +410,7 @@ export const changeMemberRoleAction = authActionClient
   .action(async ({ parsedInput, ctx: { user } }) => {
     const { restaurantId, membershipId, role } = parsedInput
 
-    await assertCanManageMembers(restaurantId, user.id)
+    await assertCanManageRestaurant(restaurantId, user.id)
 
     const target = await db.query.restaurantUsersTable.findFirst({
       where: and(
@@ -485,7 +460,7 @@ export const removeMemberAction = authActionClient
   .action(async ({ parsedInput, ctx: { user } }) => {
     const { restaurantId, membershipId } = parsedInput
 
-    await assertCanManageMembers(restaurantId, user.id)
+    await assertCanManageRestaurant(restaurantId, user.id)
 
     const target = await db.query.restaurantUsersTable.findFirst({
       where: and(

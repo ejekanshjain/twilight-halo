@@ -1,6 +1,6 @@
 'use server'
 
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { cache } from 'react'
 import { db } from '~/db'
 import {
@@ -16,11 +16,13 @@ import {
   getUserActivePlanCached,
   planRequired
 } from '~/lib/plan-limits'
+import { assertCanManageRestaurant } from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
 import { setupIndiaTaxConfig } from '~/lib/setup-india-tax-config'
 import { stringValidation } from '~/lib/validations'
 import {
   updateRestaurantSettingsSchema,
+  updateRestaurantThemeSchema,
   upsertRestaurantWithMenuSchema
 } from './restaurants.validation'
 
@@ -276,6 +278,7 @@ export const getRestaurantSettingsAction = authActionClient
           gstin: restaurantsTable.gstin,
           pan: restaurantsTable.pan,
           logoUrl: restaurantsTable.logoUrl,
+          theme: restaurantsTable.theme,
           ownerId: restaurantsTable.ownerId,
           role: restaurantUsersTable.role
         })
@@ -313,6 +316,7 @@ export const getRestaurantSettingsAction = authActionClient
           gstin: restaurant.gstin ?? '',
           pan: restaurant.pan ?? '',
           logoUrl: restaurant.logoUrl ?? '',
+          theme: restaurant.theme ?? { light: {}, dark: {} },
           isOwner: restaurant.ownerId === user.id
         },
         plan: plan
@@ -367,20 +371,7 @@ export const updateRestaurantSettingsAction = authActionClient
         throw new Error('Restaurant not found.')
       }
 
-      const membership = await db.query.restaurantUsersTable.findFirst({
-        where: and(
-          eq(restaurantUsersTable.restaurantId, parsedInput.id),
-          eq(restaurantUsersTable.userId, user.id),
-          inArray(restaurantUsersTable.role, ['owner', 'admin'])
-        ),
-        columns: { id: true }
-      })
-
-      if (!membership) {
-        throw new Error(
-          'Only owners and admins can update restaurant settings.'
-        )
-      }
+      await assertCanManageRestaurant(restaurant.id, user.id)
 
       const slugExists = await db.query.restaurantsTable.findFirst({
         where: (table, { and, eq, ne }) =>
@@ -434,5 +425,24 @@ export const updateRestaurantSettingsAction = authActionClient
     } catch (err: any) {
       console.error('Actions Error: updateRestaurantSettingsAction', err)
       return null
+    }
+  })
+
+export const updateRestaurantThemeAction = authActionClient
+  .inputSchema(updateRestaurantThemeSchema)
+  .action(async ({ parsedInput, ctx: { user } }) => {
+    try {
+      await assertCanManageRestaurant(parsedInput.restaurantId, user.id)
+
+      const [updated] = await db
+        .update(restaurantsTable)
+        .set({ theme: parsedInput.theme, updatedAt: new Date() })
+        .where(eq(restaurantsTable.id, parsedInput.restaurantId))
+        .returning({ theme: restaurantsTable.theme })
+
+      return updated
+    } catch (err: any) {
+      console.error('Actions Error: updateRestaurantThemeAction', err)
+      throw new Error(err.message || 'Failed to update theme.')
     }
   })

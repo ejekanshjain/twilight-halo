@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { THEME_COLOR_KEYS } from '~/lib/theme'
 import {
   emailValidation,
   phoneValidation,
@@ -105,4 +106,27 @@ export type UpsertRestaurantWithMenuForm = z.infer<
 
 export type UpdateRestaurantSettingsForm = z.infer<
   typeof updateRestaurantSettingsSchema
+>
+
+const hexColor = z
+  .string()
+  .regex(/^#[0-9a-fA-F]{6}$/, 'Must be a valid hex color (#rrggbb)')
+
+const themeColorsShape = Object.fromEntries(
+  THEME_COLOR_KEYS.map(key => [key, hexColor.optional()])
+) as Record<(typeof THEME_COLOR_KEYS)[number], z.ZodOptional<z.ZodString>>
+
+export const themeColorsSchema = z.object(themeColorsShape).partial()
+
+export const updateRestaurantThemeSchema = z.object({
+  restaurantId: z.string().min(1, 'Restaurant ID is required'),
+  theme: z.object({
+    light: themeColorsSchema,
+    dark: themeColorsSchema,
+    radius: z.string().optional()
+  })
+})
+
+export type UpdateRestaurantThemeInput = z.infer<
+  typeof updateRestaurantThemeSchema
 >

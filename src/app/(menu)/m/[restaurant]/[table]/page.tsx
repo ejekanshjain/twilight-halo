@@ -4,6 +4,7 @@ import { getRestaurantBySlugCached } from '~/app/(menu)/actions/restaurant'
 import { getTableCached } from '~/app/(menu)/actions/table'
 import { getUserActivePlanCached } from '~/lib/plan-limits'
 import { sortArrayOfObjects } from '~/lib/sort-array-of-objects'
+import { buildThemeCss, hasThemeColors } from '~/lib/theme'
 import { Menu } from './menu'
 import { MenuData } from './types'
 
@@ -50,13 +51,20 @@ export default async function MenuPage({
     })
   })
 
+  const restaurantTheme = restaurant.data.theme ?? null
+  const themeCss =
+    restaurantTheme && hasThemeColors(restaurantTheme)
+      ? buildThemeCss(restaurantTheme)
+      : null
+
   const menuData: MenuData = {
     restaurant: {
       id: restaurant.data.id,
       name: restaurant.data.name,
       currencyCode: restaurant.data.currencyCode,
       enableOrdering: plan.enableOrdering && restaurant.data.enableOrdering,
-      enablePayment: plan.enablePayments && restaurant.data.enablePayment
+      enablePayment: plan.enablePayments && restaurant.data.enablePayment,
+      theme: restaurantTheme
     },
     table: {
       id: table.data.id,
@@ -67,5 +75,15 @@ export default async function MenuPage({
     )
   }
 
-  return <Menu data={menuData} />
+  return (
+    <>
+      {themeCss && (
+        <style
+          data-theme-custom
+          dangerouslySetInnerHTML={{ __html: themeCss }}
+        />
+      )}
+      <Menu data={menuData} />
+    </>
+  )
 }

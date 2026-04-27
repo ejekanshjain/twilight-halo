@@ -17,7 +17,17 @@ const getRestaurantBySlug = actionClient
   .action(async ({ parsedInput: { slug } }) => {
     try {
       return await db.query.restaurantsTable.findFirst({
-        where: eq(restaurantsTable.slug, slug)
+        where: eq(restaurantsTable.slug, slug),
+        columns: {
+          id: true,
+          name: true,
+          slug: true,
+          ownerId: true,
+          enableOrdering: true,
+          enablePayment: true,
+          currencyCode: true,
+          theme: true
+        }
       })
     } catch (err) {
       console.error('Actions Error: getRestaurantBySlug', err)

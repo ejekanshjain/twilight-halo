@@ -1,4 +1,5 @@
 import { menuItemsTable } from '~/db/schema'
+import type { RestaurantTheme } from '~/lib/theme'
 
 export type MenuData = {
   restaurant: {
@@ -7,6 +8,7 @@ export type MenuData = {
     currencyCode: string
     enableOrdering: boolean
     enablePayment: boolean
+    theme?: RestaurantTheme | null
   }
   table: {
     id: string

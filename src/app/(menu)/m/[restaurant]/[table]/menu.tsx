@@ -571,8 +571,13 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
   const layoutHasCart = enableCart && cartTotals.itemCount > 0
   const showCartUI = enableCart
 
+  const hasCustomTheme = !!data.restaurant.theme
+
   return (
-    <div className="bg-background text-foreground min-h-dvh overflow-x-hidden">
+    <div
+      className="bg-background text-foreground min-h-dvh overflow-x-hidden"
+      {...(hasCustomTheme ? { 'data-theme': 'custom' } : {})}
+    >
       {/* Active Order Banner */}
       {activeOrder && (
         <div className="animate-in fade-in slide-in-from-top-4 sticky top-0 z-50 duration-500">

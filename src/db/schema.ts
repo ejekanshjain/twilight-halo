@@ -20,6 +20,7 @@ import {
   uniqueIndex,
   varchar
 } from 'drizzle-orm/pg-core'
+import type { RestaurantTheme } from '~/lib/theme'
 import { commonFieldDefs } from './common'
 import {
   billingCycleEnum,
@@ -292,6 +293,7 @@ export const restaurantsTable = pgTable('restaurants', {
     .references(() => usersTable.id),
 
   logoUrl: text('logo_url'),
+  theme: jsonb('theme').$type<RestaurantTheme>(),
 
   ...commonFieldDefs.dates
 })
