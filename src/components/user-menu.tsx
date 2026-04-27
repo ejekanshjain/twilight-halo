@@ -1,6 +1,7 @@
 'use client'
 
-import { LogOut } from 'lucide-react'
+import { LogOut, UserCog } from 'lucide-react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ThemeToggle } from '~/components/theme-toggle'
 import { Avatar, AvatarFallback, AvatarImage } from '~/components/ui/avatar'
@@ -67,6 +68,12 @@ export function UserMenu({
             </div>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
+          <DropdownMenuItem asChild>
+            <Link href="/profile">
+              <UserCog className="mr-2 size-4" />
+              <span>Profile</span>
+            </Link>
+          </DropdownMenuItem>
           <DropdownMenuItem
             onClick={async () => {
               await signOut()

@@ -24,12 +24,18 @@ import type { auth } from './auth'
  * - getLastUsedLoginMethod: Function to retrieve the last login method
  * - admin: Admin-related functions
  */
-export const { signIn, signOut, getLastUsedLoginMethod, admin } =
-  createAuthClient({
-    plugins: [
-      inferAdditionalFields<typeof auth>(),
-      magicLinkClient(),
-      adminClient(),
-      lastLoginMethodClient()
-    ]
-  })
+export const {
+  signIn,
+  signOut,
+  getLastUsedLoginMethod,
+  admin,
+  useSession,
+  updateUser
+} = createAuthClient({
+  plugins: [
+    inferAdditionalFields<typeof auth>(),
+    magicLinkClient(),
+    adminClient(),
+    lastLoginMethodClient()
+  ]
+})
