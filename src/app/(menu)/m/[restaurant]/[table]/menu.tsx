@@ -569,7 +569,6 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
   }, [activeCategory, selectedTypes, filterCount])
 
   const layoutHasCart = enableCart && cartTotals.itemCount > 0
-  const showCartUI = enableCart
 
   const hasCustomTheme = !!data.restaurant.theme
 
@@ -633,25 +632,25 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
             </div>
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            className="shrink-0"
-            onClick={() => {
-              haptics.tap()
-              setCartOpen(true)
-            }}
-            disabled={!showCartUI}
-            aria-disabled={!showCartUI}
-          >
-            <ShoppingBasket className="mr-2" />
-            Cart
-            {showCartUI && cartTotals.itemCount > 0 ? (
-              <span className="text-muted-foreground ml-2 text-sm">
-                {cartTotals.itemCount}
-              </span>
-            ) : null}
-          </Button>
+          {enableCart ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="shrink-0"
+              onClick={() => {
+                haptics.tap()
+                setCartOpen(true)
+              }}
+            >
+              <ShoppingBasket className="mr-2" />
+              Cart
+              {cartTotals.itemCount > 0 ? (
+                <span className="text-muted-foreground ml-2 text-sm">
+                  {cartTotals.itemCount}
+                </span>
+              ) : null}
+            </Button>
+          ) : null}
         </div>
       </header>
 
@@ -722,12 +721,6 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
                   )
                 })}
               </nav>
-
-              {!enableCart ? (
-                <div className="text-muted-foreground text-sm">
-                  Ordering is disabled for this restaurant.
-                </div>
-              ) : null}
             </div>
           </aside>
 
@@ -1088,7 +1081,6 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         onOpenChange={setCartOpen}
         currencyCode={data.restaurant.currencyCode}
         tableName={data.table.name}
-        enableCart={enableCart}
         haptics={haptics}
         items={typedCartItems}
         busy={addPending || updatePending || removePending || cartPending}
@@ -1412,7 +1404,6 @@ function MenuItemCard({
   const itemImage = item.images?.[0]
   const isCustomizable = (item.addOnGroups?.length || 0) > 0
   const typeMeta = getTypeMeta(item.type)
-  const disabled = !enableCart || !item.isAvailable
   const quantity = simpleCartItem?.quantity || 0
 
   return (
@@ -1485,63 +1476,66 @@ function MenuItemCard({
               )}
             </div>
 
-            <div className="absolute -bottom-2 left-1/2 -translate-x-1/2">
-              {isCustomizable ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="rounded-full shadow-sm"
-                  onClick={onCustomize}
-                  disabled={disabled || cartBusy}
-                >
-                  <Plus className="mr-1" />
-                  Add
-                </Button>
-              ) : quantity > 0 ? (
-                <div className="border-input bg-background flex items-center justify-between rounded-full border p-1 shadow-sm">
+            {enableCart ? (
+              <div className="absolute -bottom-2 left-1/2 -translate-x-1/2">
+                {isCustomizable ? (
                   <Button
                     type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    className="rounded-full"
-                    onClick={onRemoveSimple}
-                    disabled={
-                      cartBusy || !!simpleCartItem?.id.startsWith('optimistic-')
-                    }
-                    aria-label="Decrease quantity"
+                    variant="outline"
+                    size="sm"
+                    className="rounded-full shadow-sm"
+                    onClick={onCustomize}
+                    disabled={!item.isAvailable || cartBusy}
                   >
-                    <Minus />
+                    <Plus className="mr-1" />
+                    Add
                   </Button>
-                  <div className="min-w-7 px-1 text-center text-sm font-medium">
-                    {quantity}
+                ) : quantity > 0 ? (
+                  <div className="border-input bg-background flex items-center justify-between rounded-full border p-1 shadow-sm">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      className="rounded-full"
+                      onClick={onRemoveSimple}
+                      disabled={
+                        cartBusy ||
+                        !!simpleCartItem?.id.startsWith('optimistic-')
+                      }
+                      aria-label="Decrease quantity"
+                    >
+                      <Minus />
+                    </Button>
+                    <div className="min-w-7 px-1 text-center text-sm font-medium">
+                      {quantity}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      className="rounded-full"
+                      onClick={onAddSimple}
+                      disabled={cartBusy || quantity >= MAX_CART_ITEM_QUANTITY}
+                      aria-label="Increase quantity"
+                    >
+                      <Plus />
+                    </Button>
                   </div>
+                ) : (
                   <Button
                     type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    className="rounded-full"
+                    variant="outline"
+                    size="sm"
+                    className="rounded-full shadow-sm"
                     onClick={onAddSimple}
-                    disabled={cartBusy || quantity >= MAX_CART_ITEM_QUANTITY}
-                    aria-label="Increase quantity"
+                    disabled={!item.isAvailable || cartBusy}
                   >
-                    <Plus />
+                    <Plus className="mr-1" />
+                    Add
                   </Button>
-                </div>
-              ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="rounded-full shadow-sm"
-                  onClick={onAddSimple}
-                  disabled={disabled || cartBusy}
-                >
-                  <Plus className="mr-1" />
-                  Add
-                </Button>
-              )}
-            </div>
+                )}
+              </div>
+            ) : null}
           </div>
         </div>
       </div>
@@ -1648,13 +1642,8 @@ function AddOnDialog({
       <DialogContent className="max-h-[85dvh] overflow-hidden p-0">
         <div className="p-6 pb-0">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
+            <DialogTitle>
               <span className="truncate">{item.name}</span>
-              {!enableCart ? (
-                <span className="text-muted-foreground text-xs">
-                  (Ordering disabled)
-                </span>
-              ) : null}
             </DialogTitle>
             <DialogDescription>
               {money(currencyCode, Number(item.price))}
@@ -1778,62 +1767,63 @@ function AddOnDialog({
           ) : null}
         </div>
 
-        <div className="p-6 pt-4">
-          <DialogFooter className="sm:items-center">
-            <div className="border-input bg-background flex items-center justify-between gap-2 rounded-md border p-1 sm:mr-auto">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => {
-                  haptics.tap()
-                  setQuantity(q => Math.max(1, clampQuantity(q - 1)))
-                }}
-                disabled={quantity <= 1}
-                aria-label="Decrease quantity"
-              >
-                <Minus />
-              </Button>
-              <div className="min-w-10 text-center text-sm font-medium">
-                {quantity}
+        {enableCart ? (
+          <div className="p-6 pt-4">
+            <DialogFooter className="sm:items-center">
+              <div className="border-input bg-background flex items-center justify-between gap-2 rounded-md border p-1 sm:mr-auto">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => {
+                    haptics.tap()
+                    setQuantity(q => Math.max(1, clampQuantity(q - 1)))
+                  }}
+                  disabled={quantity <= 1}
+                  aria-label="Decrease quantity"
+                >
+                  <Minus />
+                </Button>
+                <div className="min-w-10 text-center text-sm font-medium">
+                  {quantity}
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => {
+                    haptics.nudge()
+                    setQuantity(q => Math.max(1, clampQuantity(q + 1)))
+                  }}
+                  disabled={quantity >= MAX_CART_ITEM_QUANTITY}
+                  aria-label="Increase quantity"
+                >
+                  <Plus />
+                </Button>
               </div>
+
               <Button
                 type="button"
-                variant="ghost"
-                size="icon-sm"
                 onClick={() => {
+                  if (!validation.valid) {
+                    haptics.error()
+                    return
+                  }
                   haptics.nudge()
-                  setQuantity(q => Math.max(1, clampQuantity(q + 1)))
+                  onAdd(
+                    item.id,
+                    quantity,
+                    allSelectedIds.length ? allSelectedIds : null
+                  )
                 }}
-                disabled={quantity >= MAX_CART_ITEM_QUANTITY}
-                aria-label="Increase quantity"
+                disabled={busy || !validation.valid}
+                className="w-full sm:w-auto"
               >
-                <Plus />
+                Add to cart · {money(currencyCode, total)}
               </Button>
-            </div>
-
-            <Button
-              type="button"
-              onClick={() => {
-                if (!enableCart) return
-                if (!validation.valid) {
-                  haptics.error()
-                  return
-                }
-                haptics.nudge()
-                onAdd(
-                  item.id,
-                  quantity,
-                  allSelectedIds.length ? allSelectedIds : null
-                )
-              }}
-              disabled={!enableCart || busy || !validation.valid}
-              className="w-full sm:w-auto"
-            >
-              Add to cart · {money(currencyCode, total)}
-            </Button>
-          </DialogFooter>
-        </div>
+            </DialogFooter>
+          </div>
+        ) : null}
       </DialogContent>
     </Dialog>
   )
@@ -1844,7 +1834,6 @@ function CartSheet({
   onOpenChange,
   currencyCode,
   tableName,
-  enableCart,
   haptics,
   items,
   busy,
@@ -1857,7 +1846,6 @@ function CartSheet({
   onOpenChange: (open: boolean) => void
   currencyCode: string
   tableName: string
-  enableCart: boolean
   haptics: Haptics
   items: CartItem[]
   busy: boolean
@@ -1881,12 +1869,6 @@ function CartSheet({
         </SheetHeader>
 
         <div className="flex-1 overflow-auto px-3">
-          {!enableCart ? (
-            <div className="text-muted-foreground text-sm">
-              Ordering is disabled.
-            </div>
-          ) : null}
-
           {usableItems.length === 0 ? (
             <div className="text-muted-foreground py-8 text-center text-sm">
               Your cart is empty.
@@ -2171,5 +2153,3 @@ const SuccessDialog: FC<{
     </Dialog>
   )
 }
-
-// In this, there is an aria-label="Categories" a slider for categories. Now what happening is that it is going out of screen and I want it to be scrollable. How to do it?
