@@ -1,3 +1,4 @@
+User Profile
 Subscription Plans & Billing
 Image Upload
 Branding & SEO
