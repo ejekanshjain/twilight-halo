@@ -5,3 +5,5 @@ Theming
 Branding & SEO
 Dashboard
 Reports
+Feedback and review
+Anonymous user
