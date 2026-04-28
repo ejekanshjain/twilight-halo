@@ -284,7 +284,8 @@ async function main() {
         integration: 'Stripe',
         config: {
           id: 'stripe',
-          secret: encryptGatewaySecret('secret')
+          secret: encryptGatewaySecret('secret'),
+          webhookSecret: encryptGatewaySecret('whsec_test')
         }
       },
       {
@@ -293,7 +294,8 @@ async function main() {
         integration: 'Razorpay',
         config: {
           id: 'razorpay',
-          secret: encryptGatewaySecret('secret')
+          secret: encryptGatewaySecret('secret'),
+          webhookSecret: encryptGatewaySecret('whsec_test')
         }
       }
     ])

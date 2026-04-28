@@ -18,8 +18,9 @@ import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
 import { paymentGatewaysTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
+import { encryptGatewaySecret } from '~/lib/payment-gateway-crypto'
+import { upsertAdminPaymentGatewaySchema } from '~/lib/payment-gateway-validation'
 import { adminActionClient } from '~/lib/safe-action'
-import { upsertAdminPaymentGatewaySchema } from './payment-gateways.validation'
 
 export const getPaymentGateways = adminActionClient
   .inputSchema(
@@ -90,7 +91,14 @@ export const upsertAdminPaymentGatewayAction = adminActionClient
   .inputSchema(upsertAdminPaymentGatewaySchema)
   .action(async ({ parsedInput }) => {
     try {
-      const { id, name, integration, configId, configSecret } = parsedInput
+      const {
+        id,
+        name,
+        integration,
+        configId,
+        configSecret,
+        configWebhookSecret
+      } = parsedInput
 
       if (id) {
         const updated = await db.transaction(async tx => {
@@ -107,8 +115,13 @@ export const upsertAdminPaymentGatewayAction = adminActionClient
 
           const nextSecret =
             configSecret && configSecret.trim().length > 0
-              ? configSecret.trim()
+              ? encryptGatewaySecret(configSecret.trim())
               : existing.config.secret
+
+          const nextWebhookSecret =
+            configWebhookSecret && configWebhookSecret.trim().length > 0
+              ? encryptGatewaySecret(configWebhookSecret.trim())
+              : existing.config.webhookSecret
 
           const [row] = await tx
             .update(paymentGatewaysTable)
@@ -117,7 +130,8 @@ export const upsertAdminPaymentGatewayAction = adminActionClient
               integration,
               config: {
                 id: configId,
-                secret: nextSecret
+                secret: nextSecret,
+                webhookSecret: nextWebhookSecret
               }
             })
             .where(
@@ -138,7 +152,10 @@ export const upsertAdminPaymentGatewayAction = adminActionClient
         return updated
       }
 
-      const secret = (configSecret ?? '').trim()
+      const secret = encryptGatewaySecret((configSecret ?? '').trim())
+      const webhookSecret = encryptGatewaySecret(
+        (configWebhookSecret ?? '').trim()
+      )
 
       const [inserted] = await db
         .insert(paymentGatewaysTable)
@@ -147,7 +164,8 @@ export const upsertAdminPaymentGatewayAction = adminActionClient
           integration,
           config: {
             id: configId,
-            secret
+            secret,
+            webhookSecret
           },
           isActive: false
         })

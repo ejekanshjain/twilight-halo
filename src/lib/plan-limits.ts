@@ -1,4 +1,4 @@
-import { and, count, eq, gt, gte, inArray, lt } from 'drizzle-orm'
+import { and, count, eq, gt, gte, inArray, lt, or } from 'drizzle-orm'
 import { cache } from 'react'
 import { db } from '~/db'
 import {
@@ -18,7 +18,10 @@ const getUserActivePlan = async (userId: string) => {
   const sub = await db.query.subscriptionsTable.findFirst({
     where: and(
       eq(subscriptionsTable.userId, userId),
-      eq(subscriptionsTable.status, 'active'),
+      or(
+        eq(subscriptionsTable.status, 'active'),
+        eq(subscriptionsTable.status, 'trialing')
+      ),
       gt(subscriptionsTable.currentPeriodEnd, new Date())
     ),
     with: {

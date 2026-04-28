@@ -18,19 +18,26 @@ import { db } from '~/db'
 import { paymentGatewaysTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { encryptGatewaySecret } from '~/lib/payment-gateway-crypto'
+import { upsertPaymentGatewaySchema } from '~/lib/payment-gateway-validation'
 import {
   assertCanManageRestaurant,
   assertMember
 } from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
-import { upsertPaymentGatewaySchema } from './payment-gateways.validation'
 
 export const upsertPaymentGatewayAction = authActionClient
   .inputSchema(upsertPaymentGatewaySchema)
   .action(async ({ parsedInput, ctx: { user } }) => {
     try {
-      const { id, restaurantId, name, integration, configId, configSecret } =
-        parsedInput
+      const {
+        id,
+        restaurantId,
+        name,
+        integration,
+        configId,
+        configSecret,
+        configWebhookSecret
+      } = parsedInput
 
       await assertCanManageRestaurant(restaurantId, user.id)
 
@@ -52,6 +59,11 @@ export const upsertPaymentGatewayAction = authActionClient
               ? encryptGatewaySecret(configSecret.trim())
               : existing.config.secret
 
+          const nextWebhookSecret =
+            configWebhookSecret && configWebhookSecret.trim().length > 0
+              ? encryptGatewaySecret(configWebhookSecret.trim())
+              : existing.config.webhookSecret
+
           const [row] = await tx
             .update(paymentGatewaysTable)
             .set({
@@ -59,7 +71,8 @@ export const upsertPaymentGatewayAction = authActionClient
               integration,
               config: {
                 id: configId,
-                secret: nextSecret
+                secret: nextSecret,
+                webhookSecret: nextWebhookSecret
               }
             })
             .where(
@@ -81,6 +94,9 @@ export const upsertPaymentGatewayAction = authActionClient
       }
 
       const secret = encryptGatewaySecret((configSecret ?? '').trim())
+      const webhookSecret = encryptGatewaySecret(
+        (configWebhookSecret ?? '').trim()
+      )
 
       const [inserted] = await db
         .insert(paymentGatewaysTable)
@@ -90,7 +106,8 @@ export const upsertPaymentGatewayAction = authActionClient
           integration,
           config: {
             id: configId,
-            secret
+            secret,
+            webhookSecret
           },
           isActive: false
         })
@@ -157,13 +174,25 @@ export const setPaymentGatewayActiveAction = authActionClient
       await assertCanManageRestaurant(restaurantId, user.id)
 
       const updated = await db.transaction(async tx => {
+        const existing = await tx.query.paymentGatewaysTable.findFirst({
+          where: and(
+            eq(paymentGatewaysTable.id, id),
+            eq(paymentGatewaysTable.restaurantId, restaurantId)
+          )
+        })
+
+        if (!existing) {
+          throw new Error('Payment gateway not found or access denied.')
+        }
+
         await tx
           .update(paymentGatewaysTable)
           .set({ isActive: false })
           .where(
             and(
               eq(paymentGatewaysTable.restaurantId, restaurantId),
-              ne(paymentGatewaysTable.id, id)
+              eq(paymentGatewaysTable.integration, existing.integration),
+              ne(paymentGatewaysTable.id, existing.id)
             )
           )
 
@@ -172,7 +201,7 @@ export const setPaymentGatewayActiveAction = authActionClient
           .set({ isActive: true })
           .where(
             and(
-              eq(paymentGatewaysTable.id, id),
+              eq(paymentGatewaysTable.id, existing.id),
               eq(paymentGatewaysTable.restaurantId, restaurantId)
             )
           )

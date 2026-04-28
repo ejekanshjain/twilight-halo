@@ -21,11 +21,6 @@ export function isManagerRole(role: string | null | undefined): boolean {
   return role === 'owner' || role === 'admin'
 }
 
-/** Only the owner can transfer ownership or delete a restaurant. */
-export function isOwnerRole(role: string | null | undefined): boolean {
-  return role === 'owner'
-}
-
 /** Owner + admin can manage members, billing, settings. */
 export const canManageMembers = isManagerRole
 export const canManageBilling = isManagerRole

@@ -19,9 +19,12 @@ import {
 import { toast } from 'sonner'
 import { DataTable } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
-import { DataTableFilter } from '~/components/data-table/types'
 import { PageHeading } from '~/components/page-heading'
-import { Badge } from '~/components/ui/badge'
+import {
+  paymentGatewayBaseColumns,
+  paymentGatewayFilters,
+  type PaymentGatewayRow
+} from '~/components/payment-gateway-columns'
 import { Button } from '~/components/ui/button'
 import {
   DropdownMenu,
@@ -30,7 +33,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '~/components/ui/dropdown-menu'
-import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 import {
   deleteAdminPaymentGatewayAction,
@@ -39,38 +41,6 @@ import {
   setAdminPaymentGatewayInactiveAction
 } from '../../../actions/payment-gateways'
 import { UpsertPaymentGatewayDialog } from './_components/upsert-payment-gateway-dialog'
-
-type PaymentGateway = {
-  id: string
-  name: string
-  integration: 'Razorpay' | 'Stripe'
-  isActive: boolean
-  createdAt: Date
-  configId: string
-}
-
-const filters: DataTableFilter[] = [
-  {
-    id: 'isActive',
-    label: 'Status',
-    options: [
-      { label: 'Active', value: true },
-      { label: 'Inactive', value: false }
-    ]
-  },
-  {
-    id: 'integration',
-    label: 'Integration',
-    options: [
-      { label: 'Stripe', value: 'Stripe' },
-      { label: 'Razorpay', value: 'Razorpay' },
-      { label: 'Test', value: 'Test' }
-    ]
-  }
-]
-
-const statusColor = (isActive: boolean) =>
-  isActive ? 'bg-success/15 text-success' : 'bg-destructive/15 text-destructive'
 
 export default function PaymentGatewaysPage() {
   const [queryState, setQueryState] = useQueryStates({
@@ -140,47 +110,8 @@ export default function PaymentGatewaysPage() {
     void refetch()
   }
 
-  const columns: ColumnDef<PaymentGateway>[] = [
-    {
-      accessorKey: 'name',
-      header: 'Gateway',
-      enableSorting: true,
-      cell: ({ row }) => (
-        <div className="flex flex-col">
-          <span className="text-sm font-medium">{row.original.name}</span>
-          <span className="text-muted-foreground text-xs">
-            {row.original.configId}
-          </span>
-        </div>
-      )
-    },
-    {
-      accessorKey: 'integration',
-      header: 'Integration',
-      enableSorting: true,
-      cell: ({ row }) => (
-        <span className="capitalize">{row.original.integration}</span>
-      )
-    },
-    {
-      accessorKey: 'isActive',
-      header: 'Status',
-      enableSorting: false,
-      cell: ({ row }) => (
-        <Badge
-          variant="secondary"
-          className={`border-0 font-normal ${statusColor(row.original.isActive)}`}
-        >
-          {row.original.isActive ? 'Active' : 'Inactive'}
-        </Badge>
-      )
-    },
-    {
-      accessorKey: 'createdAt',
-      header: 'Added',
-      enableSorting: true,
-      cell: ({ row }) => formatDate(row.original.createdAt, { short: true })
-    },
+  const columns: ColumnDef<PaymentGatewayRow>[] = [
+    ...paymentGatewayBaseColumns,
     {
       id: 'actions',
       cell: ({ row }) => (
@@ -256,7 +187,7 @@ export default function PaymentGatewaysPage() {
         manualSorting
         pageIndex={params.page - 1}
         pageSize={params.limit}
-        filters={filters}
+        filters={paymentGatewayFilters}
         activeFilters={params.filters ?? {}}
         onParamsChange={({ page, limit, sortBy, sortOrder, search, filters }) =>
           setQueryState({

@@ -32,6 +32,7 @@ import {
   restaurantInvitationStatusEnum,
   restaurantUserRoleEnum,
   salesOrderStatusEnum,
+  subscriptionStatusEnum,
   supportTicketPriorityEnum,
   supportTicketStatusEnum,
   taxCalculationTypeEnum,
@@ -173,24 +174,33 @@ export const subscriptionsTable = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => usersTable.id, { onDelete: 'cascade' }),
-    paymentGatewayId: varchar('payment_gateway_id')
-      .notNull()
-      .references(() => paymentGatewaysTable.id),
+    paymentGatewayId: varchar('payment_gateway_id').references(
+      () => paymentGatewaysTable.id
+    ),
     planId: varchar('plan_id')
       .notNull()
       .references(() => plansTable.id),
-    priceId: varchar('price_id')
-      .notNull()
-      .references(() => planPricesTable.id),
-    status: varchar('status').notNull(),
+    priceId: varchar('price_id').references(() => planPricesTable.id),
+    gatewaySubscriptionId: varchar('gateway_subscription_id', { length: 255 }),
+    status: subscriptionStatusEnum('status').notNull(),
     currentPeriodStart: commonFieldDefs.date('current_period_start').notNull(),
     currentPeriodEnd: commonFieldDefs.date('current_period_end').notNull(),
+    trialEndsAt: commonFieldDefs.date('trial_ends_at'),
+    canceledAt: commonFieldDefs.date('canceled_at'),
     cancelAtPeriodEnd: boolean('cancel_at_period_end').default(false).notNull(),
     ...commonFieldDefs.dates
   },
   table => [
     index().on(table.userId),
-    index().on(table.userId, table.status, table.currentPeriodEnd)
+    index().on(table.userId, table.status, table.currentPeriodEnd),
+    uniqueIndex('subscriptions_gateway_subscription_id_unique_idx')
+      .on(table.gatewaySubscriptionId)
+      .where(sql`${table.gatewaySubscriptionId} IS NOT NULL`),
+    uniqueIndex('subscriptions_one_live_per_user_idx')
+      .on(table.userId)
+      .where(
+        sql`${table.status} IN ('trialing','active','past_due','incomplete')`
+      )
   ]
 )
 
@@ -368,6 +378,7 @@ export const restaurantTablesTable = pgTable(
 export type PaymentGatewayConfig = {
   id: string
   secret: string
+  webhookSecret: string
 }
 
 export const paymentGatewaysTable = pgTable(

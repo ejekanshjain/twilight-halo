@@ -13,6 +13,15 @@ export const billingCycleEnum = pgEnum('billing_cycle_enum', [
   'annual'
 ])
 
+export const subscriptionStatusEnum = pgEnum('subscription_status_enum', [
+  'trialing',
+  'active',
+  'past_due',
+  'canceled',
+  'incomplete',
+  'unpaid'
+])
+
 // ─── Restaurant enums ────────────────────────────────────────────────────
 export const restaurantUserRoleEnum = pgEnum('restaurant_user_role_enum', [
   'owner',

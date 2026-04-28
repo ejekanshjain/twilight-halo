@@ -66,7 +66,7 @@ export const getSubscriptions = adminActionClient
             )
           : undefined,
         filters?.status && filters.status.length > 0
-          ? inArray(subscriptionsTable.status, filters.status)
+          ? inArray(subscriptionsTable.status, filters.status as any[])
           : undefined
       )
 
