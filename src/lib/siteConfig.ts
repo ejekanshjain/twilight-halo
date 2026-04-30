@@ -11,12 +11,13 @@
  * Site configuration object
  */
 export const siteConfig = {
-  name: 'twilight-halo',
-  description: 'twilight-halo',
+  name: 'Grubbitt',
+  description:
+    'Grubbitt is a QR based restaurant menu and ordering system designed to enhance the dining experience. It allows customers to view menus, place orders, and make payments directly from their smartphones, reducing wait times and improving service efficiency.',
   contact: {
     address: '123 Halo Avenue, Tech Park',
-    location: 'San Francisco, CA 94107',
-    email: 'hello@twilighthalo.com',
-    phone: '+1 (555) 123-4567'
+    location: 'Udaipur, RJ, India',
+    email: 'hello@grubbitt.com',
+    phone: 'Coming Soon'
   }
 }
