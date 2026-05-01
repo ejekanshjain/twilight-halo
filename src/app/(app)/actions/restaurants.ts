@@ -323,7 +323,8 @@ export const getRestaurantSettingsAction = authActionClient
           ? {
               name: plan.name,
               enableOrdering: plan.enableOrdering,
-              enablePayments: plan.enablePayments
+              enablePayments: plan.enablePayments,
+              enableTheme: plan.enableTheme
             }
           : null
       }
