@@ -112,7 +112,7 @@ export const ThemeProvider: FC<{
   return (
     <NextThemesProvider
       attribute="class"
-      defaultTheme="system"
+      defaultTheme="light"
       enableSystem
       disableTransitionOnChange
       forcedTheme={isMenuPath ? 'light' : undefined}
