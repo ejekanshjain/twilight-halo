@@ -70,7 +70,7 @@ export function MenuImportStep({
   }, [onFileChange])
 
   return (
-    <div className="mx-auto mt-8 flex h-full w-full max-w-4xl flex-col">
+    <div className="flex h-full w-full flex-col">
       <div className="flex-1">
         {previews.length === 0 ? (
           <label
@@ -78,34 +78,34 @@ export function MenuImportStep({
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
-            className={`flex min-h-100 w-full cursor-pointer flex-col items-center justify-center rounded-2xl border-[1.5px] border-dashed transition-all ${
+            className={`flex min-h-80 w-full cursor-pointer flex-col items-center justify-center rounded-lg border-[1.5px] border-dashed transition-all ${
               isDragging
                 ? 'border-ring bg-muted/80 scale-[1.01]'
                 : 'border-border bg-background hover:border-ring/50 hover:bg-muted/40'
-            } `}
+            }`}
           >
-            <div className="bg-muted border-border mb-5 rounded-full border p-4 shadow-sm">
+            <div className="bg-muted border-border mb-4 rounded-full border p-4">
               <UploadCloud
                 className={`h-8 w-8 ${isDragging ? 'text-foreground' : 'text-muted-foreground'}`}
               />
             </div>
-            <div className="space-y-2 px-4 text-center">
-              <p className="text-foreground text-[17px] font-semibold">
+            <div className="space-y-1 px-4 text-center">
+              <p className="text-foreground text-sm font-semibold">
                 Click to upload or drag and drop
               </p>
-              <p className="text-muted-foreground text-[15px]">
+              <p className="text-muted-foreground text-sm">
                 Supports JPG, PNG (Max 10MB)
               </p>
             </div>
 
-            <div className="text-muted-foreground border-border bg-muted/80 mt-8 flex items-center gap-2.5 rounded-xl border px-4 py-2 text-[13px] font-medium">
+            <div className="text-muted-foreground border-border bg-muted/80 mt-6 flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs">
               <span>You can also press</span>
               <div className="flex items-center gap-1">
-                <kbd className="bg-background text-foreground border-border rounded-md border px-2 py-1 font-sans text-xs shadow-sm">
+                <kbd className="bg-background text-foreground border-border rounded border px-1.5 py-0.5 font-sans text-xs shadow-xs">
                   Cmd
                 </kbd>
                 <span className="text-muted-foreground/60">+</span>
-                <kbd className="bg-background text-foreground border-border rounded-md border px-2 py-1 font-sans text-xs shadow-sm">
+                <kbd className="bg-background text-foreground border-border rounded border px-1.5 py-0.5 font-sans text-xs shadow-xs">
                   V
                 </kbd>
               </div>
@@ -113,11 +113,11 @@ export function MenuImportStep({
             </div>
           </label>
         ) : (
-          <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             {previews.map((src, idx) => (
               <div
                 key={src}
-                className="bg-muted group border-border relative aspect-3/4 overflow-hidden rounded-xl border shadow-sm"
+                className="bg-muted group border-border relative aspect-3/4 overflow-hidden rounded-lg border"
               >
                 <Image
                   src={src}
@@ -131,13 +131,13 @@ export function MenuImportStep({
                 <button
                   type="button"
                   onClick={() => removeImage(idx)}
-                  className="bg-background/90 text-muted-foreground hover:bg-background hover:text-destructive absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-full opacity-0 shadow-sm backdrop-blur-md transition-all group-hover:opacity-100 active:scale-95"
+                  className="bg-background/90 text-muted-foreground hover:bg-background hover:text-destructive absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full opacity-0 shadow-sm backdrop-blur-sm transition-all group-hover:opacity-100"
                   aria-label="Remove image"
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="h-3.5 w-3.5" />
                 </button>
 
-                <div className="text-background bg-foreground/60 absolute bottom-3 left-3 rounded-md px-2 py-1 text-[11px] font-medium shadow-sm backdrop-blur-md">
+                <div className="text-background bg-foreground/60 absolute bottom-2 left-2 rounded px-1.5 py-0.5 text-[11px] font-medium backdrop-blur-sm">
                   Page {idx + 1}
                 </div>
               </div>
@@ -145,10 +145,10 @@ export function MenuImportStep({
 
             <label
               htmlFor="menu-upload"
-              className="text-muted-foreground border-border bg-muted/40 hover:border-ring/50 hover:bg-muted hover:text-foreground flex aspect-3/4 cursor-pointer flex-col items-center justify-center rounded-xl border-[1.5px] border-dashed transition-colors active:scale-[0.98]"
+              className="text-muted-foreground border-border bg-muted/40 hover:border-ring/50 hover:bg-muted hover:text-foreground flex aspect-3/4 cursor-pointer flex-col items-center justify-center rounded-lg border-[1.5px] border-dashed transition-colors"
             >
-              <ImagePlus className="mb-3 h-6 w-6 opacity-80" />
-              <span className="text-sm font-medium">Add more</span>
+              <ImagePlus className="mb-2 h-5 w-5" />
+              <span className="text-sm">Add more</span>
             </label>
           </div>
         )}
@@ -163,23 +163,13 @@ export function MenuImportStep({
         />
       </div>
 
-      <div className="border-border mt-12 flex flex-col-reverse items-center justify-between gap-4 border-t pt-6 sm:flex-row">
-        <Button
-          variant="outline"
-          type="button"
-          onClick={onBack}
-          className="h-11 w-full rounded-xl px-6 text-[14px] font-semibold shadow-sm sm:w-auto"
-        >
+      <div className="border-border mt-8 flex flex-col-reverse items-center justify-between gap-3 border-t pt-5 sm:flex-row">
+        <Button variant="outline" type="button" onClick={onBack}>
           Back
         </Button>
 
         <div className="flex w-full flex-col items-center gap-3 sm:w-auto sm:flex-row">
-          <Button
-            variant="ghost"
-            type="button"
-            onClick={onSkip}
-            className="text-muted-foreground h-11 w-full rounded-xl px-4 text-[14px] font-semibold sm:w-auto"
-          >
+          <Button variant="ghost" type="button" onClick={onSkip}>
             Skip & setup manually
           </Button>
 
@@ -187,16 +177,15 @@ export function MenuImportStep({
             type="button"
             onClick={onExtract}
             disabled={isExtracting || images.length === 0}
-            className="h-11 w-full rounded-xl px-8 text-[14px] font-semibold shadow-sm sm:w-auto"
           >
             {isExtracting ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Loader2 className="animate-spin" />
                 Processing menu...
               </>
             ) : (
               <>
-                <Wand2 className="mr-2 h-4 w-4" />
+                <Wand2 />
                 Extract Items
               </>
             )}
