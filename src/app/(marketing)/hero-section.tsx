@@ -22,7 +22,9 @@ export function HeroSection() {
             className="z-10 flex flex-col items-start text-left lg:pr-4"
           >
             <h1 className="text-[2.4rem] leading-[1.1] font-bold tracking-tighter text-[#0A0A0A] md:text-[3rem] lg:text-[3.5rem] dark:text-white">
-              {siteConfig.tagline} <br />
+              <span className="text-[#FF5A26]">Scan.</span> <span>Order.</span>{' '}
+              <span className="text-[#FF5A26]">Enjoy!</span>
+              <br />
               <span className="relative inline-block font-light text-[#A1A1AA]">
                 The Modern Way to
                 <div className="absolute -top-3 -right-11">
