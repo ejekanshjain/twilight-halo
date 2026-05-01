@@ -12,7 +12,7 @@ import { decryptGatewaySecret } from './payment-gateway-crypto'
 import { RazorpayClient } from './razorpay'
 import { StripeClient } from './stripe'
 
-const TRIAL_DAYS = 7
+const TRIAL_DAYS = 90
 
 export type GatewayIntegration = 'Stripe' | 'Razorpay'
 
