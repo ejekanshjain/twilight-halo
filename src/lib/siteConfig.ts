@@ -12,6 +12,8 @@
  */
 export const siteConfig = {
   name: 'Grubbitt',
+  logo: '/grubbitt-logo.png',
+  logoDark: '/grubbitt-dark-logo.png',
   tagline: 'Tap. Snack. Back!',
   description:
     'Grubbitt is a QR based restaurant menu and ordering system designed to enhance the dining experience. It allows customers to view menus, place orders, and make payments directly from their smartphones, reducing wait times and improving service efficiency.',

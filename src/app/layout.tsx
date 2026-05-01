@@ -35,6 +35,25 @@ import { Toaster } from '~/components/ui/sonner'
 import { env } from '~/env'
 import { geistMono, geistSans } from './fonts'
 import './globals.css'
+import { siteConfig } from '~/lib/siteConfig'
+import { Metadata } from 'next'
+
+export const metadata: Metadata = {
+  title: {
+    default: siteConfig.name,
+    template: `%s | ${siteConfig.name}`
+  },
+  description: siteConfig.description,
+  icons: {
+    icon: [
+      { url: siteConfig.logo, href: siteConfig.logo },
+      { url: siteConfig.logoDark, href: siteConfig.logoDark, media: '(prefers-color-scheme: dark)' }
+    ],
+    apple: [
+      { url: siteConfig.logo, href: siteConfig.logo }
+    ]
+  }
+}
 
 /**
  * Root Layout Component
