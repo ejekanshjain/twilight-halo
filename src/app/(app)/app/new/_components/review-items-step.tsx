@@ -115,7 +115,7 @@ export function ReviewItemsStep({
 
                     <div className="col-span-12 flex flex-col justify-start md:col-span-4">
                       <Input
-                        className={`h-9 border-transparent bg-transparent text-sm font-medium hover:border-border focus-visible:border-ring ${nameError ? 'border-destructive/50 bg-destructive/10' : ''}`}
+                        className={`hover:border-border focus-visible:border-ring h-9 border-transparent bg-transparent text-sm font-medium ${nameError ? 'border-destructive/50 bg-destructive/10' : ''}`}
                         placeholder="Item name"
                         {...register(`menuItems.${index}.name` as const)}
                       />
@@ -134,7 +134,7 @@ export function ReviewItemsStep({
                         <Input
                           type="number"
                           step="0.01"
-                          className={`h-9 border-transparent bg-transparent pl-6 text-sm font-medium hover:border-border focus-visible:border-ring ${priceError ? 'border-destructive/50 bg-destructive/10' : ''}`}
+                          className={`hover:border-border focus-visible:border-ring h-9 border-transparent bg-transparent pl-6 text-sm font-medium ${priceError ? 'border-destructive/50 bg-destructive/10' : ''}`}
                           placeholder="0.00"
                           {...register(`menuItems.${index}.price` as const, {
                             valueAsNumber: true
@@ -145,7 +145,7 @@ export function ReviewItemsStep({
 
                     <div className="col-span-6 flex flex-col justify-start md:col-span-3">
                       <Input
-                        className={`h-9 border-transparent bg-transparent text-sm hover:border-border focus-visible:border-ring ${errors.menuItems?.[index]?.category?.name ? 'border-destructive/50 bg-destructive/10' : ''}`}
+                        className={`hover:border-border focus-visible:border-ring h-9 border-transparent bg-transparent text-sm ${errors.menuItems?.[index]?.category?.name ? 'border-destructive/50 bg-destructive/10' : ''}`}
                         placeholder="Category"
                         {...register(
                           `menuItems.${index}.category.name` as const
@@ -167,7 +167,7 @@ export function ReviewItemsStep({
                           })
                         }
                       >
-                        <SelectTrigger className="h-9 border-transparent bg-transparent text-sm hover:border-border focus-visible:border-ring">
+                        <SelectTrigger className="hover:border-border focus-visible:border-ring h-9 border-transparent bg-transparent text-sm">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>

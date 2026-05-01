@@ -27,16 +27,16 @@
  * @module app/layout
  */
 
+import { Metadata } from 'next'
 import { Loader } from '~/components/loader'
 import { ReactQueryProvider } from '~/components/react-query-provider'
 import { ScreenSize } from '~/components/screen-size'
 import { ThemeProvider } from '~/components/theme-provider'
 import { Toaster } from '~/components/ui/sonner'
 import { env } from '~/env'
+import { siteConfig } from '~/lib/siteConfig'
 import { geistMono, geistSans } from './fonts'
 import './globals.css'
-import { siteConfig } from '~/lib/siteConfig'
-import { Metadata } from 'next'
 
 export const metadata: Metadata = {
   title: {
@@ -47,11 +47,13 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       { url: siteConfig.logo, href: siteConfig.logo },
-      { url: siteConfig.logoDark, href: siteConfig.logoDark, media: '(prefers-color-scheme: dark)' }
+      {
+        url: siteConfig.logoDark,
+        href: siteConfig.logoDark,
+        media: '(prefers-color-scheme: dark)'
+      }
     ],
-    apple: [
-      { url: siteConfig.logo, href: siteConfig.logo }
-    ]
+    apple: [{ url: siteConfig.logo, href: siteConfig.logo }]
   }
 }
 

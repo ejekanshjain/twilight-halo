@@ -25,12 +25,7 @@ import {
 import { PageHeading } from '~/components/page-heading'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle
-} from '~/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
 import { Separator } from '~/components/ui/separator'
 import { salesOrderStatusEnum } from '~/db/schema'
 import { formatCurrency } from '~/lib/format-currency'
@@ -136,10 +131,12 @@ export function OrderDetailClient({
       return
     }
 
-    const itemUpdates = Object.entries(editQuantities).map(([id, quantity]) => ({
-      id,
-      quantity
-    }))
+    const itemUpdates = Object.entries(editQuantities).map(
+      ([id, quantity]) => ({
+        id,
+        quantity
+      })
+    )
 
     updateItems({ orderId: order.id, restaurantId, items: itemUpdates })
   }
@@ -175,7 +172,8 @@ export function OrderDetailClient({
 
   const items = order.items || []
   const isTerminal = ['completed', 'cancelled'].includes(order.status)
-  const allRemoved = isEditing && Object.values(editQuantities).every(q => q === 0)
+  const allRemoved =
+    isEditing && Object.values(editQuantities).every(q => q === 0)
 
   return (
     <div className="space-y-6">
@@ -395,7 +393,9 @@ export function OrderDetailClient({
                             {item.quantity}x
                           </span>
                         )}
-                        <span className="font-medium italic">{item.itemName}</span>
+                        <span className="font-medium italic">
+                          {item.itemName}
+                        </span>
                       </div>
 
                       {/* Price */}
@@ -439,7 +439,7 @@ export function OrderDetailClient({
                     {/* Add-ons */}
                     {item.addOns && item.addOns.length > 0 && (
                       <div
-                        className={`space-y-0.5 pl-${isEditing ? '20' : '6'} text-xs text-muted-foreground`}
+                        className={`space-y-0.5 pl-${isEditing ? '20' : '6'} text-muted-foreground text-xs`}
                       >
                         {item.addOns.map((addon: any) => (
                           <div key={addon.id} className="flex justify-between">
@@ -453,7 +453,7 @@ export function OrderDetailClient({
                     )}
 
                     {isRemoved && (
-                      <p className="pl-20 text-xs text-destructive">
+                      <p className="text-destructive pl-20 text-xs">
                         Will be removed on save
                       </p>
                     )}
@@ -462,7 +462,7 @@ export function OrderDetailClient({
               })}
 
               {allRemoved && (
-                <p className="py-2 text-center text-sm text-destructive">
+                <p className="text-destructive py-2 text-center text-sm">
                   At least one item must remain in the order
                 </p>
               )}

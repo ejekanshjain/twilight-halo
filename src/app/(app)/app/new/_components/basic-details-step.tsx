@@ -248,10 +248,7 @@ export function BasicDetailsStep({
 
             <div className="border-border border-t border-dashed sm:col-span-2" />
 
-            <Field
-              orientation="vertical"
-              data-invalid={!!errors.currencyCode}
-            >
+            <Field orientation="vertical" data-invalid={!!errors.currencyCode}>
               <FieldContent>
                 <FieldTitle>Currency</FieldTitle>
                 <Controller
