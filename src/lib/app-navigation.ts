@@ -1,4 +1,5 @@
 import {
+  Activity,
   BadgePercent,
   CreditCard,
   Home,
@@ -28,6 +29,11 @@ export function getAppNavigation(
           title: 'Dashboard',
           url: `/app/${restaurantId}/dashboard`,
           icon: Home
+        },
+        {
+          title: 'Live Orders',
+          url: `/app/${restaurantId}/orders/live`,
+          icon: Activity
         }
       ]
     },
