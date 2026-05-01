@@ -6,11 +6,11 @@ import {
   Store,
   TrendingUp
 } from 'lucide-react'
-import Link from 'next/link'
-import { Button } from '~/components/ui/button'
+
 import { getPublicPlans } from '~/lib/public-pricing'
 import { siteConfig } from '~/lib/siteConfig'
 import { ContactCTA } from './contact-cta'
+import { HeroSection } from './hero-section'
 import { PricingSection } from './pricing'
 
 export default async function HomePage() {
@@ -18,54 +18,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <section className="container mx-auto px-4 pt-24 pb-16 text-center md:px-0 md:pt-32">
-        <div className="mx-auto max-w-4xl">
-          <div className="bg-background/80 text-muted-foreground ring-border/60 mx-auto inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium shadow-sm ring-1 backdrop-blur-sm">
-            <span className="bg-success h-1.5 w-1.5 rounded-full" />
-            <span>Restaurant QR menus · Orders · Billing</span>
-          </div>
-        </div>
-        <h1 className="mx-auto mt-6 max-w-4xl text-4xl font-extrabold tracking-tight text-balance sm:text-5xl md:text-6xl lg:text-7xl">
-          Modernize your restaurant operations with{' '}
-          <span className="from-primary to-primary/70 bg-linear-to-r bg-clip-text text-transparent">
-            {siteConfig.name}
-          </span>
-        </h1>
-        <p className="text-muted-foreground mx-auto mt-6 max-w-2xl text-lg leading-relaxed">
-          A single platform to manage digital menus, table-side ordering,
-          payments, and invoices-so your team can focus on hospitality instead
-          of handling chaos.
-        </p>
-        <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
-          <Button size="lg" className="h-12 px-8 text-base" asChild>
-            <Link href="/login">Get Started for Free</Link>
-          </Button>
-          <Button
-            size="lg"
-            variant="outline"
-            className="h-12 px-8 text-base"
-            asChild
-          >
-            <Link href="#pricing">View Pricing</Link>
-          </Button>
-        </div>
-        <div className="text-muted-foreground mx-auto mt-8 flex max-w-3xl flex-col items-center justify-center gap-4 text-sm sm:flex-row">
-          <div className="flex items-center gap-2">
-            <span className="bg-success h-2 w-2 rounded-full" />
-            <span>No POS hardware required</span>
-          </div>
-          <div className="bg-border hidden h-4 w-px sm:block" />
-          <div className="flex items-center gap-2">
-            <span className="bg-primary h-2 w-2 rounded-full" />
-            <span>Go live in under 5 minutes</span>
-          </div>
-          <div className="bg-border hidden h-4 w-px sm:block" />
-          <div className="flex items-center gap-2">
-            <span className="bg-info h-2 w-2 rounded-full" />
-            <span>Designed for multi-location teams</span>
-          </div>
-        </div>
-      </section>
+      <HeroSection />
 
       <section className="bg-muted/30 py-24">
         <div className="container mx-auto px-4 md:px-0">
