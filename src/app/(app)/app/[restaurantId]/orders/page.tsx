@@ -2,25 +2,23 @@
 
 import { ColumnDef } from '@tanstack/react-table'
 import { format } from 'date-fns'
-import { Eye, ShoppingBag } from 'lucide-react'
+import { ShoppingBag } from 'lucide-react'
+import Link from 'next/link'
 import {
   parseAsInteger,
   parseAsJson,
   parseAsString,
   useQueryStates
 } from 'nuqs'
-import { useState } from 'react'
 import { DataTable } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { DataTableFilter } from '~/components/data-table/types'
 import { PageHeading } from '~/components/page-heading'
 import { Badge } from '~/components/ui/badge'
-import { Button } from '~/components/ui/button'
 import { formatCurrency } from '~/lib/format-currency'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { getOrdersAction } from '../../../actions/orders'
 import { useRestaurantContext } from '../../components/restaurant-context'
-import { OrderDetailsSheet } from './_components/order-details-sheet'
 
 type OrderStatus = 'pending' | 'preparing' | 'ready' | 'completed' | 'cancelled'
 
@@ -68,7 +66,6 @@ const statusColor = (status: OrderStatus) => {
 
 export default function OrdersPage() {
   const { id: restaurantId, currencyCode } = useRestaurantContext()
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
 
   const [queryState, setQueryState] = useQueryStates({
     page: parseAsInteger.withDefault(1),
@@ -119,9 +116,12 @@ export default function OrdersPage() {
       header: 'Order #',
       enableSorting: true,
       cell: ({ row }) => (
-        <span className="text-primary font-mono font-semibold">
+        <Link
+          href={`/app/${restaurantId}/orders/${row.original.id}`}
+          className="text-primary font-mono font-semibold hover:underline"
+        >
           {row.original.orderNumber}
-        </span>
+        </Link>
       )
     },
     {
@@ -179,20 +179,6 @@ export default function OrdersPage() {
       enableSorting: true,
       cell: ({ row }) =>
         format(new Date(row.original.createdAt), 'MMM d, h:mm a')
-    },
-    {
-      id: 'actions',
-      cell: ({ row }) => (
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-8 w-8"
-          onClick={() => setSelectedOrder(row.original)}
-        >
-          <Eye className="h-4 w-4" />
-          <span className="sr-only">View details</span>
-        </Button>
-      )
     }
   ]
 
@@ -227,16 +213,6 @@ export default function OrdersPage() {
             filters: filters ?? null
           })
         }
-      />
-
-      <OrderDetailsSheet
-        order={selectedOrder}
-        open={!!selectedOrder}
-        onOpenChange={open => {
-          if (!open) {
-            setSelectedOrder(null)
-          }
-        }}
       />
     </div>
   )

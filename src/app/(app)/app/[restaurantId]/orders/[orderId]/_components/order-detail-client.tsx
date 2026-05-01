@@ -1,0 +1,514 @@
+'use client'
+
+import { useQueryClient } from '@tanstack/react-query'
+import { format } from 'date-fns'
+import {
+  ArrowLeft,
+  Check,
+  Edit2,
+  Loader2,
+  Minus,
+  Plus,
+  RotateCcw,
+  ShoppingBag,
+  Trash2,
+  X
+} from 'lucide-react'
+import Link from 'next/link'
+import { useState } from 'react'
+import { toast } from 'sonner'
+import {
+  getOrderByIdAction,
+  updateOrderItemsAction,
+  updateOrderStatusAction
+} from '~/app/(app)/actions/orders'
+import { PageHeading } from '~/components/page-heading'
+import { Badge } from '~/components/ui/badge'
+import { Button } from '~/components/ui/button'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle
+} from '~/components/ui/card'
+import { Separator } from '~/components/ui/separator'
+import { salesOrderStatusEnum } from '~/db/schema'
+import { formatCurrency } from '~/lib/format-currency'
+import {
+  useSafeActionMutation,
+  useSafeActionQuery
+} from '~/lib/safe-action-client'
+import { useRestaurantContext } from '../../../../components/restaurant-context'
+
+interface OrderDetailClientProps {
+  restaurantId: string
+  orderId: string
+}
+
+const statusColor = (status: string) => {
+  switch (status) {
+    case 'pending':
+      return 'bg-warning/15 text-warning border-warning/20'
+    case 'preparing':
+      return 'bg-info/15 text-info border-info/20'
+    case 'ready':
+      return 'bg-success/15 text-success border-success/20'
+    case 'completed':
+      return 'bg-muted text-muted-foreground border-border'
+    case 'cancelled':
+      return 'bg-destructive/15 text-destructive border-destructive/20'
+    default:
+      return ''
+  }
+}
+
+export function OrderDetailClient({
+  restaurantId,
+  orderId
+}: OrderDetailClientProps) {
+  const { currencyCode } = useRestaurantContext()
+  const queryClient = useQueryClient()
+
+  const [isEditing, setIsEditing] = useState(false)
+  const [editQuantities, setEditQuantities] = useState<Record<string, number>>(
+    {}
+  )
+
+  const queryKey = `order-${orderId}`
+
+  const { data: order, isLoading } = useSafeActionQuery(
+    queryKey,
+    getOrderByIdAction,
+    { orderId, restaurantId }
+  )
+
+  const { mutate: updateStatus, isPending: isUpdatingStatus } =
+    useSafeActionMutation(updateOrderStatusAction, {
+      onSuccess: data => {
+        if (data?.success) {
+          toast.success('Order status updated')
+          queryClient.invalidateQueries({ queryKey: [queryKey] })
+          queryClient.invalidateQueries({
+            queryKey: [`orders-${restaurantId}`]
+          })
+        }
+      },
+      onError: err => toast.error(err.message || 'Failed to update status')
+    })
+
+  const { mutate: updateItems, isPending: isUpdatingItems } =
+    useSafeActionMutation(updateOrderItemsAction, {
+      onSuccess: data => {
+        if (data?.success) {
+          toast.success('Order updated successfully')
+          setIsEditing(false)
+          setEditQuantities({})
+          queryClient.invalidateQueries({ queryKey: [queryKey] })
+          queryClient.invalidateQueries({
+            queryKey: [`orders-${restaurantId}`]
+          })
+        }
+      },
+      onError: err => toast.error(err.message || 'Failed to update order')
+    })
+
+  const startEditing = () => {
+    if (!order) return
+    const initial: Record<string, number> = {}
+    order.items.forEach((item: any) => {
+      initial[item.id] = item.quantity
+    })
+    setEditQuantities(initial)
+    setIsEditing(true)
+  }
+
+  const cancelEditing = () => {
+    setIsEditing(false)
+    setEditQuantities({})
+  }
+
+  const handleSaveItems = () => {
+    if (!order) return
+
+    const allRemoved = Object.values(editQuantities).every(q => q === 0)
+    if (allRemoved) {
+      toast.error('At least one item must remain in the order')
+      return
+    }
+
+    const itemUpdates = Object.entries(editQuantities).map(([id, quantity]) => ({
+      id,
+      quantity
+    }))
+
+    updateItems({ orderId: order.id, restaurantId, items: itemUpdates })
+  }
+
+  const handleStatusUpdate = (
+    status: (typeof salesOrderStatusEnum.enumValues)[number]
+  ) => {
+    if (!order) return
+    updateStatus({ orderId: order.id, restaurantId, status })
+  }
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-24">
+        <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
+      </div>
+    )
+  }
+
+  if (!order) {
+    return (
+      <div className="py-24 text-center">
+        <p className="text-muted-foreground">Order not found.</p>
+        <Button variant="outline" size="sm" className="mt-4" asChild>
+          <Link href={`/app/${restaurantId}/orders`}>
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to Orders
+          </Link>
+        </Button>
+      </div>
+    )
+  }
+
+  const items = order.items || []
+  const isTerminal = ['completed', 'cancelled'].includes(order.status)
+  const allRemoved = isEditing && Object.values(editQuantities).every(q => q === 0)
+
+  return (
+    <div className="space-y-6">
+      {/* Back link */}
+      <Button variant="ghost" size="sm" className="-ml-2" asChild>
+        <Link href={`/app/${restaurantId}/orders`}>
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          Back to Orders
+        </Link>
+      </Button>
+
+      {/* Page heading */}
+      <PageHeading
+        title={`Order #${order.orderNumber}`}
+        description={`Placed on ${format(new Date(order.createdAt), 'PPPp')}`}
+        icon={ShoppingBag}
+      >
+        <div className="flex items-center gap-2">
+          <Badge
+            variant="outline"
+            className={`font-medium ${statusColor(order.status)}`}
+          >
+            {order.status.toUpperCase()}
+          </Badge>
+          {order.table && (
+            <Badge variant="outline" className="font-mono">
+              {order.table.name}
+            </Badge>
+          )}
+        </div>
+      </PageHeading>
+
+      {/* Status action bar */}
+      {!isTerminal && (
+        <div className="bg-muted/20 rounded-lg border px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-muted-foreground text-sm font-medium">
+              Update Status:
+            </span>
+            {order.status === 'pending' && (
+              <Button
+                size="sm"
+                onClick={() => handleStatusUpdate('preparing')}
+                disabled={isUpdatingStatus}
+              >
+                {isUpdatingStatus && (
+                  <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                )}
+                Start Preparing
+              </Button>
+            )}
+            {order.status === 'preparing' && (
+              <Button
+                size="sm"
+                className="bg-success hover:bg-success/90 text-success-foreground"
+                onClick={() => handleStatusUpdate('ready')}
+                disabled={isUpdatingStatus}
+              >
+                {isUpdatingStatus && (
+                  <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                )}
+                Mark Ready
+              </Button>
+            )}
+            {order.status === 'ready' && (
+              <Button
+                size="sm"
+                onClick={() => handleStatusUpdate('completed')}
+                disabled={isUpdatingStatus}
+              >
+                {isUpdatingStatus && (
+                  <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                )}
+                Complete Order
+              </Button>
+            )}
+            {['pending', 'preparing'].includes(order.status) && (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                onClick={() => handleStatusUpdate('cancelled')}
+                disabled={isUpdatingStatus}
+              >
+                Cancel Order
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Main content */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* Left: Customer + Items */}
+        <div className="space-y-6 lg:col-span-2">
+          {/* Customer details */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+                Customer Details
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-1 text-sm">
+              <p className="font-medium">{order.customerName}</p>
+              {order.customerPhone && (
+                <p className="text-muted-foreground">{order.customerPhone}</p>
+              )}
+              {order.customerEmail && (
+                <p className="text-muted-foreground">{order.customerEmail}</p>
+              )}
+              {order.customerNotes && (
+                <>
+                  <Separator className="my-2" />
+                  <p className="text-muted-foreground text-xs italic">
+                    &ldquo;{order.customerNotes}&rdquo;
+                  </p>
+                </>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Order items */}
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-3">
+              <CardTitle className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+                Order Items ({items.length})
+              </CardTitle>
+              {!isTerminal && !isEditing && (
+                <Button size="sm" variant="outline" onClick={startEditing}>
+                  <Edit2 className="mr-2 h-4 w-4" />
+                  Edit Items
+                </Button>
+              )}
+              {isEditing && (
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={cancelEditing}
+                    disabled={isUpdatingItems}
+                  >
+                    <X className="mr-2 h-4 w-4" />
+                    Cancel
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={handleSaveItems}
+                    disabled={isUpdatingItems || allRemoved}
+                  >
+                    {isUpdatingItems ? (
+                      <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                    ) : (
+                      <Check className="mr-2 h-4 w-4" />
+                    )}
+                    Save Changes
+                  </Button>
+                </div>
+              )}
+            </CardHeader>
+            <CardContent className="space-y-5">
+              {items.map((item: any) => {
+                const qty = isEditing
+                  ? (editQuantities[item.id] ?? item.quantity)
+                  : item.quantity
+                const isRemoved = isEditing && qty === 0
+
+                return (
+                  <div
+                    key={item.id}
+                    className={`space-y-1.5 transition-opacity ${isRemoved ? 'opacity-40' : ''}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      {/* Quantity stepper (edit mode) */}
+                      {isEditing && (
+                        <div className="flex shrink-0 items-center gap-1">
+                          <Button
+                            size="icon"
+                            variant="outline"
+                            className="h-7 w-7"
+                            onClick={() =>
+                              setEditQuantities(prev => ({
+                                ...prev,
+                                [item.id]: Math.max(0, qty - 1)
+                              }))
+                            }
+                          >
+                            {qty <= 1 ? (
+                              <Trash2 className="text-destructive h-3 w-3" />
+                            ) : (
+                              <Minus className="h-3 w-3" />
+                            )}
+                          </Button>
+                          <span className="w-6 text-center font-mono text-sm">
+                            {qty}
+                          </span>
+                          <Button
+                            size="icon"
+                            variant="outline"
+                            className="h-7 w-7"
+                            onClick={() =>
+                              setEditQuantities(prev => ({
+                                ...prev,
+                                [item.id]: qty + 1
+                              }))
+                            }
+                            disabled={isRemoved}
+                          >
+                            <Plus className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      )}
+
+                      {/* Item name */}
+                      <div className="flex-1 text-sm">
+                        {!isEditing && (
+                          <span className="text-muted-foreground mr-1.5">
+                            {item.quantity}x
+                          </span>
+                        )}
+                        <span className="font-medium italic">{item.itemName}</span>
+                      </div>
+
+                      {/* Price */}
+                      <span className="text-sm font-medium">
+                        {formatCurrency(currencyCode, item.total)}
+                      </span>
+
+                      {/* Remove / restore button (edit mode) */}
+                      {isEditing && !isRemoved && (
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="text-destructive hover:text-destructive hover:bg-destructive/10 h-7 w-7 shrink-0"
+                          onClick={() =>
+                            setEditQuantities(prev => ({
+                              ...prev,
+                              [item.id]: 0
+                            }))
+                          }
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
+                      )}
+                      {isEditing && isRemoved && (
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7 shrink-0"
+                          onClick={() =>
+                            setEditQuantities(prev => ({
+                              ...prev,
+                              [item.id]: item.quantity
+                            }))
+                          }
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                        </Button>
+                      )}
+                    </div>
+
+                    {/* Add-ons */}
+                    {item.addOns && item.addOns.length > 0 && (
+                      <div
+                        className={`space-y-0.5 pl-${isEditing ? '20' : '6'} text-xs text-muted-foreground`}
+                      >
+                        {item.addOns.map((addon: any) => (
+                          <div key={addon.id} className="flex justify-between">
+                            <span>+ {addon.addOnName}</span>
+                            <span>
+                              {formatCurrency(currencyCode, addon.unitPrice)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {isRemoved && (
+                      <p className="pl-20 text-xs text-destructive">
+                        Will be removed on save
+                      </p>
+                    )}
+                  </div>
+                )
+              })}
+
+              {allRemoved && (
+                <p className="py-2 text-center text-sm text-destructive">
+                  At least one item must remain in the order
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Right: Order summary */}
+        <div>
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+                Order Summary
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              <div className="text-muted-foreground flex justify-between">
+                <span>Subtotal</span>
+                <span>{formatCurrency(currencyCode, order.itemSubtotal)}</span>
+              </div>
+              {parseFloat(order.itemTotalTax) > 0 && (
+                <div className="text-muted-foreground flex justify-between">
+                  <span>Tax</span>
+                  <span>
+                    {formatCurrency(currencyCode, order.itemTotalTax)}
+                  </span>
+                </div>
+              )}
+              {parseFloat(order.itemTotalDiscount) > 0 && (
+                <div className="text-muted-foreground flex justify-between">
+                  <span>Discount</span>
+                  <span>
+                    &minus;{' '}
+                    {formatCurrency(currencyCode, order.itemTotalDiscount)}
+                  </span>
+                </div>
+              )}
+              <Separator />
+              <div className="flex justify-between text-base font-bold">
+                <span>Total</span>
+                <span>{formatCurrency(currencyCode, order.total)}</span>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  )
+}
