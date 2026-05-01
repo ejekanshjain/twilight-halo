@@ -171,7 +171,7 @@ export async function grantTrial(userId: string): Promise<void> {
   })
   if (!trialPlan) {
     console.warn(
-      `[saas-billing] grantTrial skipped — no active trial plan for user ${userId}`
+      `[saas-billing] grantTrial skipped - no active trial plan for user ${userId}`
     )
     return
   }

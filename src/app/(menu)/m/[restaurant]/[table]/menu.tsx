@@ -528,7 +528,11 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
       case 'ready':
         return { label: 'Order Ready!', icon: Check, color: 'bg-success' }
       case 'completed':
-        return { label: 'Enjoy your meal!', icon: Check, color: 'bg-foreground' }
+        return {
+          label: 'Enjoy your meal!',
+          icon: Check,
+          color: 'bg-foreground'
+        }
       case 'cancelled':
         return {
           label: 'Order Cancelled',

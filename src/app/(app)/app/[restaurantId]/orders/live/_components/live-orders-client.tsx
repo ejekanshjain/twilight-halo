@@ -2,8 +2,8 @@
 
 import { formatDistanceToNow } from 'date-fns'
 import {
-  ChefHat,
   CheckCircle2,
+  ChefHat,
   Clock,
   ShoppingBag,
   TableProperties,
@@ -151,7 +151,7 @@ export function LiveOrdersClient() {
                 className="block focus-visible:outline-none"
               >
                 <Card
-                  className={`hover:shadow-md border-l-4 transition-shadow duration-150 ${meta.borderClass} h-full cursor-pointer gap-0 py-0`}
+                  className={`border-l-4 transition-shadow duration-150 hover:shadow-md ${meta.borderClass} h-full cursor-pointer gap-0 py-0`}
                 >
                   {/* Card header */}
                   <div className="flex items-start justify-between gap-3 px-4 pt-4 pb-3">

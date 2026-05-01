@@ -1,7 +1,10 @@
 'use server'
 
+import { google } from '@ai-sdk/google'
+import { generateText, Output } from 'ai'
 import { and, eq } from 'drizzle-orm'
 import { cache } from 'react'
+import { z } from 'zod'
 import { db } from '~/db'
 import {
   menuCategoriesTable,
@@ -19,8 +22,10 @@ import {
 import { assertCanManageRestaurant } from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
 import { setupIndiaTaxConfig } from '~/lib/setup-india-tax-config'
+import { THEME_COLOR_KEYS } from '~/lib/theme'
 import { stringValidation } from '~/lib/validations'
 import {
+  generateThemeFromPromptSchema,
   updateRestaurantSettingsSchema,
   updateRestaurantThemeSchema,
   upsertRestaurantWithMenuSchema
@@ -445,5 +450,79 @@ export const updateRestaurantThemeAction = authActionClient
     } catch (err: any) {
       console.error('Actions Error: updateRestaurantThemeAction', err)
       throw new Error(err.message || 'Failed to update theme.')
+    }
+  })
+
+const hexColorField = z
+  .string()
+  .describe('A valid hex color code, e.g. #1a2b3c')
+const colorSetSchema = z.object(
+  Object.fromEntries(
+    THEME_COLOR_KEYS.map(key => [key, hexColorField])
+  ) as Record<(typeof THEME_COLOR_KEYS)[number], typeof hexColorField>
+)
+const generatedThemeOutputSchema = z.object({
+  light: colorSetSchema,
+  dark: colorSetSchema,
+  radius: z
+    .string()
+    .describe(
+      'Border radius as a decimal rem string: "0"=sharp, "0.5"=slightly rounded, "0.625"=default, "1"=rounded, "1.5"=pill'
+    )
+    .optional()
+})
+
+export const generateThemeFromPromptAction = authActionClient
+  .inputSchema(generateThemeFromPromptSchema)
+  .action(async ({ parsedInput, ctx: { user } }) => {
+    try {
+      await assertCanManageRestaurant(parsedInput.restaurantId, user.id)
+
+      const restaurant = await db.query.restaurantsTable.findFirst({
+        where: eq(restaurantsTable.id, parsedInput.restaurantId),
+        columns: { ownerId: true }
+      })
+      if (!restaurant) throw new Error('Restaurant not found.')
+
+      const plan = await getUserActivePlanCached(restaurant.ownerId)
+      planRequired(plan)
+      if (!plan.enableTheme) {
+        throw new Error(
+          'Your current plan does not include theme customization. Upgrade to use AI theme generation.'
+        )
+      }
+
+      const result = await generateText({
+        model: google('gemini-3.1-flash-lite-preview'),
+        system: `You are a professional UI/UX color system designer specializing in restaurant digital menus.
+Generate a complete, beautiful, and cohesive color theme for a restaurant menu.
+
+STRICT RULES:
+- ALL color values MUST be valid 6-digit hex codes starting with # (e.g., #1a2b3c, #ffffff)
+- Light mode: use very light backgrounds (#f5f5f5 to #ffffff) with very dark text - ensure high contrast
+- Dark mode: use very dark backgrounds (#0f0f0f to #1e1e1e) with very light text - ensure high contrast
+- Minimum 4.5:1 contrast ratio between any background and its paired foreground color
+- "primary" should be the most distinctive brand color reflecting the restaurant personality
+- "secondary", "muted", "accent" should be harmonious, less prominent variants
+- "border", "input", "ring" should be subtle (near the background but distinguishable)
+- radius is a decimal number as a string (e.g. "0.5" for slightly rounded, "0" for sharp, "1.5" for very rounded)
+- Both light and dark palettes must look great and be faithful to the restaurant description`,
+        messages: [
+          {
+            role: 'user',
+            content: `Generate a complete color theme for a restaurant described as: ${parsedInput.prompt}`
+          }
+        ],
+        output: Output.object({ schema: generatedThemeOutputSchema })
+      })
+
+      return {
+        light: result.output.light,
+        dark: result.output.dark,
+        radius: result.output.radius
+      }
+    } catch (err: any) {
+      console.error('Actions Error: generateThemeFromPromptAction', err)
+      throw new Error(err.message || 'Failed to generate theme.')
     }
   })
