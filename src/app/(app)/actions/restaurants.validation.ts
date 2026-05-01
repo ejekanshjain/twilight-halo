@@ -126,3 +126,12 @@ export const updateRestaurantThemeSchema = z.object({
     radius: z.string().optional()
   })
 })
+
+export const generateThemeFromPromptSchema = z.object({
+  restaurantId: z.string().min(1, 'Restaurant ID is required'),
+  prompt: z
+    .string()
+    .trim()
+    .min(3, 'Please describe your desired theme')
+    .max(500, 'Prompt must be under 500 characters')
+})

@@ -1,3 +1,7 @@
+import { Lock } from 'lucide-react'
+import { notFound } from 'next/navigation'
+import { ErrorDisplay } from '~/components/error'
+import { getRestaurantSettingsAction } from '../../../../actions/restaurants'
 import { OrderDetailClient } from './_components/order-detail-client'
 
 export default async function OrderDetailPage({
@@ -6,6 +10,20 @@ export default async function OrderDetailPage({
   params: Promise<{ restaurantId: string; orderId: string }>
 }) {
   const { restaurantId, orderId } = await params
+  const settings = await getRestaurantSettingsAction(restaurantId)
+
+  if (!settings?.data) return notFound()
+
+  if (!settings.data.plan?.enableOrdering) {
+    return (
+      <ErrorDisplay
+        title="Online Ordering Not Available"
+        message="Your current plan does not include online ordering. Upgrade your plan to unlock this feature."
+        icon={Lock}
+        link={{ href: '/app/billing', text: 'Upgrade Plan' }}
+      />
+    )
+  }
 
   return <OrderDetailClient restaurantId={restaurantId} orderId={orderId} />
 }

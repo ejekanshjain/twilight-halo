@@ -22,8 +22,3 @@ Twilight Halo is a comprehensive, multi-tenant SaaS platform designed to moderni
 2. **Operations:** Admins invite staff members and generate QR codes linked to specific tables.
 3. **Ordering:** A diner scans the QR code, browses the digital menu, enters their contact details, and places an order (with an option to pay upfront).
 4. **Invoicing:** The kitchen/staff receives the order, processes it, and upon completion, generates an invoice that is instantly sent to the customer's phone or email.
-
-
-
-
-deploy

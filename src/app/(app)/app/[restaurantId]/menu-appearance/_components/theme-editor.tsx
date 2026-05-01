@@ -22,6 +22,7 @@ import {
   type ThemeColorKey,
   type ThemeColors
 } from '~/lib/theme'
+import { AiThemeGenerator } from './ai-theme-generator'
 
 type ColorEntry = { key: ThemeColorKey; label: string }
 type ColorGroup = {
@@ -615,8 +616,19 @@ export function ThemeEditor({
     )
   }
 
+  const handleAiGenerated = (theme: RestaurantTheme) => {
+    if (theme.light) setLightColors(theme.light)
+    if (theme.dark) setDarkColors(theme.dark)
+    if (theme.radius) setRadius(theme.radius)
+  }
+
   return (
     <div className="space-y-5">
+      <AiThemeGenerator
+        restaurantId={restaurantId}
+        onGenerated={handleAiGenerated}
+      />
+
       {/* Radius sits above the tabs since it applies to both modes */}
       <RadiusSection value={radius} onChange={setRadius} />
 

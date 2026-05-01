@@ -12,7 +12,7 @@ import { decryptGatewaySecret } from './payment-gateway-crypto'
 import { RazorpayClient } from './razorpay'
 import { StripeClient } from './stripe'
 
-const TRIAL_DAYS = 7
+const TRIAL_DAYS = 90
 
 export type GatewayIntegration = 'Stripe' | 'Razorpay'
 
@@ -171,7 +171,7 @@ export async function grantTrial(userId: string): Promise<void> {
   })
   if (!trialPlan) {
     console.warn(
-      `[saas-billing] grantTrial skipped — no active trial plan for user ${userId}`
+      `[saas-billing] grantTrial skipped - no active trial plan for user ${userId}`
     )
     return
   }
