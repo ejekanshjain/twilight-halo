@@ -126,7 +126,3 @@ export const updateRestaurantThemeSchema = z.object({
     radius: z.string().optional()
   })
 })
-
-export type UpdateRestaurantThemeInput = z.infer<
-  typeof updateRestaurantThemeSchema
->
