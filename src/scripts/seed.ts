@@ -100,6 +100,7 @@ async function main() {
     const plan1Id = plansTable.id.defaultFn!()
     const plan2Id = plansTable.id.defaultFn!()
     const plan3Id = plansTable.id.defaultFn!()
+    const plan4Id = plansTable.id.defaultFn!()
     await tx.insert(plansTable).values([
       {
         id: plan1Id,
@@ -144,7 +145,26 @@ async function main() {
         code: 'ultimate',
         description: 'Premium features for large restaurants',
         sortOrder: 2,
+        maxRestaurants: 25,
+        maxTablesPerRestaurant: 100,
+        maxMenuItems: 500,
+        maxStaffUsers: 100,
+        maxOrdersPerMonth: 1000000,
+        enableTheme: true,
+        enableOrdering: true,
+        enableInvoicing: true,
+        enablePayments: true,
+        enableEmailIntegration: true,
+        enableWhatsappIntegration: true
+      },
+      {
+        id: plan4Id,
+        name: 'Trial Plan',
+        code: 'trial',
+        description: '',
+        hidden: true,
         trial: true,
+        sortOrder: -1,
         maxRestaurants: 25,
         maxTablesPerRestaurant: 100,
         maxMenuItems: 500,
