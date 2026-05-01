@@ -2,7 +2,6 @@
 
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useAction } from 'next-safe-action/hooks'
-import { useRouter } from 'next/navigation'
 import { useEffect, useState, useTransition } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -30,7 +29,6 @@ export function NewRestaurantForm({
   defaultPhone?: string
   onSuccess?: () => void
 }) {
-  const router = useRouter()
   const [step, setStep] = useState<1 | 2 | 3>(1)
 
   const [images, setImages] = useState<File[]>([])
@@ -92,7 +90,7 @@ export function NewRestaurantForm({
         )
         if (onSuccess) onSuccess()
         if (!initialData && data?.id) {
-          router.push(`/app/${data.id}/dashboard`)
+          window.location.href = `/app/${data.id}/dashboard`
         }
       },
       onError: ({ error }) => {
