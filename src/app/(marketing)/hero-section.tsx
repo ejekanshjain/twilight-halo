@@ -50,7 +50,10 @@ export function HeroSection() {
               </span>{' '}
               <br />
               {titleParts.slice(3, 5).join(' ')}{' '}
-              <span className="text-[#0A0A0A] dark:text-white">& {titleParts.slice(6).join(' ')}</span>
+              <span className="relative inline-block text-[#0A0A0A] dark:text-white">
+                & <span className="text-[#22C55E]">{titleParts.slice(6).join(' ')}</span>
+                <div className="mt-1 h-1 w-20 bg-gradient-to-r from-[#22C55E] to-transparent rounded-full" />
+              </span>
             </h1>
 
             <p className="mt-5 max-w-sm text-[15px] leading-relaxed font-medium text-[#71717A] dark:text-[#A1A1AA]">
@@ -68,7 +71,7 @@ export function HeroSection() {
               </Link>
               <Link
                 href="/demo"
-                className="inline-flex h-[3.2rem] items-center justify-center rounded-full border border-[#E4E4E7] bg-[#F9FAFB] px-8 text-[14px] font-bold text-[#111827] transition-all hover:-translate-y-1 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-white"
+                className="inline-flex h-[3.2rem] items-center justify-center rounded-full bg-[#22C55E] px-8 text-[14px] font-bold text-white shadow-lg shadow-[#22C55E]/20 transition-all hover:-translate-y-1"
               >
                 {siteConfig.hero.cta.secondary}
               </Link>

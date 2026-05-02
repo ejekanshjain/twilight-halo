@@ -21,11 +21,13 @@ export function DetailedFeatures() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+              className="flex flex-col items-center"
             >
-              <h1 className="text-[2rem] leading-tight font-bold tracking-tighter text-[#0A0A0A] md:text-[3rem] dark:text-white">
-                <span className="text-[#FF5A26]">{features.title}</span> {features.highlight}
+              <h1 className="text-[2.2rem] leading-[1.05] font-bold tracking-tighter text-[#0A0A0A] md:text-[3rem] dark:text-white">
+                <span>{features.title}</span> <span className="text-[#22C55E]">{features.highlight}.</span>
               </h1>
-              <p className="mx-auto mt-4 max-w-xl text-[14px] font-medium leading-relaxed text-[#71717A] dark:text-[#A1A1AA]">
+              <div className="mt-5 h-1 w-20 bg-gradient-to-r from-[#22C55E] to-transparent rounded-full" />
+              <p className="mx-auto mt-6 max-w-xl text-[14px] font-medium leading-relaxed text-[#71717A] dark:text-[#A1A1AA]">
                 {features.description}
               </p>
             </motion.div>

@@ -1,7 +1,7 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { ArrowRight, Sparkles } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import Link from 'next/link'
 import { siteConfig } from '~/lib/siteConfig'
 
@@ -19,12 +19,6 @@ export const ContactCTA = () => {
           transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
           className="flex flex-col items-center"
         >
-          {/* Micro-badge */}
-          <div className="mb-8 flex items-center gap-2 rounded-full border border-orange-500/20 bg-orange-500/10 px-4 py-1.5 text-[11px] font-black tracking-widest text-[#FF5A26] uppercase">
-            <Sparkles className="h-3 w-3" />
-            Join the community
-          </div>
-
           <h2 className="mb-6 text-[2.5rem] leading-[1.1] font-bold tracking-tighter text-[#0A0A0A] md:text-[4rem] dark:text-white">
             Ready to <span className="text-[#FF5A26]">{siteConfig.name}</span>{' '}
             <span className="font-light text-[#A1A1AA]">?</span>
@@ -46,7 +40,7 @@ export const ContactCTA = () => {
             </Link>
             <Link
               href="/contact-us"
-              className="inline-flex h-14 items-center justify-center rounded-full border border-zinc-200 bg-white px-10 text-[15px] font-bold text-[#0A0A0A] transition-all hover:-translate-y-1 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-white dark:hover:bg-zinc-800"
+              className="inline-flex h-14 items-center justify-center rounded-full bg-[#22C55E] px-10 text-[15px] font-bold text-white shadow-xl shadow-[#22C55E]/20 transition-all hover:-translate-y-1"
             >
               Book a Demo
             </Link>
