@@ -38,7 +38,7 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
               <span className="text-[#A1A1AA] font-light">Built for Growth.</span>
             </h2>
           </motion.div>
-          <div className="mt-4 h-1 w-16 bg-gradient-to-r from-[#22C55E] to-transparent rounded-full" />
+          <div className="mt-5 h-1 w-20 bg-linear-to-r from-[#22C55E] to-transparent rounded-full" />
 
           {/* Pricing Selectors */}
           <motion.div 
@@ -163,7 +163,7 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
                             "mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full transition-colors",
                             isCheck ? "bg-[#22C55E]/10 text-[#22C55E]" : "bg-zinc-100 dark:bg-zinc-800 text-zinc-400 opacity-50"
                           )}>
-                            {isCheck ? <Check className="h-2 w-2 stroke-[3]" /> : <X className="h-2 w-2" />}
+                            {isCheck ? <Check className="h-2 w-2 stroke-3" /> : <X className="h-2 w-2" />}
                           </div>
                           <div className="flex flex-col">
                             <span className={cn(

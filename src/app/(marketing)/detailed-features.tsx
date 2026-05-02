@@ -26,7 +26,7 @@ export function DetailedFeatures() {
               <h1 className="text-[2.2rem] leading-[1.05] font-bold tracking-tighter text-[#0A0A0A] md:text-[3rem] dark:text-white">
                 <span>{features.title}</span> <span className="text-[#22C55E]">{features.highlight}.</span>
               </h1>
-              <div className="mt-5 h-1 w-20 bg-gradient-to-r from-[#22C55E] to-transparent rounded-full" />
+              <div className="mt-5 h-1 w-20 bg-linear-to-r from-[#22C55E] to-transparent rounded-full" />
               <p className="mx-auto mt-6 max-w-xl text-[14px] font-medium leading-relaxed text-[#71717A] dark:text-[#A1A1AA]">
                 {features.description}
               </p>

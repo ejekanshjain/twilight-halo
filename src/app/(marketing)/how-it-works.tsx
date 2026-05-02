@@ -56,7 +56,7 @@ export function HowItWorks() {
             >
               <h2 className="text-[2.2rem] leading-tight font-bold tracking-tighter text-[#0A0A0A] md:text-[3.2rem] dark:text-white">
                 <span className="text-[#FF5A26]">From</span>{' '}
-                <span className="bg-gradient-to-r from-[#FF5A26] to-[#FF9D00] bg-clip-text text-transparent">
+                <span className="bg-linear-to-r from-[#FF5A26] to-[#FF9D00] bg-clip-text text-transparent">
                   Zero
                 </span>{' '}
                 to{' '}
@@ -90,7 +90,7 @@ export function HowItWorks() {
                     className={`group relative flex flex-col items-center text-center ${isDown ? 'md:mt-16' : ''}`}
                   >
                     {/* Background Subtle Number */}
-                    <span className="pointer-events-none absolute -top-10 left-1/2 -z-10 -translate-x-1/2 text-[120px] font-black text-[#FF5A26]/[0.03] transition-all duration-700 select-none group-hover:-translate-y-4 group-hover:text-[#FF5A26]/[0.08]">
+                    <span className="pointer-events-none absolute -top-10 left-1/2 -z-10 -translate-x-1/2 text-[120px] font-black text-[#FF5A26]/3 transition-all duration-700 select-none group-hover:-translate-y-4 group-hover:text-[#FF5A26]/8">
                       0{i + 1}
                     </span>
 
@@ -213,7 +213,7 @@ export function HowItWorks() {
                   <span className="text-[#22C55E]">Hospitality</span>{' '}
                   <span className="font-light text-[#A1A1AA]">Teams.</span>
                 </h2>
-                <div className="mt-4 h-1 w-16 rounded-full bg-gradient-to-r from-[#22C55E] to-transparent" />
+                <div className="mt-4 h-1 w-16 rounded-full bg-linear-to-r from-[#22C55E] to-transparent" />
               </motion.div>
 
               <div className="space-y-3">
@@ -227,10 +227,10 @@ export function HowItWorks() {
                     className="group relative flex items-start gap-6 rounded-[2rem] p-4 transition-all duration-500"
                   >
                     <div className="relative flex shrink-0 flex-col items-center pt-1">
-                      <span className="text-[20px] leading-none font-black text-[#22C55E] transition-transform duration-500 group-hover:scale-110 group-hover:rotate-[-6deg]">
+                      <span className="text-[20px] leading-none font-black text-[#22C55E] transition-transform duration-500 group-hover:scale-110 group-hover:-rotate-6">
                         {i + 1}
                       </span>
-                      <div className="mt-1.5 h-0.5 w-4 rounded-full bg-gradient-to-r from-[#22C55E] to-transparent transition-all duration-700 group-hover:w-full" />
+                      <div className="mt-1.5 h-0.5 w-4 rounded-full bg-linear-to-r from-[#22C55E] to-transparent transition-all duration-700 group-hover:w-full" />
                     </div>
                     <div>
                       <h3 className="mb-0.5 text-[16px] font-bold tracking-tight text-[#0A0A0A] dark:text-white">
