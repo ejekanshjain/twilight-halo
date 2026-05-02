@@ -19,6 +19,9 @@ export const siteConfig = {
     'Grubbitt is a QR based restaurant menu and ordering system designed to enhance the dining experience. It allows customers to view menus, place orders, and make payments directly from their smartphones, reducing wait times and improving service efficiency.',
   hero: {
     title: 'The Modern Way to Order & Pay',
+    heroPlatter: '/hero-platter.png',
+    heroPlatterDark: '/hero-platter-dark.png',
+    heroScreen: '/hero-screen.png',
     cta: {
       primary: 'Get Started for Free',
       secondary: 'Book a Demo'

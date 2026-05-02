@@ -121,10 +121,16 @@ export function HeroSection() {
               }}
             >
               <Image
-                src="/final-chicken.png"
-                alt="Plated Food"
+                src={siteConfig.hero.heroPlatter}
+                alt="Vegetarian Sushi Platter"
                 fill
-                className="object-contain mix-blend-multiply drop-shadow-[0_20px_40px_rgba(0,0,0,0.1)] dark:mix-blend-normal"
+                className="object-contain mix-blend-multiply drop-shadow-[0_20px_40px_rgba(0,0,0,0.1)] dark:hidden"
+              />
+              <Image
+                src={siteConfig.hero.heroPlatterDark}
+                alt="Vegetarian Sushi Platter Dark"
+                fill
+                className="hidden object-contain drop-shadow-[0_20px_40px_rgba(0,0,0,0.4)] dark:block"
               />
             </motion.div>
 
@@ -137,8 +143,8 @@ export function HeroSection() {
             >
               <div className="relative h-full w-full overflow-hidden rounded-[2.4rem] bg-white md:rounded-[2.2rem]">
                 <Image
-                  src="/perfect-ui-screen.png"
-                  alt="App UI"
+                  src={siteConfig.hero.heroScreen}
+                  alt="Vegetarian Menu App UI"
                   fill
                   className="object-cover object-top"
                   priority
