@@ -99,6 +99,46 @@ export const siteConfig = {
       }
     ]
   },
+  teams: {
+    title: 'Hospitality Teams',
+    description:
+      'Whether you run a single cafe or a fast-growing chain, Grubbitt keeps every location consistent, compliant, and easy to operate.',
+    cards: [
+      {
+        role: 'Owners & Operators',
+        title: 'Clarity across every outlet',
+        description:
+          'See performance, top dishes, and order volume in one place so you can make faster, data-backed decisions.',
+        bullets: [
+          'Consolidated menu and tax settings',
+          'Role-based access for your team',
+          'Works across dine-in, takeaway, and delivery'
+        ]
+      },
+      {
+        role: 'Managers & Staff',
+        title: 'Less manual work, smoother shifts',
+        description:
+          'Reduce order errors, long queues, and back-and-forth with the kitchen using real-time order routing.',
+        bullets: [
+          'Table-specific QR codes for instant orders',
+          'Clear view of open and completed tickets',
+          'Automatic bill split and payment tracking'
+        ]
+      },
+      {
+        role: 'Cloud Kitchens & Chains',
+        title: 'Scale without losing control',
+        description:
+          'Standardize menus, pricing, and tax rules across every brand while still configuring per-location specials.',
+        bullets: [
+          'Central control, local flexibility',
+          'Multi-currency and region-ready billing',
+          'API-first foundation for future integrations'
+        ]
+      }
+    ]
+  },
   testimonials: {
     title: 'What Restaurant',
     highlight: 'Partners',
