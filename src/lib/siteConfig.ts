@@ -66,32 +66,36 @@ export const siteConfig = {
           'Personalize the colors and vibe of your digital menus to perfectly match your restaurant’s unique identity.',
         illustration: '/feat-theme.png'
       }
-    ],
-    suffix: 'Works',
+    ]
+  },
+  howItWorks: {
+    title: 'From zero to live in minutes',
+    description:
+      'Set up your restaurant, generate codes, and start taking orders today without any complex hardware installations.',
     steps: [
       {
-        title: 'Scan QR at Table',
+        title: 'Create Account',
         description:
-          'Diners scan a unique QR code on their table to open your menu instantly.',
-        icon: 'Smartphone'
+          'Sign up and configure your restaurant profile, timezone, and local currency.',
+        icon: 'UserPlus'
       },
       {
-        title: 'Place Order',
+        title: 'Build Menu',
         description:
-          'Customers customize their meal and place orders directly from their device.',
-        icon: 'Utensils'
+          'Add your dishes, categories, and set up your tax rates with easy-to-use tools.',
+        icon: 'Layout'
       },
       {
-        title: 'Kitchen Prep',
+        title: 'Generate QR Codes',
         description:
-          'Orders are sent instantly to the kitchen for preparation, minimizing wait times.',
+          'Print unique QR codes customized for every table in your dining area.',
+        icon: 'QrCode'
+      },
+      {
+        title: 'Take Orders',
+        description:
+          'Customers scan, order, and pay directly while your kitchen receives tickets instantly.',
         icon: 'ChefHat'
-      },
-      {
-        title: 'Instant Pay',
-        description:
-          'Users pay and tip directly from the digital menu when they are ready to leave.',
-        icon: 'Zap'
       }
     ]
   },
@@ -104,10 +108,9 @@ export const siteConfig = {
     featured: {
       quote:
         'Grubbitt has completely changed how we handle our rush hours. Table turnover is up by 25%, and our staff can focus more on hospitality than taking orders.',
-      author: 'Sarah Jenkins',
-      role: 'Owner, The Hearth Kitchen',
-      image:
-        'https://images.unsplash.com/photo-1494790108377-be9c29b29330?q=80&w=100&auto=format&fit=crop'
+      author: 'Restaurant Owner',
+      role: 'Girnar Villa',
+      image: ''
     }
   },
   contact: {

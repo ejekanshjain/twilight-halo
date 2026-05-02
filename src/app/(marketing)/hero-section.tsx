@@ -7,6 +7,9 @@ import Link from 'next/link'
 import { siteConfig } from '../../lib/siteConfig'
 
 export function HeroSection() {
+  const taglineParts = siteConfig.tagline.split('.')
+  const titleParts = siteConfig.hero.title.split(' ')
+
   return (
     <section className="relative overflow-hidden bg-white pt-20 pb-10 lg:flex lg:h-[calc(100vh-3.5rem)] lg:min-h-[650px] lg:items-center lg:pt-0 dark:bg-[#0A0A0A]">
       {/* Background glow for depth */}
@@ -22,11 +25,12 @@ export function HeroSection() {
             className="z-10 flex flex-col items-start text-left lg:pr-4"
           >
             <h1 className="text-[2.4rem] leading-[1.1] font-bold tracking-tighter text-[#0A0A0A] md:text-[3rem] lg:text-[3.5rem] dark:text-white">
-              <span className="text-[#FF5A26]">Scan.</span> <span>Order.</span>{' '}
-              <span className="text-[#FF5A26]">Enjoy!</span>
+              <span className="text-[#FF5A26]">{taglineParts[0] || 'Scan'}.</span>{' '}
+              <span>{(taglineParts[1] || 'Order').trim()}.</span>{' '}
+              <span className="text-[#FF5A26]">{(taglineParts[2] || 'Enjoy').trim()}</span>
               <br />
               <span className="relative inline-block font-light text-[#A1A1AA]">
-                The Modern Way to
+                {titleParts.slice(0, 3).join(' ')}
                 <div className="absolute -top-3 -right-11">
                   <svg
                     width="36"
@@ -45,8 +49,8 @@ export function HeroSection() {
                 </div>
               </span>{' '}
               <br />
-              Order{' '}
-              <span className="text-[#0A0A0A] dark:text-white">& Pay</span>
+              {titleParts.slice(3, 5).join(' ')}{' '}
+              <span className="text-[#0A0A0A] dark:text-white">& {titleParts.slice(6).join(' ')}</span>
             </h1>
 
             <p className="mt-5 max-w-sm text-[15px] leading-relaxed font-medium text-[#71717A] dark:text-[#A1A1AA]">
@@ -129,7 +133,7 @@ export function HeroSection() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.2, duration: 0.6 }}
-              className="relative z-10 h-[480px] w-[235px] shrink-0 rounded-[3.2rem] border-2 border-[#D1D1D6] bg-[#0A0A0A] p-[8px] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.4)] md:h-[540px] md:w-[265px] md:p-[10px] lg:ml-0"
+              className="relative z-10 h-[480px] w-[235px] shrink-0 rounded-[3.2rem] border-2 border-[#D1D1D6] bg-[#0A0A0A] p-2 shadow-[0_30px_60px_-15px_rgba(0,0,0,0.4)] md:h-[540px] md:w-[265px] md:p-2.5 lg:ml-0"
             >
               <div className="relative h-full w-full overflow-hidden rounded-[2.4rem] bg-white md:rounded-[2.2rem]">
                 <Image

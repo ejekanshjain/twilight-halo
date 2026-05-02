@@ -1,8 +1,8 @@
 'use client'
 
-import { Check, X } from 'lucide-react'
+import { motion } from 'framer-motion'
+import { Check, X, Zap, Star, Shield } from 'lucide-react'
 import { Button } from '~/components/ui/button'
-import { Card } from '~/components/ui/card'
 import { usePricingSelector } from '~/hooks/use-pricing-selector'
 import { cn } from '~/lib/cn'
 import { features } from '~/lib/features'
@@ -14,182 +14,179 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
   const {
     cycle,
     setCycle,
-    currency,
-    setCurrency,
     availableCycles,
-    availableCurrencies,
     getPlanPrice
   } = usePricingSelector(plans)
 
   return (
-    <section className="container mx-auto px-4 py-24 md:px-0" id="pricing">
-      <div className="mx-auto mb-16 max-w-4xl text-center">
-        <h2 className="mb-4 text-3xl font-bold tracking-tight sm:text-4xl">
-          Simple, transparent pricing
-        </h2>
-        <p className="text-muted-foreground mb-8 text-lg">
-          Choose the perfect plan for your restaurant needs. Upgrade or
-          downgrade at any time.
-        </p>
+    <section className="relative overflow-hidden bg-white py-16 dark:bg-[#0A0A0A]" id="pricing">
+      {/* Ambient background glows */}
+      <div className="absolute top-1/4 -left-20 -z-10 h-[300px] w-[300px] rounded-full bg-[#FF5A26]/5 blur-[100px]" />
+      <div className="absolute bottom-1/4 -right-20 -z-10 h-[300px] w-[300px] rounded-full bg-[#FF5A26]/5 blur-[100px]" />
 
-        <div className="relative flex flex-col items-center gap-6 sm:flex-row sm:justify-center">
-          <div className="bg-muted/50 inline-flex rounded-lg border p-1">
-            {availableCycles.includes('monthly') && (
-              <button
-                onClick={() => setCycle('monthly')}
-                className={cn(
-                  'rounded-md px-6 py-2 text-sm font-medium transition-colors',
-                  cycle === 'monthly'
-                    ? 'bg-background text-foreground shadow-sm'
-                    : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                Monthly
-              </button>
-            )}
-            {availableCycles.includes('annual') && (
-              <button
-                onClick={() => setCycle('annual')}
-                className={cn(
-                  'rounded-md px-6 py-2 text-sm font-medium transition-colors',
-                  cycle === 'annual'
-                    ? 'bg-background text-foreground shadow-sm'
-                    : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                Annual{' '}
-                <span className="text-success ml-1 block text-[10px] font-bold tracking-wider uppercase sm:inline">
-                  Save 17%
-                </span>
-              </button>
-            )}
-          </div>
+      <div className="container relative z-10 mx-auto px-4 md:px-8">
+        {/* Section Header */}
+        <div className="mx-auto mb-10 max-w-2xl text-center">
+          <motion.div
+            initial={{ opacity: 0, y: 15 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <h2 className="text-3xl font-bold tracking-tighter text-[#0A0A0A] dark:text-white">
+              Simple. <span className="text-[#FF5A26]">Transparent.</span> <br className="hidden sm:block" />
+              <span className="text-[#A1A1AA] font-light">Built for Growth.</span>
+            </h2>
+          </motion.div>
 
-          {availableCurrencies.length > 1 && (
-            <div className="bg-muted/50 inline-flex rounded-lg border p-1 sm:absolute sm:right-0">
-              {availableCurrencies.map(code => (
+          {/* Pricing Selectors */}
+          <motion.div 
+            initial={{ opacity: 0, y: 10 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: 0.1, duration: 0.5 }}
+            className="mt-6 flex flex-col items-center gap-4 sm:flex-row sm:justify-center"
+          >
+            {/* Billing Cycle Toggle */}
+            <div className="relative flex items-center p-1 bg-[#FAFAFA] dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl">
+              {availableCycles.includes('monthly') && (
                 <button
-                  key={code}
-                  onClick={() => setCurrency(code)}
+                  onClick={() => setCycle('monthly')}
                   className={cn(
-                    'rounded-md px-4 py-2 text-sm font-medium transition-colors',
-                    currency === code
-                      ? 'bg-background text-foreground shadow-sm'
-                      : 'text-muted-foreground hover:text-foreground'
+                    "relative z-10 px-6 py-1.5 text-[12px] font-bold transition-all rounded-lg",
+                    cycle === 'monthly' ? "bg-white dark:bg-zinc-800 text-[#0A0A0A] dark:text-white shadow-sm" : "text-[#71717A]"
                   )}
                 >
-                  {code}
+                  Monthly
                 </button>
-              ))}
+              )}
+              {availableCycles.includes('annual') && (
+                <button
+                  onClick={() => setCycle('annual')}
+                  className={cn(
+                    "relative z-10 px-6 py-1.5 text-[12px] font-bold transition-all rounded-lg",
+                    cycle === 'annual' ? "bg-white dark:bg-zinc-800 text-[#0A0A0A] dark:text-white shadow-sm" : "text-[#71717A]"
+                  )}
+                >
+                  Annual <span className="ml-1 text-[10px] text-[#FF5A26]">-17%</span>
+                </button>
+              )}
             </div>
-          )}
+          </motion.div>
         </div>
-      </div>
 
-      <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3 xl:gap-12">
-        {plans.map(plan => {
-          const price = getPlanPrice(plan)
+        {/* Pricing Cards Grid */}
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:gap-8">
+          {plans.map((plan, index) => {
+            const price = getPlanPrice(plan)
+            const isPopular = plan.popular
 
-          return (
-            <Card
-              key={plan.id}
-              className={cn(
-                'relative flex flex-col overflow-visible p-8 transition-all duration-200 hover:shadow-lg',
-                plan.popular
-                  ? 'border-primary z-10 border-2 shadow-lg md:scale-105'
-                  : 'border-border'
-              )}
-            >
-              {plan.popular && (
-                <div className="bg-primary text-primary-foreground absolute -top-4 right-0 left-0 mx-auto w-fit rounded-full px-4 py-1 text-xs font-medium">
-                  Most Popular
-                </div>
-              )}
-
-              <div className="mb-6">
-                <h3 className="text-2xl font-bold">{plan.name}</h3>
-                {plan.description && (
-                  <p className="text-muted-foreground mt-2 min-h-10 text-sm">
-                    {plan.description}
-                  </p>
+            return (
+              <motion.div
+                key={plan.id}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: index * 0.1, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                className={cn(
+                  "relative flex flex-col p-6 rounded-[2rem] border transition-all duration-500",
+                  isPopular 
+                    ? "border-[#FF5A26] bg-white dark:bg-zinc-900/50 shadow-[0_30px_60px_-20px_rgba(255,90,38,0.1)] scale-105 z-20" 
+                    : "border-zinc-100 dark:border-zinc-800 bg-white dark:bg-[#0A0A0A] hover:border-zinc-200 dark:hover:border-zinc-700 hover:shadow-lg"
                 )}
-              </div>
-
-              <div className="mb-8 flex items-baseline gap-1">
-                {price &&
-                price.displayAmount !== '0' &&
-                price.displayAmount !== '0.00' ? (
-                  <>
-                    <span className="text-4xl font-bold">
-                      {formatCurrency(price.currencyCode, price.displayAmount)}
-                    </span>
-                    <span className="text-muted-foreground text-sm font-medium">
-                      /{cycle === 'monthly' ? 'mo' : 'yr'}
-                    </span>
-                  </>
-                ) : (
-                  <span className="text-4xl font-bold">Custom</span>
-                )}
-              </div>
-
-              <Button
-                variant={plan.popular ? 'default' : 'outline'}
-                className="mb-8 w-full"
               >
-                Get Started
-              </Button>
+                {isPopular && (
+                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-[#FF5A26] text-white px-4 py-1 rounded-full text-[9px] font-black tracking-widest uppercase shadow-lg shadow-[#FF5A26]/30">
+                    Most Popular
+                  </div>
+                )}
 
-              <div className="flex-1 space-y-4">
-                <p className="text-sm font-medium">Features included:</p>
-                <ul className="space-y-3">
-                  {features.map(f => {
-                    const hasFeature = plan.features[f.key]
+                <div className="mb-4">
+                  <div className="flex items-center gap-2 mb-1">
+                    {index === 0 && <Zap className="h-4 w-4 text-[#FF5A26]" />}
+                    {index === 1 && <Star className="h-4 w-4 text-[#FF5A26]" />}
+                    {index === 2 && <Shield className="h-4 w-4 text-[#FF5A26]" />}
+                    <h3 className="text-lg font-bold tracking-tight text-[#0A0A0A] dark:text-white">{plan.name}</h3>
+                  </div>
+                  {plan.description && (
+                    <p className="text-[12px] leading-relaxed font-medium text-[#71717A] dark:text-[#A1A1AA]">
+                      {plan.description}
+                    </p>
+                  )}
+                </div>
 
-                    let displayValue = hasFeature?.toString()
-                    let isCheck = hasFeature === true
-
-                    if (typeof hasFeature === 'number') {
-                      if (hasFeature === -1) displayValue = 'Unlimited'
-                      else displayValue = `Up to ${hasFeature}`
-                      isCheck = hasFeature > 0
-                    }
-
-                    return (
-                      <li
-                        key={f.key}
-                        className="text-muted-foreground flex gap-3 text-sm"
-                      >
-                        {isCheck ? (
-                          <Check className="text-primary h-5 w-5 shrink-0" />
-                        ) : hasFeature === false || hasFeature === 0 ? (
-                          <X className="text-muted-foreground/40 h-5 w-5 shrink-0" />
-                        ) : (
-                          <Check className="text-primary h-5 w-5 shrink-0" />
-                        )}
-                        <span className="flex flex-col">
-                          <span
-                            className={cn(
-                              !isCheck &&
-                                (hasFeature === false || hasFeature === 0) &&
-                                'line-through'
-                            )}
-                          >
-                            {getFeatureLabel(f.key)}
-                          </span>
-                          {typeof hasFeature === 'number' && hasFeature > 0 && (
-                            <span className="xs text-foreground font-medium">
-                              {displayValue}
-                            </span>
-                          )}
+                <div className="mb-4">
+                  <div className="flex items-baseline gap-1">
+                    {price && price.displayAmount !== '0' && price.displayAmount !== '0.00' ? (
+                      <>
+                        <span className="text-3xl font-bold tracking-tighter text-[#0A0A0A] dark:text-white">
+                          {formatCurrency(price.currencyCode, price.displayAmount)}
                         </span>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </div>
-            </Card>
-          )
-        })}
+                        <span className="text-[13px] font-bold text-[#71717A]">
+                          /{cycle === 'monthly' ? 'mo' : 'yr'}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-3xl font-bold tracking-tighter text-[#0A0A0A] dark:text-white">Custom</span>
+                    )}
+                  </div>
+                </div>
+
+                <Button
+                  className={cn(
+                    "w-full h-10 rounded-full text-[13px] font-bold transition-all hover:-translate-y-0.5 mb-6",
+                    isPopular 
+                      ? "bg-[#FF5A26] text-white hover:bg-[#FF5A26]/90 shadow-lg shadow-[#FF5A26]/20" 
+                      : "bg-[#FAFAFA] dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[#0A0A0A] dark:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  )}
+                >
+                  Get Started
+                </Button>
+
+                <div className="flex-1 space-y-3">
+                  <p className="text-[10px] font-black tracking-widest uppercase text-[#0A0A0A] dark:text-white opacity-40">Includes</p>
+                  <ul className="space-y-2">
+                    {features.map(f => {
+                      const hasFeature = plan.features[f.key]
+                      let displayValue = hasFeature?.toString()
+                      let isCheck = hasFeature === true
+
+                      if (typeof hasFeature === 'number') {
+                        if (hasFeature === -1) displayValue = 'Unlimited'
+                        else displayValue = `${hasFeature}`
+                        isCheck = hasFeature > 0
+                      }
+
+                      return (
+                        <li key={f.key} className="flex items-start gap-2.5">
+                          <div className={cn(
+                            "mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full transition-colors",
+                            isCheck ? "bg-[#FF5A26]/10 text-[#FF5A26]" : "bg-zinc-100 dark:bg-zinc-800 text-zinc-400 opacity-50"
+                          )}>
+                            {isCheck ? <Check className="h-2 w-2 stroke-3" /> : <X className="h-2 w-2" />}
+                          </div>
+                          <div className="flex flex-col">
+                            <span className={cn(
+                              "text-[12px] font-medium transition-colors",
+                              isCheck ? "text-[#0A0A0A] dark:text-white" : "text-[#71717A] line-through opacity-50"
+                            )}>
+                              {getFeatureLabel(f.key)}
+                            </span>
+                            {typeof hasFeature === 'number' && hasFeature > 0 && (
+                              <span className="text-[9px] font-bold text-[#FF5A26]">
+                                {displayValue} included
+                              </span>
+                            )}
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              </motion.div>
+            )
+          })}
+        </div>
       </div>
     </section>
   )
