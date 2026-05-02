@@ -12,7 +12,7 @@
  */
 export const siteConfig = {
   name: 'Grubbitt',
-  logo: '/grubbitt-logo.png',
+  logo: '/grubbitt-light-logo.png',
   logoDark: '/grubbitt-dark-logo.png',
   tagline: 'Scan. Order. Enjoy!',
   description:
@@ -34,37 +34,37 @@ export const siteConfig = {
         title: 'Multi-Location Management',
         description:
           'Manage multiple branches or entirely different restaurant brands all under a single unified dashboard.',
-        illustration: '/feat-multi.png'
+        illustration: '/feat-multi-2d.png'
       },
       {
         title: 'QR Code Ordering',
         description:
           'Diners scan table-specific QR codes to browse your menu and place orders instantly on their phones.',
-        illustration: '/feat-qr.png'
+        illustration: '/feat-qr-2d.png'
       },
       {
         title: 'Live Order Tracking',
         description:
           'Real-time order statuses keep your kitchen and front-of-house perfectly synchronized at all times.',
-        illustration: '/feat-track.png'
+        illustration: '/feat-track-2d.png'
       },
       {
         title: 'Global Tax Configuration',
         description:
           'Flexible taxation rules like India GST and standard sales taxes ensure you stay compliant effortlessly.',
-        illustration: '/feat-tax.png'
+        illustration: '/feat-tax-2d.png'
       },
       {
         title: 'Automated Billing',
         description:
           'Generate invoices instantly and send digital receipts via Email or WhatsApp right to your customers.',
-        illustration: '/feat-bill.png'
+        illustration: '/feat-bill-2d.png'
       },
       {
         title: 'Custom Brand Themes',
         description:
           'Personalize the colors and vibe of your digital menus to perfectly match your restaurant’s unique identity.',
-        illustration: '/feat-theme.png'
+        illustration: '/feat-theme-2d.png'
       }
     ]
   },
