@@ -66,7 +66,7 @@ export const siteConfig = {
       {
         title: 'Custom Brand Themes',
         description:
-          'Personalize the colors and vibe of your digital menus to perfectly match your restaurant’s unique identity.',
+          "Personalize the colors and vibe of your digital menus to perfectly match your restaurant's unique identity.",
         illustration: '/feat-theme-2d.png'
       }
     ]
