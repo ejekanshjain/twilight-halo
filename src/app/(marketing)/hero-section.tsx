@@ -78,7 +78,7 @@ export function HeroSection() {
               </Link>
               <Link
                 href="/demo"
-                className="inline-flex h-[3.2rem] items-center justify-center rounded-full bg-[#22C55E] px-8 text-[14px] font-bold text-white shadow-lg shadow-[#22C55E]/20 transition-all hover:-translate-y-1"
+                className="inline-flex h-[3.2rem] items-center justify-center rounded-full border-2 border-[#22C55E] bg-transparent px-8 text-[14px] font-bold text-[#22C55E] transition-all hover:-translate-y-1 hover:bg-[#22C55E]/5"
               >
                 {siteConfig.hero.cta.secondary}
               </Link>

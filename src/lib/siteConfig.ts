@@ -14,11 +14,10 @@ export const siteConfig = {
   name: 'Grubbitt',
   logo: '/grubbitt-light-logo.png',
   logoDark: '/grubbitt-dark-logo.png',
-  tagline: 'Scan. Order. Enjoy!',
-  description:
-    'Grubbitt is a QR based restaurant menu and ordering system designed to enhance the dining experience. It allows customers to view menus, place orders, and make payments directly from their smartphones, reducing wait times and improving service efficiency.',
+  tagline: 'Scan. Order. Pay!',
+  description: `Turn Tables Faster with Smart QR Ordering. Empower your staff and increase average order values with Grubbitt's zero-hardware digital menu. Guests order and pay from their phones—giving you smoother shifts and happier diners.`,
   hero: {
-    title: 'The Modern Way to Order & Pay',
+    title: 'Turn Tables Faster with Smart QR Ordering',
     heroPlatter: '/hero-platter.png',
     heroPlatterDark: '/hero-platter-dark.png',
     heroScreen: '/hero-screen.png',
@@ -157,9 +156,23 @@ export const siteConfig = {
     }
   },
   contact: {
+    title: "Let's Talk!",
+    description: "Ready to modernize your operations? Our team is standing by.",
     address: '123 Halo Avenue, Tech Park',
     location: 'Udaipur, RJ, India',
     email: 'hello@grubbitt.com',
-    phone: 'Coming Soon'
+    phone: 'Coming Soon',
+    successMessage: 'Your message has been sent successfully. We will get back to you soon!',
+    errorMessage: 'Something went wrong. Please try again.',
+    expectationMessage: "We'll reach out within 24 hours.",
+    form: {
+      nameLabel: 'Full Name',
+      emailLabel: 'Email Address',
+      phoneLabel: 'Phone Number',
+      phoneOptional: 'Optional',
+      phoneMicrocopy: "We'll only use this to schedule your demo.",
+      messageLabel: 'Message',
+      messagePlaceholder: 'How can we help?',
+    }
   }
 }
