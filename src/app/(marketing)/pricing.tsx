@@ -9,6 +9,7 @@ import { features } from '~/lib/features'
 import { formatCurrency } from '~/lib/format-currency'
 import { type PublicPlan } from '~/lib/public-pricing'
 import { getFeatureLabel } from '~/lib/public-pricing-client'
+import { SectionHeader } from '~/components/ui/section-header'
 
 export function PricingSection({ plans }: { plans: PublicPlan[] }) {
   const { cycle, setCycle, availableCycles, getPlanPrice } =
@@ -25,62 +26,54 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
 
       <div className="relative z-10 container mx-auto px-6 md:px-12">
         {/* Section Header */}
-        <div className="mx-auto mb-6 flex max-w-2xl flex-col items-center text-center">
-          <motion.div
-            initial={{ opacity: 0, y: 15 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-          >
-            <h2 className="text-[2rem] leading-[1.1] font-bold tracking-tighter text-[#0A0A0A] md:text-[2.8rem] dark:text-white">
-              Simple. <span className="text-[#22C55E]">Transparent.</span>{' '}
-              <br className="hidden sm:block" />
-              <span className="font-light text-[#A1A1AA]">
-                Built for Growth.
-              </span>
-            </h2>
-          </motion.div>
-          <div className="mt-5 h-1 w-20 rounded-full bg-linear-to-r from-[#22C55E] to-transparent" />
+        <SectionHeader 
+          title={[
+            { text: 'Simple.' },
+            { text: 'Transparent.', type: 'accent', br: true },
+            { text: 'Built for Growth.', type: 'muted' }
+          ]}
+          accentColor="green"
+          className="mb-2"
+        />
 
-          {/* Pricing Selectors */}
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ delay: 0.1, duration: 0.5 }}
-            className="mt-4 flex flex-col items-center gap-4 sm:flex-row sm:justify-center"
-          >
-            <div className="relative flex items-center rounded-xl border border-zinc-200 bg-[#FAFAFA] p-1 dark:border-zinc-800 dark:bg-zinc-900">
-              {availableCycles.includes('monthly') && (
-                <button
-                  onClick={() => setCycle('monthly')}
-                  className={cn(
-                    'relative z-10 rounded-lg px-5 py-1.5 text-[11px] font-bold transition-all',
-                    cycle === 'monthly'
-                      ? 'bg-white text-[#0A0A0A] shadow-sm dark:bg-zinc-800 dark:text-white'
-                      : 'text-[#71717A]'
-                  )}
-                >
-                  Monthly
-                </button>
-              )}
-              {availableCycles.includes('annual') && (
-                <button
-                  onClick={() => setCycle('annual')}
-                  className={cn(
-                    'relative z-10 rounded-lg px-5 py-1.5 text-[11px] font-bold transition-all',
-                    cycle === 'annual'
-                      ? 'bg-white text-[#0A0A0A] shadow-sm dark:bg-zinc-800 dark:text-white'
-                      : 'text-[#71717A]'
-                  )}
-                >
-                  Annual{' '}
-                  <span className="ml-1 text-[9px] text-[#22C55E]">-17%</span>
-                </button>
-              )}
-            </div>
-          </motion.div>
-        </div>
+        {/* Pricing Selectors */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ delay: 0.1, duration: 0.5 }}
+          className="mb-12 flex flex-col items-center gap-4 sm:flex-row sm:justify-center"
+        >
+          <div className="relative flex items-center rounded-xl border border-zinc-200 bg-[#FAFAFA] p-1 dark:border-zinc-800 dark:bg-zinc-900">
+            {availableCycles.includes('monthly') && (
+              <button
+                onClick={() => setCycle('monthly')}
+                className={cn(
+                  'relative z-10 rounded-lg px-5 py-1.5 text-[11px] font-bold transition-all',
+                  cycle === 'monthly'
+                    ? 'bg-white text-[#0A0A0A] shadow-sm dark:bg-zinc-800 dark:text-white'
+                    : 'text-[#71717A]'
+                )}
+              >
+                Monthly
+              </button>
+            )}
+            {availableCycles.includes('annual') && (
+              <button
+                onClick={() => setCycle('annual')}
+                className={cn(
+                  'relative z-10 rounded-lg px-5 py-1.5 text-[11px] font-bold transition-all',
+                  cycle === 'annual'
+                    ? 'bg-white text-[#0A0A0A] shadow-sm dark:bg-zinc-800 dark:text-white'
+                    : 'text-[#71717A]'
+                )}
+              >
+                Annual{' '}
+                <span className="ml-1 text-[9px] text-[#22C55E]">-17%</span>
+              </button>
+            )}
+          </div>
+        </motion.div>
 
         {/* Pricing Cards Grid */}
         <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:gap-8">

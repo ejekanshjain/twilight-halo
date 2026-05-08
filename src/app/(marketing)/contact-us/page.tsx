@@ -13,6 +13,7 @@ import { useSafeActionMutation } from '~/lib/safe-action-client'
 import { siteConfig } from '~/lib/siteConfig'
 import { submitContactForm } from './actions'
 import { contactFormSchema } from './validation'
+import { SectionHeader } from '~/components/ui/section-header'
 
 type ContactFormValues = z.infer<typeof contactFormSchema>
 
@@ -53,15 +54,14 @@ export default function ContactUsPage() {
 
   return (
     <div className="container mx-auto max-w-5xl px-4 py-12 md:px-0 md:py-24">
-      <div className="mb-12 text-center">
-        <h1 className="mb-4 text-4xl font-extrabold tracking-tight lg:text-5xl">
-          Contact Us
-        </h1>
-        <p className="text-muted-foreground mx-auto max-w-2xl text-lg">
-          Have questions, feedback, or need support? We're here to help. Reach
-          out to us and our team will get back to you as soon as possible.
-        </p>
-      </div>
+      <SectionHeader 
+        title="Contact Us"
+        highlight="Contact"
+        description="Have questions, feedback, or need support? We're here to help. Reach out to us and our team will get back to you as soon as possible."
+        accentColor="orange"
+        badge="Get in Touch"
+        className="mb-16"
+      />
 
       <div className="grid gap-12 md:grid-cols-2">
         <div>

@@ -3,6 +3,8 @@
 import { motion } from 'framer-motion'
 import { Layout, QrCode, Rocket, Sparkles, Zap } from 'lucide-react'
 import Image from 'next/image'
+import { SectionHeader } from '~/components/ui/section-header'
+import { cn } from '~/lib/cn'
 import { siteConfig } from '~/lib/siteConfig'
 
 const stepIcons = {
@@ -20,54 +22,20 @@ export function HowItWorks() {
       {/* 1. STEPS SECTION */}
       <section className="relative overflow-hidden py-16 lg:py-20">
         {/* Subtle Brand Energy Background */}
-        <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-          {/* Orange Glow */}
-          <motion.div
-            animate={{
-              scale: [1, 1.2, 1],
-              x: [0, 30, 0],
-              y: [0, -20, 0]
-            }}
-            transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut' }}
-            className="absolute -top-20 -left-20 h-[500px] w-[500px] rounded-full bg-[#FF5A26]/10 blur-[80px]"
-          />
-          {/* Green Glow */}
-          <motion.div
-            animate={{
-              scale: [1.2, 1, 1.2],
-              x: [0, -40, 0],
-              y: [0, 30, 0]
-            }}
-            transition={{ duration: 12, repeat: Infinity, ease: 'easeInOut' }}
-            className="absolute -right-20 -bottom-20 h-[600px] w-[600px] rounded-full bg-[#22C55E]/10 blur-[100px]"
-          />
-        </div>
+        <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" />
 
         <div className="container mx-auto max-w-6xl px-6 md:px-12">
-          <div className="relative mb-14 text-center">
-            {/* Soft Header Glow */}
-            <div className="absolute top-1/2 left-1/2 -z-10 h-[300px] w-[300px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#FF5A26]/10 blur-[80px]" />
-
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
-            >
-              <h2 className="text-[2.2rem] leading-tight font-bold tracking-tighter text-[#0A0A0A] md:text-[3.2rem] dark:text-white">
-                <span className="text-[#FF5A26]">From</span>{' '}
-                <span className="bg-linear-to-r from-[#FF5A26] to-[#FF9D00] bg-clip-text text-transparent">
-                  Zero
-                </span>{' '}
-                to{' '}
-                <span className="font-light text-[#A1A1AA] italic">Live</span>{' '}
-                <br className="hidden md:block" /> in minutes.
-              </h2>
-              <p className="mx-auto mt-6 max-w-2xl text-[14px] leading-relaxed font-medium tracking-tight text-[#71717A] dark:text-[#A1A1AA]">
-                {howItWorks.description}
-              </p>
-            </motion.div>
-          </div>
+          <SectionHeader
+            title={[
+              { text: 'From', type: 'accent' },
+              { text: 'Zero', type: 'highlight' },
+              { text: 'to' },
+              { text: 'Live', type: 'muted-italic', br: true },
+              { text: 'in minutes.' }
+            ]}
+            description={howItWorks.description}
+            accentColor="orange"
+          />
 
           <div className="relative mt-8">
             <div className="grid gap-12 md:grid-cols-4 md:gap-4">
@@ -94,17 +62,17 @@ export function HowItWorks() {
                       0{i + 1}
                     </span>
 
-                    {/* Minimalist Node */}
                     <div className="relative mb-6">
-                      <div className="absolute inset-0 scale-0 rounded-full bg-[#FF5A26]/20 opacity-0 blur-[25px] transition-transform duration-700 group-hover:scale-150 group-hover:opacity-100" />
-                      <div className="relative flex h-14 w-14 items-center justify-center rounded-full border border-zinc-100 bg-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all duration-500 group-hover:border-[#FF5A26]/50 group-hover:shadow-[0_12px_40px_rgba(255,90,38,0.15)] dark:border-zinc-800 dark:bg-zinc-900">
-                        <Icon className="h-6 w-6 text-[#FF5A26] transition-transform duration-500 group-hover:scale-110 group-hover:rotate-12" />
+                      <div className="relative flex h-16 w-16 items-center justify-center rounded-full border border-zinc-100 bg-white transition-all duration-500 group-hover:scale-105 group-hover:border-[#FF5A26] dark:border-zinc-800 dark:bg-zinc-900">
+                        {/* Interactive Inner Ring */}
+                        <div className="absolute inset-[-4px] rounded-full border border-[#FF5A26]/0 transition-all duration-500 group-hover:inset-[-8px] group-hover:border-[#FF5A26]/20 group-hover:opacity-0" />
+                        <Icon className="h-7 w-7 text-[#FF5A26] transition-transform duration-500 group-hover:rotate-12" />
                       </div>
                     </div>
 
                     {/* Minimalist Text - Hospitality Consistent Style */}
                     <div className="max-w-[170px] space-y-2">
-                      <h3 className="text-[18px] font-bold tracking-tight text-[#0A0A0A] transition-colors group-hover:text-[#FF5A26] dark:text-white">
+                      <h3 className="text-[18px] font-bold tracking-tight text-[#0A0A0A] dark:text-white">
                         {item.title}
                       </h3>
                       <p className="text-[13px] leading-relaxed font-medium text-[#71717A] dark:text-[#A1A1AA]">
@@ -114,7 +82,13 @@ export function HowItWorks() {
 
                     {/* Unique Segmented Connectors (Desktop Only) */}
                     {i < howItWorks.steps.length - 1 && (
-                      <div className="pointer-events-none absolute top-4 -right-1/4 z-10 hidden h-28 w-32 translate-x-[20%] md:block">
+                      <div
+                        className={cn(
+                          'pointer-events-none absolute z-10 hidden w-40 md:block',
+                          isDown ? '-top-8 h-40' : 'top-4 h-28',
+                          'right-[-45%] translate-x-0'
+                        )}
+                      >
                         <svg
                           width="100%"
                           height="100%"
@@ -125,7 +99,7 @@ export function HowItWorks() {
                           {i === 0 && (
                             <g>
                               <path
-                                d="M0,10 C20,10 40,40 20,60 C0,80 10,40 40,30 C70,20 80,70 110,70"
+                                d="M0,20 C30,20 40,60 20,80 C0,100 10,60 40,50 C70,40 80,90 110,90"
                                 stroke="url(#orangeGradient)"
                                 strokeWidth="2"
                                 strokeDasharray="4 6"
@@ -145,16 +119,16 @@ export function HowItWorks() {
                                 </linearGradient>
                               </defs>
                               <path
-                                d="M110,70 L102,66 L105,73 Z"
+                                d="M110,90 L102,86 L105,93 Z"
                                 fill="#FF5A26"
-                                transform="rotate(10, 110, 70)"
+                                transform="rotate(10, 110, 90)"
                               />
                             </g>
                           )}
                           {i === 1 && (
                             <g>
                               <path
-                                d="M0,80 C20,80 40,40 20,20 C0,0 30,30 60,30 C90,30 100,0 110,10"
+                                d="M0,90 C20,90 40,50 20,30 C0,10 30,15 60,15 C90,15 100,0 110,5"
                                 stroke="#FF5A26"
                                 strokeWidth="1.5"
                                 strokeDasharray="4 6"
@@ -162,16 +136,16 @@ export function HowItWorks() {
                                 className="opacity-40"
                               />
                               <path
-                                d="M110,10 L102,6 L105,14 Z"
-                                fill="#FF0000"
-                                transform="rotate(-15, 110, 10)"
+                                d="M110,5 L102,1 L105,9 Z"
+                                fill="#FF5A26"
+                                transform="rotate(-15, 110, 5)"
                               />
                             </g>
                           )}
                           {i === 2 && (
                             <g>
                               <path
-                                d="M0,10 C30,10 40,80 20,80 C0,80 10,40 60,60 C110,80 100,60 110,70"
+                                d="M0,20 C30,20 40,80 20,80 C0,80 10,40 60,60 C110,80 100,60 110,85"
                                 stroke="#FF5A26"
                                 strokeWidth="1.5"
                                 strokeDasharray="4 6"
@@ -179,9 +153,9 @@ export function HowItWorks() {
                                 className="opacity-40"
                               />
                               <path
-                                d="M110,70 L102,66 L105,73 Z"
-                                fill="#FF0000"
-                                transform="rotate(5, 110, 70)"
+                                d="M110,85 L102,81 L105,88 Z"
+                                fill="#FF5A26"
+                                transform="rotate(5, 110, 85)"
                               />
                             </g>
                           )}
@@ -202,19 +176,16 @@ export function HowItWorks() {
           <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[1fr_1.1fr]">
             {/* Left Side: Content & Vertical Cards */}
             <div className="flex flex-col">
-              <motion.div
-                initial={{ opacity: 0, x: -20 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                viewport={{ once: true }}
+              <SectionHeader
+                title={[
+                  { text: 'Built for', br: true },
+                  { text: 'Hospitality', type: 'accent' },
+                  { text: 'Teams.', type: 'muted' }
+                ]}
+                alignment="left"
+                accentColor="green"
                 className="mb-8"
-              >
-                <h2 className="text-[1.8rem] leading-[1.05] font-bold tracking-tighter text-[#0A0A0A] md:text-[2.8rem] dark:text-white">
-                  Built for <br />
-                  <span className="text-[#22C55E]">Hospitality</span>{' '}
-                  <span className="font-light text-[#A1A1AA]">Teams.</span>
-                </h2>
-                <div className="mt-4 h-1 w-16 rounded-full bg-linear-to-r from-[#22C55E] to-transparent" />
-              </motion.div>
+              />
 
               <div className="space-y-3">
                 {siteConfig.teams.cards.map((card, i) => (

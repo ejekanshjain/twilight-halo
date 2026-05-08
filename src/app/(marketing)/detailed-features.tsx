@@ -5,6 +5,7 @@ import { ArrowRight } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { siteConfig } from '~/lib/siteConfig'
+import { SectionHeader } from '~/components/ui/section-header'
 
 export function DetailedFeatures() {
   const { features } = siteConfig
@@ -16,22 +17,12 @@ export function DetailedFeatures() {
         {/* 1. KEY FEATURES BENTO GRID */}
         <div className="mb-16">
           <div className="mx-auto mb-10 max-w-3xl text-center">
-            <motion.div
-              initial={{ opacity: 0, y: 15 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-              className="flex flex-col items-center"
-            >
-              <h1 className="text-[2.2rem] leading-[1.05] font-bold tracking-tighter text-[#0A0A0A] md:text-[3rem] dark:text-white">
-                <span>{features.title}</span>{' '}
-                <span className="text-[#22C55E]">{features.highlight}.</span>
-              </h1>
-              <div className="mt-5 h-1 w-20 rounded-full bg-linear-to-r from-[#22C55E] to-transparent" />
-              <p className="mx-auto mt-6 max-w-xl text-[14px] leading-relaxed font-medium text-[#71717A] dark:text-[#A1A1AA]">
-                {features.description}
-              </p>
-            </motion.div>
+            <SectionHeader 
+              title={`${features.title} ${features.highlight}.`}
+              highlight={features.highlight}
+              description={features.description}
+              accentColor="green"
+            />
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
