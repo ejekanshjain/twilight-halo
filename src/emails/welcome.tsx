@@ -15,7 +15,7 @@
  * @module emails/welcome
  */
 
-import { Heading, Text } from '@react-email/components'
+import { Heading, Text } from 'react-email'
 import EmailLayout from '~/emails/components/email-layout'
 
 /**

@@ -1,4 +1,4 @@
-import { Button, Heading, Text } from '@react-email/components'
+import { Button, Heading, Text } from 'react-email'
 import EmailLayout from '~/emails/components/email-layout'
 import { roleArticle } from '~/lib/rbac'
 
