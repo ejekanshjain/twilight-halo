@@ -8,8 +8,10 @@ export function Testimonials() {
   const { testimonials } = siteConfig
 
   return (
-    <section className="relative overflow-hidden border-y border-zinc-100 bg-white py-16 lg:py-24 dark:border-zinc-900 dark:bg-[#0A0A0A]">
-      {/* Ambient background glow */}
+    <section
+      id="testimonials"
+      className="relative overflow-hidden border-y border-zinc-100 bg-white py-16 lg:py-24 dark:border-zinc-900 dark:bg-[#0A0A0A]"
+    >
       <div className="absolute top-1/2 left-1/2 -z-10 h-100 w-100 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#FF5A26]/5 blur-[100px]" />
 
       <div className="relative z-10 container mx-auto max-w-6xl px-6 md:px-12">

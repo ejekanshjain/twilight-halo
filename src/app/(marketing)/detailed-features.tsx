@@ -11,12 +11,10 @@ export function DetailedFeatures() {
   const items = features.features || []
 
   return (
-    <section className="bg-white py-16 dark:bg-[#0A0A0A]">
+    <section id="features" className="bg-white py-16 dark:bg-[#0A0A0A]">
       <div className="container mx-auto max-w-6xl px-6 md:px-12">
-        {/* 1. CREATIVE VIDEO HERO (Integrated Features Intro) */}
         <div className="mb-24">
           <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-5">
-            {/* Left: Cinematic Video Card (3/5 Space) */}
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               whileInView={{ opacity: 1, scale: 1 }}
@@ -24,7 +22,6 @@ export function DetailedFeatures() {
               transition={{ duration: 0.8 }}
               className="relative lg:col-span-3"
             >
-              {/* Background Ambient Glow */}
               <div className="absolute -top-10 -right-10 -z-10 h-64 w-64 rounded-full bg-[#FF5A26]/10 blur-[100px]" />
               <div className="absolute -bottom-10 -left-10 -z-10 h-64 w-64 rounded-full bg-[#22C55E]/10 blur-[100px]" />
 
@@ -40,7 +37,6 @@ export function DetailedFeatures() {
               </div>
             </motion.div>
 
-            {/* Right: Creative Typography & CTA (2/5 Space) */}
             <div className="lg:col-span-2">
               <motion.div
                 initial={{ opacity: 0, x: 20 }}
@@ -92,12 +88,9 @@ export function DetailedFeatures() {
           </div>
         </div>
 
-        {/* 2. KEY FEATURES BENTO GRID (Deep Details) */}
         <div className="mb-16">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            {/* Column 1 */}
             <div className="flex flex-col gap-4">
-              {/* Feature 1 */}
               {items[0] && (
                 <motion.div
                   initial={{ opacity: 0, y: 15 }}
@@ -164,9 +157,7 @@ export function DetailedFeatures() {
               )}
             </div>
 
-            {/* Column 2 (Middle) */}
             <div className="flex flex-col gap-4">
-              {/* Feature 3 (The Cinematic Emerging Centerpiece) */}
               <motion.div
                 initial={{ opacity: 0, y: 30 }}
                 whileInView={{ opacity: 1, y: 0 }}
@@ -174,7 +165,6 @@ export function DetailedFeatures() {
                 transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
                 className="group relative flex aspect-4/5 items-start justify-center overflow-hidden rounded-[2.5rem] bg-[#FAFAFA] dark:bg-zinc-900/40"
               >
-                {/* 2D Minimalist Phone Frame - Emerging Style */}
                 <div className="relative mt-12 flex aspect-9/18.5 w-[80%] flex-col overflow-hidden rounded-[2.5rem] border-[6px] border-[#0A0A0A] bg-white shadow-2xl transition-all duration-700 group-hover:-translate-y-4 group-hover:scale-[1.02] dark:border-white/10 dark:bg-[#0A0A0A]">
                   {/* Status Bar */}
                   <div className="flex h-8 w-full items-center justify-between px-8 pt-4">
@@ -187,9 +177,7 @@ export function DetailedFeatures() {
                     </div>
                   </div>
 
-                  {/* Splash Screen Content */}
                   <div className="flex flex-1 flex-col items-center p-2 pt-8 text-center">
-                    {/* Official Brand Logo */}
                     <div className="relative mb-4 h-32 w-[95%] transition-transform duration-700 group-hover:scale-[1.03]">
                       <Image
                         src={siteConfig.logo}
@@ -246,12 +234,10 @@ export function DetailedFeatures() {
                   </div>
                 </div>
 
-                {/* Decorative Background Glows */}
                 <div className="absolute top-0 right-0 -z-10 h-64 w-64 rounded-full bg-[#FF5A26]/5 blur-[100px]" />
                 <div className="absolute bottom-0 left-0 -z-10 h-64 w-64 rounded-full bg-[#22C55E]/5 blur-[100px]" />
               </motion.div>
 
-              {/* Feature 4 */}
               {items[2] && (
                 <motion.div
                   initial={{ opacity: 0, y: 15 }}
@@ -285,9 +271,7 @@ export function DetailedFeatures() {
               )}
             </div>
 
-            {/* Column 3 */}
             <div className="flex flex-col gap-4">
-              {/* Feature 5 */}
               {items[3] && (
                 <motion.div
                   initial={{ opacity: 0, y: 15 }}
