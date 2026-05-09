@@ -23,8 +23,10 @@ export const siteConfig = {
     heroScreen: '/hero-screen.png',
     cta: {
       primary: 'Get Started for Free',
-      secondary: 'Book a Demo'
-    }
+      secondary: 'Watch Demo'
+    },
+    demoVideo: '/grubbit-demo.mp4',
+    demoUrl: '/demo'
   },
   features: {
     title: 'Everything you need to run your',

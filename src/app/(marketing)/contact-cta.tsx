@@ -39,10 +39,10 @@ export const ContactCTA = () => {
               <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
             </Link>
             <Link
-              href="/contact-us"
+              href="/demo"
               className="inline-flex h-14 items-center justify-center rounded-full bg-[#22C55E] px-10 text-[15px] font-bold text-white shadow-xl shadow-[#22C55E]/20 transition-all hover:-translate-y-1"
             >
-              Book a Demo
+              {siteConfig.hero.cta.secondary}
             </Link>
           </div>
 
