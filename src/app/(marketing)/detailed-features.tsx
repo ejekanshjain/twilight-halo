@@ -46,12 +46,6 @@ export function DetailedFeatures() {
                       <Play className="h-6 w-6 text-white fill-white" />
                    </div>
                 </div>
-
-                {/* Live Indicator */}
-                <div className="absolute top-6 left-6 flex items-center gap-2 rounded-full bg-black/40 px-3 py-1 backdrop-blur-md">
-                   <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#FF5A26]" />
-                   <span className="text-[10px] font-bold text-white uppercase tracking-widest">Live Demo</span>
-                </div>
               </div>
             </motion.div>
 
