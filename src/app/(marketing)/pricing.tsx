@@ -3,13 +3,13 @@
 import { motion } from 'framer-motion'
 import { Check, Shield, Star, X, Zap } from 'lucide-react'
 import { Button } from '~/components/ui/button'
+import { SectionHeader } from '~/components/ui/section-header'
 import { usePricingSelector } from '~/hooks/use-pricing-selector'
 import { cn } from '~/lib/cn'
 import { features } from '~/lib/features'
 import { formatCurrency } from '~/lib/format-currency'
 import { type PublicPlan } from '~/lib/public-pricing'
 import { getFeatureLabel } from '~/lib/public-pricing-client'
-import { SectionHeader } from '~/components/ui/section-header'
 
 export function PricingSection({ plans }: { plans: PublicPlan[] }) {
   const { cycle, setCycle, availableCycles, getPlanPrice } =
@@ -26,7 +26,7 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
 
       <div className="relative z-10 container mx-auto px-6 md:px-12">
         {/* Section Header */}
-        <SectionHeader 
+        <SectionHeader
           title={[
             { text: 'Simple.' },
             { text: 'Transparent.', type: 'accent', br: true },

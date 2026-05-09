@@ -133,7 +133,10 @@ export async function getOrCreateRazorpayCustomer(
         gateway.configId,
         gateway.secret
       )
-      if (!existing) throw new Error('Razorpay customer already exists but could not be retrieved.')
+      if (!existing)
+        throw new Error(
+          'Razorpay customer already exists but could not be retrieved.'
+        )
       customerId = existing
     } else {
       throw err

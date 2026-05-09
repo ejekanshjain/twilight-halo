@@ -157,12 +157,13 @@ export const siteConfig = {
   },
   contact: {
     title: "Let's Talk!",
-    description: "Ready to modernize your operations? Our team is standing by.",
+    description: 'Ready to modernize your operations? Our team is standing by.',
     address: '123 Halo Avenue, Tech Park',
     location: 'Udaipur, RJ, India',
     email: 'hello@grubbitt.com',
     phone: 'Coming Soon',
-    successMessage: 'Your message has been sent successfully. We will get back to you soon!',
+    successMessage:
+      'Your message has been sent successfully. We will get back to you soon!',
     errorMessage: 'Something went wrong. Please try again.',
     expectationMessage: "We'll reach out within 24 hours.",
     form: {
@@ -172,7 +173,7 @@ export const siteConfig = {
       phoneOptional: 'Optional',
       phoneMicrocopy: "We'll only use this to schedule your demo.",
       messageLabel: 'Message',
-      messagePlaceholder: 'How can we help?',
+      messagePlaceholder: 'How can we help?'
     }
   }
 }
