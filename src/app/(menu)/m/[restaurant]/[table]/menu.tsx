@@ -1484,8 +1484,8 @@ function MenuItemCard({
                     disabled={!item.isAvailable || cartBusy}
                     aria-label={hasImage ? undefined : 'Add item'}
                   >
-                    <Plus className="mr-1" />
-                    Add
+                    <Plus className={hasImage ? 'mr-1' : undefined} />
+                    {hasImage ? 'Add' : null}
                   </Button>
                 ) : quantity > 0 ? (
                   <div className="border-input bg-background flex items-center justify-between rounded-full border p-1 shadow-sm">
@@ -1528,8 +1528,8 @@ function MenuItemCard({
                     disabled={!item.isAvailable || cartBusy}
                     aria-label={hasImage ? undefined : 'Add item'}
                   >
-                    <Plus className="mr-1" />
-                    Add
+                    <Plus className={hasImage ? 'mr-1' : undefined} />
+                    {hasImage ? 'Add' : null}
                   </Button>
                 )}
               </div>
