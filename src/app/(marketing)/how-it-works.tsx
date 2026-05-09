@@ -18,7 +18,10 @@ export function HowItWorks() {
   const { howItWorks } = siteConfig
 
   return (
-    <div id="how-it-works" className="flex flex-col bg-white font-sans antialiased dark:bg-[#0A0A0A]">
+    <div
+      id="how-it-works"
+      className="flex flex-col bg-white font-sans antialiased dark:bg-[#0A0A0A]"
+    >
       {/* 1. STEPS SECTION */}
       <section className="relative overflow-hidden py-16 lg:py-20">
         {/* Subtle Brand Energy Background */}
