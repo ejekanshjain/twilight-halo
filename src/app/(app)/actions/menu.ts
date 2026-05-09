@@ -155,7 +155,7 @@ export async function getItemsFromImages(formData: FormData) {
     }
 
     const result = await generateText({
-      model: google('gemini-3.1-flash-lite-preview'),
+      model: google('gemini-3-flash-preview'),
       system:
         'You are a professional menu digitizer. Extract menu items from the images provided and return them as a structured JSON list.',
       messages: [{ role: 'user', content: imageData }],
