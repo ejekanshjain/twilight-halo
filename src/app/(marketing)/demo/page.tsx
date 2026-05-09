@@ -47,7 +47,7 @@ export default function DemoPage() {
                   src={siteConfig.hero.demoVideo}
                   autoPlay
                   controls
-                  className="h-full w-full object-cover"
+                  className="h-full w-full scale-[1.10] object-cover"
                 />
               </div>
             </motion.div>

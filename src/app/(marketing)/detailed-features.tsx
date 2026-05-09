@@ -1,10 +1,9 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Play, CheckCircle2 } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { SectionHeader } from '~/components/ui/section-header'
 import { siteConfig } from '~/lib/siteConfig'
 
 export function DetailedFeatures() {
@@ -13,18 +12,98 @@ export function DetailedFeatures() {
 
   return (
     <section className="bg-white py-16 dark:bg-[#0A0A0A]">
-      <div className="container mx-auto max-w-5xl px-6 md:px-12">
-        {/* 1. KEY FEATURES BENTO GRID */}
-        <div className="mb-16">
-          <div className="mx-auto mb-10 max-w-3xl text-center">
-            <SectionHeader
-              title={`${features.title} ${features.highlight}.`}
-              highlight={features.highlight}
-              description={features.description}
-              accentColor="green"
-            />
-          </div>
+      <div className="container mx-auto max-w-6xl px-6 md:px-12">
+        
+        {/* 1. CREATIVE VIDEO HERO (Integrated Features Intro) */}
+        <div className="mb-24">
+          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-5">
+            
+            {/* Left: Cinematic Video Card (3/5 Space) */}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              whileInView={{ opacity: 1, scale: 1 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.8 }}
+              className="relative lg:col-span-3"
+            >
+              {/* Background Ambient Glow */}
+              <div className="absolute -top-10 -right-10 -z-10 h-64 w-64 rounded-full bg-[#FF5A26]/10 blur-[100px]" />
+              <div className="absolute -bottom-10 -left-10 -z-10 h-64 w-64 rounded-full bg-[#22C55E]/10 blur-[100px]" />
 
+              <div className="group relative overflow-hidden rounded-[2.5rem] border border-zinc-100 bg-black shadow-[0_50px_100px_-20px_rgba(0,0,0,0.4)] dark:border-white/5">
+                <video
+                  src={siteConfig.hero.demoVideo}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  className="h-full w-full scale-[1.10] object-cover opacity-90 transition-opacity group-hover:opacity-100"
+                />
+                
+                {/* Visual Accent: Play Icon Overlay */}
+                <div className="absolute inset-0 flex items-center justify-center bg-black/20 pointer-events-none transition-opacity group-hover:opacity-0">
+                   <div className="flex h-16 w-16 items-center justify-center rounded-full bg-white/10 backdrop-blur-md">
+                      <Play className="h-6 w-6 text-white fill-white" />
+                   </div>
+                </div>
+
+                {/* Live Indicator */}
+                <div className="absolute top-6 left-6 flex items-center gap-2 rounded-full bg-black/40 px-3 py-1 backdrop-blur-md">
+                   <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#FF5A26]" />
+                   <span className="text-[10px] font-bold text-white uppercase tracking-widest">Live Demo</span>
+                </div>
+              </div>
+            </motion.div>
+
+            {/* Right: Creative Typography & CTA (2/5 Space) */}
+            <div className="lg:col-span-2">
+              <motion.div
+                initial={{ opacity: 0, x: 20 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.8, delay: 0.2 }}
+              >
+                <div className="mb-4 inline-flex items-center gap-2 text-[11px] font-black text-[#71717A] uppercase tracking-widest">
+                  <div className="h-px w-8 bg-zinc-200 dark:bg-zinc-800" />
+                  Product Preview
+                </div>
+                
+                <h2 className="mb-6 text-[32px] leading-[1.1] font-bold tracking-tighter text-[#0A0A0A] md:text-[48px] dark:text-white">
+                  Experience the <br />
+                  <span className="text-[#FF5A26]">Future</span> of Dining.
+                </h2>
+                
+                <p className="mb-8 text-[15px] leading-relaxed font-medium text-[#71717A] dark:text-[#A1A1AA]">
+                  Discover how we help 500+ restaurants worldwide turn tables faster and increase average order values with smart QR ordering.
+                </p>
+
+                <ul className="mb-10 space-y-4">
+                   {[
+                     'No apps or downloads required',
+                     'Real-time kitchen synchronization',
+                     'Seamless digital payments'
+                   ].map((text, i) => (
+                     <li key={i} className="flex items-center gap-3 text-[14px] font-semibold text-[#0A0A0A] dark:text-zinc-300">
+                        <CheckCircle2 className="h-4 w-4 text-[#22C55E]" />
+                        {text}
+                     </li>
+                   ))}
+                </ul>
+
+                <Link
+                  href="/demo"
+                  className="group inline-flex items-center gap-2 text-[12px] font-black text-[#FF5A26] uppercase tracking-widest transition-all hover:gap-3"
+                >
+                  Watch Full Product Tour
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                </Link>
+              </motion.div>
+            </div>
+          </div>
+        </div>
+
+        {/* 2. KEY FEATURES BENTO GRID (Deep Details) */}
+        <div className="mb-16">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {/* Column 1 */}
             <div className="flex flex-col gap-4">
@@ -120,7 +199,7 @@ export function DetailedFeatures() {
 
                   {/* Splash Screen Content */}
                   <div className="flex flex-1 flex-col items-center p-2 pt-8 text-center">
-                    {/* Official Brand Logo - Absolute Maximum Focal Point */}
+                    {/* Official Brand Logo */}
                     <div className="relative mb-4 h-32 w-[95%] transition-transform duration-700 group-hover:scale-[1.03]">
                       <Image
                         src={siteConfig.logo}
@@ -138,7 +217,7 @@ export function DetailedFeatures() {
                       />
                     </div>
 
-                    {/* Stylish Green Success Tick - Integrated High */}
+                    {/* Stylish Green Success Tick */}
                     <motion.div
                       initial={{ scale: 0.8, opacity: 0 }}
                       whileInView={{ scale: 1, opacity: 1 }}
