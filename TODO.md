@@ -4,3 +4,4 @@ Dashboard
 Reports
 Feedback and review
 Docs
+Subscription
