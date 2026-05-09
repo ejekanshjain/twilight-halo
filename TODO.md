@@ -1,4 +1,4 @@
-Live Sessions and Persist guest info and order linked to guests instead of localstorage
+Live Sessions and orders
 Image Upload
 Add On handling
 Dashboard

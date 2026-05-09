@@ -26,7 +26,7 @@ import {
 } from '~/app/(menu)/actions/cart'
 import {
   createOrderAction,
-  getOrderStatusAction
+  getRecentGuestOrdersAction
 } from '~/app/(menu)/actions/order'
 import {
   CheckoutInput,
@@ -104,6 +104,12 @@ type CartItem = {
 type MenuItem = MenuData['menuItems'][number]['items'][number]
 type MenuCategory = MenuData['menuItems'][number]
 type CartInput = { restaurantId: string; tableId: string }
+type RecentGuestOrder = {
+  id: string
+  orderNumber: string
+  status: 'pending' | 'preparing' | 'ready' | 'completed' | 'cancelled'
+  createdAt: Date | string
+}
 
 type Haptics = {
   tap: () => void
@@ -113,6 +119,7 @@ type Haptics = {
 }
 
 const CART_QUERY_KEY = 'menu-cart-items'
+const RECENT_ORDERS_QUERY_KEY = 'menu-recent-guest-orders'
 
 function money(currencyCode: string, amount: number) {
   return formatCurrency(currencyCode, amount)
@@ -475,78 +482,63 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
     id: string
     orderNumber: string
   } | null>(null)
-  const [activeOrder, setActiveOrder] = useState<{
-    id: string
-    number: string
-    placedAt: string
-  } | null>(null)
 
-  // Hydrate active order from localStorage
-  useEffect(() => {
-    const saved = localStorage.getItem('active-order')
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved)
-        // Auto-expire after 2 hours
-        const isExpired =
-          new Date().getTime() - new Date(parsed.placedAt).getTime() >
-          2 * 60 * 60 * 1000
-        if (!isExpired) {
-          setActiveOrder(parsed)
-        } else {
-          localStorage.removeItem('active-order')
-        }
-      } catch (e) {
-        localStorage.removeItem('active-order')
-      }
-    }
-  }, [])
-
-  // Poll for order status updates
-  const { data: currentStatus } = useSafeActionQuery(
-    'order-status',
-    getOrderStatusAction,
-    { orderId: activeOrder?.id || '' },
+  const { data: recentOrders } = useSafeActionQuery(
+    RECENT_ORDERS_QUERY_KEY,
+    getRecentGuestOrdersAction,
+    { restaurantId: data.restaurant.id },
     {
-      enabled: !!activeOrder?.id,
-      refetchInterval: 10000 // 10s
+      enabled: enableCart,
+      refetchInterval: 10000,
+      refetchOnWindowFocus: true
     }
   )
 
-  // Update local message based on status
-  const statusConfig = useMemo(() => {
-    const status = currentStatus || 'pending'
+  const typedRecentOrders = useMemo(
+    () => (recentOrders || []) as RecentGuestOrder[],
+    [recentOrders]
+  )
+
+  const getStatusConfig = (status: RecentGuestOrder['status']) => {
     switch (status) {
       case 'pending':
-        return { label: 'Order Received', icon: Clock, color: 'bg-warning' }
+        return {
+          label: 'Order received',
+          Icon: Clock,
+          className: 'border-warning/25 bg-warning/10 text-warning'
+        }
       case 'preparing':
         return {
           label: 'Preparing your meal',
-          icon: Drumstick,
-          color: 'bg-info'
+          Icon: Drumstick,
+          className: 'border-info/25 bg-info/10 text-info'
         }
       case 'ready':
-        return { label: 'Order Ready!', icon: Check, color: 'bg-success' }
+        return {
+          label: 'Ready for pickup',
+          Icon: Check,
+          className: 'border-success/25 bg-success/10 text-success'
+        }
       case 'completed':
         return {
-          label: 'Enjoy your meal!',
-          icon: Check,
-          color: 'bg-foreground'
+          label: 'Completed',
+          Icon: Check,
+          className: 'border-border bg-muted text-muted-foreground'
         }
       case 'cancelled':
         return {
-          label: 'Order Cancelled',
-          icon: Minus,
-          color: 'bg-destructive'
+          label: 'Cancelled',
+          Icon: Minus,
+          className: 'border-destructive/25 bg-destructive/10 text-destructive'
         }
       default:
         return {
-          label: 'Preparing your meal',
-          icon: Clock,
-          color: 'bg-primary'
+          label: 'Order received',
+          Icon: Clock,
+          className: 'border-primary/25 bg-primary/10 text-primary'
         }
     }
-  }, [currentStatus])
+  }
 
   const [customizeItemId, setCustomizeItemId] = useState<string | null>(null)
 
@@ -581,44 +573,49 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
       className="bg-background text-foreground min-h-dvh overflow-x-hidden"
       {...(hasCustomTheme ? { 'data-theme': 'custom' } : {})}
     >
-      {/* Active Order Banner */}
-      {activeOrder && (
-        <div className="animate-in fade-in slide-in-from-top-4 sticky top-0 z-50 duration-500">
-          <div
-            className={`${statusConfig.color} text-primary-foreground px-4 py-2.5 shadow-lg transition-colors duration-500`}
-          >
-            <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
-              <div className="flex items-center gap-2 overflow-hidden">
-                <div className="bg-primary-foreground/20 flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
-                  <statusConfig.icon
+      {typedRecentOrders.length > 0 && (
+        <div className="bg-background/95 supports-backdrop-filter:bg-background/75 sticky top-0 z-50 border-b shadow-sm backdrop-blur">
+          <div className="mx-auto max-w-6xl px-3 py-2">
+            <div className="no-scrollbar flex gap-2 overflow-x-auto">
+              {typedRecentOrders.map(order => {
+                const status = getStatusConfig(order.status)
+                const placedAt = new Date(order.createdAt)
+                return (
+                  <div
+                    key={order.id}
                     className={cn(
-                      'h-4 w-4',
-                      (currentStatus === 'preparing' || !currentStatus) &&
-                        'animate-pulse'
+                      'flex min-w-57.5 items-center gap-3 rounded-lg border px-3 py-2',
+                      status.className
                     )}
-                  />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold tracking-wider uppercase opacity-80">
-                    {statusConfig.label}
-                  </p>
-                  <p className="truncate text-sm font-bold">
-                    Order #{activeOrder.number}
-                  </p>
-                </div>
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="border-primary-foreground/20 bg-primary-foreground/10 hover:bg-primary-foreground/20 h-8 shrink-0"
-                onClick={() => {
-                  haptics.tap()
-                  setActiveOrder(null)
-                  localStorage.removeItem('active-order')
-                }}
-              >
-                Dismiss
-              </Button>
+                  >
+                    <div className="bg-background/70 flex size-8 shrink-0 items-center justify-center rounded-full">
+                      <status.Icon
+                        className={cn(
+                          'size-4',
+                          ['pending', 'preparing'].includes(order.status) &&
+                            'animate-pulse'
+                        )}
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="truncate text-sm font-semibold">
+                          Order #{order.orderNumber}
+                        </p>
+                        <p className="text-xs font-medium whitespace-nowrap opacity-80">
+                          {placedAt.toLocaleTimeString([], {
+                            hour: 'numeric',
+                            minute: '2-digit'
+                          })}
+                        </p>
+                      </div>
+                      <p className="truncate text-xs font-medium opacity-85">
+                        {status.label}
+                      </p>
+                    </div>
+                  </div>
+                )
+              })}
             </div>
           </div>
         </div>
@@ -1124,22 +1121,15 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         onSuccess={order => {
           setCheckoutOpen(false)
           setSuccessOrder(order)
-          setActiveOrder({
-            id: order.id,
-            number: order.orderNumber,
-            placedAt: new Date().toISOString()
-          })
-          localStorage.setItem(
-            'active-order',
-            JSON.stringify({
-              id: order.id,
-              number: order.orderNumber,
-              placedAt: new Date().toISOString()
-            })
-          )
 
           queryClient.invalidateQueries({
             queryKey: [CART_QUERY_KEY, cartInput]
+          })
+          queryClient.invalidateQueries({
+            queryKey: [
+              RECENT_ORDERS_QUERY_KEY,
+              { restaurantId: data.restaurant.id }
+            ]
           })
         }}
       />

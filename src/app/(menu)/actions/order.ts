@@ -1,6 +1,6 @@
 'use server'
 
-import { eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '~/db'
 import {
@@ -232,20 +232,27 @@ export const createOrderAction = actionClient
     }
   )
 
-export const getOrderStatusAction = actionClient
-  .inputSchema(z.object({ orderId: z.string() }))
-  .action(async ({ parsedInput: { orderId } }) => {
-    const order = await db.query.salesOrdersTable.findFirst({
-      where: eq(salesOrdersTable.id, orderId),
+export const getRecentGuestOrdersAction = actionClient
+  .inputSchema(z.object({ restaurantId: z.string() }))
+  .action(async ({ parsedInput: { restaurantId } }) => {
+    const guestSessionId = await handleGuestSession()
+    if (!guestSessionId) return []
+
+    const threeHoursAgo = new Date(Date.now() - 3 * 60 * 60 * 1000)
+
+    return db.query.salesOrdersTable.findMany({
+      where: and(
+        eq(salesOrdersTable.restaurantId, restaurantId),
+        eq(salesOrdersTable.guestSessionId, guestSessionId),
+        gte(salesOrdersTable.createdAt, threeHoursAgo)
+      ),
       columns: {
+        id: true,
+        orderNumber: true,
         status: true,
-        userId: true
-      }
+        createdAt: true
+      },
+      orderBy: desc(salesOrdersTable.createdAt),
+      limit: 100
     })
-
-    if (!order) throw new Error('Order not found')
-
-    // Basic security: if order has a userId, ensure it matches the current session
-    // (Optional: guests might lose session but still have orderId in localstorage)
-    return order.status
   })
