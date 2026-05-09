@@ -3,17 +3,19 @@
 import { motion } from 'framer-motion'
 import { Check, Shield, Star, X, Zap } from 'lucide-react'
 import { Button } from '~/components/ui/button'
+import { SectionHeader } from '~/components/ui/section-header'
 import { usePricingSelector } from '~/hooks/use-pricing-selector'
 import { cn } from '~/lib/cn'
 import { features } from '~/lib/features'
 import { formatCurrency } from '~/lib/format-currency'
 import { type PublicPlan } from '~/lib/public-pricing'
 import { getFeatureLabel } from '~/lib/public-pricing-client'
-import { SectionHeader } from '~/components/ui/section-header'
+import { siteConfig } from '~/lib/siteConfig'
 
 export function PricingSection({ plans }: { plans: PublicPlan[] }) {
   const { cycle, setCycle, availableCycles, getPlanPrice } =
     usePricingSelector(plans)
+  const { section } = siteConfig.pricing
 
   return (
     <section
@@ -26,12 +28,9 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
 
       <div className="relative z-10 container mx-auto px-6 md:px-12">
         {/* Section Header */}
-        <SectionHeader 
-          title={[
-            { text: 'Simple.' },
-            { text: 'Transparent.', type: 'accent', br: true },
-            { text: 'Built for Growth.', type: 'muted' }
-          ]}
+        <SectionHeader
+          title={section.title as any}
+          description={section.description}
           accentColor="green"
           className="mb-2"
         />
@@ -55,7 +54,7 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
                     : 'text-[#71717A]'
                 )}
               >
-                Monthly
+                {section.billing.monthly}
               </button>
             )}
             {availableCycles.includes('annual') && (
@@ -68,8 +67,10 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
                     : 'text-[#71717A]'
                 )}
               >
-                Annual{' '}
-                <span className="ml-1 text-[9px] text-[#22C55E]">-17%</span>
+                {section.billing.annual}{' '}
+                <span className="ml-1 text-[9px] text-[#22C55E]">
+                  {section.billing.discount}
+                </span>
               </button>
             )}
           </div>

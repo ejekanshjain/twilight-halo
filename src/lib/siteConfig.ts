@@ -174,5 +174,33 @@ export const siteConfig = {
       messageLabel: 'Message',
       messagePlaceholder: 'How can we help?',
     }
+  },
+  pricing: {
+    hero: {
+      title: [
+        { text: 'Simple.' },
+        { text: 'Transparent.', type: 'accent', br: true },
+        { text: 'Pricing.', type: 'default' }
+      ],
+      description: 'No hidden fees. No complex hardware. Just a straightforward platform to help your restaurant grow.',
+      badges: [
+        { text: 'Free setup', color: 'green' },
+        { text: 'Cancel anytime', color: 'orange' },
+        { text: 'No credit card required', color: 'green' }
+      ]
+    },
+    section: {
+      title: [
+        { text: 'Simple.' },
+        { text: 'Transparent.', type: 'accent', br: true },
+        { text: 'Built for Growth.', type: 'muted' }
+      ],
+      description: 'Choose the plan that fits your business. Scale as you grow.',
+      billing: {
+        monthly: 'Monthly',
+        annual: 'Annual',
+        discount: '-17%'
+      }
+    }
   }
 }
