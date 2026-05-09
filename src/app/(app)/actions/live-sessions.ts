@@ -288,17 +288,13 @@ export const createSessionOrderAction = authActionClient
         },
         restaurant: {
           columns: {
-            currencyCode: true,
-            enableOrdering: true
+            currencyCode: true
           }
         }
       }
     })
 
     if (!session) throw new Error('Active session not found.')
-    if (!session.restaurant.enableOrdering) {
-      throw new Error('Ordering is currently disabled for this restaurant.')
-    }
 
     await assertOrderQuota(restaurantId)
 
