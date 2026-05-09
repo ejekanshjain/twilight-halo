@@ -94,6 +94,13 @@ const statusMeta: Record<
   }
 }
 
+// TODO: See this once
+const ACTIVE_ORDER_STATUSES: LiveOrderStatus[] = [
+  'pending',
+  'preparing',
+  'ready'
+]
+
 export function LiveOrderBoard({
   orders,
   isLoading,
@@ -145,6 +152,10 @@ export function LiveOrderBoard({
     )
   }
 
+  const activeOrders = orders.filter(o =>
+    ACTIVE_ORDER_STATUSES.includes(o.status)
+  )
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -154,7 +165,8 @@ export function LiveOrderBoard({
             <span className="bg-success relative inline-flex h-2.5 w-2.5 rounded-full" />
           </span>
           <span className="text-muted-foreground text-sm font-medium">
-            {orders.length} active order{orders.length !== 1 ? 's' : ''}
+            {activeOrders.length} active order
+            {activeOrders.length !== 1 ? 's' : ''}
           </span>
         </div>
         {lastUpdated && (
