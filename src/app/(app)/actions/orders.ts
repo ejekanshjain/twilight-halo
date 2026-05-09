@@ -32,6 +32,7 @@ export const getOrdersAction = authActionClient
       restaurantId: stringValidation,
       ...getPaginationSchema(),
       ...getSortSchema(['orderNumber', 'createdAt', 'total']),
+      sessionId: z.string().optional(),
       search: z.string().trim().optional(),
       filters: z
         .object({
@@ -41,13 +42,22 @@ export const getOrdersAction = authActionClient
     })
   )
   .action(async ({ parsedInput, ctx: { user } }) => {
-    const { restaurantId, page, limit, sortBy, sortOrder, search, filters } =
-      parsedInput
+    const {
+      restaurantId,
+      page,
+      limit,
+      sortBy,
+      sortOrder,
+      sessionId,
+      search,
+      filters
+    } = parsedInput
 
     await assertMember(restaurantId, user.id)
 
     const where = and(
       eq(salesOrdersTable.restaurantId, restaurantId),
+      sessionId ? eq(salesOrdersTable.sessionId, sessionId) : undefined,
       search
         ? or(
             ilike(salesOrdersTable.orderNumber, `%${search}%`),

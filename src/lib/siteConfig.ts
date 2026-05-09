@@ -183,7 +183,8 @@ export const siteConfig = {
         { text: 'Transparent.', type: 'accent', br: true },
         { text: 'Pricing.', type: 'default' }
       ],
-      description: 'No hidden fees. No complex hardware. Just a straightforward platform to help your restaurant grow.',
+      description:
+        'No hidden fees. No complex hardware. Just a straightforward platform to help your restaurant grow.',
       illustration: '/pricing-light.png',
       illustrationDark: '/pricing-dark.png',
       badges: [
@@ -198,7 +199,8 @@ export const siteConfig = {
         { text: 'Transparent.', type: 'accent', br: true },
         { text: 'Built for Growth.', type: 'muted' }
       ],
-      description: 'Choose the plan that fits your business. Scale as you grow.',
+      description:
+        'Choose the plan that fits your business. Scale as you grow.',
       billing: {
         monthly: 'Monthly',
         annual: 'Annual',
