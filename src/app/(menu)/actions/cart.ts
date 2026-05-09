@@ -86,35 +86,23 @@ export const addToCart = actionClient
         }
 
         return await db.transaction(async tx => {
-          const [existingCartItems, totalCartItems] = await Promise.all([
-            tx.query.cartItemsTable.findMany({
-              where: and(
-                eq(cartItemsTable.cartId, cartSessionId),
-                eq(cartItemsTable.menuItemId, itemId)
-              ),
-              columns: {
-                id: true,
-                quantity: true
-              },
-              with: {
-                addOns: {
-                  columns: {
-                    addOnId: true
-                  }
+          const existingCartItems = await tx.query.cartItemsTable.findMany({
+            where: and(
+              eq(cartItemsTable.cartId, cartSessionId),
+              eq(cartItemsTable.menuItemId, itemId)
+            ),
+            columns: {
+              id: true,
+              quantity: true
+            },
+            with: {
+              addOns: {
+                columns: {
+                  addOnId: true
                 }
               }
-            }),
-            tx
-              .select({
-                count: count()
-              })
-              .from(cartItemsTable)
-              .where(and(eq(cartItemsTable.cartId, cartSessionId)))
-          ])
-
-          if ((totalCartItems[0]?.count || 0) >= MAX_CART_TOTAL_ITEMS) {
-            return null
-          }
+            }
+          })
 
           if (existingCartItems.length) {
             const newItemAddOnsString = JSON.stringify(addOnIds?.sort() || [])
@@ -186,6 +174,17 @@ export const addToCart = actionClient
                 return null
               }
             }
+          }
+
+          const totalCartItems = await tx
+            .select({
+              count: count()
+            })
+            .from(cartItemsTable)
+            .where(and(eq(cartItemsTable.cartId, cartSessionId)))
+
+          if ((totalCartItems[0]?.count || 0) >= MAX_CART_TOTAL_ITEMS) {
+            return null
           }
 
           const [newCartItem] = await tx
