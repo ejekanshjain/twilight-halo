@@ -18,7 +18,8 @@
     "db:studio": "drizzle-kit studio",
     "db:seed": "bun ./src/scripts/seed.ts",
     "db:reset": "bun ./src/scripts/reset-db.ts",
-    "gen:auth": "bunx @better-auth/cli generate"
+    "gen:auth": "bunx @better-auth/cli generate",
+    "gen:key": "bun ./src/scripts/gen-payment-gateway-key.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "3.0.71",
