@@ -68,7 +68,7 @@ export function HeroSection() {
 
             <div className="mt-8 flex w-full flex-col gap-4 sm:w-auto sm:flex-row">
               <Link
-                href="/register"
+                href="/login"
                 className="inline-flex h-[3.2rem] items-center justify-center rounded-full bg-[#FF5A26] px-8 text-[14px] font-bold text-white shadow-lg shadow-[#FF5A26]/20 transition-all hover:-translate-y-1"
               >
                 {siteConfig.hero.cta.primary}

@@ -94,7 +94,7 @@ export default function DemoPage() {
                 {/* Additional Small CTA for context */}
                 <div className="pt-4">
                   <Link
-                    href="/register"
+                    href="/login"
                     className="inline-flex items-center text-[12px] font-bold tracking-wider text-[#FF5A26] uppercase transition-colors hover:text-[#FF5A26]/80"
                   >
                     Start Free Trial

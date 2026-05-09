@@ -16,7 +16,8 @@ export function MarketingHeader() {
     { name: 'Features', href: '/#features' },
     { name: 'How it Works', href: '/#how-it-works' },
     { name: 'Reviews', href: '/#testimonials' },
-    { name: 'Pricing', href: '/pricing' }
+    { name: 'Pricing', href: '/pricing' },
+    { name: 'Contact', href: '/contact-us' }
   ]
 
   return (
