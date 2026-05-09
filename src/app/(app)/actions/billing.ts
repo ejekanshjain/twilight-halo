@@ -91,10 +91,15 @@ export const createCheckoutSessionAction = authActionClient
     const { razorpayCustomerId, gateway } = await getOrCreateRazorpayCustomer(
       user.id
     )
+    if (!price.razorpayPlanId) {
+      throw new Error(
+        `Razorpay plan ID is not set for price ${price.id}. Configure it in the admin panel.`
+      )
+    }
     const razorpay = RazorpayClient(gateway.configId, gateway.secret)
     const totalCount = price.cycle === 'annual' ? 5 : 60
     const subscription = await razorpay.subscriptions.create({
-      plan_id: price.razorpayPlanId!,
+      plan_id: price.razorpayPlanId,
       customer_notify: 1,
       total_count: totalCount,
       customer_id: razorpayCustomerId,

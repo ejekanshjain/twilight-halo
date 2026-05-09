@@ -4,8 +4,8 @@ import { motion } from 'framer-motion'
 import { ArrowRight } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { siteConfig } from '~/lib/siteConfig'
 import { SectionHeader } from '~/components/ui/section-header'
+import { siteConfig } from '~/lib/siteConfig'
 
 export function DetailedFeatures() {
   const { features } = siteConfig
@@ -17,7 +17,7 @@ export function DetailedFeatures() {
         {/* 1. KEY FEATURES BENTO GRID */}
         <div className="mb-16">
           <div className="mx-auto mb-10 max-w-3xl text-center">
-            <SectionHeader 
+            <SectionHeader
               title={`${features.title} ${features.highlight}.`}
               highlight={features.highlight}
               description={features.description}

@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation'
+import { getGuestInfo } from '~/app/(menu)/actions/guest'
 import { getMenuItemsCached } from '~/app/(menu)/actions/menu-items'
 import { getRestaurantBySlugCached } from '~/app/(menu)/actions/restaurant'
 import { getTableCached } from '~/app/(menu)/actions/table'
@@ -24,7 +25,7 @@ export default async function MenuPage({
 
   if (!restaurant.data) return notFound()
 
-  const [plan, table, menuItems] = await Promise.all([
+  const [plan, table, menuItems, guestInfo] = await Promise.all([
     getUserActivePlanCached(restaurant.data.ownerId),
     getTableCached({
       restaurantId: restaurant.data.id,
@@ -32,7 +33,8 @@ export default async function MenuPage({
     }),
     getMenuItemsCached({
       restaurantId: restaurant.data.id
-    })
+    }),
+    getGuestInfo()
   ])
 
   if (!plan || !table.data || !menuItems.data?.length) return notFound()
@@ -70,6 +72,7 @@ export default async function MenuPage({
       id: table.data.id,
       name: table.data.name
     },
+    guestInfo: guestInfo.data || {},
     menuItems: Object.values(uniqueCategories).sort(
       sortArrayOfObjects('ASC', 'sortOrder')
     )

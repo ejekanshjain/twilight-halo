@@ -65,7 +65,7 @@ export function PricingHero() {
               }}
             >
               <Image
-                src="/pricing-light.png"
+                src={hero.illustration}
                 alt={`${siteConfig.name} Pricing Hero`}
                 fill
                 sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 1000px"
@@ -73,7 +73,7 @@ export function PricingHero() {
                 priority
               />
               <Image
-                src="/pricing-dark.png"
+                src={hero.illustrationDark}
                 alt={`${siteConfig.name} Pricing Hero Dark`}
                 fill
                 sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 1000px"

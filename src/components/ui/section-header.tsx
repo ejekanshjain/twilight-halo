@@ -32,17 +32,19 @@ export function SectionHeader({
   titleClassName
 }: SectionHeaderProps) {
   const isCenter = alignment === 'center'
-  
+
   const accentClasses = {
     orange: {
       text: 'text-[#FF5A26]',
-      gradient: 'bg-linear-to-r from-[#FF5A26] to-[#FF9D00] bg-clip-text text-transparent',
+      gradient:
+        'bg-linear-to-r from-[#FF5A26] to-[#FF9D00] bg-clip-text text-transparent',
       glow: 'bg-[#FF5A26]/10',
       line: 'from-[#FF5A26] to-transparent'
     },
     green: {
       text: 'text-[#22C55E]',
-      gradient: 'bg-linear-to-r from-[#22C55E] to-[#4ADE80] bg-clip-text text-transparent',
+      gradient:
+        'bg-linear-to-r from-[#22C55E] to-[#4ADE80] bg-clip-text text-transparent',
       glow: 'bg-[#22C55E]/10',
       line: 'from-[#22C55E] to-transparent'
     }
@@ -52,8 +54,9 @@ export function SectionHeader({
     if (typeof title === 'string') {
       return title.split(' ').map((word, i) => {
         const cleanWord = word.replace(/[.,]/g, '')
-        const isHighlighted = highlight && cleanWord.toLowerCase() === highlight.toLowerCase()
-        
+        const isHighlighted =
+          highlight && cleanWord.toLowerCase() === highlight.toLowerCase()
+
         if (isHighlighted) {
           return (
             <span key={i} className={accentClasses.gradient}>
@@ -67,21 +70,37 @@ export function SectionHeader({
 
     return title.map((part, i) => {
       const { text, type = 'default', br } = part
-      
+
       let element: ReactNode = null
 
       switch (type) {
         case 'highlight':
-          element = <span key={i} className={accentClasses.gradient}>{text}</span>
+          element = (
+            <span key={i} className={accentClasses.gradient}>
+              {text}
+            </span>
+          )
           break
         case 'accent':
-          element = <span key={i} className={accentClasses.text}>{text}</span>
+          element = (
+            <span key={i} className={accentClasses.text}>
+              {text}
+            </span>
+          )
           break
         case 'muted':
-          element = <span key={i} className="font-light text-[#A1A1AA]">{text}</span>
+          element = (
+            <span key={i} className="font-light text-[#A1A1AA]">
+              {text}
+            </span>
+          )
           break
         case 'muted-italic':
-          element = <span key={i} className="font-light italic text-[#A1A1AA]">{text}</span>
+          element = (
+            <span key={i} className="font-light text-[#A1A1AA] italic">
+              {text}
+            </span>
+          )
           break
         default:
           element = <span key={i}>{text}</span>
@@ -112,17 +131,19 @@ export function SectionHeader({
         className="w-full"
       >
         {badge && (
-          <span className={cn(
-            "mb-4 inline-block text-[10px] font-black tracking-[0.2em] uppercase",
-            accentClasses.text
-          )}>
+          <span
+            className={cn(
+              'mb-4 inline-block text-[10px] font-black tracking-[0.2em] uppercase',
+              accentClasses.text
+            )}
+          >
             {badge}
           </span>
         )}
 
         <h2
           className={cn(
-            "text-[2.2rem] leading-[1.1] font-bold tracking-tighter text-[#0A0A0A] md:text-[3.2rem] dark:text-white",
+            'text-[2.2rem] leading-[1.1] font-bold tracking-tighter text-[#0A0A0A] md:text-[3.2rem] dark:text-white',
             titleClassName
           )}
         >
@@ -130,12 +151,12 @@ export function SectionHeader({
         </h2>
 
         {/* Dynamic Line */}
-        <div 
+        <div
           className={cn(
-            "mt-5 h-1 w-20 rounded-full bg-linear-to-r",
-            isCenter ? "mx-auto" : "",
+            'mt-5 h-1 w-20 rounded-full bg-linear-to-r',
+            isCenter ? 'mx-auto' : '',
             accentClasses.line
-          )} 
+          )}
         />
 
         {description && (

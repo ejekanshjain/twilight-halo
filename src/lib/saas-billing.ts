@@ -79,6 +79,21 @@ export async function getOrCreateStripeCustomer(
   return { stripeCustomerId: customer.id, gateway }
 }
 
+async function fetchRazorpayCustomerByEmail(
+  email: string,
+  keyId: string,
+  secret: string
+): Promise<string | null> {
+  const auth = Buffer.from(`${keyId}:${secret}`).toString('base64')
+  const res = await fetch(
+    `https://api.razorpay.com/v1/customers?email=${encodeURIComponent(email)}&count=1`,
+    { headers: { Authorization: `Basic ${auth}` } }
+  )
+  if (!res.ok) return null
+  const data = (await res.json()) as { items?: { id: string }[] }
+  return data.items?.[0]?.id ?? null
+}
+
 export async function getOrCreateRazorpayCustomer(
   userId: string
 ): Promise<{ razorpayCustomerId: string; gateway: DecryptedGateway }> {
@@ -101,18 +116,37 @@ export async function getOrCreateRazorpayCustomer(
     return { razorpayCustomerId: user.razorpayCustomerId, gateway }
   }
   const razorpay = RazorpayClient(gateway.configId, gateway.secret)
-  const customer = await razorpay.customers.create({
-    name: user.name,
-    email: user.email,
-    contact: user.phone || undefined,
-    fail_existing: 0,
-    notes: { userId: user.id }
-  })
+  let customerId: string
+  try {
+    const customer = await razorpay.customers.create({
+      name: user.name,
+      email: user.email,
+      contact: user.phone || undefined,
+      fail_existing: 0,
+      notes: { userId: user.id }
+    })
+    customerId = customer.id
+  } catch (err: any) {
+    if (err?.error?.description?.includes('Customer already exists')) {
+      const existing = await fetchRazorpayCustomerByEmail(
+        user.email,
+        gateway.configId,
+        gateway.secret
+      )
+      if (!existing)
+        throw new Error(
+          'Razorpay customer already exists but could not be retrieved.'
+        )
+      customerId = existing
+    } else {
+      throw err
+    }
+  }
   await db
     .update(usersTable)
-    .set({ razorpayCustomerId: customer.id })
+    .set({ razorpayCustomerId: customerId })
     .where(eq(usersTable.id, user.id))
-  return { razorpayCustomerId: customer.id, gateway }
+  return { razorpayCustomerId: customerId, gateway }
 }
 
 export async function getCurrentSubscription(userId: string) {

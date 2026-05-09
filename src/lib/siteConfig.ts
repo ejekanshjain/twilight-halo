@@ -157,12 +157,13 @@ export const siteConfig = {
   },
   contact: {
     title: "Let's Talk!",
-    description: "Ready to modernize your operations? Our team is standing by.",
+    description: 'Ready to modernize your operations? Our team is standing by.',
     address: '123 Halo Avenue, Tech Park',
     location: 'Udaipur, RJ, India',
     email: 'hello@grubbitt.com',
     phone: 'Coming Soon',
-    successMessage: 'Your message has been sent successfully. We will get back to you soon!',
+    successMessage:
+      'Your message has been sent successfully. We will get back to you soon!',
     errorMessage: 'Something went wrong. Please try again.',
     expectationMessage: "We'll reach out within 24 hours.",
     form: {
@@ -172,7 +173,7 @@ export const siteConfig = {
       phoneOptional: 'Optional',
       phoneMicrocopy: "We'll only use this to schedule your demo.",
       messageLabel: 'Message',
-      messagePlaceholder: 'How can we help?',
+      messagePlaceholder: 'How can we help?'
     }
   },
   pricing: {
@@ -183,6 +184,8 @@ export const siteConfig = {
         { text: 'Pricing.', type: 'default' }
       ],
       description: 'No hidden fees. No complex hardware. Just a straightforward platform to help your restaurant grow.',
+      illustration: '/pricing-light.png',
+      illustrationDark: '/pricing-dark.png',
       badges: [
         { text: 'Free setup', color: 'green' },
         { text: 'Cancel anytime', color: 'orange' },
