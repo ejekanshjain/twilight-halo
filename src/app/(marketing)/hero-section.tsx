@@ -54,11 +54,8 @@ export function HeroSection() {
               </span>{' '}
               <br />
               {titleParts.slice(3, 5).join(' ')}{' '}
-              <span className="relative inline-block text-[#0A0A0A] dark:text-white">
-                &{' '}
-                <span className="text-[#22C55E]">
-                  {titleParts.slice(6).join(' ')}
-                </span>
+              <span className="relative inline-block text-[#22C55E]">
+                {titleParts.slice(5).join(' ')}
                 <div className="mt-1 h-1 w-20 rounded-full bg-linear-to-r from-[#22C55E] to-transparent" />
               </span>
             </h1>
