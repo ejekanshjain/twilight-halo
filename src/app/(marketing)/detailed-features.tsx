@@ -81,10 +81,10 @@ export function DetailedFeatures() {
                 </ul>
 
                 <Link
-                  href="/demo"
+                  href="/m/ice-cream-parlor/table-1"
                   className="group inline-flex items-center gap-2 text-[12px] font-black tracking-widest text-[#FF5A26] uppercase transition-all hover:gap-3"
                 >
-                  Watch Full Product Tour
+                  Try Menu Ordering Experience
                   <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                 </Link>
               </motion.div>
