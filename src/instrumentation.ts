@@ -40,7 +40,7 @@ class SmartSamplingSpanProcessor extends SimpleSpanProcessor {
  */
 export function register() {
   registerOTel({
-    serviceName: 'tdc-ai',
+    serviceName: 'twilight-halo',
     spanProcessors: [new SmartSamplingSpanProcessor(new ConsoleSpanExporter())]
   })
 }
