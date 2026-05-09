@@ -45,6 +45,12 @@ const SESSION_ORDER_STATUSES: LiveOrderStatus[] = [
   'cancelled'
 ]
 
+const ACTIVE_ORDER_STATUSES: LiveOrderStatus[] = [
+  'pending',
+  'preparing',
+  'ready'
+]
+
 export function LiveSessionClient({
   restaurantId,
   sessionId
@@ -136,7 +142,9 @@ export function LiveSessionClient({
       })
     : null
   const isSessionClosed = !!session?.endedAt
-  const activeOrderCount = orders.length
+  const activeOrderCount = orders.filter(o =>
+    ACTIVE_ORDER_STATUSES.includes(o.status)
+  ).length
 
   return (
     <div className="space-y-6">
