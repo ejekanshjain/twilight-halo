@@ -36,7 +36,8 @@ export async function handleGuestSession(create = false) {
     await db
       .insert(guestSessionsTable)
       .values({
-        id: guestSessionId
+        id: guestSessionId,
+        name: 'guest ' + Date.now()
       })
       .onConflictDoNothing()
 
