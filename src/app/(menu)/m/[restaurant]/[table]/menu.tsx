@@ -1397,6 +1397,7 @@ function MenuItemCard({
   onCustomize: () => void
 }) {
   const itemImage = item.images?.[0]
+  const hasImage = !!itemImage?.url
   const isCustomizable = (item.addOnGroups?.length || 0) > 0
   const typeMeta = getTypeMeta(item.type)
   const quantity = simpleCartItem?.quantity || 0
@@ -1453,34 +1454,35 @@ function MenuItemCard({
 
         <div className="shrink-0">
           <div className="relative size-24">
-            <div className="ring-border relative size-24 overflow-hidden rounded-full ring-1">
-              {itemImage?.url ? (
+            {hasImage ? (
+              <div className="ring-border relative size-24 overflow-hidden rounded-full ring-1">
                 <Image
-                  src={itemImage.url}
-                  alt={itemImage.altText || item.name}
+                  src={itemImage!.url!}
+                  alt={itemImage!.altText || item.name}
                   fill
                   sizes="96px"
                   className="object-cover"
                 />
-              ) : (
-                <div className="bg-muted text-muted-foreground absolute inset-0 flex items-center justify-center">
-                  <span className="text-sm font-medium">
-                    {item.name.slice(0, 1).toUpperCase()}
-                  </span>
-                </div>
-              )}
-            </div>
+              </div>
+            ) : null}
 
             {enableCart ? (
-              <div className="absolute -bottom-2 left-1/2 -translate-x-1/2">
+              <div
+                className={cn(
+                  hasImage
+                    ? 'absolute -bottom-2 left-1/2 -translate-x-1/2'
+                    : 'absolute inset-0 flex items-center justify-center'
+                )}
+              >
                 {isCustomizable ? (
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
+                    size={hasImage ? 'sm' : 'icon'}
                     className="rounded-full shadow-sm"
                     onClick={onCustomize}
                     disabled={!item.isAvailable || cartBusy}
+                    aria-label={hasImage ? undefined : 'Add item'}
                   >
                     <Plus className="mr-1" />
                     Add
@@ -1520,10 +1522,11 @@ function MenuItemCard({
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
+                    size={hasImage ? 'sm' : 'icon'}
                     className="rounded-full shadow-sm"
                     onClick={onAddSimple}
                     disabled={!item.isAvailable || cartBusy}
+                    aria-label={hasImage ? undefined : 'Add item'}
                   >
                     <Plus className="mr-1" />
                     Add
