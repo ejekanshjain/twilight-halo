@@ -4,7 +4,7 @@ import { motion } from 'framer-motion'
 import { ChefHat, QrCode } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { siteConfig } from '../../lib/siteConfig'
+import { siteConfig } from '~/lib/siteConfig'
 
 export function HeroSection() {
   const taglineParts = siteConfig.tagline.split('.')

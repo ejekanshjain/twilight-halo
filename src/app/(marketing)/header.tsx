@@ -48,7 +48,10 @@ export function MarketingHeader() {
             Pricing
           </Link>
           <ThemeToggle />
-          <Button asChild className="rounded-full px-6 font-bold">
+          <Button
+            asChild
+            className="rounded-full bg-[#FF5A26] px-6 font-bold text-white shadow-lg shadow-[#FF5A26]/20 transition-all hover:-translate-y-0.5 hover:bg-[#FF5A26]/90"
+          >
             <Link href="/login">Get Started</Link>
           </Button>
         </nav>
