@@ -337,7 +337,25 @@ async function main() {
         planId: plan3Id,
         currentPeriodStart: today,
         currentPeriodEnd: oneYearLater,
-        paymentGatewayId: stripePgId,
+        paymentGatewayId: razorpayPgId,
+        priceId: ultimatePlanINRPriceId
+      },
+      {
+        userId: admin1Id,
+        status: 'active',
+        planId: plan3Id,
+        currentPeriodStart: today,
+        currentPeriodEnd: oneYearLater,
+        paymentGatewayId: razorpayPgId,
+        priceId: ultimatePlanINRPriceId
+      },
+      {
+        userId: admin2Id,
+        status: 'active',
+        planId: plan3Id,
+        currentPeriodStart: today,
+        currentPeriodEnd: oneYearLater,
+        paymentGatewayId: razorpayPgId,
         priceId: ultimatePlanINRPriceId
       }
     ])
