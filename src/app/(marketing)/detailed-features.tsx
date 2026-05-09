@@ -1,7 +1,7 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { ArrowRight, Play, CheckCircle2 } from 'lucide-react'
+import { ArrowRight, CheckCircle2 } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { siteConfig } from '~/lib/siteConfig'
@@ -13,11 +13,9 @@ export function DetailedFeatures() {
   return (
     <section className="bg-white py-16 dark:bg-[#0A0A0A]">
       <div className="container mx-auto max-w-6xl px-6 md:px-12">
-        
         {/* 1. CREATIVE VIDEO HERO (Integrated Features Intro) */}
         <div className="mb-24">
           <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-5">
-            
             {/* Left: Cinematic Video Card (3/5 Space) */}
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
@@ -39,13 +37,6 @@ export function DetailedFeatures() {
                   playsInline
                   className="h-full w-full scale-[1.10] object-cover opacity-90 transition-opacity group-hover:opacity-100"
                 />
-                
-                {/* Visual Accent: Play Icon Overlay */}
-                <div className="absolute inset-0 flex items-center justify-center bg-black/20 pointer-events-none transition-opacity group-hover:opacity-0">
-                   <div className="flex h-16 w-16 items-center justify-center rounded-full bg-white/10 backdrop-blur-md">
-                      <Play className="h-6 w-6 text-white fill-white" />
-                   </div>
-                </div>
               </div>
             </motion.div>
 
@@ -57,36 +48,41 @@ export function DetailedFeatures() {
                 viewport={{ once: true }}
                 transition={{ duration: 0.8, delay: 0.2 }}
               >
-                <div className="mb-4 inline-flex items-center gap-2 text-[11px] font-black text-[#71717A] uppercase tracking-widest">
+                <div className="mb-4 inline-flex items-center gap-2 text-[11px] font-black tracking-widest text-[#71717A] uppercase">
                   <div className="h-px w-8 bg-zinc-200 dark:bg-zinc-800" />
                   Product Preview
                 </div>
-                
+
                 <h2 className="mb-6 text-[32px] leading-[1.1] font-bold tracking-tighter text-[#0A0A0A] md:text-[48px] dark:text-white">
                   Experience the <br />
                   <span className="text-[#FF5A26]">Future</span> of Dining.
                 </h2>
-                
+
                 <p className="mb-8 text-[15px] leading-relaxed font-medium text-[#71717A] dark:text-[#A1A1AA]">
-                  Discover how we help 500+ restaurants worldwide turn tables faster and increase average order values with smart QR ordering.
+                  Discover how we help 500+ restaurants worldwide turn tables
+                  faster and increase average order values with smart QR
+                  ordering.
                 </p>
 
                 <ul className="mb-10 space-y-4">
-                   {[
-                     'No apps or downloads required',
-                     'Real-time kitchen synchronization',
-                     'Seamless digital payments'
-                   ].map((text, i) => (
-                     <li key={i} className="flex items-center gap-3 text-[14px] font-semibold text-[#0A0A0A] dark:text-zinc-300">
-                        <CheckCircle2 className="h-4 w-4 text-[#22C55E]" />
-                        {text}
-                     </li>
-                   ))}
+                  {[
+                    'No apps or downloads required',
+                    'Real-time kitchen synchronization',
+                    'Seamless digital payments'
+                  ].map((text, i) => (
+                    <li
+                      key={i}
+                      className="flex items-center gap-3 text-[14px] font-semibold text-[#0A0A0A] dark:text-zinc-300"
+                    >
+                      <CheckCircle2 className="h-4 w-4 text-[#22C55E]" />
+                      {text}
+                    </li>
+                  ))}
                 </ul>
 
                 <Link
                   href="/demo"
-                  className="group inline-flex items-center gap-2 text-[12px] font-black text-[#FF5A26] uppercase tracking-widest transition-all hover:gap-3"
+                  className="group inline-flex items-center gap-2 text-[12px] font-black tracking-widest text-[#FF5A26] uppercase transition-all hover:gap-3"
                 >
                   Watch Full Product Tour
                   <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />

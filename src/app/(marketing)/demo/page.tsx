@@ -46,7 +46,9 @@ export default function DemoPage() {
                 <video
                   src={siteConfig.hero.demoVideo}
                   autoPlay
-                  controls
+                  loop
+                  muted
+                  playsInline
                   className="h-full w-full scale-[1.10] object-cover"
                 />
               </div>
