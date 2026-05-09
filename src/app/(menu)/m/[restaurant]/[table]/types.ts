@@ -14,6 +14,11 @@ export type MenuData = {
     id: string
     name: string
   }
+  guestInfo: {
+    name?: string | null
+    email?: string | null
+    phone?: string | null
+  }
   menuItems: {
     id: string
     name: string

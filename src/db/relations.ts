@@ -25,6 +25,7 @@ import {
   checkoutItemsTable,
   checkoutsTable,
   feedbacksTable,
+  guestSessionsTable,
   invoiceItemAddOnsTable,
   invoiceItemDiscountsTable,
   invoiceItemTaxRatesTable,
@@ -266,6 +267,13 @@ export const menuItemAddOnsRelations = relations(
   })
 )
 
+export const guestSessionsRelations = relations(
+  guestSessionsTable,
+  ({ many }) => ({
+    carts: many(cartsTable)
+  })
+)
+
 export const cartsRelations = relations(cartsTable, ({ one, many }) => ({
   restaurant: one(restaurantsTable, {
     fields: [cartsTable.restaurantId],
@@ -274,6 +282,10 @@ export const cartsRelations = relations(cartsTable, ({ one, many }) => ({
   table: one(restaurantTablesTable, {
     fields: [cartsTable.tableId],
     references: [restaurantTablesTable.id]
+  }),
+  guestSessions: one(guestSessionsTable, {
+    fields: [cartsTable.guestSessionId],
+    references: [guestSessionsTable.id]
   }),
   items: many(cartItemsTable)
 }))

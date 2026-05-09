@@ -1115,6 +1115,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
       />
 
       <CheckoutDialog
+        guestInfo={data.guestInfo}
         open={checkoutOpen}
         onOpenChange={setCheckoutOpen}
         restaurantId={data.restaurant.id}
@@ -2005,13 +2006,22 @@ function CartSheet({
 }
 
 const CheckoutDialog: FC<{
+  guestInfo: MenuData['guestInfo']
   open: boolean
   onOpenChange: (open: boolean) => void
   restaurantId: string
   tableId: string
   haptics: Haptics
   onSuccess: (order: { id: string; orderNumber: string }) => void
-}> = ({ open, onOpenChange, restaurantId, tableId, haptics, onSuccess }) => {
+}> = ({
+  guestInfo,
+  open,
+  onOpenChange,
+  restaurantId,
+  tableId,
+  haptics,
+  onSuccess
+}) => {
   const {
     register,
     handleSubmit,
@@ -2020,7 +2030,10 @@ const CheckoutDialog: FC<{
     resolver: zodResolver(checkoutSchema),
     defaultValues: {
       restaurantId,
-      tableId
+      tableId,
+      customerEmail: guestInfo.email || undefined,
+      customerName: guestInfo.name || undefined,
+      customerPhone: guestInfo.phone || undefined
     }
   })
 

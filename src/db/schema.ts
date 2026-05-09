@@ -532,6 +532,14 @@ export const menuItemAddOnsTable = pgTable(
   table => [index().on(table.groupId)]
 )
 
+export const guestSessionsTable = pgTable('guest_sessions', {
+  id: commonFieldDefs.id('guest_session'),
+  email: varchar('email'),
+  phone: varchar('phone', { length: 20 }),
+  name: varchar('name'),
+  ...commonFieldDefs.dates
+})
+
 export const cartsTable = pgTable('carts', {
   id: commonFieldDefs.id('cart'),
   restaurantId: varchar('restaurant_id')
@@ -540,6 +548,12 @@ export const cartsTable = pgTable('carts', {
   tableId: varchar('table_id').references(() => restaurantTablesTable.id, {
     onDelete: 'set null'
   }),
+  guestSessionId: varchar('guest_session_id').references(
+    () => guestSessionsTable.id,
+    {
+      onDelete: 'set null'
+    }
+  ),
   ...commonFieldDefs.dates
 })
 
@@ -724,6 +738,15 @@ export const salesOrdersTable = pgTable(
     tableId: varchar('table_id').references(() => restaurantTablesTable.id, {
       onDelete: 'set null'
     }),
+    cartId: varchar('cart_id').references(() => cartsTable.id, {
+      onDelete: 'set null'
+    }),
+    guestSessionId: varchar('guest_session_id').references(
+      () => guestSessionsTable.id,
+      {
+        onDelete: 'set null'
+      }
+    ),
     checkoutId: varchar('checkout_id').references(() => checkoutsTable.id),
     status: salesOrderStatusEnum('status').default('pending').notNull(),
 

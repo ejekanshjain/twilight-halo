@@ -18,6 +18,16 @@ export const MAX_CART_ITEM_QUANTITY = 20
 export const MAX_CART_TOTAL_ITEMS = 20
 
 // ============================================
+// GUEST SESSION CONFIGURATION
+// ============================================
+
+/* Cookie name for storing guest session IDs */
+export const GUEST_SESSION_COOKIE_NAME = 'guest_session_id'
+
+/* Guest session cookie expiration time: 365 days */
+export const GUEST_SESSION_COOKIE_MAX_AGE = 60 * 60 * 24 * 365
+
+// ============================================
 // CART SESSION CONFIGURATION
 // ============================================
 

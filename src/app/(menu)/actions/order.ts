@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { db } from '~/db'
 import {
   cartItemsTable,
+  guestSessionsTable,
   restaurantsTable,
   salesOrderItemAddOnsTable,
   salesOrderItemsTable,
@@ -20,7 +21,11 @@ import {
 } from '~/lib/calculation'
 import { assertOrderQuota } from '~/lib/plan-limits'
 import { actionClient } from '~/lib/safe-action'
-import { getCartItemsHelper, handleCartSession } from './lib'
+import {
+  getCartItemsHelper,
+  handleCartSession,
+  handleGuestSession
+} from './lib'
 import { checkoutSchema } from './order.validation'
 
 export const createOrderAction = actionClient
@@ -37,9 +42,12 @@ export const createOrderAction = actionClient
       }
     }) => {
       try {
-        const [cartId] = await Promise.all([
-          handleCartSession(restaurantId, tableId)
-        ])
+        const guestSessionId = await handleGuestSession(true)
+        const cartId = await handleCartSession(
+          restaurantId,
+          tableId,
+          guestSessionId
+        )
         if (!cartId) throw new Error('Cart session not found')
 
         const [restaurant, cartItems] = await Promise.all([
@@ -51,7 +59,15 @@ export const createOrderAction = actionClient
               currencyCode: true
             }
           }),
-          getCartItemsHelper(cartId)
+          getCartItemsHelper(cartId),
+          db
+            .update(guestSessionsTable)
+            .set({
+              name: customerName,
+              phone: customerPhone,
+              email: customerEmail
+            })
+            .where(eq(guestSessionsTable.id, guestSessionId))
         ])
 
         if (!restaurant?.enableOrdering) {
@@ -127,6 +143,8 @@ export const createOrderAction = actionClient
             .values({
               restaurantId,
               tableId,
+              cartId,
+              guestSessionId,
               customerName,
               customerPhone,
               customerEmail,

@@ -5,18 +5,58 @@ import { db } from '~/db'
 import {
   cartItemsTable,
   cartsTable,
+  guestSessionsTable,
   menuItemAddOnGroupsTable,
   menuItemAddOnsTable,
   menuItemImagesTable,
   restaurantsTable
 } from '~/db/schema'
 import { toDecimal } from '~/lib/calculation'
-import { CART_COOKIE_MAX_AGE, CART_SESSION_COOKIE_NAME } from '~/lib/constants'
+import {
+  CART_COOKIE_MAX_AGE,
+  CART_SESSION_COOKIE_NAME,
+  GUEST_SESSION_COOKIE_MAX_AGE,
+  GUEST_SESSION_COOKIE_NAME
+} from '~/lib/constants'
 
-export const handleCartSession = async (
+export async function handleGuestSession(create: true): Promise<string>
+export async function handleGuestSession(
+  create?: false
+): Promise<string | undefined>
+
+export async function handleGuestSession(create = false) {
+  const cookieStore = await cookies()
+
+  let guestSessionId = cookieStore.get(GUEST_SESSION_COOKIE_NAME)?.value
+
+  if (!guestSessionId && create) {
+    guestSessionId = guestSessionsTable.id.defaultFn
+      ? (guestSessionsTable.id.defaultFn() as string)
+      : createId()
+    await db
+      .insert(guestSessionsTable)
+      .values({
+        id: guestSessionId
+      })
+      .onConflictDoNothing()
+
+    cookieStore.set(GUEST_SESSION_COOKIE_NAME, guestSessionId, {
+      httpOnly: true,
+      secure: true,
+      maxAge: GUEST_SESSION_COOKIE_MAX_AGE,
+      sameSite: 'lax',
+      path: '/'
+    })
+  }
+
+  return guestSessionId
+}
+
+export async function handleCartSession(
   restaurantId: string,
-  tableId: string
-) => {
+  tableId: string,
+  guestSessionId?: string
+) {
   const restaurant = await db.query.restaurantsTable.findFirst({
     where: eq(restaurantsTable.id, restaurantId),
     columns: {
@@ -38,7 +78,7 @@ export const handleCartSession = async (
       : createId()
   }
 
-  await db
+  const [cartRow] = await db
     .insert(cartsTable)
     .values({
       id: cartSessionId,
@@ -46,6 +86,18 @@ export const handleCartSession = async (
       tableId
     })
     .onConflictDoNothing()
+    .returning({
+      guestSessionId: cartsTable.guestSessionId
+    })
+
+  if (cartRow && !cartRow.guestSessionId && guestSessionId) {
+    await db
+      .update(cartsTable)
+      .set({
+        guestSessionId
+      })
+      .where(eq(cartsTable.id, cartSessionId))
+  }
 
   cookieStore.set(cookieName, cartSessionId, {
     httpOnly: true,
