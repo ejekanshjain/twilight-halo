@@ -321,7 +321,14 @@ export const restaurantUsersTable = pgTable(
     role: restaurantUserRoleEnum('role').default('staff').notNull(),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.restaurantId), index().on(table.userId)]
+  table => [
+    index().on(table.restaurantId),
+    index().on(table.userId),
+    uniqueIndex('restaurant_users_restaurant_id_user_id_key').on(
+      table.restaurantId,
+      table.userId
+    )
+  ]
 )
 
 export const restaurantInvitationsTable = pgTable(
