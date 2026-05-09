@@ -486,7 +486,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
   const { data: recentOrders } = useSafeActionQuery(
     RECENT_ORDERS_QUERY_KEY,
     getRecentGuestOrdersAction,
-    { restaurantId: data.restaurant.id },
+    { restaurantId: data.restaurant.id, tableId: data.table.id },
     {
       enabled: enableCart,
       refetchInterval: 10000,
@@ -1128,7 +1128,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
           queryClient.invalidateQueries({
             queryKey: [
               RECENT_ORDERS_QUERY_KEY,
-              { restaurantId: data.restaurant.id }
+              { restaurantId: data.restaurant.id, tableId: data.table.id }
             ]
           })
         }}

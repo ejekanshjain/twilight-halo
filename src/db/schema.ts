@@ -536,9 +536,42 @@ export const guestSessionsTable = pgTable('guest_sessions', {
   id: commonFieldDefs.id('guest_session'),
   email: varchar('email'),
   phone: varchar('phone', { length: 20 }),
-  name: varchar('name'),
+  name: varchar('name').notNull(),
   ...commonFieldDefs.dates
 })
+
+export const restaurantTableSessionsTable = pgTable(
+  'restaurant_table_sessions',
+  {
+    id: commonFieldDefs.id('restaurant_table_session'),
+    restaurantId: varchar('restaurant_id')
+      .notNull()
+      .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
+    tableId: varchar('table_id')
+      .notNull()
+      .references(() => restaurantTablesTable.id, { onDelete: 'cascade' }),
+    guestSessionId: varchar('guest_session_id').references(
+      () => guestSessionsTable.id,
+      {
+        onDelete: 'set null'
+      }
+    ),
+    customerName: varchar('customer_name').notNull(),
+    customerEmail: varchar('customer_email'),
+    customerPhone: varchar('customer_phone', { length: 20 }),
+    startedAt: commonFieldDefs.date('started_at').notNull().defaultNow(),
+    endedAt: commonFieldDefs.date('ended_at'),
+    ...commonFieldDefs.dates
+  },
+  table => [
+    index().on(table.restaurantId),
+    index().on(table.tableId),
+    index().on(table.guestSessionId),
+    uniqueIndex('restaurant_table_sessions_one_active_per_table_idx')
+      .on(table.restaurantId, table.tableId)
+      .where(sql`${table.endedAt} IS NULL`)
+  ]
+)
 
 export const cartsTable = pgTable('carts', {
   id: commonFieldDefs.id('cart'),
@@ -738,6 +771,12 @@ export const salesOrdersTable = pgTable(
     tableId: varchar('table_id').references(() => restaurantTablesTable.id, {
       onDelete: 'set null'
     }),
+    sessionId: varchar('session_id').references(
+      () => restaurantTableSessionsTable.id,
+      {
+        onDelete: 'set null'
+      }
+    ),
     cartId: varchar('cart_id').references(() => cartsTable.id, {
       onDelete: 'set null'
     }),

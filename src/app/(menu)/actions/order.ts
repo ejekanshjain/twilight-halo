@@ -1,12 +1,14 @@
 'use server'
 
-import { and, desc, eq, gte, inArray } from 'drizzle-orm'
+import { createId } from '@paralleldrive/cuid2'
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { z } from 'zod'
-import { db } from '~/db'
+import { db, DbTx } from '~/db'
 import {
   cartItemsTable,
   guestSessionsTable,
   restaurantsTable,
+  restaurantTableSessionsTable,
   salesOrderItemAddOnsTable,
   salesOrderItemsTable,
   salesOrderItemTaxRatesTable,
@@ -27,6 +29,69 @@ import {
   handleGuestSession
 } from './lib'
 import { checkoutSchema } from './order.validation'
+
+async function getOrCreateActiveTableSession(
+  tx: DbTx,
+  input: {
+    restaurantId: string
+    tableId: string
+    guestSessionId: string
+    customerName: string
+    customerPhone?: string
+    customerEmail?: string
+  }
+) {
+  const existing = await tx.query.restaurantTableSessionsTable.findFirst({
+    where: and(
+      eq(restaurantTableSessionsTable.restaurantId, input.restaurantId),
+      eq(restaurantTableSessionsTable.tableId, input.tableId),
+      isNull(restaurantTableSessionsTable.endedAt)
+    ),
+    columns: {
+      id: true,
+      guestSessionId: true
+    }
+  })
+
+  if (existing) {
+    if (!existing.guestSessionId) {
+      await tx
+        .update(restaurantTableSessionsTable)
+        .set({
+          guestSessionId: input.guestSessionId
+        })
+        .where(eq(restaurantTableSessionsTable.id, existing.id))
+    }
+
+    return existing.id
+  }
+
+  const tableSessionId = restaurantTableSessionsTable.id.defaultFn
+    ? (restaurantTableSessionsTable.id.defaultFn() as string)
+    : createId()
+
+  const [created] = await tx
+    .insert(restaurantTableSessionsTable)
+    .values({
+      id: tableSessionId,
+      restaurantId: input.restaurantId,
+      tableId: input.tableId,
+      guestSessionId: input.guestSessionId,
+      customerName: input.customerName,
+      customerEmail: input.customerEmail,
+      customerPhone: input.customerPhone
+    })
+    .onConflictDoNothing()
+    .returning({
+      id: restaurantTableSessionsTable.id
+    })
+
+  if (!created) {
+    throw new Error('Failed to create table session')
+  }
+
+  return created.id
+}
 
 export const createOrderAction = actionClient
   .inputSchema(checkoutSchema)
@@ -138,11 +203,21 @@ export const createOrderAction = actionClient
         )
 
         const result = await db.transaction(async tx => {
+          const sessionId = await getOrCreateActiveTableSession(tx, {
+            restaurantId,
+            tableId,
+            guestSessionId,
+            customerName,
+            customerEmail,
+            customerPhone
+          })
+
           const [order] = await tx
             .insert(salesOrdersTable)
             .values({
               restaurantId,
               tableId,
+              sessionId,
               cartId,
               guestSessionId,
               customerName,
@@ -233,18 +308,32 @@ export const createOrderAction = actionClient
   )
 
 export const getRecentGuestOrdersAction = actionClient
-  .inputSchema(z.object({ restaurantId: z.string() }))
-  .action(async ({ parsedInput: { restaurantId } }) => {
-    const guestSessionId = await handleGuestSession()
-    if (!guestSessionId) return []
+  .inputSchema(z.object({ restaurantId: z.string(), tableId: z.string() }))
+  .action(async ({ parsedInput: { restaurantId, tableId } }) => {
+    const activeSession = await db.query.restaurantTableSessionsTable.findFirst(
+      {
+        where: and(
+          eq(restaurantTableSessionsTable.restaurantId, restaurantId),
+          eq(restaurantTableSessionsTable.tableId, tableId),
+          isNull(restaurantTableSessionsTable.endedAt)
+        ),
+        columns: {
+          id: true
+        }
+      }
+    )
 
-    const threeHoursAgo = new Date(Date.now() - 3 * 60 * 60 * 1000)
+    if (!activeSession) return []
+
+    const guestSessionId = await handleGuestSession()
+
+    if (!guestSessionId) return []
 
     return db.query.salesOrdersTable.findMany({
       where: and(
         eq(salesOrdersTable.restaurantId, restaurantId),
         eq(salesOrdersTable.guestSessionId, guestSessionId),
-        gte(salesOrdersTable.createdAt, threeHoursAgo)
+        eq(salesOrdersTable.sessionId, activeSession.id)
       ),
       columns: {
         id: true,

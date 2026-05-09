@@ -41,6 +41,7 @@ import {
   planPricesTable,
   plansTable,
   restaurantInvitationsTable,
+  restaurantTableSessionsTable,
   restaurantTablesTable,
   restaurantUsersTable,
   restaurantsTable,
@@ -96,6 +97,7 @@ export const restaurantsRelations = relations(
     taxClasses: many(taxClassesTable),
     menuCategories: many(menuCategoriesTable),
     menuItems: many(menuItemsTable),
+    tableSessions: many(restaurantTableSessionsTable),
     carts: many(cartsTable),
     checkouts: many(checkoutsTable),
     salesOrders: many(salesOrdersTable),
@@ -155,6 +157,7 @@ export const restaurantTablesRelations = relations(
       fields: [restaurantTablesTable.restaurantId],
       references: [restaurantsTable.id]
     }),
+    sessions: many(restaurantTableSessionsTable),
     carts: many(cartsTable),
     checkouts: many(checkoutsTable),
     salesOrders: many(salesOrdersTable),
@@ -270,7 +273,27 @@ export const menuItemAddOnsRelations = relations(
 export const guestSessionsRelations = relations(
   guestSessionsTable,
   ({ many }) => ({
+    tableSessions: many(restaurantTableSessionsTable),
     carts: many(cartsTable)
+  })
+)
+
+export const restaurantTableSessionsRelations = relations(
+  restaurantTableSessionsTable,
+  ({ one, many }) => ({
+    restaurant: one(restaurantsTable, {
+      fields: [restaurantTableSessionsTable.restaurantId],
+      references: [restaurantsTable.id]
+    }),
+    table: one(restaurantTablesTable, {
+      fields: [restaurantTableSessionsTable.tableId],
+      references: [restaurantTablesTable.id]
+    }),
+    guestSession: one(guestSessionsTable, {
+      fields: [restaurantTableSessionsTable.guestSessionId],
+      references: [guestSessionsTable.id]
+    }),
+    salesOrders: many(salesOrdersTable)
   })
 )
 
@@ -405,6 +428,10 @@ export const salesOrdersRelations = relations(
     table: one(restaurantTablesTable, {
       fields: [salesOrdersTable.tableId],
       references: [restaurantTablesTable.id]
+    }),
+    session: one(restaurantTableSessionsTable, {
+      fields: [salesOrdersTable.sessionId],
+      references: [restaurantTableSessionsTable.id]
     }),
     checkout: one(checkoutsTable, {
       fields: [salesOrdersTable.checkoutId],
