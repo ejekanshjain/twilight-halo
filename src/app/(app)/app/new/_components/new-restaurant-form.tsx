@@ -7,10 +7,10 @@ import { FormProvider, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { Badge } from '~/components/ui/badge'
 
-import { upsertRestaurantAction } from '../../../actions/restaurants'
+import { createRestaurantAction } from '../../../actions/restaurants'
 import {
-  upsertRestaurantWithMenuSchema,
-  type UpsertRestaurantWithMenuForm
+  createRestaurantWithMenuSchema,
+  type CreateRestaurantWithMenuForm
 } from '../../../actions/restaurants.validation'
 
 import { getItemsFromImages } from '../../../actions/menu'
@@ -24,7 +24,7 @@ export function NewRestaurantForm({
   defaultPhone,
   onSuccess
 }: {
-  initialData?: UpsertRestaurantWithMenuForm
+  initialData?: CreateRestaurantWithMenuForm
   defaultEmail?: string
   defaultPhone?: string
   onSuccess?: () => void
@@ -36,7 +36,7 @@ export function NewRestaurantForm({
   const [isExtracting, startExtracting] = useTransition()
 
   const form = useForm<any>({
-    resolver: zodResolver(upsertRestaurantWithMenuSchema),
+    resolver: zodResolver(createRestaurantWithMenuSchema),
     mode: 'onChange',
     reValidateMode: 'onChange',
     defaultValues: (initialData || {
@@ -82,7 +82,7 @@ export function NewRestaurantForm({
   }, [name, initialData, form])
 
   const { execute: upsert, isExecuting: isSaving } = useAction(
-    upsertRestaurantAction,
+    createRestaurantAction,
     {
       onSuccess: ({ data }) => {
         toast.success(
@@ -135,7 +135,7 @@ export function NewRestaurantForm({
     })
   }
 
-  const handleFinalSubmit = (data: UpsertRestaurantWithMenuForm) => {
+  const handleFinalSubmit = (data: CreateRestaurantWithMenuForm) => {
     upsert(data)
   }
 

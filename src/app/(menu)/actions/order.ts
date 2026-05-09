@@ -9,6 +9,7 @@ import {
   guestSessionsTable,
   restaurantsTable,
   restaurantTableSessionsTable,
+  restaurantTablesTable,
   salesOrderItemAddOnsTable,
   salesOrderItemsTable,
   salesOrderItemTaxRatesTable,
@@ -115,7 +116,7 @@ export const createOrderAction = actionClient
         )
         if (!cartId) throw new Error('Cart session not found')
 
-        const [restaurant, cartItems] = await Promise.all([
+        const [restaurant, cartItems, tableExists] = await Promise.all([
           db.query.restaurantsTable.findFirst({
             where: eq(restaurantsTable.id, restaurantId),
             columns: {
@@ -132,11 +133,21 @@ export const createOrderAction = actionClient
               phone: customerPhone,
               email: customerEmail
             })
-            .where(eq(guestSessionsTable.id, guestSessionId))
+            .where(eq(guestSessionsTable.id, guestSessionId)),
+          db.query.restaurantTablesTable.findFirst({
+            where: and(
+              eq(restaurantTablesTable.restaurantId, restaurantId),
+              eq(restaurantTablesTable.id, tableId)
+            )
+          })
         ])
 
         if (!restaurant?.enableOrdering) {
           throw new Error('Ordering is currently disabled for this restaurant')
+        }
+
+        if (!tableExists) {
+          throw new Error('Table not found')
         }
 
         if (!cartItems?.length) {

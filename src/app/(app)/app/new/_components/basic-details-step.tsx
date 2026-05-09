@@ -17,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '~/components/ui/select'
-import type { UpsertRestaurantWithMenuForm } from '../../../actions/restaurants.validation'
+import type { CreateRestaurantWithMenuForm } from '../../../actions/restaurants.validation'
 
 export function BasicDetailsStep({
   isInitial,
@@ -32,7 +32,7 @@ export function BasicDetailsStep({
     control,
     formState: { errors },
     trigger
-  } = useFormContext<UpsertRestaurantWithMenuForm>()
+  } = useFormContext<CreateRestaurantWithMenuForm>()
   const country = useWatch({ control, name: 'country' })
 
   const handleContinue = async () => {

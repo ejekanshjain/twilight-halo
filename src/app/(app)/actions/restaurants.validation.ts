@@ -9,9 +9,8 @@ import {
 export const countrySchema = z.enum(['India', 'USA'])
 export const currencyCodeSchema = z.enum(['INR', 'USD'])
 
-export const upsertRestaurantSchema = z
+export const createRestaurantSchema = z
   .object({
-    id: z.string().trim().optional(),
     name: stringValidation,
     slug: stringValidation.regex(
       /^[a-z0-9-]+$/,
@@ -69,7 +68,7 @@ export const upsertRestaurantSchema = z
     }
   })
 
-export const updateRestaurantSettingsSchema = upsertRestaurantSchema.safeExtend(
+export const updateRestaurantSettingsSchema = createRestaurantSchema.safeExtend(
   {
     id: z.string().trim().min(1, 'Restaurant is required'),
     logoUrl: z.url('Must be a valid logo URL').optional().or(z.literal('')),
@@ -89,7 +88,7 @@ export const menuItemSchema = z.object({
   price: z.number().min(0, 'Price must be positive')
 })
 
-export const upsertRestaurantWithMenuSchema = upsertRestaurantSchema.safeExtend(
+export const createRestaurantWithMenuSchema = createRestaurantSchema.safeExtend(
   {
     menuItems: z.array(menuItemSchema).optional(),
     numberOfTables: z
@@ -100,8 +99,8 @@ export const upsertRestaurantWithMenuSchema = upsertRestaurantSchema.safeExtend(
   }
 )
 
-export type UpsertRestaurantWithMenuForm = z.infer<
-  typeof upsertRestaurantWithMenuSchema
+export type CreateRestaurantWithMenuForm = z.infer<
+  typeof createRestaurantWithMenuSchema
 >
 
 export type UpdateRestaurantSettingsForm = z.infer<

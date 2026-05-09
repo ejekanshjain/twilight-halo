@@ -12,7 +12,7 @@ import {
   SelectValue
 } from '~/components/ui/select'
 import { formatCurrency } from '~/lib/format-currency'
-import type { UpsertRestaurantWithMenuForm } from '../../../actions/restaurants.validation'
+import type { CreateRestaurantWithMenuForm } from '../../../actions/restaurants.validation'
 
 const MENU_ITEM_TYPES = ['veg', 'non_veg', 'egg', 'vegan'] as const
 
@@ -40,7 +40,7 @@ export function ReviewItemsStep({
     watch,
     setValue,
     formState: { errors }
-  } = useFormContext<UpsertRestaurantWithMenuForm>()
+  } = useFormContext<CreateRestaurantWithMenuForm>()
 
   const currencyCode = watch('currencyCode') || 'USD'
 
