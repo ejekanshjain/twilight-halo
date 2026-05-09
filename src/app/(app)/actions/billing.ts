@@ -11,11 +11,12 @@ import {
   getGlobalGateway,
   getInvoiceHistory,
   getOrCreateRazorpayCustomer,
-  getOrCreateStripeCustomer,
-  pickGatewayForPrice
+  getOrCreateStripeCustomer
 } from '~/lib/saas-billing'
 import { authActionClient } from '~/lib/safe-action'
 import { StripeClient } from '~/lib/stripe'
+
+type GatewayIntegration = 'Stripe' | 'Razorpay'
 
 const priceIdSchema = z.object({ priceId: z.string().trim().min(1) })
 
@@ -43,11 +44,110 @@ async function loadPriceOrThrow(priceId: string) {
   return price
 }
 
+type LoadedPrice = Awaited<ReturnType<typeof loadPriceOrThrow>>
+
+function stripeIntervalForCycle(cycle: LoadedPrice['cycle']): 'month' | 'year' {
+  return cycle === 'annual' ? 'year' : 'month'
+}
+
+function razorpayPeriodForCycle(
+  cycle: LoadedPrice['cycle']
+): 'monthly' | 'yearly' {
+  return cycle === 'annual' ? 'yearly' : 'monthly'
+}
+
+async function ensureStripePriceId(
+  price: LoadedPrice,
+  stripe: ReturnType<typeof StripeClient>
+): Promise<string> {
+  if (price.stripePriceId) return price.stripePriceId
+
+  const created = await stripe.prices.create({
+    currency: price.currencyCode.toLowerCase(),
+    unit_amount: price.amountInSmallestUnit,
+    recurring: { interval: stripeIntervalForCycle(price.cycle) },
+    product_data: {
+      name: price.plan?.name
+        ? `${price.plan.name} (${price.cycle})`
+        : `Plan (${price.cycle})`,
+      metadata: {
+        planId: price.planId,
+        priceId: price.id,
+        cycle: price.cycle
+      }
+    },
+    metadata: {
+      planId: price.planId,
+      priceId: price.id,
+      cycle: price.cycle
+    }
+  })
+
+  await db
+    .update(planPricesTable)
+    .set({ stripePriceId: created.id })
+    .where(eq(planPricesTable.id, price.id))
+
+  return created.id
+}
+
+async function ensureRazorpayPlanId(
+  price: LoadedPrice,
+  razorpay: ReturnType<typeof RazorpayClient>
+): Promise<string> {
+  if (price.razorpayPlanId) return price.razorpayPlanId
+
+  const planName = price.plan?.name
+    ? `${price.plan.name} (${price.cycle})`
+    : `Plan (${price.cycle})`
+
+  const created = await (razorpay as any).plans.create({
+    period: razorpayPeriodForCycle(price.cycle),
+    interval: 1,
+    item: {
+      name: planName,
+      amount: price.amountInSmallestUnit,
+      currency: price.currencyCode,
+      description: price.plan?.description ?? undefined
+    }
+  })
+
+  if (!created?.id) throw new Error('Razorpay did not return a plan ID.')
+
+  await db
+    .update(planPricesTable)
+    .set({ razorpayPlanId: created.id })
+    .where(eq(planPricesTable.id, price.id))
+
+  return created.id
+}
+
+async function pickIntegrationForCheckout(
+  price: LoadedPrice
+): Promise<GatewayIntegration> {
+  if (price.razorpayPlanId) return 'Razorpay'
+  if (price.stripePriceId) return 'Stripe'
+
+  const [stripeGateway, razorpayGateway] = await Promise.all([
+    getGlobalGateway('Stripe'),
+    getGlobalGateway('Razorpay')
+  ])
+
+  if (!stripeGateway && !razorpayGateway) {
+    throw new Error('No billing gateway is configured.')
+  }
+
+  // Practical default: INR → Razorpay (if available), otherwise Stripe.
+  if (price.currencyCode === 'INR' && razorpayGateway) return 'Razorpay'
+  if (stripeGateway) return 'Stripe'
+  return 'Razorpay'
+}
+
 export const createCheckoutSessionAction = authActionClient
   .inputSchema(priceIdSchema)
   .action(async ({ parsedInput: { priceId }, ctx: { user } }) => {
     const price = await loadPriceOrThrow(priceId)
-    const integration = pickGatewayForPrice(price)
+    const integration = await pickIntegrationForCheckout(price)
     const current = await getCurrentSubscription(user.id)
 
     if (current && current.status !== 'trialing') {
@@ -65,10 +165,13 @@ export const createCheckoutSessionAction = authActionClient
         user.id
       )
       const stripe = StripeClient(gateway.secret)
+
+      const stripePriceId = await ensureStripePriceId(price, stripe)
+
       const session = await stripe.checkout.sessions.create({
         mode: 'subscription',
         customer: stripeCustomerId,
-        line_items: [{ price: price.stripePriceId!, quantity: 1 }],
+        line_items: [{ price: stripePriceId, quantity: 1 }],
         success_url: successUrl,
         cancel_url: cancelUrl,
         metadata: {
@@ -91,15 +194,13 @@ export const createCheckoutSessionAction = authActionClient
     const { razorpayCustomerId, gateway } = await getOrCreateRazorpayCustomer(
       user.id
     )
-    if (!price.razorpayPlanId) {
-      throw new Error(
-        `Razorpay plan ID is not set for price ${price.id}. Configure it in the admin panel.`
-      )
-    }
     const razorpay = RazorpayClient(gateway.configId, gateway.secret)
+
+    const razorpayPlanId = await ensureRazorpayPlanId(price, razorpay)
+
     const totalCount = price.cycle === 'annual' ? 5 : 60
     const subscription = await razorpay.subscriptions.create({
-      plan_id: price.razorpayPlanId,
+      plan_id: razorpayPlanId,
       customer_notify: 1,
       total_count: totalCount,
       customer_id: razorpayCustomerId,
@@ -126,24 +227,21 @@ export const changePlanAction = authActionClient
       throw new Error('You are already on this plan.')
     }
     const integration = current.paymentGateway.integration
-    const desiredIntegration = pickGatewayForPrice(price)
-    if (integration !== desiredIntegration) {
-      throw new Error(
-        `Switching between ${integration} and ${desiredIntegration} is not supported. Please cancel and re-subscribe.`
-      )
-    }
     const gateway = await getGlobalGateway(integration)
     if (!gateway) throw new Error(`${integration} billing is not configured.`)
 
     if (integration === 'Stripe') {
       const stripe = StripeClient(gateway.secret)
+
+      const stripePriceId = await ensureStripePriceId(price, stripe)
+
       const sub = await stripe.subscriptions.retrieve(
         current.gatewaySubscriptionId
       )
       const itemId = sub.items.data[0]?.id
       if (!itemId) throw new Error('Stripe subscription item missing.')
       await stripe.subscriptions.update(current.gatewaySubscriptionId, {
-        items: [{ id: itemId, price: price.stripePriceId! }],
+        items: [{ id: itemId, price: stripePriceId }],
         proration_behavior: 'create_prorations',
         metadata: {
           userId: user.id,
@@ -153,8 +251,11 @@ export const changePlanAction = authActionClient
       })
     } else {
       const razorpay = RazorpayClient(gateway.configId, gateway.secret)
+
+      const razorpayPlanId = await ensureRazorpayPlanId(price, razorpay)
+
       await razorpay.subscriptions.update(current.gatewaySubscriptionId, {
-        plan_id: price.razorpayPlanId!,
+        plan_id: razorpayPlanId,
         schedule_change_at: 'now'
       } as never)
     }
