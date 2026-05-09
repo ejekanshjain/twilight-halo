@@ -40,7 +40,7 @@ export const ContactCTA = () => {
             </Link>
             <Link
               href="/demo"
-              className="inline-flex h-14 items-center justify-center rounded-full bg-[#22C55E] px-10 text-[15px] font-bold text-white shadow-xl shadow-[#22C55E]/20 transition-all hover:-translate-y-1"
+              className="inline-flex h-14 items-center justify-center rounded-full border-2 border-[#22C55E] bg-transparent px-10 text-[15px] font-bold text-[#22C55E] transition-all hover:-translate-y-1 hover:bg-[#22C55E]/5"
             >
               {siteConfig.hero.cta.secondary}
             </Link>
