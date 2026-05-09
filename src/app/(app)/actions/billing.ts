@@ -46,76 +46,72 @@ async function loadPriceOrThrow(priceId: string) {
 export const createCheckoutSessionAction = authActionClient
   .inputSchema(priceIdSchema)
   .action(async ({ parsedInput: { priceId }, ctx: { user } }) => {
-    try {
-      const price = await loadPriceOrThrow(priceId)
-      const integration = pickGatewayForPrice(price)
-      const current = await getCurrentSubscription(user.id)
+    const price = await loadPriceOrThrow(priceId)
+    const integration = pickGatewayForPrice(price)
+    const current = await getCurrentSubscription(user.id)
 
-      if (current && current.status !== 'trialing') {
-        throw new Error(
-          'You already have an active subscription. Use change plan instead.'
-        )
-      }
+    if (current && current.status !== 'trialing') {
+      throw new Error(
+        'You already have an active subscription. Use change plan instead.'
+      )
+    }
 
-      const baseUrl = env.BETTER_AUTH_URL
-      const successUrl = `${baseUrl}/app/billing?status=success`
-      const cancelUrl = `${baseUrl}/app/billing?status=cancelled`
+    const baseUrl = env.BETTER_AUTH_URL
+    const successUrl = `${baseUrl}/app/billing?status=success`
+    const cancelUrl = `${baseUrl}/app/billing?status=cancelled`
 
-      if (integration === 'Stripe') {
-        const { stripeCustomerId, gateway } = await getOrCreateStripeCustomer(
-          user.id
-        )
-        const stripe = StripeClient(gateway.secret)
-        const session = await stripe.checkout.sessions.create({
-          mode: 'subscription',
-          customer: stripeCustomerId,
-          line_items: [{ price: price.stripePriceId!, quantity: 1 }],
-          success_url: successUrl,
-          cancel_url: cancelUrl,
+    if (integration === 'Stripe') {
+      const { stripeCustomerId, gateway } = await getOrCreateStripeCustomer(
+        user.id
+      )
+      const stripe = StripeClient(gateway.secret)
+      const session = await stripe.checkout.sessions.create({
+        mode: 'subscription',
+        customer: stripeCustomerId,
+        line_items: [{ price: price.stripePriceId!, quantity: 1 }],
+        success_url: successUrl,
+        cancel_url: cancelUrl,
+        metadata: {
+          userId: user.id,
+          planId: price.planId,
+          priceId: price.id
+        },
+        subscription_data: {
           metadata: {
             userId: user.id,
             planId: price.planId,
             priceId: price.id
-          },
-          subscription_data: {
-            metadata: {
-              userId: user.id,
-              planId: price.planId,
-              priceId: price.id
-            }
           }
-        })
-        if (!session.url)
-          throw new Error('Stripe did not return a checkout URL.')
-        return { url: session.url }
-      }
-
-      const { razorpayCustomerId, gateway } = await getOrCreateRazorpayCustomer(
-        user.id
-      )
-      if (!price.razorpayPlanId) {
-        throw new Error(`Razorpay plan ID is not set for price ${price.id}. Configure it in the admin panel.`)
-      }
-      const razorpay = RazorpayClient(gateway.configId, gateway.secret)
-      const totalCount = price.cycle === 'annual' ? 5 : 60
-      const subscription = await razorpay.subscriptions.create({
-        plan_id: price.razorpayPlanId,
-        customer_notify: 1,
-        total_count: totalCount,
-        customer_id: razorpayCustomerId,
-        notes: {
-          userId: user.id,
-          planId: price.planId,
-          priceId: price.id
         }
-      } as any)
-      console.log('razorpay here 2', subscription)
-      const url = subscription.short_url
-      if (!url) throw new Error('Razorpay did not return a payment URL.')
-      return { url }
-    } catch (err) {
-      console.error(err)
+      })
+      if (!session.url) throw new Error('Stripe did not return a checkout URL.')
+      return { url: session.url }
     }
+
+    const { razorpayCustomerId, gateway } = await getOrCreateRazorpayCustomer(
+      user.id
+    )
+    if (!price.razorpayPlanId) {
+      throw new Error(
+        `Razorpay plan ID is not set for price ${price.id}. Configure it in the admin panel.`
+      )
+    }
+    const razorpay = RazorpayClient(gateway.configId, gateway.secret)
+    const totalCount = price.cycle === 'annual' ? 5 : 60
+    const subscription = await razorpay.subscriptions.create({
+      plan_id: price.razorpayPlanId,
+      customer_notify: 1,
+      total_count: totalCount,
+      customer_id: razorpayCustomerId,
+      notes: {
+        userId: user.id,
+        planId: price.planId,
+        priceId: price.id
+      }
+    } as any)
+    const url = subscription.short_url
+    if (!url) throw new Error('Razorpay did not return a payment URL.')
+    return { url }
   })
 
 export const changePlanAction = authActionClient
