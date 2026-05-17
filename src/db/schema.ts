@@ -58,43 +58,55 @@ export const usersTable = pgTable('users', {
   ...commonFieldDefs.dates
 })
 
-export const sessionsTable = pgTable('sessions', {
-  id: commonFieldDefs.id('session'),
-  expiresAt: commonFieldDefs.date('expires_at').notNull(),
-  token: text('token').notNull().unique(),
-  ipAddress: text('ip_address'),
-  userAgent: text('user_agent'),
-  userId: text('user_id')
-    .notNull()
-    .references(() => usersTable.id, { onDelete: 'cascade' }),
-  impersonatedBy: text('impersonated_by'),
-  ...commonFieldDefs.dates
-})
+export const sessionsTable = pgTable(
+  'sessions',
+  {
+    id: commonFieldDefs.id('session'),
+    expiresAt: commonFieldDefs.date('expires_at').notNull(),
+    token: text('token').notNull().unique(),
+    ipAddress: text('ip_address'),
+    userAgent: text('user_agent'),
+    userId: text('user_id')
+      .notNull()
+      .references(() => usersTable.id, { onDelete: 'cascade' }),
+    impersonatedBy: text('impersonated_by'),
+    ...commonFieldDefs.dates
+  },
+  table => [index().on(table.userId)]
+)
 
-export const accountsTable = pgTable('accounts', {
-  id: commonFieldDefs.id('account'),
-  accountId: text('account_id').notNull(),
-  providerId: text('provider_id').notNull(),
-  userId: text('user_id')
-    .notNull()
-    .references(() => usersTable.id, { onDelete: 'cascade' }),
-  accessToken: text('access_token'),
-  refreshToken: text('refresh_token'),
-  idToken: text('id_token'),
-  accessTokenExpiresAt: commonFieldDefs.date('access_token_expires_at'),
-  refreshTokenExpiresAt: commonFieldDefs.date('refresh_token_expires_at'),
-  scope: text('scope'),
-  password: text('password'),
-  ...commonFieldDefs.dates
-})
+export const accountsTable = pgTable(
+  'accounts',
+  {
+    id: commonFieldDefs.id('account'),
+    accountId: text('account_id').notNull(),
+    providerId: text('provider_id').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => usersTable.id, { onDelete: 'cascade' }),
+    accessToken: text('access_token'),
+    refreshToken: text('refresh_token'),
+    idToken: text('id_token'),
+    accessTokenExpiresAt: commonFieldDefs.date('access_token_expires_at'),
+    refreshTokenExpiresAt: commonFieldDefs.date('refresh_token_expires_at'),
+    scope: text('scope'),
+    password: text('password'),
+    ...commonFieldDefs.dates
+  },
+  table => [index().on(table.userId)]
+)
 
-export const verificationsTable = pgTable('verifications', {
-  id: commonFieldDefs.id('verification'),
-  identifier: text('identifier').notNull(),
-  value: text('value').notNull(),
-  expiresAt: commonFieldDefs.date('expires_at').notNull(),
-  ...commonFieldDefs.dates
-})
+export const verificationsTable = pgTable(
+  'verifications',
+  {
+    id: commonFieldDefs.id('verification'),
+    identifier: text('identifier').notNull(),
+    value: text('value').notNull(),
+    expiresAt: commonFieldDefs.date('expires_at').notNull(),
+    ...commonFieldDefs.dates
+  },
+  table => [index().on(table.identifier)]
+)
 
 export const plansTable = pgTable(
   'plans',
@@ -269,44 +281,49 @@ export const subscriptionInvoicesTable = pgTable(
       .where(sql`${table.gatewayEventId} IS NOT NULL`),
     index().on(table.subscriptionId, table.paidAt),
     index().on(table.userId, table.status),
-    index().on(table.paymentGatewayId)
+    index().on(table.paymentGatewayId),
+    index().on(table.userId, table.createdAt)
   ]
 )
 
-export const restaurantsTable = pgTable('restaurants', {
-  id: commonFieldDefs.id('restaurant'),
-  name: varchar('name').notNull(),
-  slug: varchar('slug').notNull().unique(),
+export const restaurantsTable = pgTable(
+  'restaurants',
+  {
+    id: commonFieldDefs.id('restaurant'),
+    name: varchar('name').notNull(),
+    slug: varchar('slug').notNull().unique(),
 
-  phone: varchar('phone', { length: 20 }),
-  email: varchar('email'),
+    phone: varchar('phone', { length: 20 }),
+    email: varchar('email'),
 
-  addressLine1: varchar('address_line1').notNull(),
-  addressLine2: varchar('address_line2'),
-  city: varchar('city', { length: 100 }).notNull(),
-  state: varchar('state', { length: 100 }),
-  postalCode: varchar('postal_code', { length: 20 }).notNull(),
-  country: varchar('country', { length: 100 }).notNull(),
+    addressLine1: varchar('address_line1').notNull(),
+    addressLine2: varchar('address_line2'),
+    city: varchar('city', { length: 100 }).notNull(),
+    state: varchar('state', { length: 100 }),
+    postalCode: varchar('postal_code', { length: 20 }).notNull(),
+    country: varchar('country', { length: 100 }).notNull(),
 
-  currencyCode: varchar('currency_code', { length: 3 }).notNull(),
-  timezone: varchar('timezone').notNull(),
+    currencyCode: varchar('currency_code', { length: 3 }).notNull(),
+    timezone: varchar('timezone').notNull(),
 
-  enableOrdering: boolean('enable_ordering').notNull().default(false),
-  enablePayment: boolean('enable_payment').notNull().default(false),
+    enableOrdering: boolean('enable_ordering').notNull().default(false),
+    enablePayment: boolean('enable_payment').notNull().default(false),
 
-  // India Tax Fields
-  gstin: varchar('gstin'),
-  pan: varchar('pan'),
+    // India Tax Fields
+    gstin: varchar('gstin'),
+    pan: varchar('pan'),
 
-  ownerId: varchar('owner_id')
-    .notNull()
-    .references(() => usersTable.id),
+    ownerId: varchar('owner_id')
+      .notNull()
+      .references(() => usersTable.id),
 
-  logoUrl: text('logo_url'),
-  theme: jsonb('theme').$type<RestaurantTheme>(),
+    logoUrl: text('logo_url'),
+    theme: jsonb('theme').$type<RestaurantTheme>(),
 
-  ...commonFieldDefs.dates
-})
+    ...commonFieldDefs.dates
+  },
+  table => [index().on(table.ownerId)]
+)
 
 export const restaurantUsersTable = pgTable(
   'restaurant_users',
@@ -402,7 +419,10 @@ export const paymentGatewaysTable = pgTable(
     ),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.restaurantId)]
+  table => [
+    index().on(table.restaurantId),
+    index().on(table.integration, table.restaurantId, table.isActive)
+  ]
 )
 
 export const taxClassesTable = pgTable(
@@ -488,7 +508,7 @@ export const menuItemsTable = pgTable(
 
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.restaurantId)]
+  table => [index().on(table.restaurantId), index().on(table.categoryId)]
 )
 
 export const menuItemImagesTable = pgTable(
@@ -816,7 +836,11 @@ export const salesOrdersTable = pgTable(
   },
   table => [
     unique().on(table.restaurantId, table.orderNumber),
-    index().on(table.restaurantId)
+    index().on(table.restaurantId),
+    index().on(table.restaurantId, table.createdAt),
+    index().on(table.restaurantId, table.status),
+    index().on(table.sessionId),
+    index().on(table.guestSessionId)
   ]
 )
 

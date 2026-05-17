@@ -7,8 +7,8 @@ import { env } from '~/env'
  */
 const transporter = nodemailer.createTransport({
   host: env.EMAIL_SERVER_HOST,
-  port: parseInt(env.EMAIL_SERVER_PORT),
-  secure: parseInt(env.EMAIL_SERVER_PORT) === 465, // Use secure for port 465, false for other ports
+  port: env.EMAIL_SERVER_PORT,
+  secure: env.EMAIL_SERVER_PORT === 465, // Use secure for port 465, false for other ports
   auth: {
     user: env.EMAIL_SERVER_USER,
     pass: env.EMAIL_SERVER_PASSWORD
