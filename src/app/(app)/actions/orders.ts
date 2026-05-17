@@ -27,6 +27,30 @@ import {
 import { authActionClient } from '~/lib/safe-action'
 import { stringValidation } from '~/lib/validations'
 
+type OrderStatus = (typeof salesOrderStatusEnum.enumValues)[number]
+
+/**
+ * Terminal order statuses — once an order reaches one of these it can no
+ * longer be edited or transitioned to another status.
+ */
+const TERMINAL_ORDER_STATUSES: ReadonlySet<OrderStatus> = new Set([
+  'completed',
+  'cancelled'
+])
+
+/**
+ * Allowed forward transitions for the order status state machine.
+ * Terminal statuses (`completed`, `cancelled`) have no outgoing transitions.
+ */
+const ORDER_STATUS_TRANSITIONS: Record<OrderStatus, ReadonlyArray<OrderStatus>> =
+  {
+    pending: ['preparing', 'cancelled'],
+    preparing: ['ready', 'cancelled'],
+    ready: ['completed', 'cancelled'],
+    completed: [],
+    cancelled: []
+  }
+
 export const getOrdersAction = authActionClient
   .inputSchema(
     z.object({
@@ -117,6 +141,32 @@ export const updateOrderStatusAction = authActionClient
       ctx: { user }
     }) => {
       await assertCanOperateRestaurant(restaurantId, user.id)
+
+      const order = await db.query.salesOrdersTable.findFirst({
+        where: and(
+          eq(salesOrdersTable.id, orderId),
+          eq(salesOrdersTable.restaurantId, restaurantId)
+        ),
+        columns: { status: true }
+      })
+
+      if (!order) {
+        throw new Error('Order not found.')
+      }
+
+      if (order.status !== status) {
+        if (TERMINAL_ORDER_STATUSES.has(order.status)) {
+          throw new Error(
+            `This order is already ${order.status} and can no longer be updated.`
+          )
+        }
+
+        if (!ORDER_STATUS_TRANSITIONS[order.status].includes(status)) {
+          throw new Error(
+            `Cannot change order status from ${order.status} to ${status}.`
+          )
+        }
+      }
 
       const [updated] = await db
         .update(salesOrdersTable)
@@ -210,6 +260,12 @@ export const updateOrderItemsAction = authActionClient
       ])
 
       if (!order) throw new Error('Order not found')
+
+      if (TERMINAL_ORDER_STATUSES.has(order.status)) {
+        throw new Error(
+          `This order is ${order.status} and its items can no longer be edited.`
+        )
+      }
 
       const updateMap = new Map(items.map(i => [i.id, i.quantity]))
 
