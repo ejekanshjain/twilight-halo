@@ -169,15 +169,6 @@ export async function getCurrentSubscription(userId: string) {
   })
 }
 
-export function pickGatewayForPrice(price: {
-  stripePriceId: string | null
-  razorpayPlanId: string | null
-}): GatewayIntegration {
-  if (price.razorpayPlanId) return 'Razorpay'
-  if (price.stripePriceId) return 'Stripe'
-  throw new Error('Plan price is not configured for any payment gateway.')
-}
-
 export async function getInvoiceHistory(userId: string, limit = 12) {
   return await db.query.subscriptionInvoicesTable.findMany({
     where: eq(subscriptionInvoicesTable.userId, userId),
