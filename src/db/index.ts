@@ -12,13 +12,11 @@ const globalForDb = globalThis as unknown as {
 }
 
 // Prefer the cached client (dev) and fall back to creating a new one.
-// `max: 1` limits the pool size, and `prepare: false` disables prepared
 // statements for compatibility with environments where prepared statements
 // can be problematic.
 const client =
   globalForDb.client ??
   postgres(env.DATABASE_URL, {
-    max: 1,
     prepare: false
   })
 

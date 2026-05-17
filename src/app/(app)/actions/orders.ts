@@ -17,7 +17,8 @@ import {
   Calc_TaxCalculationType,
   Calc_TaxExemptionType,
   Calc_TransactionItem,
-  calculate
+  calculate,
+  toDecimal
 } from '~/lib/calculation'
 import {
   assertCanOperateRestaurant,
@@ -284,16 +285,16 @@ export const updateOrderItemsAction = authActionClient
         })
 
         const itemSubtotal = remaining
-          .reduce((acc, i) => acc + parseFloat(i.subtotal), 0)
+          .reduce((acc, i) => acc.add(toDecimal(i.subtotal)), toDecimal(0))
           .toString()
         const itemTotalDiscount = remaining
-          .reduce((acc, i) => acc + parseFloat(i.totalDiscount), 0)
+          .reduce((acc, i) => acc.add(toDecimal(i.totalDiscount)), toDecimal(0))
           .toString()
         const itemTotalTax = remaining
-          .reduce((acc, i) => acc + parseFloat(i.totalTax), 0)
+          .reduce((acc, i) => acc.add(toDecimal(i.totalTax)), toDecimal(0))
           .toString()
         const total = remaining
-          .reduce((acc, i) => acc + parseFloat(i.total), 0)
+          .reduce((acc, i) => acc.add(toDecimal(i.total)), toDecimal(0))
           .toString()
 
         await tx
