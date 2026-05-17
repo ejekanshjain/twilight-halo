@@ -22,7 +22,7 @@ export function MarketingHeader() {
 
   return (
     <header className="fixed top-0 z-100 w-full border-b border-zinc-200/50 bg-white transition-all duration-300 dark:border-white/5 dark:bg-[#0A0A0A]">
-      <div className="container mx-auto flex h-20 items-center justify-between px-4 md:h-24 md:px-8">
+      <div className="flex items-center justify-between p-1 md:px-8">
         {/* LEFT: Identity */}
         <Link
           href="/"
