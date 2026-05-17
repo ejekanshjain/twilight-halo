@@ -205,6 +205,9 @@ export const subscriptionsTable = pgTable(
   table => [
     index().on(table.userId),
     index().on(table.userId, table.status, table.currentPeriodEnd),
+    index().on(table.planId),
+    index().on(table.priceId),
+    index().on(table.paymentGatewayId),
     uniqueIndex('subscriptions_gateway_subscription_id_unique_idx')
       .on(table.gatewaySubscriptionId)
       .where(sql`${table.gatewaySubscriptionId} IS NOT NULL`),
@@ -282,6 +285,8 @@ export const subscriptionInvoicesTable = pgTable(
     index().on(table.subscriptionId, table.paidAt),
     index().on(table.userId, table.status),
     index().on(table.paymentGatewayId),
+    index().on(table.planId),
+    index().on(table.priceId),
     index().on(table.userId, table.createdAt)
   ]
 )
@@ -508,7 +513,11 @@ export const menuItemsTable = pgTable(
 
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.restaurantId), index().on(table.categoryId)]
+  table => [
+    index().on(table.restaurantId),
+    index().on(table.categoryId),
+    index().on(table.restaurantId, table.status)
+  ]
 )
 
 export const menuItemImagesTable = pgTable(
@@ -594,6 +603,7 @@ export const restaurantTableSessionsTable = pgTable(
     index().on(table.restaurantId),
     index().on(table.tableId),
     index().on(table.guestSessionId),
+    index().on(table.restaurantId, table.tableId, table.endedAt),
     uniqueIndex('restaurant_table_sessions_one_active_per_table_idx')
       .on(table.restaurantId, table.tableId)
       .where(sql`${table.endedAt} IS NULL`)
@@ -678,7 +688,7 @@ export const checkoutsTable = pgTable(
       .notNull()
       .references(() => paymentGatewaysTable.id),
 
-    gatewayOrderId: varchar('gateway_order_id').notNull(),
+    gatewayOrderId: varchar('gateway_order_id').notNull().unique(),
     gatewayPaymentId: varchar('gateway_payment_id'),
     gatewayAmount: integer('gateway_amount').notNull(),
 
@@ -701,7 +711,11 @@ export const checkoutsTable = pgTable(
     isSuccess: boolean('is_success').notNull().default(false),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.restaurantId)]
+  table => [
+    index().on(table.restaurantId),
+    index().on(table.tableId),
+    index().on(table.paymentGatewayId)
+  ]
 )
 
 export const checkoutItemsTable = pgTable(
@@ -840,7 +854,10 @@ export const salesOrdersTable = pgTable(
     index().on(table.restaurantId, table.createdAt),
     index().on(table.restaurantId, table.status),
     index().on(table.sessionId),
-    index().on(table.guestSessionId)
+    index().on(table.guestSessionId),
+    index().on(table.tableId),
+    index().on(table.cartId),
+    index().on(table.checkoutId)
   ]
 )
 
@@ -969,7 +986,9 @@ export const invoicesTable = pgTable(
   },
   table => [
     unique().on(table.restaurantId, table.invoiceNumber),
-    index().on(table.restaurantId)
+    index().on(table.restaurantId),
+    index().on(table.tableId),
+    index().on(table.salesOrderId)
   ]
 )
 
@@ -1003,7 +1022,10 @@ export const invoiceItemsTable = pgTable(
 
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.invoiceId)]
+  table => [
+    index().on(table.invoiceId),
+    index().on(table.salesOrderItemId)
+  ]
 )
 
 export const invoiceItemAddOnsTable = pgTable(
@@ -1081,7 +1103,11 @@ export const paymentsTable = pgTable(
     amount: commonFieldDefs.priceRequired('amount'),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.checkoutId), index().on(table.invoiceId)]
+  table => [
+    index().on(table.restaurantId),
+    index().on(table.checkoutId),
+    index().on(table.invoiceId)
+  ]
 )
 
 export const restaurantFeedbacksTable = pgTable('restaurant_feedbacks', {
