@@ -5,14 +5,21 @@ import {
   stringValidation
 } from '~/lib/validations'
 
+/** The roles assignable to a platform user. */
+export const userRoles = ['superadmin', 'admin', 'user'] as const
+
+export type UserRole = (typeof userRoles)[number]
+
 /**
  * Base schema for admin user management forms.
- * Restricts role to just "admin" and "user" as requested.
+ *
+ * These forms are only reachable by superadmins, who may assign any of the
+ * three roles — including promoting users to `superadmin` or demoting them.
  */
 export const baseUserFormSchema = z.object({
   name: stringValidation,
   email: emailValidation,
-  role: z.enum(['admin', 'user']),
+  role: z.enum(userRoles),
   phone: phoneValidation.optional()
 })
 

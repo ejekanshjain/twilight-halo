@@ -77,6 +77,7 @@ export const adminNavigation: SidebarNavGroup[] = [
   },
   {
     label: 'Settings',
+    superadminOnly: true,
     items: [
       {
         title: 'Users & Roles',
@@ -91,3 +92,15 @@ export const adminNavigation: SidebarNavGroup[] = [
     ]
   }
 ]
+
+/**
+ * Returns the admin navigation visible to the current user.
+ *
+ * Superadmin-only groups (e.g. Settings) are filtered out for `admin` users.
+ *
+ * @param isSuperAdmin - Whether the current user has the superadmin role.
+ */
+export const getAdminNavigation = (isSuperAdmin: boolean): SidebarNavGroup[] =>
+  isSuperAdmin
+    ? adminNavigation
+    : adminNavigation.filter(group => !group.superadminOnly)

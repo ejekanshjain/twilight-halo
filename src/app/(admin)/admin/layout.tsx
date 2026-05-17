@@ -32,7 +32,10 @@ export default async function Layout({
     <TooltipProvider>
       <NuqsAdapter>
         <SidebarProvider defaultOpen={defaultOpen}>
-          <AdminSidebar companyName={siteConfig.name} />
+          <AdminSidebar
+            companyName={siteConfig.name}
+            isSuperAdmin={authSession.isSuperAdmin}
+          />
           <SidebarInset>
             {authSession.session.impersonatedBy ? (
               <ImpersonationBanner />
@@ -43,6 +46,7 @@ export default async function Layout({
                 email: authSession.user?.email,
                 image: authSession.user?.image
               }}
+              isSuperAdmin={authSession.isSuperAdmin}
             />
             <div className="flex flex-1 flex-col gap-4 p-4">{children}</div>
           </SidebarInset>

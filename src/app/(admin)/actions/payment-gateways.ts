@@ -20,9 +20,9 @@ import { paymentGatewaysTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { encryptGatewaySecret } from '~/lib/payment-gateway-crypto'
 import { upsertAdminPaymentGatewaySchema } from '~/lib/payment-gateway-validation'
-import { adminActionClient } from '~/lib/safe-action'
+import { superAdminActionClient } from '~/lib/safe-action'
 
-export const getPaymentGateways = adminActionClient
+export const getPaymentGateways = superAdminActionClient
   .inputSchema(
     z.object({
       ...getPaginationSchema(),
@@ -87,7 +87,7 @@ export const getPaymentGateways = adminActionClient
     }
   )
 
-export const upsertAdminPaymentGatewayAction = adminActionClient
+export const upsertAdminPaymentGatewayAction = superAdminActionClient
   .inputSchema(upsertAdminPaymentGatewaySchema)
   .action(async ({ parsedInput }) => {
     try {
@@ -185,7 +185,7 @@ export const upsertAdminPaymentGatewayAction = adminActionClient
     }
   })
 
-export const deleteAdminPaymentGatewayAction = adminActionClient
+export const deleteAdminPaymentGatewayAction = superAdminActionClient
   .inputSchema(z.string().trim().min(1))
   .action(async ({ parsedInput: id }) => {
     try {
@@ -213,7 +213,7 @@ export const deleteAdminPaymentGatewayAction = adminActionClient
     }
   })
 
-export const setAdminPaymentGatewayActiveAction = adminActionClient
+export const setAdminPaymentGatewayActiveAction = superAdminActionClient
   .inputSchema(z.string().trim().min(1))
   .action(async ({ parsedInput: id }) => {
     try {
@@ -268,7 +268,7 @@ export const setAdminPaymentGatewayActiveAction = adminActionClient
     }
   })
 
-export const setAdminPaymentGatewayInactiveAction = adminActionClient
+export const setAdminPaymentGatewayInactiveAction = superAdminActionClient
   .inputSchema(z.string().trim().min(1))
   .action(async ({ parsedInput: id }) => {
     try {

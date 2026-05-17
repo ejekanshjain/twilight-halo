@@ -16,13 +16,13 @@ import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
 import { usersTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
-import { adminActionClient } from '~/lib/safe-action'
+import { superAdminActionClient } from '~/lib/safe-action'
 import {
   createUserSchema,
   updateUserSchema
 } from '../admin/settings/users/validation'
 
-export const getUsers = adminActionClient
+export const getUsers = superAdminActionClient
   .inputSchema(
     z.object({
       ...getPaginationSchema(),
@@ -74,7 +74,7 @@ export const getUsers = adminActionClient
     }
   )
 
-export const getDistinctRoles = adminActionClient
+export const getDistinctRoles = superAdminActionClient
   .inputSchema(
     z.object({
       search: z.string().trim().optional(),
@@ -102,7 +102,7 @@ export const getDistinctRoles = adminActionClient
       }))
   })
 
-export const createUser = adminActionClient
+export const createUser = superAdminActionClient
   .inputSchema(createUserSchema)
   .action(async ({ parsedInput }) => {
     const [created] = await db
@@ -118,7 +118,7 @@ export const createUser = adminActionClient
     return created
   })
 
-export const updateUser = adminActionClient
+export const updateUser = superAdminActionClient
   .inputSchema(updateUserSchema)
   .action(async ({ parsedInput }) => {
     const [updated] = await db

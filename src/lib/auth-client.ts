@@ -16,6 +16,7 @@ import {
 } from 'better-auth/client/plugins'
 import { createAuthClient } from 'better-auth/react'
 import type { auth } from './auth'
+import { ac, roles } from './permissions'
 
 /**
  * Destructured auth client exports for convenient access to:
@@ -35,7 +36,7 @@ export const {
   plugins: [
     inferAdditionalFields<typeof auth>(),
     magicLinkClient(),
-    adminClient(),
+    adminClient({ ac, roles }),
     lastLoginMethodClient()
   ]
 })

@@ -8,15 +8,16 @@ import {
   SidebarMenuButton,
   SidebarMenuItem
 } from '~/components/ui/sidebar'
-import { adminNavigation } from '~/lib/admin-navigation'
+import { getAdminNavigation } from '~/lib/admin-navigation'
 import { NavigationSidebar } from './navigation-sidebar'
 
 export const AdminSidebar: FC<{
   companyName: string
-}> = ({ companyName }) => {
+  isSuperAdmin: boolean
+}> = ({ companyName, isSuperAdmin }) => {
   return (
     <NavigationSidebar
-      groups={adminNavigation}
+      groups={getAdminNavigation(isSuperAdmin)}
       header={
         <SidebarMenu>
           <SidebarMenuItem>

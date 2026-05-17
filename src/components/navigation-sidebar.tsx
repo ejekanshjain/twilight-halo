@@ -58,6 +58,8 @@ export type SidebarNavItem = {
 export type SidebarNavGroup = {
   label: string
   items: SidebarNavItem[]
+  /** When true, the group is only shown to superadmins. */
+  superadminOnly?: boolean
 }
 
 export function NavigationSidebar({ header, groups }: NavigationSidebarProps) {

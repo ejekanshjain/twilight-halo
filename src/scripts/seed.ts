@@ -66,21 +66,21 @@ async function main() {
     const user1Id = usersTable.id.defaultFn!()
     const user2Id = usersTable.id.defaultFn!()
 
-    // Seed one admin and two regular users.
+    // Seed two superadmin and two regular users.
     await tx.insert(usersTable).values([
       {
         id: admin1Id,
         name: 'Ekansh Jain',
         email: 'ejekanshjain@gmail.com',
         emailVerified: true,
-        role: 'admin'
+        role: 'superadmin'
       },
       {
         id: admin2Id,
         name: 'Yashasvi Jhala',
         email: 'yjhala58@gmail.com',
         emailVerified: true,
-        role: 'admin'
+        role: 'superadmin'
       },
       {
         id: user1Id,

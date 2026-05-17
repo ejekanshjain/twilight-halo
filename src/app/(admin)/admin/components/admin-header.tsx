@@ -10,6 +10,12 @@ export const AdminHeader: FC<{
     email?: string | null
     image?: string | null
   }
-}> = ({ user }) => {
-  return <DashboardHeader user={user} search={<AdminSearch />} />
+  isSuperAdmin: boolean
+}> = ({ user, isSuperAdmin }) => {
+  return (
+    <DashboardHeader
+      user={user}
+      search={<AdminSearch isSuperAdmin={isSuperAdmin} />}
+    />
+  )
 }

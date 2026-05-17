@@ -16,6 +16,7 @@ import {
 } from '~/db/schema'
 import { env } from '~/env'
 import { sendMagicLinkEmail, sendWelcomeEmail } from './email-service'
+import { ac, adminRoles, roles } from './permissions'
 import { grantTrial } from './saas-billing'
 import { siteConfig } from './siteConfig'
 
@@ -111,7 +112,12 @@ export const auth = betterAuth({
         }
       }
     }),
-    admin(),
+    admin({
+      ac,
+      roles,
+      adminRoles: [...adminRoles],
+      defaultRole: 'user'
+    }),
     lastLoginMethod()
   ],
   hooks: {
@@ -141,10 +147,14 @@ export const auth = betterAuth({
  * Features:
  * - Cached per request (React cache)
  * - Returns null if not authenticated
- * - Includes isAdmin flag for role-based access
+ * - Includes isAdmin / isSuperAdmin flags for role-based access
  * - Type-safe session data
  *
- * @returns Session with user and isAdmin flag, or null if not authenticated
+ * `isAdmin` is true for both `admin` and `superadmin` (admin-panel access).
+ * `isSuperAdmin` is true only for `superadmin` (user & payment-gateway
+ * management, role changes and impersonation).
+ *
+ * @returns Session with user and role flags, or null if not authenticated
  */
 export const getAuthSession = cache(async () => {
   const authSession = await auth.api.getSession({
@@ -153,7 +163,9 @@ export const getAuthSession = cache(async () => {
 
   if (!authSession || !authSession.user || !authSession.session) return null
 
-  const isAdmin = authSession.user.role === 'admin'
+  const role = authSession.user.role
+  const isSuperAdmin = role === 'superadmin'
+  const isAdmin = role === 'admin' || isSuperAdmin
 
-  return { ...authSession, isAdmin }
+  return { ...authSession, isAdmin, isSuperAdmin }
 })

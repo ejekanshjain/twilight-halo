@@ -30,6 +30,7 @@ export const actionClient = createSafeActionClient().use(
       recordWideEvent({
         'user.id': authSession.user.id,
         'user.admin': authSession.isAdmin,
+        'user.superAdmin': authSession.isSuperAdmin,
         'session.id': authSession.session.id
       })
     }
@@ -58,6 +59,12 @@ export const authActionClient = actionClient.use(async ({ ctx, next }) => {
   })
 })
 
+/**
+ * Action client for the admin panel.
+ *
+ * Allows both `admin` and `superadmin` roles. Use for actions that any
+ * admin-panel user may run (customer data, support, billing overviews).
+ */
 export const adminActionClient = authActionClient.use(async ({ ctx, next }) => {
   if (!ctx.isAdmin) {
     throw new Error('Forbidden')
@@ -71,3 +78,26 @@ export const adminActionClient = authActionClient.use(async ({ ctx, next }) => {
     }
   })
 })
+
+/**
+ * Action client restricted to the `superadmin` role.
+ *
+ * Use for privileged operations — user management, role changes,
+ * impersonation and payment-gateway management — that `admin` users must not
+ * be able to perform.
+ */
+export const superAdminActionClient = adminActionClient.use(
+  async ({ ctx, next }) => {
+    if (!ctx.isSuperAdmin) {
+      throw new Error('Forbidden')
+    }
+
+    return next({
+      ctx: {
+        ...ctx,
+        user: ctx.user,
+        session: ctx.session
+      }
+    })
+  }
+)

@@ -22,7 +22,7 @@ import {
 import { useSafeActionMutation } from '~/lib/safe-action-client'
 import { toastErrorMessage, toastSuccessMessage } from '~/lib/toast-message'
 import { createUser, updateUser } from '../../../actions/users'
-import { baseUserFormSchema } from './validation'
+import { baseUserFormSchema, type UserRole } from './validation'
 
 type UserFormValues = z.infer<typeof baseUserFormSchema>
 
@@ -45,7 +45,7 @@ export function UserForm({ mode, initialData }: UserFormProps) {
     defaultValues: {
       name: initialData?.name ?? '',
       email: initialData?.email ?? '',
-      role: (initialData?.role as 'admin' | 'user') ?? 'user',
+      role: (initialData?.role as UserRole) ?? 'user',
       phone: initialData?.phone ?? ''
     }
   })
@@ -113,14 +113,13 @@ export function UserForm({ mode, initialData }: UserFormProps) {
           <FieldContent>
             <Select
               value={form.watch('role')}
-              onValueChange={value =>
-                form.setValue('role', value as 'admin' | 'user')
-              }
+              onValueChange={value => form.setValue('role', value as UserRole)}
             >
               <SelectTrigger aria-invalid={!!errors.role} className="w-full">
                 <SelectValue placeholder="Select role" />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="superadmin">Superadmin</SelectItem>
                 <SelectItem value="admin">Admin</SelectItem>
                 <SelectItem value="user">User</SelectItem>
               </SelectContent>

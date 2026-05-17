@@ -2,12 +2,14 @@
 
 import { FC } from 'react'
 import { NavigationSearch } from '~/components/navigation-search'
-import { adminNavigation } from '~/lib/admin-navigation'
+import { getAdminNavigation } from '~/lib/admin-navigation'
 
-export const AdminSearch: FC = () => {
+export const AdminSearch: FC<{ isSuperAdmin: boolean }> = ({
+  isSuperAdmin
+}) => {
   return (
     <NavigationSearch
-      groups={adminNavigation}
+      groups={getAdminNavigation(isSuperAdmin)}
       dialogDescription="Search across all admin pages and settings."
     />
   )
