@@ -87,7 +87,7 @@ export function TaxClassesContent() {
   const handleDelete = async (id: string) => {
     if (!confirm('Are you sure you want to delete this tax class?')) return
 
-    const result = await deleteTaxClassAction(id)
+    const result = await deleteTaxClassAction({ id, restaurantId })
 
     if (result?.serverError) {
       toast.error(result.serverError)

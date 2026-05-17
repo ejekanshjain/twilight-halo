@@ -6,12 +6,16 @@ import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
 import { taxClassesTable, taxRatesTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
+import {
+  assertCanManageRestaurant,
+  assertMember
+} from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
 import { upsertTaxClassSchema } from './tax-classes.validation'
 
 export const upsertTaxClassAction = authActionClient
   .inputSchema(upsertTaxClassSchema)
-  .action(async ({ parsedInput }) => {
+  .action(async ({ parsedInput, ctx: { user } }) => {
     const {
       id,
       restaurantId,
@@ -21,6 +25,8 @@ export const upsertTaxClassAction = authActionClient
       includedInPrice,
       rates
     } = parsedInput
+
+    await assertCanManageRestaurant(restaurantId, user.id)
 
     return await db.transaction(async tx => {
       if (isDefault) {
@@ -42,7 +48,12 @@ export const upsertTaxClassAction = authActionClient
         ? await tx
             .update(taxClassesTable)
             .set(taxClassData)
-            .where(eq(taxClassesTable.id, id))
+            .where(
+              and(
+                eq(taxClassesTable.id, id),
+                eq(taxClassesTable.restaurantId, restaurantId)
+              )
+            )
             .returning()
             .then(rows => rows[0])
         : await tx
@@ -73,19 +84,26 @@ export const upsertTaxClassAction = authActionClient
   })
 
 export const deleteTaxClassAction = authActionClient
-  .inputSchema(z.string())
-  .action(async ({ parsedInput: id }) => {
-    return await db.transaction(async tx => {
-      await tx.delete(taxRatesTable).where(eq(taxRatesTable.taxClassId, id))
+  .inputSchema(z.object({ id: z.string(), restaurantId: z.string() }))
+  .action(async ({ parsedInput: { id, restaurantId }, ctx: { user } }) => {
+    await assertCanManageRestaurant(restaurantId, user.id)
 
+    return await db.transaction(async tx => {
       const [deleted] = await tx
         .delete(taxClassesTable)
-        .where(eq(taxClassesTable.id, id))
+        .where(
+          and(
+            eq(taxClassesTable.id, id),
+            eq(taxClassesTable.restaurantId, restaurantId)
+          )
+        )
         .returning()
 
       if (!deleted) {
         throw new Error('Tax class not found or failed to delete.')
       }
+
+      await tx.delete(taxRatesTable).where(eq(taxRatesTable.taxClassId, id))
 
       return deleted
     })
@@ -102,8 +120,11 @@ export const getTaxClassesAction = authActionClient
   )
   .action(
     async ({
-      parsedInput: { restaurantId, page, limit, sortBy, sortOrder, search }
+      parsedInput: { restaurantId, page, limit, sortBy, sortOrder, search },
+      ctx: { user }
     }) => {
+      await assertMember(restaurantId, user.id)
+
       const where = and(
         eq(taxClassesTable.restaurantId, restaurantId),
         search
@@ -142,7 +163,9 @@ export const getTaxClassesAction = authActionClient
 
 export const getTaxClassOptionsAction = authActionClient
   .inputSchema(z.string())
-  .action(async ({ parsedInput: restaurantId }) => {
+  .action(async ({ parsedInput: restaurantId, ctx: { user } }) => {
+    await assertMember(restaurantId, user.id)
+
     const options = await db
       .select({
         id: taxClassesTable.id,
