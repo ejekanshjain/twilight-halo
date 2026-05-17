@@ -102,7 +102,7 @@ export const deleteCategoryAction = authActionClient
     }
   })
 
-export async function getCategories(restaurantId: string) {
+async function getCategories(restaurantId: string) {
   try {
     const categories = await db
       .select()
