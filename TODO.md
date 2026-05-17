@@ -1,4 +1,3 @@
-Saas Subscription & Billing
 Add On handling
 Dashboard
 Image Upload
