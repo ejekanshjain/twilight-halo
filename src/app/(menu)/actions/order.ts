@@ -154,6 +154,12 @@ export const createOrderAction = actionClient
           throw new Error('Your cart is empty')
         }
 
+        if (cartItems.some(item => item.error)) {
+          throw new Error(
+            'Some items in your cart are unavailable or mis-configured. Please review your cart before placing the order.'
+          )
+        }
+
         await assertOrderQuota(restaurantId)
 
         const taxClassIds = Array.from(

@@ -46,9 +46,15 @@ export const admin = ac.newRole({})
 /**
  * Full-control admin — receives every built-in user/session permission
  * (including `impersonate-admins`) plus all payment-gateway permissions.
+ *
+ * Each resource is granted explicitly rather than spreading
+ * `defaultStatements` (which is the statement *definition*, not a grant).
+ * This way a newly added resource is denied by default until it is
+ * deliberately listed here.
  */
 export const superadmin = ac.newRole({
-  ...defaultStatements,
+  user: [...defaultStatements.user],
+  session: [...defaultStatements.session],
   paymentGateway: ['list', 'create', 'update', 'delete']
 })
 
