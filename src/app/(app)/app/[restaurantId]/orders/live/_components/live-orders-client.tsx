@@ -27,6 +27,9 @@ export function LiveOrdersClient() {
       restaurantId,
       page: 1,
       limit: 100,
+      filters: {
+        status: ['pending' as const, 'preparing' as const, 'ready' as const]
+      },
       sortBy: 'createdAt' as const,
       sortOrder: SortOrderEnum.ASC
     }),

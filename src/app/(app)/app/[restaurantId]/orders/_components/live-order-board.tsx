@@ -94,7 +94,6 @@ const statusMeta: Record<
   }
 }
 
-// TODO: See this once
 const ACTIVE_ORDER_STATUSES: LiveOrderStatus[] = [
   'pending',
   'preparing',
