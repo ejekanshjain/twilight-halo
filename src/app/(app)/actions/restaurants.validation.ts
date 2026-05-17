@@ -70,7 +70,7 @@ export const createRestaurantSchema = z
 
 export const updateRestaurantSettingsSchema = createRestaurantSchema.safeExtend(
   {
-    id: z.string().trim().min(1, 'Restaurant is required'),
+    id: stringValidation,
     logoUrl: z.url('Must be a valid logo URL').optional().or(z.literal('')),
     enableOrdering: z.boolean(),
     enablePayment: z.boolean()
@@ -118,7 +118,7 @@ const themeColorsShape = Object.fromEntries(
 export const themeColorsSchema = z.object(themeColorsShape).partial()
 
 export const updateRestaurantThemeSchema = z.object({
-  restaurantId: z.string().min(1, 'Restaurant ID is required'),
+  restaurantId: stringValidation,
   theme: z.object({
     light: themeColorsSchema,
     dark: themeColorsSchema,
@@ -127,7 +127,7 @@ export const updateRestaurantThemeSchema = z.object({
 })
 
 export const generateThemeFromPromptSchema = z.object({
-  restaurantId: z.string().min(1, 'Restaurant ID is required'),
+  restaurantId: stringValidation,
   prompt: z
     .string()
     .trim()

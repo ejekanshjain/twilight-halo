@@ -19,6 +19,7 @@ import {
   assertMember
 } from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
+import { stringValidation } from '~/lib/validations'
 import { upsertMenuItemSchema } from './menu.validation'
 
 export const upsertMenuItemAction = authActionClient
@@ -116,7 +117,9 @@ export const upsertMenuItemAction = authActionClient
   })
 
 export const getMenuItemImagesAction = authActionClient
-  .inputSchema(z.object({ menuItemId: z.string(), restaurantId: z.string() }))
+  .inputSchema(
+    z.object({ menuItemId: stringValidation, restaurantId: stringValidation })
+  )
   .action(
     async ({ parsedInput: { menuItemId, restaurantId }, ctx: { user } }) => {
       await assertMember(restaurantId, user.id)
@@ -185,7 +188,9 @@ export async function getItemsFromImages(formData: FormData) {
 }
 
 export const deleteMenuItemAction = authActionClient
-  .inputSchema(z.object({ id: z.string(), restaurantId: z.string() }))
+  .inputSchema(
+    z.object({ id: stringValidation, restaurantId: stringValidation })
+  )
   .action(async ({ parsedInput: { id, restaurantId }, ctx: { user } }) => {
     try {
       await assertCanManageRestaurant(restaurantId, user.id)

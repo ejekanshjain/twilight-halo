@@ -23,11 +23,11 @@ export const createSupportTicketSchema = z.object({
 })
 
 export const addSupportTicketMessageSchema = z.object({
-  ticketId: z.string().trim().min(1, 'Ticket is required'),
+  ticketId: stringValidation,
   message: z.string().trim().min(1, 'Message is required').max(5000)
 })
 
 export const updateSupportTicketStatusSchema = z.object({
-  ticketId: z.string().trim().min(1, 'Ticket is required'),
+  ticketId: stringValidation,
   status: supportTicketStatusSchema
 })

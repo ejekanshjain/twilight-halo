@@ -24,6 +24,7 @@ import {
 } from '~/lib/calculation'
 import { assertOrderQuota } from '~/lib/plan-limits'
 import { actionClient } from '~/lib/safe-action'
+import { stringValidation } from '~/lib/validations'
 import {
   getCartItemsHelper,
   handleCartSession,
@@ -325,7 +326,9 @@ export const createOrderAction = actionClient
   )
 
 export const getRecentGuestOrdersAction = actionClient
-  .inputSchema(z.object({ restaurantId: z.string(), tableId: z.string() }))
+  .inputSchema(
+    z.object({ restaurantId: stringValidation, tableId: stringValidation })
+  )
   .action(async ({ parsedInput: { restaurantId, tableId } }) => {
     const activeSession = await db.query.restaurantTableSessionsTable.findFirst(
       {

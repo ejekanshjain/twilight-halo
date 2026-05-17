@@ -28,5 +28,5 @@ export const createUserSchema = baseUserFormSchema
 
 /** Schema for updating an existing user (includes id). */
 export const updateUserSchema = baseUserFormSchema.extend({
-  id: z.string()
+  id: stringValidation
 })

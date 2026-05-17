@@ -12,6 +12,7 @@ import {
   assertMember
 } from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
+import { stringValidation } from '~/lib/validations'
 import { upsertTableSchema } from './tables.validation'
 
 export const upsertTableAction = authActionClient
@@ -75,7 +76,9 @@ export const upsertTableAction = authActionClient
   })
 
 export const deleteTableAction = authActionClient
-  .inputSchema(z.object({ id: z.string(), restaurantId: z.string() }))
+  .inputSchema(
+    z.object({ id: stringValidation, restaurantId: stringValidation })
+  )
   .action(async ({ parsedInput: { id, restaurantId }, ctx: { user } }) => {
     try {
       await assertCanManageRestaurant(restaurantId, user.id)
@@ -106,7 +109,7 @@ export const deleteTableAction = authActionClient
 export const getTablesAction = authActionClient
   .inputSchema(
     z.object({
-      restaurantId: z.string(),
+      restaurantId: stringValidation,
       ...getPaginationSchema(),
       ...getSortSchema(['name', 'capacity', 'createdAt']),
       search: z.string().trim().optional(),

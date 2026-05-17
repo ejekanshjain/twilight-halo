@@ -24,6 +24,7 @@ import {
   assertMember
 } from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
+import { stringValidation } from '~/lib/validations'
 
 export const upsertPaymentGatewayAction = authActionClient
   .inputSchema(upsertPaymentGatewaySchema)
@@ -130,8 +131,8 @@ export const upsertPaymentGatewayAction = authActionClient
 export const deletePaymentGatewayAction = authActionClient
   .inputSchema(
     z.object({
-      restaurantId: z.string().trim().min(1),
-      id: z.string().trim().min(1)
+      restaurantId: stringValidation,
+      id: stringValidation
     })
   )
   .action(async ({ parsedInput: { restaurantId, id }, ctx: { user } }) => {
@@ -165,8 +166,8 @@ export const deletePaymentGatewayAction = authActionClient
 export const setPaymentGatewayActiveAction = authActionClient
   .inputSchema(
     z.object({
-      restaurantId: z.string().trim().min(1),
-      id: z.string().trim().min(1)
+      restaurantId: stringValidation,
+      id: stringValidation
     })
   )
   .action(async ({ parsedInput: { restaurantId, id }, ctx: { user } }) => {
@@ -227,8 +228,8 @@ export const setPaymentGatewayActiveAction = authActionClient
 export const setPaymentGatewayInactiveAction = authActionClient
   .inputSchema(
     z.object({
-      restaurantId: z.string().trim().min(1),
-      id: z.string().trim().min(1)
+      restaurantId: stringValidation,
+      id: stringValidation
     })
   )
   .action(async ({ parsedInput: { restaurantId, id }, ctx: { user } }) => {
@@ -263,7 +264,7 @@ export const setPaymentGatewayInactiveAction = authActionClient
 export const getPaymentGatewaysAction = authActionClient
   .inputSchema(
     z.object({
-      restaurantId: z.string(),
+      restaurantId: stringValidation,
       ...getPaginationSchema(),
       ...getSortSchema(['name', 'createdAt', 'integration']),
       search: z.string().trim().optional(),

@@ -132,7 +132,7 @@ export const getOrdersAction = authActionClient
 export const updateOrderStatusAction = authActionClient
   .inputSchema(
     z.object({
-      orderId: z.string(),
+      orderId: stringValidation,
       restaurantId: stringValidation,
       status: z.enum(salesOrderStatusEnum.enumValues)
     })
@@ -192,7 +192,7 @@ export const updateOrderStatusAction = authActionClient
 export const getOrderByIdAction = authActionClient
   .inputSchema(
     z.object({
-      orderId: z.string(),
+      orderId: stringValidation,
       restaurantId: stringValidation
     })
   )
@@ -224,12 +224,12 @@ export const getOrderByIdAction = authActionClient
 export const updateOrderItemsAction = authActionClient
   .inputSchema(
     z.object({
-      orderId: z.string(),
+      orderId: stringValidation,
       restaurantId: stringValidation,
       items: z
         .array(
           z.object({
-            id: z.string(),
+            id: stringValidation,
             quantity: z.number().int().min(0)
           })
         )
