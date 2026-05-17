@@ -10,9 +10,11 @@ import {
   Leaf,
   Minus,
   Plus,
+  ReceiptText,
   Search,
   ShoppingBasket,
-  SlidersHorizontal
+  SlidersHorizontal,
+  UtensilsCrossed
 } from 'lucide-react'
 import Image from 'next/image'
 import { FC, useEffect, useMemo, useRef, useState } from 'react'
@@ -109,6 +111,51 @@ type RecentGuestOrder = {
   orderNumber: string
   status: 'pending' | 'preparing' | 'ready' | 'completed' | 'cancelled'
   createdAt: Date | string
+  total: string
+  items: { itemName: string; quantity: number }[]
+}
+
+type MenuScreen = 'menu' | 'orders'
+
+function getOrderStatusConfig(status: RecentGuestOrder['status']) {
+  switch (status) {
+    case 'pending':
+      return {
+        label: 'Order received',
+        Icon: Clock,
+        className: 'border-warning/25 bg-warning/10 text-warning'
+      }
+    case 'preparing':
+      return {
+        label: 'Preparing your meal',
+        Icon: Drumstick,
+        className: 'border-info/25 bg-info/10 text-info'
+      }
+    case 'ready':
+      return {
+        label: 'Ready for pickup',
+        Icon: Check,
+        className: 'border-success/25 bg-success/10 text-success'
+      }
+    case 'completed':
+      return {
+        label: 'Completed',
+        Icon: Check,
+        className: 'border-border bg-muted text-muted-foreground'
+      }
+    case 'cancelled':
+      return {
+        label: 'Cancelled',
+        Icon: Minus,
+        className: 'border-destructive/25 bg-destructive/10 text-destructive'
+      }
+    default:
+      return {
+        label: 'Order received',
+        Icon: Clock,
+        className: 'border-primary/25 bg-primary/10 text-primary'
+      }
+  }
 }
 
 type Haptics = {
@@ -499,48 +546,12 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
     [recentOrders]
   )
 
-  const getStatusConfig = (status: RecentGuestOrder['status']) => {
-    switch (status) {
-      case 'pending':
-        return {
-          label: 'Order received',
-          Icon: Clock,
-          className: 'border-warning/25 bg-warning/10 text-warning'
-        }
-      case 'preparing':
-        return {
-          label: 'Preparing your meal',
-          Icon: Drumstick,
-          className: 'border-info/25 bg-info/10 text-info'
-        }
-      case 'ready':
-        return {
-          label: 'Ready for pickup',
-          Icon: Check,
-          className: 'border-success/25 bg-success/10 text-success'
-        }
-      case 'completed':
-        return {
-          label: 'Completed',
-          Icon: Check,
-          className: 'border-border bg-muted text-muted-foreground'
-        }
-      case 'cancelled':
-        return {
-          label: 'Cancelled',
-          Icon: Minus,
-          className: 'border-destructive/25 bg-destructive/10 text-destructive'
-        }
-      default:
-        return {
-          label: 'Order received',
-          Icon: Clock,
-          className: 'border-primary/25 bg-primary/10 text-primary'
-        }
-    }
-  }
-
   const [customizeItemId, setCustomizeItemId] = useState<string | null>(null)
+
+  const [screen, setScreen] = useState<MenuScreen>('menu')
+
+  const showOrdersNav = enableCart
+  const activeScreen: MenuScreen = showOrdersNav ? screen : 'menu'
 
   const activeCategory =
     data.menuItems.find(c => c.id === activeCategoryId) || data.menuItems[0]
@@ -573,54 +584,6 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
       className="bg-background text-foreground min-h-dvh overflow-x-hidden"
       {...(hasCustomTheme ? { 'data-theme': 'custom' } : {})}
     >
-      {typedRecentOrders.length > 0 && (
-        <div className="bg-background/95 supports-backdrop-filter:bg-background/75 sticky top-0 z-50 border-b shadow-sm backdrop-blur">
-          <div className="mx-auto max-w-6xl px-3 py-2">
-            <div className="no-scrollbar flex gap-2 overflow-x-auto">
-              {typedRecentOrders.map(order => {
-                const status = getStatusConfig(order.status)
-                const placedAt = new Date(order.createdAt)
-                return (
-                  <div
-                    key={order.id}
-                    className={cn(
-                      'flex min-w-57.5 items-center gap-3 rounded-lg border px-3 py-2',
-                      status.className
-                    )}
-                  >
-                    <div className="bg-background/70 flex size-8 shrink-0 items-center justify-center rounded-full">
-                      <status.Icon
-                        className={cn(
-                          'size-4',
-                          ['pending', 'preparing'].includes(order.status) &&
-                            'animate-pulse'
-                        )}
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="truncate text-sm font-semibold">
-                          Order #{order.orderNumber}
-                        </p>
-                        <p className="text-xs font-medium whitespace-nowrap opacity-80">
-                          {placedAt.toLocaleTimeString([], {
-                            hour: 'numeric',
-                            minute: '2-digit'
-                          })}
-                        </p>
-                      </div>
-                      <p className="truncate text-xs font-medium opacity-85">
-                        {status.label}
-                      </p>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Main content header */}
       <header className="border-b">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-3 py-2">
@@ -633,29 +596,61 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
             </div>
           </div>
 
-          {enableCart ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="shrink-0"
-              onClick={() => {
-                haptics.tap()
-                setCartOpen(true)
-              }}
-            >
-              <ShoppingBasket className="mr-2" />
-              Cart
-              {cartTotals.itemCount > 0 ? (
-                <span className="text-muted-foreground ml-2 text-sm">
-                  {cartTotals.itemCount}
-                </span>
-              ) : null}
-            </Button>
-          ) : null}
+          <div className="flex shrink-0 items-center gap-2">
+            {/* Desktop screen switcher */}
+            {showOrdersNav ? (
+              <div className="bg-muted hidden items-center gap-0.5 rounded-lg p-0.5 md:flex">
+                <ScreenTab
+                  active={activeScreen === 'menu'}
+                  Icon={UtensilsCrossed}
+                  label="Menu"
+                  onClick={() => {
+                    haptics.tap()
+                    setScreen('menu')
+                  }}
+                />
+                <ScreenTab
+                  active={activeScreen === 'orders'}
+                  Icon={ReceiptText}
+                  label="Orders"
+                  count={typedRecentOrders.length}
+                  onClick={() => {
+                    haptics.tap()
+                    setScreen('orders')
+                  }}
+                />
+              </div>
+            ) : null}
+
+            {enableCart ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="shrink-0"
+                onClick={() => {
+                  haptics.tap()
+                  setCartOpen(true)
+                }}
+              >
+                <ShoppingBasket className="mr-2" />
+                Cart
+                {cartTotals.itemCount > 0 ? (
+                  <span className="text-muted-foreground ml-2 text-sm">
+                    {cartTotals.itemCount}
+                  </span>
+                ) : null}
+              </Button>
+            ) : null}
+          </div>
         </div>
       </header>
 
-      <div className="mx-auto w-full max-w-6xl px-3">
+      <div
+        className={cn(
+          'mx-auto w-full max-w-6xl px-3',
+          activeScreen === 'menu' ? 'block' : 'hidden'
+        )}
+      >
         <div className="grid gap-4 py-3 md:grid-cols-[220px_1fr]">
           {/* Sidebar (md+) */}
           <aside className="hidden md:block">
@@ -726,7 +721,18 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
           </aside>
 
           {/* Main */}
-          <main className={cn(layoutHasCart ? 'pb-24' : 'pb-8', 'min-w-0')}>
+          <main
+            className={cn(
+              'min-w-0',
+              layoutHasCart
+                ? showOrdersNav
+                  ? 'pb-44 md:pb-24'
+                  : 'pb-24'
+                : showOrdersNav
+                  ? 'pb-24 md:pb-8'
+                  : 'pb-8'
+            )}
+          >
             {/* Mobile search + category tabs */}
             <div className="space-y-3 md:hidden">
               <div className="flex items-center gap-2">
@@ -1007,9 +1013,23 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         </div>
       </div>
 
+      {/* Orders screen */}
+      {showOrdersNav && activeScreen === 'orders' ? (
+        <OrdersScreen
+          orders={typedRecentOrders}
+          currencyCode={data.restaurant.currencyCode}
+          hasCart={layoutHasCart}
+        />
+      ) : null}
+
       {/* Cart bottom bar */}
       {layoutHasCart ? (
-        <div className="fixed inset-x-0 bottom-0 z-40">
+        <div
+          className={cn(
+            'fixed inset-x-0 z-40',
+            showOrdersNav ? 'bottom-16 md:bottom-0' : 'bottom-0'
+          )}
+        >
           <div className="mx-auto w-full max-w-6xl px-3 pb-3">
             <div className="bg-card text-card-foreground ring-foreground/10 flex items-center justify-between gap-2 rounded-xl p-2.5 shadow-lg ring-1">
               <div className="min-w-0">
@@ -1147,6 +1167,214 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         onChange={setSelectedTypes}
         haptics={haptics}
       />
+
+      {/* Mobile bottom navigation */}
+      {showOrdersNav ? (
+        <nav className="bg-background/95 supports-backdrop-filter:bg-background/75 fixed inset-x-0 bottom-0 z-50 border-t backdrop-blur md:hidden">
+          <div className="mx-auto flex w-full max-w-6xl">
+            <BottomNavItem
+              active={activeScreen === 'menu'}
+              Icon={UtensilsCrossed}
+              label="Menu"
+              onClick={() => {
+                haptics.tap()
+                setScreen('menu')
+              }}
+            />
+            <BottomNavItem
+              active={activeScreen === 'orders'}
+              Icon={ReceiptText}
+              label="Orders"
+              count={typedRecentOrders.length}
+              onClick={() => {
+                haptics.tap()
+                setScreen('orders')
+              }}
+            />
+          </div>
+        </nav>
+      ) : null}
+    </div>
+  )
+}
+
+function ScreenTab({
+  active,
+  Icon,
+  label,
+  count,
+  onClick
+}: {
+  active: boolean
+  Icon: typeof UtensilsCrossed
+  label: string
+  count?: number
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+        active
+          ? 'bg-background text-foreground shadow-sm'
+          : 'text-muted-foreground hover:text-foreground'
+      )}
+    >
+      <Icon className="size-4" />
+      {label}
+      {count ? (
+        <span
+          className={cn(
+            'inline-flex min-w-4.5 items-center justify-center rounded-full px-1 text-[10px] font-semibold',
+            active
+              ? 'bg-primary text-primary-foreground'
+              : 'bg-muted-foreground/15 text-muted-foreground'
+          )}
+        >
+          {count}
+        </span>
+      ) : null}
+    </button>
+  )
+}
+
+function BottomNavItem({
+  active,
+  Icon,
+  label,
+  count,
+  onClick
+}: {
+  active: boolean
+  Icon: typeof UtensilsCrossed
+  label: string
+  count?: number
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'relative flex h-16 flex-1 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors',
+        active ? 'text-foreground' : 'text-muted-foreground'
+      )}
+    >
+      <span className="relative">
+        <Icon className="size-5" />
+        {count ? (
+          <span className="bg-primary text-primary-foreground ring-background absolute -top-1.5 -right-2 inline-flex min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold ring-2">
+            {count}
+          </span>
+        ) : null}
+      </span>
+      {label}
+    </button>
+  )
+}
+
+function OrdersScreen({
+  orders,
+  currencyCode,
+  hasCart
+}: {
+  orders: RecentGuestOrder[]
+  currencyCode: string
+  hasCart: boolean
+}) {
+  return (
+    <div
+      className={cn(
+        'mx-auto w-full max-w-6xl px-3 pt-3 md:pb-12',
+        hasCart ? 'pb-44' : 'pb-24'
+      )}
+    >
+      <div className="pb-1">
+        <h1 className="font-heading text-2xl font-medium">Your orders</h1>
+        <p className="text-muted-foreground mt-1 text-sm">
+          Track the status of orders placed at this table.
+        </p>
+      </div>
+
+      {orders.length === 0 ? (
+        <div className="text-muted-foreground mt-6 rounded-xl border border-dashed py-16 text-center">
+          <ReceiptText className="mx-auto mb-3 size-8 opacity-50" />
+          <p className="text-foreground text-sm font-medium">No orders yet</p>
+          <p className="mt-0.5 text-xs">
+            Orders you place will show up here with live status.
+          </p>
+        </div>
+      ) : (
+        <div className="mt-4 space-y-3">
+          {orders.map(order => {
+            const status = getOrderStatusConfig(order.status)
+            const placedAt = new Date(order.createdAt)
+            const isLive = ['pending', 'preparing'].includes(order.status)
+            return (
+              <div
+                key={order.id}
+                className="bg-card text-card-foreground rounded-xl border p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-heading text-base font-medium">
+                      Order #{order.orderNumber}
+                    </p>
+                    <p className="text-muted-foreground text-xs">
+                      {placedAt.toLocaleString([], {
+                        day: 'numeric',
+                        month: 'short',
+                        hour: 'numeric',
+                        minute: '2-digit'
+                      })}
+                    </p>
+                  </div>
+                  <span
+                    className={cn(
+                      'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium',
+                      status.className
+                    )}
+                  >
+                    <status.Icon
+                      className={cn('size-3.5', isLive && 'animate-pulse')}
+                    />
+                    {status.label}
+                  </span>
+                </div>
+
+                {order.items.length > 0 ? (
+                  <ul className="mt-3 space-y-1.5 border-t pt-3">
+                    {order.items.map((item, index) => (
+                      <li
+                        key={index}
+                        className="flex items-baseline gap-2 text-sm"
+                      >
+                        <span className="text-muted-foreground w-8 shrink-0 font-medium tabular-nums">
+                          {item.quantity}×
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">
+                          {item.itemName}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+
+                <div className="mt-3 flex items-center justify-between border-t pt-3 text-sm">
+                  <span className="text-muted-foreground">Total</span>
+                  <span className="font-semibold">
+                    {money(currencyCode, Number(order.total))}
+                  </span>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
