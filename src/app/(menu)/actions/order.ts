@@ -340,7 +340,7 @@ export const getRecentGuestOrdersAction = actionClient
 
     if (!guestSessionId) return []
 
-    return db.query.salesOrdersTable.findMany({
+    return await db.query.salesOrdersTable.findMany({
       where: and(
         eq(salesOrdersTable.restaurantId, restaurantId),
         eq(salesOrdersTable.guestSessionId, guestSessionId),
@@ -350,7 +350,16 @@ export const getRecentGuestOrdersAction = actionClient
         id: true,
         orderNumber: true,
         status: true,
-        createdAt: true
+        createdAt: true,
+        total: true
+      },
+      with: {
+        items: {
+          columns: {
+            itemName: true,
+            quantity: true
+          }
+        }
       },
       orderBy: desc(salesOrdersTable.createdAt),
       limit: 100
