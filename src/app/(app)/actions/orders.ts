@@ -42,14 +42,16 @@ const TERMINAL_ORDER_STATUSES: ReadonlySet<OrderStatus> = new Set([
  * Allowed forward transitions for the order status state machine.
  * Terminal statuses (`completed`, `cancelled`) have no outgoing transitions.
  */
-const ORDER_STATUS_TRANSITIONS: Record<OrderStatus, ReadonlyArray<OrderStatus>> =
-  {
-    pending: ['preparing', 'cancelled'],
-    preparing: ['ready', 'cancelled'],
-    ready: ['completed', 'cancelled'],
-    completed: [],
-    cancelled: []
-  }
+const ORDER_STATUS_TRANSITIONS: Record<
+  OrderStatus,
+  ReadonlyArray<OrderStatus>
+> = {
+  pending: ['preparing', 'cancelled'],
+  preparing: ['ready', 'cancelled'],
+  ready: ['completed', 'cancelled'],
+  completed: [],
+  cancelled: []
+}
 
 export const getOrdersAction = authActionClient
   .inputSchema(
