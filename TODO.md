@@ -4,5 +4,5 @@ Image Upload
 Reports
 Feedback and review
 Documentation
-Invoice Generation
+Invoice Generation -> merge orders in session
 Theming on menu
