@@ -10,7 +10,8 @@ export const setupIndiaTaxConfig = async (tx: DbTx, restaurantId: string) => {
       id: GST5Id,
       name: 'GST 5%',
       includedInPrice: true,
-      restaurantId
+      restaurantId,
+      isDefault: true
     },
     {
       id: GST18Id,
