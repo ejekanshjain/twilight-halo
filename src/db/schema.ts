@@ -1022,10 +1022,7 @@ export const invoiceItemsTable = pgTable(
 
     ...commonFieldDefs.dates
   },
-  table => [
-    index().on(table.invoiceId),
-    index().on(table.salesOrderItemId)
-  ]
+  table => [index().on(table.invoiceId), index().on(table.salesOrderItemId)]
 )
 
 export const invoiceItemAddOnsTable = pgTable(
