@@ -9,6 +9,7 @@ import {
   menuItemAddOnsTable,
   menuItemsTable
 } from '~/db/schema'
+import { resolveAddOnSelection } from '~/lib/add-ons'
 import { MAX_CART_ITEM_QUANTITY, MAX_CART_TOTAL_ITEMS } from '~/lib/constants'
 import { actionClient } from '~/lib/safe-action'
 import { stringValidation } from '~/lib/validations'
@@ -64,6 +65,7 @@ export const addToCart = actionClient
               addOnGroups: {
                 columns: {
                   id: true,
+                  name: true,
                   isRequired: true,
                   minSelections: true,
                   maxSelections: true
@@ -72,7 +74,10 @@ export const addToCart = actionClient
                   addOns: {
                     where: eq(menuItemAddOnsTable.isAvailable, true),
                     columns: {
-                      id: true
+                      id: true,
+                      name: true,
+                      price: true,
+                      isAvailable: true
                     }
                   }
                 }
@@ -133,46 +138,12 @@ export const addToCart = actionClient
           }
 
           if (item.addOnGroups.length) {
-            const groupedSelectedAddOns: Record<string, string[]> = {}
-            for (const group of item.addOnGroups) {
-              for (const addOn of group.addOns) {
-                if (addOnIds?.includes(addOn.id)) {
-                  if (!groupedSelectedAddOns[group.id]) {
-                    groupedSelectedAddOns[group.id] = []
-                  }
-                  groupedSelectedAddOns[group.id]!.push(addOn.id)
-                }
-              }
-            }
-
-            if (
-              Object.values(groupedSelectedAddOns).flat().length !==
-              (addOnIds?.length || 0)
-            ) {
+            const resolution = resolveAddOnSelection(
+              item.addOnGroups,
+              addOnIds ?? []
+            )
+            if (!resolution.valid) {
               return null
-            }
-
-            for (const group of item.addOnGroups) {
-              const selectedAddOnsForGroup =
-                groupedSelectedAddOns[group.id] || []
-
-              if (group.isRequired && !selectedAddOnsForGroup.length) {
-                return null
-              }
-
-              if (
-                group.minSelections &&
-                selectedAddOnsForGroup.length < group.minSelections
-              ) {
-                return null
-              }
-
-              if (
-                group.maxSelections &&
-                selectedAddOnsForGroup.length > group.maxSelections
-              ) {
-                return null
-              }
             }
           }
 

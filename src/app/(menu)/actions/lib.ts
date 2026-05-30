@@ -11,6 +11,7 @@ import {
   menuItemImagesTable,
   restaurantsTable
 } from '~/db/schema'
+import { resolveAddOnSelection } from '~/lib/add-ons'
 import { toDecimal } from '~/lib/calculation'
 import {
   CART_COOKIE_MAX_AGE,
@@ -117,6 +118,7 @@ export type CartItem = {
   name: string
   quantity: number
   price: number
+  priceWithAddOns: number
   compareAtPrice?: number | null
   imageUrl?: string | null
   imageAltText?: string | null
@@ -203,68 +205,30 @@ export const getCartItemsHelper = async (cartId: string) => {
       error = true
     }
 
-    const allAddOns = item.menuItem.addOnGroups
-      .flatMap(group => group.addOns)
-      .filter(addOn => addOn.isAvailable)
-      .reduce(
-        (obj, curr) => {
-          obj[curr.id] = {
-            id: curr.id,
-            name: curr.name,
-            price: curr.price,
-            groupId: curr.groupId
-          }
-          return obj
-        },
-        {} as Record<
-          string,
-          { id: string; name: string; price: string; groupId: string }
-        >
-      )
+    const resolution = resolveAddOnSelection(
+      item.menuItem.addOnGroups,
+      item.addOns.map(addOn => addOn.addOnId)
+    )
 
-    const itemAddOns: CartItem['addOns'] = []
-    const itemGroupedAddOns: Record<string, CartItem['addOns']> = {}
+    let itemAddOns: CartItem['addOns'] = []
     let selectedAddOnPriceTotal = toDecimal(0)
-    for (const addOn of item.addOns) {
-      const addOnData = allAddOns[addOn.addOnId]
-      if (!addOnData) {
-        error = true
-        break
-      }
-      selectedAddOnPriceTotal.add(addOnData.price)
-      const obj = {
-        id: addOn.id,
+
+    if (!resolution.valid) {
+      error = true
+    } else {
+      selectedAddOnPriceTotal = resolution.addOnPriceTotal
+      // Re-attach the cart_item_add_on row id to each resolved add-on so the
+      // client can address individual selections.
+      const cartRowIdByAddOnId = new Map(
+        item.addOns.map(addOn => [addOn.addOnId, addOn.id])
+      )
+      itemAddOns = resolution.addOns.map(addOn => ({
+        id: cartRowIdByAddOnId.get(addOn.addOnId) ?? addOn.addOnId,
         addOnId: addOn.addOnId,
-        name: addOnData.name,
-        price: toDecimal(addOnData.price).toNumber(),
-        groupId: addOnData.groupId
-      }
-      itemAddOns.push(obj)
-
-      if (!itemGroupedAddOns[addOnData.groupId]) {
-        itemGroupedAddOns[addOnData.groupId] = []
-      }
-
-      itemGroupedAddOns[addOnData.groupId]!.push(obj)
-    }
-
-    for (const group of item.menuItem.addOnGroups) {
-      const selectedAddOns = itemGroupedAddOns[group.id] || []
-
-      if (group.isRequired && !selectedAddOns.length) {
-        error = true
-        break
-      }
-
-      if (group.minSelections && selectedAddOns.length < group.minSelections) {
-        error = true
-        break
-      }
-
-      if (group.maxSelections && selectedAddOns.length > group.maxSelections) {
-        error = true
-        break
-      }
+        name: addOn.name,
+        price: addOn.price,
+        groupId: addOn.groupId
+      }))
     }
 
     cartItems.push({
@@ -273,6 +237,11 @@ export const getCartItemsHelper = async (cartId: string) => {
       name: item.menuItem.name,
       quantity: error ? 0 : item.quantity,
       price: error ? 0 : Number(item.menuItem.price),
+      priceWithAddOns: error
+        ? 0
+        : toDecimal(item.menuItem.price)
+            .add(selectedAddOnPriceTotal)
+            .toNumber(),
       compareAtPrice: error
         ? 0
         : item.menuItem.compareAtPrice

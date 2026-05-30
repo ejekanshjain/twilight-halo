@@ -4,20 +4,24 @@ import { and, asc, count, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '~/db'
 import {
-  menuCategoriesTable,
+  menuItemAddOnGroupsTable,
+  menuItemAddOnsTable,
   menuItemsTable,
   restaurantTableSessionsTable,
   restaurantTablesTable,
+  salesOrderItemAddOnsTable,
   salesOrderItemTaxRatesTable,
   salesOrderItemsTable,
   salesOrdersTable,
   taxRatesTable
 } from '~/db/schema'
+import { resolveAddOnSelection } from '~/lib/add-ons'
 import {
   Calc_TaxCalculationType,
   Calc_TaxExemptionType,
   Calc_TransactionItem,
-  calculate
+  calculate,
+  toDecimal
 } from '~/lib/calculation'
 import { assertOrderQuota } from '~/lib/plan-limits'
 import {
@@ -227,27 +231,61 @@ export const getOrderableMenuItemsAction = authActionClient
   .action(async ({ parsedInput: { restaurantId }, ctx: { user } }) => {
     await assertCanOperateRestaurant(restaurantId, user.id)
 
-    return db
-      .select({
-        id: menuItemsTable.id,
-        name: menuItemsTable.name,
-        price: menuItemsTable.price,
-        type: menuItemsTable.type,
-        categoryName: menuCategoriesTable.name
-      })
-      .from(menuItemsTable)
-      .leftJoin(
-        menuCategoriesTable,
-        eq(menuItemsTable.categoryId, menuCategoriesTable.id)
+    const items = await db.query.menuItemsTable.findMany({
+      where: and(
+        eq(menuItemsTable.restaurantId, restaurantId),
+        eq(menuItemsTable.status, 'active'),
+        eq(menuItemsTable.isAvailable, true)
+      ),
+      columns: {
+        id: true,
+        name: true,
+        price: true,
+        type: true
+      },
+      with: {
+        category: {
+          columns: {
+            name: true,
+            sortOrder: true
+          }
+        },
+        addOnGroups: {
+          columns: {
+            id: true,
+            name: true,
+            isRequired: true,
+            minSelections: true,
+            maxSelections: true
+          },
+          orderBy: asc(menuItemAddOnGroupsTable.sortOrder),
+          with: {
+            addOns: {
+              columns: {
+                id: true,
+                name: true,
+                price: true,
+                isAvailable: true
+              },
+              orderBy: asc(menuItemAddOnsTable.sortOrder)
+            }
+          }
+        }
+      },
+      orderBy: asc(menuItemsTable.name)
+    })
+
+    return items
+      .map(({ category, ...item }) => ({
+        ...item,
+        categoryName: category?.name ?? null,
+        categorySortOrder: category?.sortOrder ?? Number.MAX_SAFE_INTEGER
+      }))
+      .sort(
+        (a, b) =>
+          a.categorySortOrder - b.categorySortOrder ||
+          a.name.localeCompare(b.name)
       )
-      .where(
-        and(
-          eq(menuItemsTable.restaurantId, restaurantId),
-          eq(menuItemsTable.status, 'active'),
-          eq(menuItemsTable.isAvailable, true)
-        )
-      )
-      .orderBy(asc(menuCategoriesTable.sortOrder), asc(menuItemsTable.name))
   })
 
 export const createSessionOrderAction = authActionClient
@@ -262,7 +300,8 @@ export const createSessionOrderAction = authActionClient
         .array(
           z.object({
             menuItemId: stringValidation,
-            quantity: z.number().int().min(1).max(99)
+            quantity: z.number().int().min(1).max(99),
+            addOnIds: z.array(stringValidation).nullish()
           })
         )
         .min(1)
@@ -298,15 +337,7 @@ export const createSessionOrderAction = authActionClient
 
     await assertOrderQuota(restaurantId)
 
-    const quantityByItemId = new Map<string, number>()
-    for (const item of items) {
-      quantityByItemId.set(
-        item.menuItemId,
-        (quantityByItemId.get(item.menuItemId) ?? 0) + item.quantity
-      )
-    }
-
-    const menuItemIds = Array.from(quantityByItemId.keys())
+    const menuItemIds = Array.from(new Set(items.map(item => item.menuItemId)))
     const menuItems = await db.query.menuItemsTable.findMany({
       where: and(
         eq(menuItemsTable.restaurantId, restaurantId),
@@ -320,12 +351,35 @@ export const createSessionOrderAction = authActionClient
         price: true,
         isTaxable: true,
         taxClassId: true
+      },
+      with: {
+        addOnGroups: {
+          columns: {
+            id: true,
+            name: true,
+            isRequired: true,
+            minSelections: true,
+            maxSelections: true
+          },
+          with: {
+            addOns: {
+              columns: {
+                id: true,
+                name: true,
+                price: true,
+                isAvailable: true
+              }
+            }
+          }
+        }
       }
     })
 
     if (menuItems.length !== menuItemIds.length) {
       throw new Error('One or more menu items are no longer available.')
     }
+
+    const menuItemById = new Map(menuItems.map(item => [item.id, item]))
 
     const taxClassIds = Array.from(
       new Set(
@@ -351,17 +405,37 @@ export const createSessionOrderAction = authActionClient
       {} as Record<string, typeof allTaxRates>
     )
 
-    const calcItems: Calc_TransactionItem[] = menuItems.map(item => {
+    // Each input entry is its own order line: the same menu item with a
+    // different add-on selection is stored separately. The combined item +
+    // add-on price is what gets persisted as the line's unit price.
+    const orderLines = items.map((line, index) => {
+      const menuItem = menuItemById.get(line.menuItemId)
+      if (!menuItem) {
+        throw new Error('One or more menu items are no longer available.')
+      }
+
+      const resolution = resolveAddOnSelection(
+        menuItem.addOnGroups,
+        line.addOnIds ?? []
+      )
+      if (!resolution.valid) {
+        throw new Error(resolution.reason)
+      }
+
+      const unitPrice = toDecimal(menuItem.price)
+        .add(resolution.addOnPriceTotal)
+        .toString()
+
       const rates =
-        item.isTaxable && item.taxClassId
-          ? taxRatesByClassId[item.taxClassId] || []
+        menuItem.isTaxable && menuItem.taxClassId
+          ? taxRatesByClassId[menuItem.taxClassId] || []
           : []
       const isInclusive = rates[0]?.taxClass.includedInPrice ?? false
 
-      return {
-        id: item.id,
-        price: item.price.toString(),
-        quantity: quantityByItemId.get(item.id) ?? 1,
+      const calcItem: Calc_TransactionItem = {
+        id: String(index),
+        price: unitPrice,
+        quantity: line.quantity,
         discounts: [],
         taxCalculationType: isInclusive
           ? Calc_TaxCalculationType.inclusive
@@ -374,10 +448,18 @@ export const createSessionOrderAction = authActionClient
           exemptionValue: '0'
         }))
       }
+
+      return {
+        menuItem,
+        quantity: line.quantity,
+        unitPrice,
+        addOns: resolution.addOns,
+        calcItem
+      }
     })
 
     const { overall, itemsWithTotal } = calculate(
-      calcItems,
+      orderLines.map(line => line.calcItem),
       session.restaurant.currencyCode
     )
 
@@ -407,20 +489,20 @@ export const createSessionOrderAction = authActionClient
 
       if (!order) throw new Error('Failed to create order.')
 
-      for (let i = 0; i < menuItems.length; i++) {
-        const menuItem = menuItems[i]!
+      for (let i = 0; i < orderLines.length; i++) {
+        const line = orderLines[i]!
         const calcItem = itemsWithTotal[i]!
 
         const [orderItem] = await tx
           .insert(salesOrderItemsTable)
           .values({
             salesOrderId: order.id,
-            menuItemId: menuItem.id,
-            itemName: menuItem.name,
-            quantity: quantityByItemId.get(menuItem.id) ?? 1,
-            unitPrice: menuItem.price.toString(),
-            isTaxable: menuItem.isTaxable,
-            taxClassId: menuItem.taxClassId,
+            menuItemId: line.menuItem.id,
+            itemName: line.menuItem.name,
+            quantity: line.quantity,
+            unitPrice: line.unitPrice,
+            isTaxable: line.menuItem.isTaxable,
+            taxClassId: line.menuItem.taxClassId,
             taxCalculationType: calcItem.taxCalculationType,
             subtotal: calcItem.subtotal,
             totalDiscount: calcItem.totalDiscount,
@@ -429,7 +511,20 @@ export const createSessionOrderAction = authActionClient
           })
           .returning({ id: salesOrderItemsTable.id })
 
-        if (calcItem.taxRates?.length && orderItem) {
+        if (!orderItem) throw new Error('Failed to create order item.')
+
+        if (line.addOns.length) {
+          await tx.insert(salesOrderItemAddOnsTable).values(
+            line.addOns.map(addOn => ({
+              salesOrderItemId: orderItem.id,
+              addOnId: addOn.addOnId,
+              addOnName: addOn.name,
+              unitPrice: addOn.price.toString()
+            }))
+          )
+        }
+
+        if (calcItem.taxRates?.length) {
           await tx.insert(salesOrderItemTaxRatesTable).values(
             calcItem.taxRates.map(rate => ({
               ...rate,

@@ -199,7 +199,7 @@ export const createOrderAction = actionClient
 
           return {
             id: item.itemId,
-            price: item.price.toString(),
+            price: item.priceWithAddOns.toString(),
             quantity: item.quantity,
             discounts: [],
             taxCalculationType: isInclusive
@@ -276,7 +276,7 @@ export const createOrderAction = actionClient
                 menuItemId: cartItem.itemId,
                 itemName: cartItem.name,
                 quantity: cartItem.quantity,
-                unitPrice: cartItem.price.toString(),
+                unitPrice: cartItem.priceWithAddOns.toString(),
                 isTaxable: cartItem.isTaxable,
                 taxClassId: cartItem.taxClassId,
                 taxCalculationType: calcItem.taxCalculationType,

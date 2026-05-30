@@ -1,4 +1,3 @@
-Add On handling
 Dashboard
 Image Upload
 Reports

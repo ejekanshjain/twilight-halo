@@ -1,13 +1,22 @@
 'use client'
 
 import { useQueryClient } from '@tanstack/react-query'
-import { Loader2, Minus, Plus, Search, ShoppingBag, Trash2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import {
+  Loader2,
+  Minus,
+  Plus,
+  Search,
+  Settings2,
+  ShoppingBag,
+  Trash2
+} from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import {
   createSessionOrderAction,
   getOrderableMenuItemsAction
 } from '~/app/(app)/actions/live-sessions'
+import { AddOnDialog, AddOnDialogItem } from '~/components/add-on-dialog'
 import { Button } from '~/components/ui/button'
 import {
   Dialog,
@@ -25,6 +34,7 @@ import {
   InputGroupInput
 } from '~/components/ui/input-group'
 import { Textarea } from '~/components/ui/textarea'
+import { resolveAddOnSelection } from '~/lib/add-ons'
 import { formatCurrency } from '~/lib/format-currency'
 import {
   useSafeActionMutation,
@@ -32,7 +42,24 @@ import {
 } from '~/lib/safe-action-client'
 import { useRestaurantContext } from '../../../../components/restaurant-context'
 
-type Quantities = Record<string, number>
+type OrderableItem = NonNullable<
+  Awaited<ReturnType<typeof getOrderableMenuItemsAction>>['data']
+>[number]
+
+type OrderLine = {
+  id: string
+  menuItemId: string
+  name: string
+  basePrice: number
+  quantity: number
+  addOns: { addOnId: string; name: string; price: number }[]
+}
+
+const lineUnitPrice = (line: OrderLine) =>
+  line.basePrice + line.addOns.reduce((acc, a) => acc + a.price, 0)
+
+const isCustomizable = (item: OrderableItem) =>
+  (item.addOnGroups?.length ?? 0) > 0
 
 export function PlaceSessionOrderDialog({
   open,
@@ -55,7 +82,11 @@ export function PlaceSessionOrderDialog({
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
   const [customerNotes, setCustomerNotes] = useState('')
-  const [quantities, setQuantities] = useState<Quantities>({})
+  const [lines, setLines] = useState<OrderLine[]>([])
+  const [customizeItem, setCustomizeItem] = useState<OrderableItem | null>(null)
+
+  const lineIdRef = useRef(0)
+  const nextLineId = () => `line-${lineIdRef.current++}`
 
   const { data: menuItems, isLoading } = useSafeActionQuery(
     `orderable-menu-items-${restaurantId}`,
@@ -75,21 +106,8 @@ export function PlaceSessionOrderDialog({
     })
   }, [menuItems, search])
 
-  const selectedItems = useMemo(() => {
-    return Object.entries(quantities)
-      .filter(([, quantity]) => quantity > 0)
-      .map(([menuItemId, quantity]) => {
-        const item = menuItems?.find(item => item.id === menuItemId)
-        return item ? { item, quantity } : null
-      })
-      .filter(Boolean) as {
-      item: NonNullable<typeof menuItems>[number]
-      quantity: number
-    }[]
-  }, [menuItems, quantities])
-
-  const total = selectedItems.reduce(
-    (acc, row) => acc + Number(row.item.price) * row.quantity,
+  const total = lines.reduce(
+    (acc, line) => acc + lineUnitPrice(line) * line.quantity,
     0
   )
 
@@ -98,7 +116,8 @@ export function PlaceSessionOrderDialog({
     setCustomerName('')
     setCustomerPhone('')
     setCustomerNotes('')
-    setQuantities({})
+    setLines([])
+    setCustomizeItem(null)
   }
 
   const { mutate: createOrder, isPending } = useSafeActionMutation(
@@ -117,222 +136,364 @@ export function PlaceSessionOrderDialog({
     }
   )
 
-  const setQuantity = (itemId: string, quantity: number) => {
-    setQuantities(prev => ({
+  // Plain items (no add-ons) collapse into a single line per menu item.
+  const simpleQuantity = (menuItemId: string) =>
+    lines.find(line => line.menuItemId === menuItemId && !line.addOns.length)
+      ?.quantity ?? 0
+
+  const setSimpleQuantity = (item: OrderableItem, quantity: number) => {
+    const clamped = Math.max(0, Math.min(99, quantity))
+    setLines(prev => {
+      const existing = prev.find(
+        line => line.menuItemId === item.id && !line.addOns.length
+      )
+      if (!existing) {
+        if (clamped === 0) return prev
+        return [
+          ...prev,
+          {
+            id: nextLineId(),
+            menuItemId: item.id,
+            name: item.name,
+            basePrice: Number(item.price),
+            quantity: clamped,
+            addOns: []
+          }
+        ]
+      }
+      if (clamped === 0) {
+        return prev.filter(line => line.id !== existing.id)
+      }
+      return prev.map(line =>
+        line.id === existing.id ? { ...line, quantity: clamped } : line
+      )
+    })
+  }
+
+  const addCustomLine = (
+    itemId: string,
+    quantity: number,
+    addOnIds: string[] | null
+  ) => {
+    const item = menuItems?.find(menuItem => menuItem.id === itemId)
+    if (!item) return
+
+    // Validate + resolve add-ons with the same rules the server enforces.
+    const resolution = resolveAddOnSelection(
+      item.addOnGroups ?? [],
+      addOnIds ?? []
+    )
+    if (!resolution.valid) {
+      toast.error(resolution.reason)
+      return
+    }
+
+    setLines(prev => [
       ...prev,
-      [itemId]: Math.max(0, Math.min(99, quantity))
-    }))
+      {
+        id: nextLineId(),
+        menuItemId: item.id,
+        name: item.name,
+        basePrice: Number(item.price),
+        quantity,
+        addOns: resolution.addOns.map(addOn => ({
+          addOnId: addOn.addOnId,
+          name: addOn.name,
+          price: addOn.price
+        }))
+      }
+    ])
+    setCustomizeItem(null)
+  }
+
+  const setLineQuantity = (lineId: string, quantity: number) => {
+    setLines(prev =>
+      quantity <= 0
+        ? prev.filter(line => line.id !== lineId)
+        : prev.map(line =>
+            line.id === lineId
+              ? { ...line, quantity: Math.min(99, quantity) }
+              : line
+          )
+    )
   }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={nextOpen => {
-        if (!nextOpen && !isPending) reset()
-        onOpenChange(nextOpen)
-      }}
-    >
-      <DialogContent className="sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>Place order for {tableName}</DialogTitle>
-          <DialogDescription>
-            Add items for guests from the staff side. The order will appear in
-            this live session immediately.
-          </DialogDescription>
-        </DialogHeader>
+    <>
+      <Dialog
+        open={open}
+        onOpenChange={nextOpen => {
+          if (!nextOpen && !isPending) reset()
+          onOpenChange(nextOpen)
+        }}
+      >
+        <DialogContent className="sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Place order for {tableName}</DialogTitle>
+            <DialogDescription>
+              Add items for guests from the staff side. The order will appear in
+              this live session immediately.
+            </DialogDescription>
+          </DialogHeader>
 
-        <div className="grid gap-4 lg:grid-cols-[1fr_18rem]">
-          <div className="space-y-3">
-            <InputGroup>
-              <InputGroupAddon>
-                <Search className="size-4" />
-              </InputGroupAddon>
-              <InputGroupInput
-                placeholder="Search menu items..."
-                value={search}
-                onChange={event => setSearch(event.target.value)}
-              />
-            </InputGroup>
+          <div className="grid gap-4 lg:grid-cols-[1fr_18rem]">
+            <div className="space-y-3">
+              <InputGroup>
+                <InputGroupAddon>
+                  <Search className="size-4" />
+                </InputGroupAddon>
+                <InputGroupInput
+                  placeholder="Search menu items..."
+                  value={search}
+                  onChange={event => setSearch(event.target.value)}
+                />
+              </InputGroup>
 
-            <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
-              {isLoading ? (
-                <div className="flex items-center justify-center py-16">
-                  <Loader2 className="text-muted-foreground size-5 animate-spin" />
-                </div>
-              ) : filteredItems.length === 0 ? (
-                <div className="text-muted-foreground flex flex-col items-center justify-center rounded-lg border border-dashed py-16 text-sm">
-                  <ShoppingBag className="mb-2 size-8 opacity-40" />
-                  No available items found.
-                </div>
-              ) : (
-                filteredItems.map(item => {
-                  const quantity = quantities[item.id] ?? 0
-                  return (
-                    <div
-                      key={item.id}
-                      className="border-input flex items-center justify-between gap-3 rounded-lg border p-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium">
-                          {item.name}
-                        </p>
-                        <p className="text-muted-foreground text-xs">
-                          {item.categoryName ?? 'Uncategorized'} ·{' '}
-                          {formatCurrency(currencyCode, item.price)}
-                        </p>
+              <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
+                {isLoading ? (
+                  <div className="flex items-center justify-center py-16">
+                    <Loader2 className="text-muted-foreground size-5 animate-spin" />
+                  </div>
+                ) : filteredItems.length === 0 ? (
+                  <div className="text-muted-foreground flex flex-col items-center justify-center rounded-lg border border-dashed py-16 text-sm">
+                    <ShoppingBag className="mb-2 size-8 opacity-40" />
+                    No available items found.
+                  </div>
+                ) : (
+                  filteredItems.map(item => {
+                    const customizable = isCustomizable(item)
+                    const quantity = simpleQuantity(item.id)
+                    return (
+                      <div
+                        key={item.id}
+                        className="border-input flex items-center justify-between gap-3 rounded-lg border p-3"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium">
+                            {item.name}
+                          </p>
+                          <p className="text-muted-foreground text-xs">
+                            {item.categoryName ?? 'Uncategorized'} ·{' '}
+                            {formatCurrency(currencyCode, item.price)}
+                          </p>
+                        </div>
+
+                        {customizable ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="shrink-0"
+                            onClick={() => setCustomizeItem(item)}
+                          >
+                            <Settings2 className="mr-1 size-3.5" />
+                            Customize
+                          </Button>
+                        ) : quantity > 0 ? (
+                          <div className="flex shrink-0 items-center gap-1">
+                            <Button
+                              size="icon"
+                              variant="outline"
+                              className="size-8"
+                              onClick={() =>
+                                setSimpleQuantity(item, quantity - 1)
+                              }
+                            >
+                              {quantity === 1 ? (
+                                <Trash2 className="text-destructive size-3.5" />
+                              ) : (
+                                <Minus className="size-3.5" />
+                              )}
+                            </Button>
+                            <span className="w-7 text-center font-mono text-sm">
+                              {quantity}
+                            </span>
+                            <Button
+                              size="icon"
+                              variant="outline"
+                              className="size-8"
+                              onClick={() =>
+                                setSimpleQuantity(item, quantity + 1)
+                              }
+                            >
+                              <Plus className="size-3.5" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setSimpleQuantity(item, 1)}
+                          >
+                            <Plus className="mr-1 size-3.5" />
+                            Add
+                          </Button>
+                        )}
+                      </div>
+                    )
+                  })
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-4 rounded-lg border p-4">
+              <div>
+                <p className="text-sm font-semibold">Order summary</p>
+                <p className="text-muted-foreground text-xs">
+                  {lines.length} item{lines.length === 1 ? '' : 's'}
+                </p>
+              </div>
+
+              <div className="max-h-44 space-y-3 overflow-y-auto">
+                {lines.length === 0 ? (
+                  <p className="text-muted-foreground text-sm">
+                    Select items from the menu.
+                  </p>
+                ) : (
+                  lines.map(line => (
+                    <div key={line.id} className="space-y-1 text-sm">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="min-w-0 flex-1 truncate">
+                          {line.name}
+                        </span>
+                        <span className="shrink-0 font-medium">
+                          {formatCurrency(
+                            currencyCode,
+                            lineUnitPrice(line) * line.quantity
+                          )}
+                        </span>
                       </div>
 
-                      {quantity > 0 ? (
-                        <div className="flex shrink-0 items-center gap-1">
-                          <Button
-                            size="icon"
-                            variant="outline"
-                            className="size-8"
-                            onClick={() => setQuantity(item.id, quantity - 1)}
-                          >
-                            {quantity === 1 ? (
-                              <Trash2 className="text-destructive size-3.5" />
-                            ) : (
-                              <Minus className="size-3.5" />
-                            )}
-                          </Button>
-                          <span className="w-7 text-center font-mono text-sm">
-                            {quantity}
-                          </span>
-                          <Button
-                            size="icon"
-                            variant="outline"
-                            className="size-8"
-                            onClick={() => setQuantity(item.id, quantity + 1)}
-                          >
-                            <Plus className="size-3.5" />
-                          </Button>
-                        </div>
-                      ) : (
+                      {line.addOns.length > 0 && (
+                        <p className="text-muted-foreground truncate text-xs">
+                          {line.addOns.map(addOn => addOn.name).join(', ')}
+                        </p>
+                      )}
+
+                      <div className="flex items-center gap-1">
                         <Button
-                          size="sm"
+                          size="icon"
                           variant="outline"
-                          onClick={() => setQuantity(item.id, 1)}
+                          className="size-6"
+                          onClick={() =>
+                            setLineQuantity(line.id, line.quantity - 1)
+                          }
                         >
-                          <Plus className="mr-1 size-3.5" />
-                          Add
+                          {line.quantity === 1 ? (
+                            <Trash2 className="text-destructive size-3" />
+                          ) : (
+                            <Minus className="size-3" />
+                          )}
                         </Button>
-                      )}
+                        <span className="w-6 text-center font-mono text-xs">
+                          {line.quantity}
+                        </span>
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          className="size-6"
+                          onClick={() =>
+                            setLineQuantity(line.id, line.quantity + 1)
+                          }
+                        >
+                          <Plus className="size-3" />
+                        </Button>
+                      </div>
                     </div>
-                  )
-                })
-              )}
-            </div>
-          </div>
-
-          <div className="space-y-4 rounded-lg border p-4">
-            <div>
-              <p className="text-sm font-semibold">Order summary</p>
-              <p className="text-muted-foreground text-xs">
-                {selectedItems.length} selected item
-                {selectedItems.length === 1 ? '' : 's'}
-              </p>
-            </div>
-
-            <div className="max-h-36 space-y-2 overflow-y-auto">
-              {selectedItems.length === 0 ? (
-                <p className="text-muted-foreground text-sm">
-                  Select items from the menu.
-                </p>
-              ) : (
-                selectedItems.map(row => (
-                  <div
-                    key={row.item.id}
-                    className="flex justify-between gap-2 text-sm"
-                  >
-                    <span className="min-w-0 truncate">
-                      {row.quantity}x {row.item.name}
-                    </span>
-                    <span className="shrink-0 font-medium">
-                      {formatCurrency(
-                        currencyCode,
-                        Number(row.item.price) * row.quantity
-                      )}
-                    </span>
-                  </div>
-                ))
-              )}
-            </div>
-
-            <div className="border-t pt-3">
-              <div className="flex justify-between text-base font-semibold">
-                <span>Approx. total</span>
-                <span>{formatCurrency(currencyCode, total)}</span>
+                  ))
+                )}
               </div>
-              <p className="text-muted-foreground mt-1 text-xs">
-                Taxes are calculated when the order is placed.
-              </p>
+
+              <div className="border-t pt-3">
+                <div className="flex justify-between text-base font-semibold">
+                  <span>Approx. total</span>
+                  <span>{formatCurrency(currencyCode, total)}</span>
+                </div>
+                <p className="text-muted-foreground mt-1 text-xs">
+                  Taxes are calculated when the order is placed.
+                </p>
+              </div>
+
+              <Field>
+                <FieldLabel>Guest name</FieldLabel>
+                <FieldContent>
+                  <Input
+                    placeholder={`${tableName} guest`}
+                    value={customerName}
+                    onChange={event => setCustomerName(event.target.value)}
+                  />
+                </FieldContent>
+              </Field>
+
+              <Field>
+                <FieldLabel>Phone</FieldLabel>
+                <FieldContent>
+                  <Input
+                    placeholder="Optional"
+                    value={customerPhone}
+                    onChange={event => setCustomerPhone(event.target.value)}
+                  />
+                </FieldContent>
+              </Field>
+
+              <Field>
+                <FieldLabel>Notes</FieldLabel>
+                <FieldContent>
+                  <Textarea
+                    placeholder="Kitchen or service notes"
+                    value={customerNotes}
+                    onChange={event => setCustomerNotes(event.target.value)}
+                  />
+                </FieldContent>
+              </Field>
             </div>
-
-            <Field>
-              <FieldLabel>Guest name</FieldLabel>
-              <FieldContent>
-                <Input
-                  placeholder={`${tableName} guest`}
-                  value={customerName}
-                  onChange={event => setCustomerName(event.target.value)}
-                />
-              </FieldContent>
-            </Field>
-
-            <Field>
-              <FieldLabel>Phone</FieldLabel>
-              <FieldContent>
-                <Input
-                  placeholder="Optional"
-                  value={customerPhone}
-                  onChange={event => setCustomerPhone(event.target.value)}
-                />
-              </FieldContent>
-            </Field>
-
-            <Field>
-              <FieldLabel>Notes</FieldLabel>
-              <FieldContent>
-                <Textarea
-                  placeholder="Kitchen or service notes"
-                  value={customerNotes}
-                  onChange={event => setCustomerNotes(event.target.value)}
-                />
-              </FieldContent>
-            </Field>
           </div>
-        </div>
 
-        <DialogFooter>
-          <Button
-            variant="outline"
-            disabled={isPending}
-            onClick={() => onOpenChange(false)}
-          >
-            Cancel
-          </Button>
-          <Button
-            disabled={isPending || selectedItems.length === 0}
-            onClick={() =>
-              createOrder({
-                restaurantId,
-                sessionId,
-                customerName,
-                customerPhone,
-                customerNotes,
-                items: selectedItems.map(row => ({
-                  menuItemId: row.item.id,
-                  quantity: row.quantity
-                }))
-              })
-            }
-          >
-            {isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
-            Place Order
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={isPending}
+              onClick={() => onOpenChange(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              disabled={isPending || lines.length === 0}
+              onClick={() =>
+                createOrder({
+                  restaurantId,
+                  sessionId,
+                  customerName,
+                  customerPhone,
+                  customerNotes,
+                  items: lines.map(line => ({
+                    menuItemId: line.menuItemId,
+                    quantity: line.quantity,
+                    addOnIds: line.addOns.length
+                      ? line.addOns.map(addOn => addOn.addOnId)
+                      : null
+                  }))
+                })
+              }
+            >
+              {isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
+              Place Order
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AddOnDialog
+        open={!!customizeItem}
+        onOpenChange={nextOpen => {
+          if (!nextOpen) setCustomizeItem(null)
+        }}
+        item={customizeItem as AddOnDialogItem | null}
+        currencyCode={currencyCode}
+        busy={isPending}
+        confirmLabel="Add to order"
+        maxQuantity={99}
+        onAdd={addCustomLine}
+      />
+    </>
   )
 }
