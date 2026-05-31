@@ -1699,6 +1699,7 @@ function MenuItemCard({
                 {isCustomizable ? (
                   <Button
                     type="button"
+                    variant="outline"
                     size={hasImage ? 'sm' : 'icon'}
                     className="rounded-full shadow-sm"
                     onClick={onCustomize}
@@ -1709,12 +1710,12 @@ function MenuItemCard({
                     {hasImage ? 'Add' : null}
                   </Button>
                 ) : quantity > 0 ? (
-                  <div className="bg-primary text-primary-foreground flex items-center justify-between rounded-full p-1 shadow-sm">
+                  <div className="border-input bg-background flex items-center justify-between rounded-full border p-1 shadow-sm">
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon-xs"
-                      className="text-primary-foreground hover:bg-primary-foreground/20 hover:text-primary-foreground rounded-full"
+                      className="rounded-full"
                       onClick={onRemoveSimple}
                       disabled={
                         cartBusy ||
@@ -1731,7 +1732,7 @@ function MenuItemCard({
                       type="button"
                       variant="ghost"
                       size="icon-xs"
-                      className="text-primary-foreground hover:bg-primary-foreground/20 hover:text-primary-foreground rounded-full"
+                      className="rounded-full"
                       onClick={onAddSimple}
                       disabled={cartBusy || quantity >= MAX_CART_ITEM_QUANTITY}
                       aria-label="Increase quantity"
@@ -1742,6 +1743,7 @@ function MenuItemCard({
                 ) : (
                   <Button
                     type="button"
+                    variant="outline"
                     size={hasImage ? 'sm' : 'icon'}
                     className="rounded-full shadow-sm"
                     onClick={onAddSimple}
