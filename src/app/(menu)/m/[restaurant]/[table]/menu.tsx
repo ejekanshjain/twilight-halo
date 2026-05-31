@@ -14,6 +14,8 @@ import {
   Search,
   ShoppingBasket,
   SlidersHorizontal,
+  Sparkles,
+  Trash2,
   UtensilsCrossed
 } from 'lucide-react'
 import Image from 'next/image'
@@ -167,6 +169,8 @@ type Haptics = {
 const CART_QUERY_KEY = 'menu-cart-items'
 const RECENT_ORDERS_QUERY_KEY = 'menu-recent-guest-orders'
 
+const VEG_TYPES = new Set<MenuItem['type']>(['veg', 'vegan'])
+
 function money(currencyCode: string, amount: number) {
   return formatCurrency(currencyCode, amount)
 }
@@ -303,6 +307,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
   )
   const [search, setSearch] = useState('')
   const [filterOpen, setFilterOpen] = useState(false)
+  const [vegOnly, setVegOnly] = useState(false)
   const [selectedTypes, setSelectedTypes] = useState<Set<MenuItem['type']>>(
     () => new Set()
   )
@@ -561,18 +566,23 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
       return [] as { category: MenuCategory; items: MenuItem[] }[]
 
     return groupByCategory(data.menuItems, item => {
+      if (vegOnly && !VEG_TYPES.has(item.type)) return false
       if (filterCount > 0 && !selectedTypes.has(item.type)) return false
       const name = normalize(item.name)
       const desc = normalize(item.description || '')
       return name.includes(searchNorm) || desc.includes(searchNorm)
     })
-  }, [data.menuItems, searchNorm, selectedTypes, filterCount])
+  }, [data.menuItems, searchNorm, selectedTypes, filterCount, vegOnly])
 
   const visibleItems: MenuItem[] = useMemo(() => {
     if (!activeCategory) return []
-    if (filterCount === 0) return activeCategory.items
-    return activeCategory.items.filter(item => selectedTypes.has(item.type))
-  }, [activeCategory, selectedTypes, filterCount])
+    if (filterCount === 0 && !vegOnly) return activeCategory.items
+    return activeCategory.items.filter(item => {
+      if (vegOnly && !VEG_TYPES.has(item.type)) return false
+      if (filterCount > 0 && !selectedTypes.has(item.type)) return false
+      return true
+    })
+  }, [activeCategory, selectedTypes, filterCount, vegOnly])
 
   const layoutHasCart = enableCart && cartTotals.itemCount > 0
 
@@ -620,7 +630,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
               <Button
                 type="button"
                 variant="outline"
-                className="shrink-0"
+                className="hidden shrink-0 md:inline-flex"
                 onClick={() => {
                   haptics.tap()
                   setCartOpen(true)
@@ -649,21 +659,31 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
           {/* Sidebar (md+) */}
           <aside className="hidden md:block">
             <div className="sticky top-3 space-y-3">
-              <div className="flex items-center gap-2">
-                <InputGroup aria-label="Search menu items" className="flex-1">
-                  <InputGroupAddon>
-                    <Search />
-                  </InputGroupAddon>
-                  <InputGroupInput
-                    placeholder="Search item"
-                    value={search}
-                    onChange={e => setSearch(e.target.value)}
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <InputGroup aria-label="Search menu items" className="flex-1">
+                    <InputGroupAddon>
+                      <Search />
+                    </InputGroupAddon>
+                    <InputGroupInput
+                      placeholder="Search item"
+                      value={search}
+                      onChange={e => setSearch(e.target.value)}
+                    />
+                  </InputGroup>
+                  <FilterDropdown
+                    selectedTypes={selectedTypes}
+                    onChange={setSelectedTypes}
+                    haptics={haptics}
                   />
-                </InputGroup>
-                <FilterDropdown
-                  selectedTypes={selectedTypes}
-                  onChange={setSelectedTypes}
-                  haptics={haptics}
+                </div>
+                <VegOnlyToggle
+                  active={vegOnly}
+                  className="w-full justify-center"
+                  onClick={() => {
+                    haptics.tap()
+                    setVegOnly(v => !v)
+                  }}
                 />
               </div>
 
@@ -718,13 +738,12 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
           <main
             className={cn(
               'min-w-0',
-              layoutHasCart
-                ? showOrdersNav
-                  ? 'pb-44 md:pb-24'
-                  : 'pb-24'
-                : showOrdersNav
-                  ? 'pb-24 md:pb-8'
-                  : 'pb-8'
+              showOrdersNav
+                ? layoutHasCart
+                  ? 'pb-[calc(8.5rem+env(safe-area-inset-bottom))]'
+                  : 'pb-[calc(4.5rem+env(safe-area-inset-bottom))]'
+                : 'pb-8',
+              layoutHasCart ? 'md:pb-24' : 'md:pb-8'
             )}
           >
             {/* Mobile search + category tabs */}
@@ -740,6 +759,14 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
                     onChange={e => setSearch(e.target.value)}
                   />
                 </InputGroup>
+                <VegOnlyToggle
+                  active={vegOnly}
+                  iconOnly
+                  onClick={() => {
+                    haptics.tap()
+                    setVegOnly(v => !v)
+                  }}
+                />
                 <FilterButton
                   count={filterCount}
                   onClick={() => {
@@ -1016,14 +1043,9 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         />
       ) : null}
 
-      {/* Cart bottom bar */}
+      {/* Cart bottom bar (desktop only — mobile uses the Cart tab) */}
       {layoutHasCart ? (
-        <div
-          className={cn(
-            'fixed inset-x-0 z-40',
-            showOrdersNav ? 'bottom-16 md:bottom-0' : 'bottom-0'
-          )}
-        >
+        <div className="fixed inset-x-0 bottom-0 z-40 hidden md:block">
           <div className="mx-auto w-full max-w-6xl px-3 pb-3">
             <div className="bg-card text-card-foreground ring-foreground/10 flex items-center justify-between gap-2 rounded-xl p-2.5 shadow-lg ring-1">
               <div className="min-w-0">
@@ -1162,31 +1184,70 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         haptics={haptics}
       />
 
-      {/* Mobile bottom navigation */}
+      {/* Mobile bottom bar: Place Order CTA attached on top of the tab nav */}
       {showOrdersNav ? (
-        <nav className="bg-background/95 supports-backdrop-filter:bg-background/75 fixed inset-x-0 bottom-0 z-50 border-t backdrop-blur md:hidden">
-          <div className="mx-auto flex w-full max-w-6xl">
-            <BottomNavItem
-              active={activeScreen === 'menu'}
-              Icon={UtensilsCrossed}
-              label="Menu"
-              onClick={() => {
-                haptics.tap()
-                setScreen('menu')
-              }}
-            />
-            <BottomNavItem
-              active={activeScreen === 'orders'}
-              Icon={ReceiptText}
-              label="Orders"
-              count={typedRecentOrders.length}
-              onClick={() => {
-                haptics.tap()
-                setScreen('orders')
-              }}
-            />
-          </div>
-        </nav>
+        <div className="fixed inset-x-0 bottom-0 z-50 md:hidden">
+          {layoutHasCart ? (
+            <div className="bg-background/95 supports-backdrop-filter:bg-background/75 border-t backdrop-blur">
+              <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-3 py-2.5">
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-medium">
+                    {cartTotals.itemCount} item
+                    {cartTotals.itemCount === 1 ? '' : 's'} in cart
+                  </div>
+                  <div className="text-muted-foreground truncate text-sm">
+                    Subtotal{' '}
+                    {money(data.restaurant.currencyCode, cartTotals.subtotal)}
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  className="shrink-0 px-6"
+                  onClick={() => {
+                    haptics.nudge()
+                    setCheckoutOpen(true)
+                  }}
+                >
+                  Place Order
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
+          <nav className="bg-background/95 supports-backdrop-filter:bg-background/75 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur">
+            <div className="mx-auto flex w-full max-w-6xl">
+              <BottomNavItem
+                active={activeScreen === 'menu'}
+                Icon={UtensilsCrossed}
+                label="Menu"
+                onClick={() => {
+                  haptics.tap()
+                  setScreen('menu')
+                }}
+              />
+              <BottomNavItem
+                active={activeScreen === 'orders'}
+                Icon={ReceiptText}
+                label="Orders"
+                count={typedRecentOrders.length}
+                onClick={() => {
+                  haptics.tap()
+                  setScreen('orders')
+                }}
+              />
+              <BottomNavItem
+                active={false}
+                Icon={ShoppingBasket}
+                label="Cart"
+                count={cartTotals.itemCount}
+                onClick={() => {
+                  haptics.tap()
+                  setCartOpen(true)
+                }}
+              />
+            </div>
+          </nav>
+        </div>
       ) : null}
     </div>
   )
@@ -1283,8 +1344,11 @@ function OrdersScreen({
   return (
     <div
       className={cn(
-        'mx-auto w-full max-w-6xl px-3 pt-3 md:pb-12',
-        hasCart ? 'pb-44' : 'pb-24'
+        'mx-auto w-full max-w-6xl px-3 pt-3',
+        hasCart
+          ? 'pb-[calc(8.5rem+env(safe-area-inset-bottom))]'
+          : 'pb-[calc(4.5rem+env(safe-area-inset-bottom))]',
+        hasCart ? 'md:pb-24' : 'md:pb-12'
       )}
     >
       <div className="pb-1">
@@ -1370,6 +1434,54 @@ function OrdersScreen({
         </div>
       )}
     </div>
+  )
+}
+
+function VegOnlyToggle({
+  active,
+  onClick,
+  iconOnly = false,
+  className
+}: {
+  active: boolean
+  onClick: () => void
+  iconOnly?: boolean
+  className?: string
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      aria-label="Show vegetarian items only"
+      title="Veg only"
+      className={cn(
+        'ring-offset-background focus-visible:ring-ring flex shrink-0 items-center justify-center rounded-md border transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none',
+        iconOnly ? 'size-9' : 'h-9 gap-2 px-3 text-sm font-medium',
+        active
+          ? 'border-success/50 bg-success/10 text-success'
+          : 'border-input text-muted-foreground hover:text-foreground',
+        className
+      )}
+    >
+      <span
+        className={cn(
+          'inline-flex shrink-0 items-center justify-center rounded-sm border',
+          iconOnly ? 'size-5' : 'size-4',
+          active ? 'border-success' : 'border-muted-foreground'
+        )}
+        aria-hidden="true"
+      >
+        <span
+          className={cn(
+            'rounded-full',
+            iconOnly ? 'size-2.5' : 'size-2',
+            active ? 'bg-success' : 'bg-muted-foreground'
+          )}
+        />
+      </span>
+      {iconOnly ? null : 'Veg only'}
+    </button>
   )
 }
 
@@ -1625,9 +1737,31 @@ function MenuItemCard({
   const quantity = simpleCartItem?.quantity || 0
 
   return (
-    <Card size="sm" className="gap-0 py-0">
-      <div className="flex items-start gap-3 p-3">
+    <Card
+      size="sm"
+      className={cn(
+        'relative gap-0 py-0',
+        item.isFeatured && item.isAvailable && 'ring-primary/30 ring-2'
+      )}
+    >
+      {!item.isAvailable ? (
+        <span className="bg-foreground text-background absolute top-3 right-3 z-10 rounded-full px-2.5 py-1 text-xs font-semibold shadow-sm">
+          Sold out
+        </span>
+      ) : null}
+      <div
+        className={cn(
+          'flex items-start gap-3 p-3',
+          !item.isAvailable && 'opacity-50 grayscale'
+        )}
+      >
         <div className="min-w-0 flex-1">
+          {item.isFeatured && item.isAvailable ? (
+            <span className="bg-primary/10 text-primary mb-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold">
+              <Sparkles className="size-3" />
+              Popular
+            </span>
+          ) : null}
           <div className="flex items-start gap-3">
             <span
               className={cn(
@@ -1664,12 +1798,6 @@ function MenuItemCard({
           {item.description ? (
             <div className="text-muted-foreground mt-2 line-clamp-2 text-sm">
               {item.description}
-            </div>
-          ) : null}
-
-          {!item.isAvailable ? (
-            <div className="text-muted-foreground mt-2 text-sm">
-              Unavailable
             </div>
           ) : null}
         </div>
@@ -1796,7 +1924,10 @@ function CartSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right">
+      <SheetContent
+        side="right"
+        className="data-[side=right]:w-full data-[side=right]:sm:max-w-md"
+      >
         <SheetHeader>
           <SheetTitle>Your cart</SheetTitle>
           <SheetDescription>{tableName}</SheetDescription>
@@ -1894,14 +2025,16 @@ function CartSheet({
                         <Button
                           type="button"
                           variant="ghost"
-                          size="sm"
+                          size="icon-sm"
+                          className="text-muted-foreground hover:text-destructive"
                           onClick={() => {
                             haptics.tap()
                             onRemove(ci)
                           }}
                           disabled={busy || optimistic}
+                          aria-label={`Remove ${ci.name}`}
                         >
-                          Remove
+                          <Trash2 />
                         </Button>
                       </div>
                     </div>
