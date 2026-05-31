@@ -58,6 +58,11 @@ type OrderLine = {
 const lineUnitPrice = (line: OrderLine) =>
   line.basePrice + line.addOns.reduce((acc, a) => acc + a.price, 0)
 
+// Stable key for an item + its add-on selection, so the same item with the
+// same add-ons collapses into a single line (order-agnostic).
+const addOnKey = (addOnIds: string[]) =>
+  JSON.stringify(addOnIds.slice().sort())
+
 const isCustomizable = (item: OrderableItem) =>
   (item.addOnGroups?.length ?? 0) > 0
 
@@ -188,21 +193,40 @@ export function PlaceSessionOrderDialog({
       return
     }
 
-    setLines(prev => [
-      ...prev,
-      {
-        id: nextLineId(),
-        menuItemId: item.id,
-        name: item.name,
-        basePrice: Number(item.price),
-        quantity,
-        addOns: resolution.addOns.map(addOn => ({
-          addOnId: addOn.addOnId,
-          name: addOn.name,
-          price: addOn.price
-        }))
+    const resolvedAddOns = resolution.addOns.map(addOn => ({
+      addOnId: addOn.addOnId,
+      name: addOn.name,
+      price: addOn.price
+    }))
+    const key = addOnKey(resolvedAddOns.map(addOn => addOn.addOnId))
+
+    setLines(prev => {
+      // Same item with the same add-on selection increments the existing
+      // line instead of appending a duplicate (mirrors the cart behaviour).
+      const existing = prev.find(
+        line =>
+          line.menuItemId === item.id &&
+          addOnKey(line.addOns.map(addOn => addOn.addOnId)) === key
+      )
+      if (existing) {
+        return prev.map(line =>
+          line.id === existing.id
+            ? { ...line, quantity: Math.min(99, line.quantity + quantity) }
+            : line
+        )
       }
-    ])
+      return [
+        ...prev,
+        {
+          id: nextLineId(),
+          menuItemId: item.id,
+          name: item.name,
+          basePrice: Number(item.price),
+          quantity,
+          addOns: resolvedAddOns
+        }
+      ]
+    })
     setCustomizeItem(null)
   }
 
