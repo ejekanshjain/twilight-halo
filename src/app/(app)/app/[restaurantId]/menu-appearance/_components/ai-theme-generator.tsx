@@ -13,8 +13,8 @@ const EXAMPLE_PROMPTS = [
   'Rustic Italian trattoria with warm earthy terracotta tones',
   'Modern minimalist sushi bar with clean whites and deep navy',
   'Vibrant tropical café with bright greens and sunny yellows',
-  'Dark moody upscale steakhouse with rich burgundy accents',
-  'Bright cheerful family diner with playful pastel colors'
+  'Bright cheerful family diner with playful pastel colors',
+  'Elegant French bistro with soft blush pinks and muted grays'
 ]
 
 export function AiThemeGenerator({
