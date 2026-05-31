@@ -123,7 +123,20 @@ export default function TablesPage() {
     {
       accessorKey: 'name',
       header: 'Table',
-      enableSorting: true
+      enableSorting: true,
+      cell: ({ row }) => (
+        <QRCodeDialog
+          restaurant={restaurant as RestaurantSummary}
+          table={row.original}
+        >
+          <button
+            type="button"
+            className="cursor-pointer text-left font-medium hover:underline"
+          >
+            {row.original.name}
+          </button>
+        </QRCodeDialog>
+      )
     },
     {
       accessorKey: 'capacity',

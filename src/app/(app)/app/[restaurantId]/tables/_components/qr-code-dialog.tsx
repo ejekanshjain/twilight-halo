@@ -1,8 +1,9 @@
 'use client'
 
-import { Download, Printer, QrCode } from 'lucide-react'
+import { Check, Copy, Download, Printer, QrCode } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { Button } from '~/components/ui/button'
 import {
   Dialog,
@@ -12,6 +13,7 @@ import {
   DialogTitle,
   DialogTrigger
 } from '~/components/ui/dialog'
+import { Input } from '~/components/ui/input'
 
 interface QRCodeDialogProps {
   restaurant: { slug: string; name: string } | undefined
@@ -25,10 +27,18 @@ export function QRCodeDialog({
   children
 }: QRCodeDialogProps) {
   const qrRef = useRef<SVGSVGElement>(null)
+  const [copied, setCopied] = useState(false)
 
   if (!restaurant) return <>{children}</>
 
   const menuUrl = `${window.location.origin}/m/${restaurant.slug}/${table.slug}`
+
+  const handleCopy = async () => {
+    await navigator.clipboard.writeText(menuUrl)
+    toast.success('Link copied')
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
 
   const downloadQRCode = () => {
     const svg = qrRef.current
@@ -132,12 +142,32 @@ export function QRCodeDialog({
             />
           </div>
 
-          <div className="space-y-1 text-center">
-            <p className="text-sm font-medium">{restaurant.name}</p>
-            <p className="text-muted-foreground text-xs">{table.name}</p>
-            <code className="text-muted-foreground/60 mt-2 block max-w-70 text-[10px] break-all">
-              {menuUrl}
-            </code>
+          <div className="w-full space-y-2">
+            <div className="space-y-1 text-center">
+              <p className="text-sm font-medium">{restaurant.name}</p>
+              <p className="text-muted-foreground text-xs">{table.name}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Input
+                readOnly
+                value={menuUrl}
+                onFocus={e => e.currentTarget.select()}
+                className="text-xs"
+              />
+              <Button
+                type="button"
+                size="icon"
+                variant="outline"
+                onClick={handleCopy}
+                aria-label="Copy link"
+              >
+                {copied ? (
+                  <Check className="size-4" />
+                ) : (
+                  <Copy className="size-4" />
+                )}
+              </Button>
+            </div>
           </div>
         </div>
 
