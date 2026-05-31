@@ -136,8 +136,8 @@ async function main() {
         maxOrdersPerMonth: 100000,
         enableTheme: true,
         enableOrdering: true,
-        enableInvoicing: false,
-        enablePayments: false,
+        enableInvoicing: true,
+        enablePayments: true,
         enableEmailIntegration: false,
         enableWhatsappIntegration: false
       },
