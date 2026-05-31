@@ -1752,42 +1752,43 @@ function MenuItemCard({
       <div
         className={cn(
           'flex items-start gap-3 p-3',
+          enableCart && 'pb-5',
           !item.isAvailable && 'opacity-50 grayscale'
         )}
       >
-        <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 flex-1 flex-col">
           {item.isFeatured && item.isAvailable ? (
-            <span className="bg-primary/10 text-primary mb-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold">
+            <span className="bg-primary/10 text-primary mb-1.5 inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold">
               <Sparkles className="size-3" />
               Popular
             </span>
           ) : null}
-          <div className="flex items-start gap-3">
+          <div className="flex items-start gap-2.5">
             <span
               className={cn(
-                'bg-background mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-sm border',
+                'bg-background mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-sm border',
                 typeMeta.markerBorderClassName
               )}
               aria-hidden="true"
             >
               <span
                 className={cn(
-                  'size-2.5 rounded-full',
+                  'size-2 rounded-full',
                   typeMeta.markerDotClassName
                 )}
               />
             </span>
             <span className="sr-only">{typeMeta.label}</span>
             <div className="min-w-0 flex-1">
-              <div className="font-heading truncate text-base leading-tight font-medium">
+              <div className="font-heading line-clamp-2 text-base leading-snug font-medium">
                 {item.name}
               </div>
               <div className="mt-1 flex items-center gap-2">
-                <div className="text-sm font-medium">
+                <div className="text-sm font-semibold tabular-nums">
                   {money(currencyCode, Number(item.price))}
                 </div>
                 {item.compareAtPrice ? (
-                  <div className="text-muted-foreground text-xs line-through">
+                  <div className="text-muted-foreground text-xs tabular-nums line-through">
                     {money(currencyCode, Number(item.compareAtPrice))}
                   </div>
                 ) : null}
@@ -1802,89 +1803,82 @@ function MenuItemCard({
           ) : null}
         </div>
 
-        <div className="shrink-0">
-          <div className="relative size-24">
-            {hasImage ? (
-              <div className="ring-border relative size-24 overflow-hidden rounded-full ring-1">
-                <Image
-                  src={itemImage!.url!}
-                  alt={itemImage!.altText || item.name}
-                  fill
-                  sizes="96px"
-                  className="object-cover"
-                />
-              </div>
-            ) : null}
+        <div className="relative shrink-0">
+          {hasImage ? (
+            <div className="ring-border relative size-28 overflow-hidden rounded-2xl ring-1">
+              <Image
+                src={itemImage!.url!}
+                alt={itemImage!.altText || item.name}
+                fill
+                sizes="112px"
+                className="object-cover"
+              />
+            </div>
+          ) : (
+            <div className="bg-muted text-muted-foreground ring-border flex size-28 items-center justify-center rounded-2xl ring-1">
+              <UtensilsCrossed className="size-7 opacity-40" />
+            </div>
+          )}
 
-            {enableCart ? (
-              <div
-                className={cn(
-                  hasImage
-                    ? 'absolute -bottom-2 left-1/2 -translate-x-1/2'
-                    : 'absolute inset-0 flex items-center justify-center'
-                )}
-              >
-                {isCustomizable ? (
+          {enableCart ? (
+            <div className="absolute inset-x-0 -bottom-3 flex justify-center">
+              {isCustomizable ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="rounded-full px-4 shadow-sm"
+                  onClick={onCustomize}
+                  disabled={!item.isAvailable || cartBusy}
+                >
+                  <Plus className="mr-1" />
+                  Add
+                </Button>
+              ) : quantity > 0 ? (
+                <div className="border-input bg-background flex items-center justify-between rounded-full border p-1 shadow-sm">
                   <Button
                     type="button"
-                    variant="outline"
-                    size={hasImage ? 'sm' : 'icon'}
-                    className="rounded-full shadow-sm"
-                    onClick={onCustomize}
-                    disabled={!item.isAvailable || cartBusy}
-                    aria-label={hasImage ? undefined : 'Add item'}
+                    variant="ghost"
+                    size="icon-xs"
+                    className="rounded-full"
+                    onClick={onRemoveSimple}
+                    disabled={
+                      cartBusy || !!simpleCartItem?.id.startsWith('optimistic-')
+                    }
+                    aria-label="Decrease quantity"
                   >
-                    <Plus className={hasImage ? 'mr-1' : undefined} />
-                    {hasImage ? 'Add' : null}
+                    <Minus />
                   </Button>
-                ) : quantity > 0 ? (
-                  <div className="border-input bg-background flex items-center justify-between rounded-full border p-1 shadow-sm">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      className="rounded-full"
-                      onClick={onRemoveSimple}
-                      disabled={
-                        cartBusy ||
-                        !!simpleCartItem?.id.startsWith('optimistic-')
-                      }
-                      aria-label="Decrease quantity"
-                    >
-                      <Minus />
-                    </Button>
-                    <div className="min-w-7 px-1 text-center text-sm font-medium">
-                      {quantity}
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      className="rounded-full"
-                      onClick={onAddSimple}
-                      disabled={cartBusy || quantity >= MAX_CART_ITEM_QUANTITY}
-                      aria-label="Increase quantity"
-                    >
-                      <Plus />
-                    </Button>
+                  <div className="min-w-7 px-1 text-center text-sm font-medium tabular-nums">
+                    {quantity}
                   </div>
-                ) : (
                   <Button
                     type="button"
-                    variant="outline"
-                    size={hasImage ? 'sm' : 'icon'}
-                    className="rounded-full shadow-sm"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="rounded-full"
                     onClick={onAddSimple}
-                    disabled={!item.isAvailable || cartBusy}
-                    aria-label={hasImage ? undefined : 'Add item'}
+                    disabled={cartBusy || quantity >= MAX_CART_ITEM_QUANTITY}
+                    aria-label="Increase quantity"
                   >
-                    <Plus className={hasImage ? 'mr-1' : undefined} />
-                    {hasImage ? 'Add' : null}
+                    <Plus />
                   </Button>
-                )}
-              </div>
-            ) : null}
-          </div>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="rounded-full px-4 shadow-sm"
+                  onClick={onAddSimple}
+                  disabled={!item.isAvailable || cartBusy}
+                >
+                  <Plus className="mr-1" />
+                  Add
+                </Button>
+              )}
+            </div>
+          ) : null}
         </div>
       </div>
     </Card>
