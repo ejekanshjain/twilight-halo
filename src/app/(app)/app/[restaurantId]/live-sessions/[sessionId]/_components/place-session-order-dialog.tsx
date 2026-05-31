@@ -60,8 +60,7 @@ const lineUnitPrice = (line: OrderLine) =>
 
 // Stable key for an item + its add-on selection, so the same item with the
 // same add-ons collapses into a single line (order-agnostic).
-const addOnKey = (addOnIds: string[]) =>
-  JSON.stringify(addOnIds.slice().sort())
+const addOnKey = (addOnIds: string[]) => JSON.stringify(addOnIds.slice().sort())
 
 const isCustomizable = (item: OrderableItem) =>
   (item.addOnGroups?.length ?? 0) > 0
