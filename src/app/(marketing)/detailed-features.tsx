@@ -183,6 +183,7 @@ export function DetailedFeatures() {
                         src={siteConfig.logo}
                         alt="Grubbitt Logo"
                         fill
+                        sizes="(min-width: 1024px) 290px, 85vw"
                         className="object-contain dark:hidden"
                         priority
                       />
@@ -190,6 +191,7 @@ export function DetailedFeatures() {
                         src={siteConfig.logoDark}
                         alt="Grubbitt Logo Dark"
                         fill
+                        sizes="(min-width: 1024px) 290px, 85vw"
                         className="hidden object-contain dark:block"
                         priority
                       />

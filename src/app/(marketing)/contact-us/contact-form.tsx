@@ -254,6 +254,7 @@ export function ContactForm() {
             src="/contact-2d-no-blue-light.png"
             alt={`${siteConfig.name} Contact Illustration`}
             fill
+            sizes="(min-width: 1024px) 50vw, 100vw"
             className="object-contain dark:hidden"
             priority
           />
@@ -261,6 +262,7 @@ export function ContactForm() {
             src="/contact-2d-no-blue-dark.png"
             alt={`${siteConfig.name} Contact Illustration Dark`}
             fill
+            sizes="(min-width: 1024px) 50vw, 100vw"
             className="hidden object-contain dark:block"
             priority
           />

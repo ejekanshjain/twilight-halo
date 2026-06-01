@@ -131,12 +131,14 @@ export function HeroSection() {
                 src={siteConfig.hero.heroPlatter}
                 alt="Vegetarian Sushi Platter"
                 fill
+                sizes="520px"
                 className="object-contain mix-blend-multiply drop-shadow-[0_20px_40px_rgba(0,0,0,0.1)] dark:hidden"
               />
               <Image
                 src={siteConfig.hero.heroPlatterDark}
                 alt="Vegetarian Sushi Platter Dark"
                 fill
+                sizes="520px"
                 className="hidden object-contain drop-shadow-[0_20px_40px_rgba(0,0,0,0.4)] dark:block"
               />
             </motion.div>
@@ -153,6 +155,7 @@ export function HeroSection() {
                   src={siteConfig.hero.heroScreen}
                   alt="Vegetarian Menu App UI"
                   fill
+                  sizes="(min-width: 768px) 265px, 235px"
                   className="object-cover object-top"
                   priority
                 />
