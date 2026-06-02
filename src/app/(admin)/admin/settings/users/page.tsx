@@ -201,7 +201,10 @@ const columns: ColumnDef<User, any>[] = [
     header: 'User',
     enableSorting: true,
     cell: ({ row }) => (
-      <div className="flex items-center gap-3">
+      <Link
+        href={`/admin/settings/users/${row.original.id}`}
+        className="group/user-link flex items-center gap-3"
+      >
         <Avatar className="h-8 w-8">
           <AvatarImage src={row.original.image ?? undefined} />
           <AvatarFallback className="text-xs">
@@ -209,12 +212,14 @@ const columns: ColumnDef<User, any>[] = [
           </AvatarFallback>
         </Avatar>
         <div className="flex flex-col">
-          <span className="font-medium">{row.original.name}</span>
+          <span className="font-medium group-hover/user-link:underline">
+            {row.original.name}
+          </span>
           <span className="text-muted-foreground text-xs">
             {row.original.email}
           </span>
         </div>
-      </div>
+      </Link>
     )
   },
   {

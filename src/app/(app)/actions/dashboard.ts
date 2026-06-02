@@ -1,0 +1,363 @@
+'use server'
+
+import { startOfDay } from 'date-fns'
+import {
+  and,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  lt,
+  sql
+} from 'drizzle-orm'
+import { z } from 'zod'
+import { db } from '~/db'
+import {
+  feedbacksTable,
+  menuCategoriesTable,
+  menuItemsTable,
+  paymentsTable,
+  restaurantTableSessionsTable,
+  restaurantTablesTable,
+  salesOrderItemsTable,
+  salesOrdersTable
+} from '~/db/schema'
+import {
+  bucketExpr,
+  buildBucketKeys,
+  getGranularity,
+  getPreviousRange,
+  pctDelta,
+  toNumber,
+  zeroFill
+} from '~/lib/dashboard-metrics'
+import { isManagerRole } from '~/lib/rbac'
+import { assertMember } from '~/lib/restaurant-access'
+import { authActionClient } from '~/lib/safe-action'
+
+const ACTIVE_ORDER_STATUSES = ['pending', 'preparing', 'ready'] as const
+
+export const getRestaurantDashboard = authActionClient
+  .inputSchema(
+    z.object({
+      restaurantId: z.string(),
+      from: z.coerce.date(),
+      to: z.coerce.date()
+    })
+  )
+  .action(async ({ parsedInput: { restaurantId, from, to }, ctx }) => {
+    const membership = await assertMember(restaurantId, ctx.user.id)
+    const canSeeFinancials = isManagerRole(membership.role)
+
+    const granularity = getGranularity(from, to)
+    const keys = buildBucketKeys(from, to, granularity)
+    const prev = getPreviousRange(from, to)
+    const todayStart = startOfDay(new Date())
+
+    const inRestaurant = eq(salesOrdersTable.restaurantId, restaurantId)
+    const inRange = and(
+      inRestaurant,
+      gte(salesOrdersTable.createdAt, from),
+      lt(salesOrdersTable.createdAt, to)
+    )
+    const inPrevRange = and(
+      inRestaurant,
+      gte(salesOrdersTable.createdAt, prev.from),
+      lt(salesOrdersTable.createdAt, prev.to)
+    )
+
+    /* ---------------- Operational (all roles) ---------------- */
+    const [
+      statusRows,
+      todayRow,
+      activeSessionsRow,
+      activeTablesRow,
+      ordersSeriesRows,
+      peakRows,
+      attentionRows,
+      topItemsByQtyRows
+    ] = await Promise.all([
+      db
+        .select({ status: salesOrdersTable.status, value: count() })
+        .from(salesOrdersTable)
+        .where(inRange)
+        .groupBy(salesOrdersTable.status),
+      db
+        .select({ value: count() })
+        .from(salesOrdersTable)
+        .where(and(inRestaurant, gte(salesOrdersTable.createdAt, todayStart))),
+      db
+        .select({ value: count() })
+        .from(restaurantTableSessionsTable)
+        .where(
+          and(
+            eq(restaurantTableSessionsTable.restaurantId, restaurantId),
+            isNull(restaurantTableSessionsTable.endedAt)
+          )
+        ),
+      db
+        .select({ value: count() })
+        .from(restaurantTablesTable)
+        .where(
+          and(
+            eq(restaurantTablesTable.restaurantId, restaurantId),
+            eq(restaurantTablesTable.isActive, true)
+          )
+        ),
+      db
+        .select({
+          bucket: bucketExpr(salesOrdersTable.createdAt, granularity),
+          value: count()
+        })
+        .from(salesOrdersTable)
+        .where(inRange)
+        .groupBy(bucketExpr(salesOrdersTable.createdAt, granularity)),
+      db
+        .select({
+          hour: sql<number>`extract(hour from ${salesOrdersTable.createdAt})`,
+          value: count()
+        })
+        .from(salesOrdersTable)
+        .where(inRange)
+        .groupBy(sql`extract(hour from ${salesOrdersTable.createdAt})`),
+      db
+        .select({
+          id: salesOrdersTable.id,
+          orderNumber: salesOrdersTable.orderNumber,
+          customerName: salesOrdersTable.customerName,
+          status: salesOrdersTable.status,
+          total: salesOrdersTable.total,
+          createdAt: salesOrdersTable.createdAt,
+          tableName: restaurantTablesTable.name
+        })
+        .from(salesOrdersTable)
+        .leftJoin(
+          restaurantTablesTable,
+          eq(salesOrdersTable.tableId, restaurantTablesTable.id)
+        )
+        .where(
+          and(
+            inRestaurant,
+            inArray(salesOrdersTable.status, [...ACTIVE_ORDER_STATUSES])
+          )
+        )
+        .orderBy(desc(salesOrdersTable.createdAt))
+        .limit(8),
+      db
+        .select({
+          name: salesOrderItemsTable.itemName,
+          qty: sql<string>`coalesce(sum(${salesOrderItemsTable.quantity}), 0)`
+        })
+        .from(salesOrderItemsTable)
+        .innerJoin(
+          salesOrdersTable,
+          eq(salesOrderItemsTable.salesOrderId, salesOrdersTable.id)
+        )
+        .where(inRange)
+        .groupBy(salesOrderItemsTable.itemName)
+        .orderBy(desc(sql`sum(${salesOrderItemsTable.quantity})`))
+        .limit(8)
+    ])
+
+    const statusMap = new Map(statusRows.map(r => [r.status, r.value]))
+    const peakMap = new Map(peakRows.map(r => [Number(r.hour), r.value]))
+
+    const operational = {
+      activeOrders: {
+        pending: statusMap.get('pending') ?? 0,
+        preparing: statusMap.get('preparing') ?? 0,
+        ready: statusMap.get('ready') ?? 0
+      },
+      todayOrders: todayRow[0]?.value ?? 0,
+      activeSessions: activeSessionsRow[0]?.value ?? 0,
+      activeTables: activeTablesRow[0]?.value ?? 0,
+      ordersOverTime: zeroFill(keys, ordersSeriesRows),
+      orderStatusBreakdown: statusRows.map(r => ({
+        status: r.status,
+        count: r.value
+      })),
+      peakHours: Array.from({ length: 24 }, (_, hour) => ({
+        hour,
+        orders: peakMap.get(hour) ?? 0
+      })),
+      topItemsByQuantity: topItemsByQtyRows.map(r => ({
+        name: r.name,
+        quantity: toNumber(r.qty)
+      })),
+      needsAttention: attentionRows.map(o => ({
+        id: o.id,
+        orderNumber: o.orderNumber,
+        customerName: o.customerName,
+        status: o.status,
+        tableName: o.tableName,
+        createdAt: o.createdAt,
+        total: canSeeFinancials ? toNumber(o.total) : null
+      }))
+    }
+
+    if (!canSeeFinancials) {
+      return {
+        role: membership.role,
+        canSeeFinancials,
+        operational,
+        financial: null
+      }
+    }
+
+    /* ---------------- Financial (owner/admin only) ---------------- */
+    const completed = eq(salesOrdersTable.status, 'completed')
+    const [
+      revenueRow,
+      revenuePrevRow,
+      ordersRow,
+      ordersPrevRow,
+      paymentsRow,
+      revenueSeriesRows,
+      topItemsRevenueRows,
+      revenueByCategoryRows,
+      topTablesRows,
+      ratingRow,
+      ratingDistRows
+    ] = await Promise.all([
+      db
+        .select({
+          value: sql<string>`coalesce(sum(${salesOrdersTable.total}), 0)`,
+          orders: count()
+        })
+        .from(salesOrdersTable)
+        .where(and(inRange, completed)),
+      db
+        .select({
+          value: sql<string>`coalesce(sum(${salesOrdersTable.total}), 0)`
+        })
+        .from(salesOrdersTable)
+        .where(and(inPrevRange, completed)),
+      db.select({ value: count() }).from(salesOrdersTable).where(inRange),
+      db.select({ value: count() }).from(salesOrdersTable).where(inPrevRange),
+      db
+        .select({
+          value: sql<string>`coalesce(sum(${paymentsTable.amount}), 0)`
+        })
+        .from(paymentsTable)
+        .where(
+          and(
+            eq(paymentsTable.restaurantId, restaurantId),
+            gte(paymentsTable.createdAt, from),
+            lt(paymentsTable.createdAt, to)
+          )
+        ),
+      db
+        .select({
+          bucket: bucketExpr(salesOrdersTable.createdAt, granularity),
+          value: sql<string>`coalesce(sum(${salesOrdersTable.total}), 0)`
+        })
+        .from(salesOrdersTable)
+        .where(and(inRange, completed))
+        .groupBy(bucketExpr(salesOrdersTable.createdAt, granularity)),
+      db
+        .select({
+          name: salesOrderItemsTable.itemName,
+          value: sql<string>`coalesce(sum(${salesOrderItemsTable.total}), 0)`
+        })
+        .from(salesOrderItemsTable)
+        .innerJoin(
+          salesOrdersTable,
+          eq(salesOrderItemsTable.salesOrderId, salesOrdersTable.id)
+        )
+        .where(inRange)
+        .groupBy(salesOrderItemsTable.itemName)
+        .orderBy(desc(sql`sum(${salesOrderItemsTable.total})`))
+        .limit(8),
+      db
+        .select({
+          category: sql<string>`coalesce(${menuCategoriesTable.name}, 'Uncategorized')`,
+          value: sql<string>`coalesce(sum(${salesOrderItemsTable.total}), 0)`
+        })
+        .from(salesOrderItemsTable)
+        .innerJoin(
+          salesOrdersTable,
+          eq(salesOrderItemsTable.salesOrderId, salesOrdersTable.id)
+        )
+        .leftJoin(
+          menuItemsTable,
+          eq(salesOrderItemsTable.menuItemId, menuItemsTable.id)
+        )
+        .leftJoin(
+          menuCategoriesTable,
+          eq(menuItemsTable.categoryId, menuCategoriesTable.id)
+        )
+        .where(inRange)
+        .groupBy(menuCategoriesTable.name)
+        .orderBy(desc(sql`sum(${salesOrderItemsTable.total})`)),
+      db
+        .select({
+          tableName: sql<string>`coalesce(${restaurantTablesTable.name}, 'No table')`,
+          value: sql<string>`coalesce(sum(${salesOrdersTable.total}), 0)`
+        })
+        .from(salesOrdersTable)
+        .leftJoin(
+          restaurantTablesTable,
+          eq(salesOrdersTable.tableId, restaurantTablesTable.id)
+        )
+        .where(and(inRange, completed))
+        .groupBy(restaurantTablesTable.name)
+        .orderBy(desc(sql`sum(${salesOrdersTable.total})`))
+        .limit(8),
+      db
+        .select({
+          avg: sql<string>`coalesce(avg(${feedbacksTable.rating}), 0)`,
+          count: count()
+        })
+        .from(feedbacksTable)
+        .where(eq(feedbacksTable.restaurantId, restaurantId)),
+      db
+        .select({ rating: feedbacksTable.rating, value: count() })
+        .from(feedbacksTable)
+        .where(eq(feedbacksTable.restaurantId, restaurantId))
+        .groupBy(feedbacksTable.rating)
+    ])
+
+    const revenue = toNumber(revenueRow[0]?.value)
+    const revenuePrev = toNumber(revenuePrevRow[0]?.value)
+    const completedCount = revenueRow[0]?.orders ?? 0
+    const ordersCount = ordersRow[0]?.value ?? 0
+    const ordersPrev = ordersPrevRow[0]?.value ?? 0
+    const ratingMap = new Map(ratingDistRows.map(r => [r.rating, r.value]))
+
+    return {
+      role: membership.role,
+      canSeeFinancials,
+      operational,
+      financial: {
+        revenue,
+        revenueDelta: pctDelta(revenue, revenuePrev),
+        orders: ordersCount,
+        ordersDelta: pctDelta(ordersCount, ordersPrev),
+        averageOrderValue: completedCount > 0 ? revenue / completedCount : 0,
+        paymentsReceived: toNumber(paymentsRow[0]?.value),
+        revenueOverTime: zeroFill(keys, revenueSeriesRows),
+        topItemsByRevenue: topItemsRevenueRows.map(r => ({
+          name: r.name,
+          revenue: toNumber(r.value)
+        })),
+        revenueByCategory: revenueByCategoryRows.map(r => ({
+          category: r.category,
+          revenue: toNumber(r.value)
+        })),
+        topTables: topTablesRows.map(r => ({
+          name: r.tableName,
+          revenue: toNumber(r.value)
+        })),
+        rating: {
+          average: toNumber(ratingRow[0]?.avg),
+          count: ratingRow[0]?.count ?? 0,
+          distribution: [5, 4, 3, 2, 1].map(stars => ({
+            stars,
+            count: ratingMap.get(stars) ?? 0
+          }))
+        }
+      }
+    }
+  })

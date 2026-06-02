@@ -1,0 +1,351 @@
+'use client'
+
+import { format } from 'date-fns'
+import {
+  ArmchairIcon,
+  BanknoteIcon,
+  ChefHatIcon,
+  ClockIcon,
+  ReceiptIcon,
+  ShoppingBagIcon,
+  StarIcon,
+  TablePropertiesIcon,
+  UtensilsCrossedIcon
+} from 'lucide-react'
+import Link from 'next/link'
+import { getRestaurantDashboard } from '~/app/(app)/actions/dashboard'
+import { ChartCard } from '~/components/dashboard/chart-card'
+import {
+  CategoryBars,
+  CategoryDonut,
+  chartColor,
+  ChartSkeleton,
+  prettyLabel,
+  RecentTable,
+  TimeBars,
+  TrendArea
+} from '~/components/dashboard/charts'
+import { DateRangePicker } from '~/components/dashboard/date-range-picker'
+import {
+  formatCurrency,
+  formatCurrencyCompact,
+  formatNumber
+} from '~/components/dashboard/format'
+import { StatCard } from '~/components/dashboard/stat-card'
+import { useDashboardRange } from '~/components/dashboard/use-dashboard-range'
+import { Badge } from '~/components/ui/badge'
+import { isManagerRole } from '~/lib/rbac'
+import { useSafeActionQuery } from '~/lib/safe-action-client'
+import { useRestaurantContext } from '../../../components/restaurant-context'
+
+export function RestaurantDashboard() {
+  const { id: restaurantId, currencyCode, role } = useRestaurantContext()
+  const { fromISO, toISO } = useDashboardRange()
+
+  const { data, isLoading } = useSafeActionQuery(
+    `restaurant-dashboard-${restaurantId}`,
+    getRestaurantDashboard,
+    { restaurantId, from: fromISO, to: toISO },
+    { placeholderData: prev => prev }
+  )
+
+  const canSeeFinancials = data?.canSeeFinancials ?? isManagerRole(role)
+  const op = data?.operational
+  const fin = data?.financial
+
+  const money = (v: number) => formatCurrency(v, currencyCode)
+  const moneyCompact = (v: number) => formatCurrencyCompact(v, currencyCode)
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
+          <p className="text-muted-foreground text-sm">
+            {canSeeFinancials
+              ? 'Sales, operations and menu performance.'
+              : 'Live operations and order activity.'}
+          </p>
+        </div>
+        <DateRangePicker />
+      </div>
+
+      {/* Financial KPIs (owner/admin only) */}
+      {canSeeFinancials ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard
+            label="Revenue"
+            value={money(fin?.revenue ?? 0)}
+            delta={fin?.revenueDelta}
+            hint="completed orders"
+            icon={BanknoteIcon}
+            loading={isLoading}
+          />
+          <StatCard
+            label="Orders"
+            value={formatNumber(fin?.orders ?? 0)}
+            delta={fin?.ordersDelta}
+            icon={ShoppingBagIcon}
+            loading={isLoading}
+          />
+          <StatCard
+            label="Avg order value"
+            value={money(fin?.averageOrderValue ?? 0)}
+            icon={ReceiptIcon}
+            loading={isLoading}
+          />
+          <StatCard
+            label="Payments received"
+            value={money(fin?.paymentsReceived ?? 0)}
+            icon={BanknoteIcon}
+            loading={isLoading}
+          />
+        </div>
+      ) : null}
+
+      {/* Operational KPIs (all roles) */}
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
+        <StatCard
+          label="Pending"
+          value={formatNumber(op?.activeOrders.pending ?? 0)}
+          icon={ClockIcon}
+          loading={isLoading}
+        />
+        <StatCard
+          label="Preparing"
+          value={formatNumber(op?.activeOrders.preparing ?? 0)}
+          icon={ChefHatIcon}
+          loading={isLoading}
+        />
+        <StatCard
+          label="Ready"
+          value={formatNumber(op?.activeOrders.ready ?? 0)}
+          icon={UtensilsCrossedIcon}
+          loading={isLoading}
+        />
+        <StatCard
+          label="Today's orders"
+          value={formatNumber(op?.todayOrders ?? 0)}
+          icon={ShoppingBagIcon}
+          loading={isLoading}
+        />
+        <StatCard
+          label="Active sessions"
+          value={formatNumber(op?.activeSessions ?? 0)}
+          icon={ArmchairIcon}
+          loading={isLoading}
+        />
+        <StatCard
+          label="Active tables"
+          value={formatNumber(op?.activeTables ?? 0)}
+          icon={TablePropertiesIcon}
+          loading={isLoading}
+        />
+      </div>
+
+      {/* Charts */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {canSeeFinancials ? (
+          <ChartCard
+            title="Revenue"
+            description="Completed-order revenue over time"
+          >
+            {isLoading ? (
+              <ChartSkeleton />
+            ) : (
+              <TrendArea
+                data={fin?.revenueOverTime ?? []}
+                dataKey="value"
+                label="Revenue"
+                color={chartColor(0)}
+                valueFormatter={moneyCompact}
+              />
+            )}
+          </ChartCard>
+        ) : null}
+
+        <ChartCard title="Orders" description="Orders placed over time">
+          {isLoading ? (
+            <ChartSkeleton />
+          ) : (
+            <TrendArea
+              data={op?.ordersOverTime ?? []}
+              dataKey="value"
+              label="Orders"
+              color={chartColor(1)}
+            />
+          )}
+        </ChartCard>
+
+        <ChartCard
+          title="Order status"
+          description="Breakdown for the selected period"
+        >
+          {isLoading ? (
+            <ChartSkeleton />
+          ) : (
+            <CategoryDonut
+              data={(op?.orderStatusBreakdown ?? []).map(s => ({
+                label: prettyLabel(s.status),
+                value: s.count
+              }))}
+            />
+          )}
+        </ChartCard>
+
+        <ChartCard title="Peak hours" description="Orders by hour of day">
+          {isLoading ? (
+            <ChartSkeleton />
+          ) : (
+            <TimeBars
+              data={op?.peakHours ?? []}
+              dataKey="orders"
+              xKey="hour"
+              label="Orders"
+              color={chartColor(2)}
+              labelFormatter={v => `${v}:00`}
+            />
+          )}
+        </ChartCard>
+
+        {canSeeFinancials ? (
+          <>
+            <ChartCard
+              title="Top items by revenue"
+              description="Best-selling items this period"
+            >
+              {isLoading ? (
+                <ChartSkeleton />
+              ) : (
+                <CategoryBars
+                  data={(fin?.topItemsByRevenue ?? []).map(i => ({
+                    label: i.name,
+                    value: i.revenue
+                  }))}
+                  color={chartColor(3)}
+                  valueFormatter={money}
+                />
+              )}
+            </ChartCard>
+
+            <ChartCard
+              title="Revenue by category"
+              description="Category contribution to sales"
+            >
+              {isLoading ? (
+                <ChartSkeleton />
+              ) : (
+                <CategoryBars
+                  data={(fin?.revenueByCategory ?? []).map(c => ({
+                    label: c.category,
+                    value: c.revenue
+                  }))}
+                  color={chartColor(4)}
+                  valueFormatter={money}
+                />
+              )}
+            </ChartCard>
+
+            <ChartCard
+              title="Top tables by revenue"
+              description="Highest-earning tables this period"
+            >
+              {isLoading ? (
+                <ChartSkeleton />
+              ) : (
+                <CategoryBars
+                  data={(fin?.topTables ?? []).map(t => ({
+                    label: t.name,
+                    value: t.revenue
+                  }))}
+                  color={chartColor(0)}
+                  valueFormatter={money}
+                />
+              )}
+            </ChartCard>
+
+            <ChartCard
+              title="Customer ratings"
+              description={
+                fin?.rating.count
+                  ? `${fin.rating.average.toFixed(1)} average from ${formatNumber(fin.rating.count)} ratings`
+                  : 'No ratings yet'
+              }
+              action={
+                <span className="text-muted-foreground inline-flex items-center gap-1 text-sm">
+                  <StarIcon className="fill-warning text-warning size-4" />
+                  {(fin?.rating.average ?? 0).toFixed(1)}
+                </span>
+              }
+            >
+              {isLoading ? (
+                <ChartSkeleton />
+              ) : (
+                <CategoryBars
+                  data={(fin?.rating.distribution ?? []).map(r => ({
+                    label: `${r.stars} ★`,
+                    value: r.count
+                  }))}
+                  color={chartColor(1)}
+                />
+              )}
+            </ChartCard>
+          </>
+        ) : (
+          <ChartCard
+            title="Top items"
+            description="Most-ordered items by quantity"
+          >
+            {isLoading ? (
+              <ChartSkeleton />
+            ) : (
+              <CategoryBars
+                data={(op?.topItemsByQuantity ?? []).map(i => ({
+                  label: i.name,
+                  value: i.quantity
+                }))}
+                color={chartColor(3)}
+              />
+            )}
+          </ChartCard>
+        )}
+      </div>
+
+      {/* Needs attention queue (all roles) */}
+      <ChartCard
+        title="Needs attention"
+        description="Open orders awaiting action"
+        contentClassName="px-0 sm:px-0"
+      >
+        <RecentTable
+          loading={isLoading}
+          empty="No open orders right now"
+          head={
+            canSeeFinancials
+              ? ['Order', 'Customer', 'Table', 'Status', 'Total', 'Time']
+              : ['Order', 'Customer', 'Table', 'Status', 'Time']
+          }
+          rows={(op?.needsAttention ?? []).map(o => {
+            const cells = [
+              <Link
+                key={o.id}
+                href={`/app/${restaurantId}/orders/${o.id}`}
+                className="font-medium hover:underline"
+              >
+                #{o.orderNumber}
+              </Link>,
+              o.customerName,
+              o.tableName ?? '—',
+              <Badge key={`${o.id}-s`} variant="secondary">
+                {prettyLabel(o.status)}
+              </Badge>,
+              ...(canSeeFinancials ? [money(o.total ?? 0)] : []),
+              format(new Date(o.createdAt), 'MMM d, HH:mm')
+            ]
+            return cells
+          })}
+        />
+      </ChartCard>
+    </div>
+  )
+}

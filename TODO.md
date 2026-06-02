@@ -1,4 +1,3 @@
-Dashboard
 Image Upload
 Reports
 Feedback and review
