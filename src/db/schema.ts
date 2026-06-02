@@ -1107,18 +1107,6 @@ export const paymentsTable = pgTable(
   ]
 )
 
-export const restaurantFeedbacksTable = pgTable('restaurant_feedbacks', {
-  id: commonFieldDefs.id('restaurant_feedback'),
-  restaurantId: varchar('restaurant_id')
-    .notNull()
-    .references(() => restaurantsTable.id, {
-      onDelete: 'cascade'
-    }),
-  rating: integer('rating').notNull(),
-  comment: text('comment'),
-  ...commonFieldDefs.dates
-})
-
 export const supportTicketCounterTable = pgTable('support_ticket_counter', {
   id: integer('id').primaryKey().default(1),
   counter: integer('counter').notNull().default(0)
