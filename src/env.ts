@@ -20,7 +20,12 @@ export const env = createEnv({
     GOOGLE_GENERATIVE_AI_API_KEY: z.string(),
     PAYMENT_GATEWAY_ENCRYPTION_KEY: z
       .string()
-      .length(64, 'Must be a 64-character hex string (32 bytes)')
+      .length(64, 'Must be a 64-character hex string (32 bytes)'),
+    R2_ACCOUNT_ID: z.string().optional(),
+    R2_ACCESS_KEY_ID: z.string().optional(),
+    R2_SECRET_ACCESS_KEY: z.string().optional(),
+    R2_BUCKET_NAME: z.string().optional(),
+    R2_PUBLIC_URL: z.url().optional()
   },
 
   client: {},
@@ -41,7 +46,12 @@ export const env = createEnv({
     EMAIL_SERVER_PORT: process.env.EMAIL_SERVER_PORT,
     EMAIL_FROM: process.env.EMAIL_FROM,
     GOOGLE_GENERATIVE_AI_API_KEY: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
-    PAYMENT_GATEWAY_ENCRYPTION_KEY: process.env.PAYMENT_GATEWAY_ENCRYPTION_KEY
+    PAYMENT_GATEWAY_ENCRYPTION_KEY: process.env.PAYMENT_GATEWAY_ENCRYPTION_KEY,
+    R2_ACCOUNT_ID: process.env.R2_ACCOUNT_ID,
+    R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID,
+    R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY,
+    R2_BUCKET_NAME: process.env.R2_BUCKET_NAME,
+    R2_PUBLIC_URL: process.env.R2_PUBLIC_URL
   },
 
   emptyStringAsUndefined: true

@@ -1211,3 +1211,30 @@ export const contactLeadsTable = pgTable('contact_leads', {
   message: text('message').notNull(),
   ...commonFieldDefs.dates
 })
+
+export const fileUploadsTable = pgTable(
+  'file_uploads',
+  {
+    id: commonFieldDefs.id('file_upload'),
+    // Object path e.g. uploads/restaurants/restaurantId/filename.jpg
+    key: text('key').notNull().unique(),
+    originalName: varchar('original_name').notNull(),
+    mimeType: varchar('mime_type').notNull(),
+    // In Bytes
+    size: integer('size').notNull(),
+    isTemp: boolean('is_temp').notNull().default(true),
+    uploadedBy: varchar('uploaded_by')
+      .notNull()
+      .references(() => usersTable.id),
+    // Nullable: scopes upload to a restaurant for cleanup purposes
+    restaurantId: varchar('restaurant_id').references(
+      () => restaurantsTable.id
+    ),
+    ...commonFieldDefs.dates
+  },
+  table => [
+    index().on(table.uploadedBy),
+    index().on(table.restaurantId),
+    index().on(table.isTemp, table.createdAt)
+  ]
+)
