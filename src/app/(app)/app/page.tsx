@@ -9,6 +9,30 @@ import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { siteConfig } from '~/lib/siteConfig'
 import { getRestaurants } from '../actions/restaurants'
 
+function RestaurantCardLogo({
+  logoUrl,
+  name
+}: {
+  logoUrl?: string | null
+  name: string
+}) {
+  if (logoUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={logoUrl}
+        alt={name}
+        className="size-10 rounded-lg object-cover"
+      />
+    )
+  }
+  return (
+    <div className="bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground flex size-10 items-center justify-center rounded-lg transition-colors">
+      <Store className="size-5" />
+    </div>
+  )
+}
+
 export default function AppPage() {
   const router = useRouter()
   const { data: restaurants, isLoading } = useSafeActionQuery(
@@ -55,9 +79,10 @@ export default function AppPage() {
           >
             <Card className="hover:border-primary h-full cursor-pointer transition-all duration-200 hover:shadow-md">
               <CardHeader className="flex flex-row items-center gap-4">
-                <div className="bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground flex size-10 items-center justify-center rounded-lg transition-colors">
-                  <Store className="size-5" />
-                </div>
+                <RestaurantCardLogo
+                  logoUrl={restaurant.logoUrl}
+                  name={restaurant.name}
+                />
                 <div className="min-w-0 flex-1">
                   <CardTitle className="truncate text-lg">
                     {restaurant.name}

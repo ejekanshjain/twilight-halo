@@ -22,7 +22,41 @@ type Restaurant = {
   id: string
   name: string
   role: string
+  logoUrl?: string | null
 }
+
+function RestaurantLogo({
+  logoUrl,
+  name,
+  size
+}: {
+  logoUrl?: string | null
+  name: string
+  size: 'sm' | 'lg'
+}) {
+  if (logoUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={logoUrl}
+        alt={name}
+        className={
+          size === 'lg'
+            ? 'aspect-square size-8 rounded-lg object-cover'
+            : 'size-full rounded-sm object-cover'
+        }
+      />
+    )
+  }
+  return size === 'lg' ? (
+    <div className="bg-primary text-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg">
+      <StoreIcon className="size-4" />
+    </div>
+  ) : (
+    <StoreIcon className="size-4 shrink-0" />
+  )
+}
+
 export function RestaurantSwitcher({
   restaurants
 }: {
@@ -45,9 +79,11 @@ export function RestaurantSwitcher({
               size="lg"
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
-              <div className="bg-primary text-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg">
-                <StoreIcon className="size-4" />
-              </div>
+              <RestaurantLogo
+                logoUrl={activeRestaurant?.logoUrl}
+                name={activeRestaurant?.name ?? ''}
+                size="lg"
+              />
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">
                   {activeRestaurant?.name || 'Partner Hub'}
@@ -71,8 +107,12 @@ export function RestaurantSwitcher({
                 onClick={() => router.push(`/app/${restaurant.id}/dashboard`)}
                 className="gap-2 p-2"
               >
-                <div className="flex size-6 items-center justify-center rounded-sm border">
-                  <StoreIcon className="size-4 shrink-0" />
+                <div className="flex size-6 items-center justify-center overflow-hidden rounded-sm border">
+                  <RestaurantLogo
+                    logoUrl={restaurant.logoUrl}
+                    name={restaurant.name}
+                    size="sm"
+                  />
                 </div>
                 {restaurant.name}
               </DropdownMenuItem>
