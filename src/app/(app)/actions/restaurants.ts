@@ -179,7 +179,8 @@ export const getRestaurants = authActionClient.action(
           id: restaurantsTable.id,
           name: restaurantsTable.name,
           slug: restaurantsTable.slug,
-          role: restaurantUsersTable.role
+          role: restaurantUsersTable.role,
+          logoUrl: restaurantsTable.logoUrl
         })
         .from(restaurantsTable)
         .innerJoin(

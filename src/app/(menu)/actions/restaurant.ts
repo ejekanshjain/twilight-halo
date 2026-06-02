@@ -26,7 +26,8 @@ const getRestaurantBySlug = actionClient
           enableOrdering: true,
           enablePayment: true,
           currencyCode: true,
-          theme: true
+          theme: true,
+          logoUrl: true
         }
       })
     } catch (err) {

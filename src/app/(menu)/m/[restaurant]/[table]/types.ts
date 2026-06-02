@@ -9,6 +9,7 @@ export type MenuData = {
     enableOrdering: boolean
     enablePayment: boolean
     theme?: RestaurantTheme | null
+    logoUrl?: string | null
   }
   table: {
     id: string

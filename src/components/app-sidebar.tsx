@@ -9,6 +9,7 @@ type Restaurant = {
   id: string
   name: string
   role: string
+  logoUrl?: string | null
 }
 
 export function AppSidebar({ restaurants }: { restaurants: Restaurant[] }) {
