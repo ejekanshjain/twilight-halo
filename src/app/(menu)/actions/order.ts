@@ -368,6 +368,12 @@ export const getRecentGuestOrdersAction = actionClient
             itemName: true,
             quantity: true
           }
+        },
+        review: {
+          columns: {
+            rating: true,
+            comment: true
+          }
         }
       },
       orderBy: desc(salesOrdersTable.createdAt),

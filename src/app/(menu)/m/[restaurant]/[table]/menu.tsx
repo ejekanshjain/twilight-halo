@@ -15,6 +15,7 @@ import {
   ShoppingBasket,
   SlidersHorizontal,
   Sparkles,
+  Star,
   Trash2,
   UtensilsCrossed
 } from 'lucide-react'
@@ -36,6 +37,7 @@ import {
   CheckoutInput,
   checkoutSchema
 } from '~/app/(menu)/actions/order.validation'
+import { submitOrderReviewAction } from '~/app/(menu)/actions/review'
 import { AddOnDialog } from '~/components/add-on-dialog'
 import { Button } from '~/components/ui/button'
 import { Card } from '~/components/ui/card'
@@ -75,6 +77,7 @@ import {
   SheetHeader,
   SheetTitle
 } from '~/components/ui/sheet'
+import { Textarea } from '~/components/ui/textarea'
 import { cn } from '~/lib/cn'
 import { MAX_CART_ITEM_QUANTITY } from '~/lib/constants'
 import { formatCurrency } from '~/lib/format-currency'
@@ -82,7 +85,7 @@ import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
-import { toastErrorMessage } from '~/lib/toast-message'
+import { toastErrorMessage, toastSuccessMessage } from '~/lib/toast-message'
 import { MenuData } from './types'
 
 type CartItem = {
@@ -114,6 +117,7 @@ type RecentGuestOrder = {
   createdAt: Date | string
   total: string
   items: { itemName: string; quantity: number }[]
+  review: { rating: number; comment: string | null } | null
 }
 
 type MenuScreen = 'menu' | 'orders'
@@ -549,6 +553,25 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
     () => (recentOrders || []) as RecentGuestOrder[],
     [recentOrders]
   )
+
+  // The review dialog lives at the menu root so it can auto-open over any
+  // screen (not just the Orders tab). The prompted set keeps the dialog from
+  // reopening on every 10s poll for an order the guest already saw.
+  const [reviewOrder, setReviewOrder] = useState<RecentGuestOrder | null>(null)
+  const promptedReviewRef = useRef<Set<string>>(new Set())
+
+  useEffect(() => {
+    const pending = typedRecentOrders.find(
+      order =>
+        order.status === 'completed' &&
+        !order.review &&
+        !promptedReviewRef.current.has(order.id)
+    )
+    if (pending) {
+      promptedReviewRef.current.add(pending.id)
+      setReviewOrder(pending)
+    }
+  }, [typedRecentOrders])
 
   const [customizeItemId, setCustomizeItemId] = useState<string | null>(null)
 
@@ -1040,8 +1063,11 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
           orders={typedRecentOrders}
           currencyCode={data.restaurant.currencyCode}
           hasCart={layoutHasCart}
+          onReview={setReviewOrder}
         />
       ) : null}
+
+      <ReviewDialog order={reviewOrder} onClose={() => setReviewOrder(null)} />
 
       {/* Cart bottom bar (desktop only — mobile uses the Cart tab) */}
       {layoutHasCart ? (
@@ -1332,14 +1358,137 @@ function BottomNavItem({
   )
 }
 
+function StarRating({
+  value,
+  size = 'sm'
+}: {
+  value: number
+  size?: 'sm' | 'lg'
+}) {
+  return (
+    <span className="inline-flex items-center gap-0.5">
+      {Array.from({ length: 5 }, (_, index) => (
+        <Star
+          key={index}
+          className={cn(
+            size === 'lg' ? 'size-7' : 'size-4',
+            index < value
+              ? 'fill-warning text-warning'
+              : 'text-muted-foreground/40'
+          )}
+        />
+      ))}
+    </span>
+  )
+}
+
+function ReviewDialog({
+  order,
+  onClose
+}: {
+  order: RecentGuestOrder | null
+  onClose: () => void
+}) {
+  const queryClient = useQueryClient()
+  const [rating, setRating] = useState(5)
+  const [comment, setComment] = useState('')
+
+  // Re-seed the form whenever a different order opens the dialog.
+  useEffect(() => {
+    if (order) {
+      setRating(order.review?.rating ?? 5)
+      setComment(order.review?.comment ?? '')
+    }
+  }, [order])
+
+  const { mutate, isPending } = useSafeActionMutation(submitOrderReviewAction, {
+    onSuccess: () => {
+      toastSuccessMessage('Thanks for your review!')
+      queryClient.invalidateQueries({ queryKey: [RECENT_ORDERS_QUERY_KEY] })
+      onClose()
+    },
+    onError: error => {
+      toastErrorMessage(error.message || 'Failed to submit review')
+    }
+  })
+
+  return (
+    <Dialog
+      open={!!order}
+      onOpenChange={open => (!open ? onClose() : undefined)}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            {order?.review ? 'Edit your review' : 'Rate your order'}
+          </DialogTitle>
+          <DialogDescription>
+            {order
+              ? `How was order #${order.orderNumber}? Your rating helps the restaurant improve.`
+              : null}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex flex-col gap-4">
+          <div className="flex justify-center gap-1">
+            {Array.from({ length: 5 }, (_, index) => {
+              const value = index + 1
+              return (
+                <Button
+                  key={value}
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setRating(value)}
+                  aria-label={`${value} star rating`}
+                >
+                  <Star
+                    className={cn(
+                      'size-7',
+                      value <= rating
+                        ? 'fill-warning text-warning'
+                        : 'text-muted-foreground/40'
+                    )}
+                  />
+                </Button>
+              )
+            })}
+          </div>
+
+          <Textarea
+            value={comment}
+            onChange={event => setComment(event.target.value)}
+            placeholder="Tell us more (optional)…"
+            className="min-h-28"
+            maxLength={3000}
+          />
+        </div>
+
+        <DialogFooter>
+          <Button
+            onClick={() =>
+              order && mutate({ orderId: order.id, rating, comment })
+            }
+            disabled={isPending}
+          >
+            {order?.review ? 'Update review' : 'Submit review'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function OrdersScreen({
   orders,
   currencyCode,
-  hasCart
+  hasCart,
+  onReview
 }: {
   orders: RecentGuestOrder[]
   currencyCode: string
   hasCart: boolean
+  onReview: (order: RecentGuestOrder) => void
 }) {
   return (
     <div
@@ -1428,6 +1577,37 @@ function OrdersScreen({
                     {money(currencyCode, Number(order.total))}
                   </span>
                 </div>
+
+                {order.status === 'completed' ? (
+                  <div className="mt-3 flex items-center justify-between gap-3 border-t pt-3">
+                    {order.review ? (
+                      <>
+                        <StarRating value={order.review.rating} />
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => onReview(order)}
+                        >
+                          Edit review
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-muted-foreground text-sm">
+                          Enjoyed your meal?
+                        </span>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => onReview(order)}
+                        >
+                          <Star className="mr-1.5 size-4" />
+                          Rate your order
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                ) : null}
               </div>
             )
           })}

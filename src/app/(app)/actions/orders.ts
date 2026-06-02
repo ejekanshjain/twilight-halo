@@ -206,6 +206,9 @@ export const getOrderByIdAction = authActionClient
       ),
       with: {
         table: { columns: { name: true } },
+        review: {
+          columns: { rating: true, comment: true, createdAt: true }
+        },
         items: {
           with: {
             addOns: true,

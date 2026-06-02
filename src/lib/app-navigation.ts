@@ -8,6 +8,7 @@ import {
   Palette,
   Settings,
   ShoppingBag,
+  Star,
   TableProperties,
   Ticket,
   Users,
@@ -70,7 +71,16 @@ export function getAppNavigation(
           title: 'Orders',
           url: `/app/${restaurantId}/orders`,
           icon: ShoppingBag
-        }
+        },
+        ...(canManage
+          ? [
+              {
+                title: 'Reviews',
+                url: `/app/${restaurantId}/reviews`,
+                icon: Star
+              }
+            ]
+          : [])
       ]
     },
     {

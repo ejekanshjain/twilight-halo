@@ -1107,6 +1107,33 @@ export const paymentsTable = pgTable(
   ]
 )
 
+export const orderReviewsTable = pgTable(
+  'order_reviews',
+  {
+    id: commonFieldDefs.id('order_review'),
+    salesOrderId: varchar('sales_order_id')
+      .notNull()
+      .references(() => salesOrdersTable.id, { onDelete: 'cascade' }),
+    restaurantId: varchar('restaurant_id')
+      .notNull()
+      .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
+    guestSessionId: varchar('guest_session_id').references(
+      () => guestSessionsTable.id,
+      { onDelete: 'set null' }
+    ),
+    rating: integer('rating').notNull(),
+    comment: text('comment'),
+    ...commonFieldDefs.dates
+  },
+  table => [
+    uniqueIndex('order_reviews_sales_order_id_unique_idx').on(
+      table.salesOrderId
+    ),
+    index().on(table.restaurantId, table.createdAt),
+    index().on(table.restaurantId, table.rating)
+  ]
+)
+
 export const supportTicketCounterTable = pgTable('support_ticket_counter', {
   id: integer('id').primaryKey().default(1),
   counter: integer('counter').notNull().default(0)

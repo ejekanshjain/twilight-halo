@@ -36,6 +36,7 @@ import {
   menuItemAddOnsTable,
   menuItemImagesTable,
   menuItemsTable,
+  orderReviewsTable,
   paymentGatewaysTable,
   paymentsTable,
   planPricesTable,
@@ -103,7 +104,8 @@ export const restaurantsRelations = relations(
     salesOrders: many(salesOrdersTable),
     invoices: many(invoicesTable),
     payments: many(paymentsTable),
-    feedbacks: many(feedbacksTable)
+    feedbacks: many(feedbacksTable),
+    reviews: many(orderReviewsTable)
   })
 )
 
@@ -438,7 +440,22 @@ export const salesOrdersRelations = relations(
       references: [checkoutsTable.id]
     }),
     items: many(salesOrderItemsTable),
-    invoices: many(invoicesTable)
+    invoices: many(invoicesTable),
+    review: one(orderReviewsTable)
+  })
+)
+
+export const orderReviewsRelations = relations(
+  orderReviewsTable,
+  ({ one }) => ({
+    salesOrder: one(salesOrdersTable, {
+      fields: [orderReviewsTable.salesOrderId],
+      references: [salesOrdersTable.id]
+    }),
+    restaurant: one(restaurantsTable, {
+      fields: [orderReviewsTable.restaurantId],
+      references: [restaurantsTable.id]
+    })
   })
 )
 

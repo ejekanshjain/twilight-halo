@@ -11,6 +11,7 @@ import {
   Plus,
   RotateCcw,
   ShoppingBag,
+  Star,
   Trash2,
   X
 } from 'lucide-react'
@@ -505,6 +506,55 @@ export function OrderDetailClient({
                 <span>Total</span>
                 <span>{formatCurrency(currencyCode, order.total)}</span>
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Customer review */}
+          <Card className="mt-6">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+                Customer Review
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="text-sm">
+              {order.review ? (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="inline-flex items-center gap-0.5">
+                      {Array.from({ length: 5 }, (_, index) => (
+                        <Star
+                          key={index}
+                          className={
+                            index < order.review!.rating
+                              ? 'fill-warning text-warning h-4 w-4'
+                              : 'text-muted-foreground/40 h-4 w-4'
+                          }
+                        />
+                      ))}
+                    </span>
+                    <span className="font-medium">{order.review.rating}/5</span>
+                  </div>
+                  {order.review.comment ? (
+                    <p className="text-muted-foreground italic">
+                      &ldquo;{order.review.comment}&rdquo;
+                    </p>
+                  ) : (
+                    <p className="text-muted-foreground text-xs">
+                      No comment left.
+                    </p>
+                  )}
+                  <p className="text-muted-foreground text-xs">
+                    Reviewed on{' '}
+                    {format(new Date(order.review.createdAt), 'PPp')}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-muted-foreground">
+                  {order.status === 'completed'
+                    ? 'The customer has not reviewed this order yet.'
+                    : 'A review can be left once the order is completed.'}
+                </p>
+              )}
             </CardContent>
           </Card>
         </div>

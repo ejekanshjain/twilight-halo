@@ -15,9 +15,9 @@ import {
 import { z } from 'zod'
 import { db } from '~/db'
 import {
-  feedbacksTable,
   menuCategoriesTable,
   menuItemsTable,
+  orderReviewsTable,
   paymentsTable,
   restaurantTableSessionsTable,
   restaurantTablesTable,
@@ -307,16 +307,16 @@ export const getRestaurantDashboard = authActionClient
         .limit(8),
       db
         .select({
-          avg: sql<string>`coalesce(avg(${feedbacksTable.rating}), 0)`,
+          avg: sql<string>`coalesce(avg(${orderReviewsTable.rating}), 0)`,
           count: count()
         })
-        .from(feedbacksTable)
-        .where(eq(feedbacksTable.restaurantId, restaurantId)),
+        .from(orderReviewsTable)
+        .where(eq(orderReviewsTable.restaurantId, restaurantId)),
       db
-        .select({ rating: feedbacksTable.rating, value: count() })
-        .from(feedbacksTable)
-        .where(eq(feedbacksTable.restaurantId, restaurantId))
-        .groupBy(feedbacksTable.rating)
+        .select({ rating: orderReviewsTable.rating, value: count() })
+        .from(orderReviewsTable)
+        .where(eq(orderReviewsTable.restaurantId, restaurantId))
+        .groupBy(orderReviewsTable.rating)
     ])
 
     const revenue = toNumber(revenueRow[0]?.value)
