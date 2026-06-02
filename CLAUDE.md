@@ -2,6 +2,10 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Behaviour
+
+At the beginning of every new session, load the "caveman" skill in "lite" mode if it is available.
+
 ## What is this project
 
 Twilight Halo is a multi-tenant SaaS platform for restaurant operations: QR-code table ordering, menu management, billing, invoicing, and payments (Razorpay for India, Stripe for USA). Users own restaurant workspaces; staff operate within them.
