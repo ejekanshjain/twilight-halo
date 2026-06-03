@@ -11,7 +11,8 @@ import {
   TableProperties,
   Ticket,
   Users,
-  UtensilsCrossed
+  UtensilsCrossed,
+  Zap
 } from 'lucide-react'
 import { SidebarNavGroup } from '~/components/navigation-sidebar'
 import { isManagerRole } from './rbac'
@@ -39,7 +40,8 @@ export function getAppNavigation(
         {
           title: 'Live Orders',
           url: `/app/${restaurantId}/orders/live`,
-          icon: Activity
+          icon: Zap,
+          exact: true
         }
       ]
     },
