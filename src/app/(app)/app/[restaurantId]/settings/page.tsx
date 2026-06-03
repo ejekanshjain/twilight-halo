@@ -2,6 +2,7 @@ import { Settings } from 'lucide-react'
 import { notFound } from 'next/navigation'
 import { PageHeading } from '~/components/page-heading'
 import { canManageSettings } from '~/lib/rbac'
+import { resolveImageUrl } from '~/lib/storage'
 import { getRestaurantSettingsAction } from '../../../actions/restaurants'
 import { RestaurantSettingsForm } from './_components/restaurant-settings-form'
 
@@ -32,6 +33,7 @@ export default async function RestaurantSettingsPage({
       <RestaurantSettingsForm
         restaurant={settings.data.restaurant}
         plan={settings.data.plan}
+        logoCurrentUrl={resolveImageUrl(settings.data.restaurant.logoUrl)}
       />
     </div>
   )

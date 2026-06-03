@@ -19,6 +19,7 @@ import {
   GUEST_SESSION_COOKIE_MAX_AGE,
   GUEST_SESSION_COOKIE_NAME
 } from '~/lib/constants'
+import { resolveImageUrl } from '~/lib/storage'
 
 export async function handleGuestSession(create: true): Promise<string>
 export async function handleGuestSession(
@@ -247,7 +248,7 @@ export const getCartItemsHelper = async (cartId: string) => {
         : item.menuItem.compareAtPrice
           ? Number(item.menuItem.compareAtPrice)
           : undefined,
-      imageUrl: item.menuItem.images[0]?.url,
+      imageUrl: resolveImageUrl(item.menuItem.images[0]?.url),
       imageAltText: item.menuItem.images[0]?.altText,
       isTaxable: item.menuItem.isTaxable,
       taxClassId: item.menuItem.taxClassId,

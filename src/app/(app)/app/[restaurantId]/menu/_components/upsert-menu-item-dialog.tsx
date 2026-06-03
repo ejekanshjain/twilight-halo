@@ -2,10 +2,11 @@
 
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
-import { ImageIcon, Plus, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Plus } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
+import { FileUpload } from '~/app/(app)/app/components/file-upload'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
 import {
@@ -73,8 +74,13 @@ export function UpsertMenuItemDialog({
 }: UpsertMenuItemDialogProps) {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
-  const [imageUrls, setImageUrls] = useState<string[]>([])
+  const [imageSlots, setImageSlots] = useState<
+    { id: string; key: string | null; currentUrl?: string | null }[]
+  >([])
+  const slotCounter = useRef(0)
   const { currencyCode } = useRestaurantContext()
+
+  const MAX_IMAGES = 5
 
   const {
     register,
@@ -133,11 +139,18 @@ export function UpsertMenuItemDialog({
       if (item?.id) {
         getMenuItemImagesAction({ menuItemId: item.id, restaurantId }).then(
           result => {
-            setImageUrls(result?.data ?? [])
+            const images = result?.data ?? []
+            setImageSlots(
+              images.map(img => ({
+                id: `existing-${slotCounter.current++}`,
+                key: img.key,
+                currentUrl: img.resolvedUrl
+              }))
+            )
           }
         )
       } else {
-        setImageUrls([])
+        setImageSlots([])
       }
     }
   }, [open, item, restaurantId, reset, taxClasses])
@@ -146,7 +159,7 @@ export function UpsertMenuItemDialog({
     try {
       const result = await upsertMenuItemAction({
         ...values,
-        imageUrls: imageUrls.filter(url => url.trim() !== '')
+        imageUrls: imageSlots.filter(s => s.key).map(s => s.key!)
       })
 
       if (result?.validationErrors) {
@@ -229,65 +242,48 @@ export function UpsertMenuItemDialog({
                 <p className="text-foreground text-[13px] font-semibold">
                   Images
                 </p>
-                <div className="space-y-2">
-                  {imageUrls.map((url, index) => (
-                    <div key={index} className="flex items-center gap-2">
-                      <div className="bg-muted flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border">
-                        {url.trim() ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={url}
-                            alt=""
-                            className="h-full w-full object-cover"
-                            onError={e => {
-                              e.currentTarget.style.display = 'none'
-                              if (e.currentTarget.nextElementSibling) {
-                                ;(
-                                  e.currentTarget
-                                    .nextElementSibling as HTMLElement
-                                ).style.display = 'flex'
-                              }
-                            }}
-                          />
-                        ) : null}
-                        {!url.trim() ? (
-                          <ImageIcon className="text-muted-foreground h-4 w-4" />
-                        ) : null}
-                      </div>
-                      <Input
-                        placeholder="https://example.com/image.jpg"
-                        value={url}
-                        onChange={e => {
-                          const next = [...imageUrls]
-                          next[index] = e.target.value
-                          setImageUrls(next)
-                        }}
-                        className="h-9 flex-1 text-sm"
-                      />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={() =>
-                          setImageUrls(imageUrls.filter((_, i) => i !== index))
+                <div className="flex flex-wrap gap-3">
+                  {imageSlots.map(slot => (
+                    <FileUpload
+                      key={slot.id}
+                      accept="image/*"
+                      restaurantId={restaurantId}
+                      currentUrl={slot.currentUrl}
+                      className="w-24"
+                      sizes="96px"
+                      onClientUploadFinish={key => {
+                        if (key === null) {
+                          setImageSlots(prev =>
+                            prev.filter(s => s.id !== slot.id)
+                          )
+                        } else {
+                          setImageSlots(prev =>
+                            prev.map(s =>
+                              s.id === slot.id ? { ...s, key } : s
+                            )
+                          )
                         }
-                      >
-                        <X className="h-4 w-4" />
-                        <span className="sr-only">Remove image</span>
-                      </Button>
-                    </div>
+                      }}
+                    />
                   ))}
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-8"
-                  onClick={() => setImageUrls([...imageUrls, ''])}
-                >
-                  <Plus className="mr-1.5 h-3.5 w-3.5" />
-                  Add image
-                </Button>
+                {imageSlots.length < MAX_IMAGES && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8"
+                    onClick={() =>
+                      setImageSlots(prev => [
+                        ...prev,
+                        { id: `new-${slotCounter.current++}`, key: null }
+                      ])
+                    }
+                  >
+                    <Plus className="mr-1.5 h-3.5 w-3.5" />
+                    Add image
+                  </Button>
+                )}
               </div>
             </div>
 

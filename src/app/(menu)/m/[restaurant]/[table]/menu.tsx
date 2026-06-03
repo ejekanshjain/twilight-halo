@@ -615,14 +615,18 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
     <div className="bg-background text-foreground min-h-dvh overflow-x-hidden">
       {/* Welcome splash screen */}
       {showSplash ? (
-        <div className="bg-background fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 p-8">
+        <div className="bg-background fixed inset-0 z-100 flex flex-col items-center justify-center gap-6 p-8">
           {data.restaurant.logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={data.restaurant.logoUrl}
-              alt={data.restaurant.name}
-              className="size-24 rounded-2xl object-cover shadow-lg"
-            />
+            <div className="relative size-24 overflow-hidden rounded-2xl shadow-lg">
+              <Image
+                src={data.restaurant.logoUrl}
+                alt={data.restaurant.name}
+                fill
+                sizes="96px"
+                className="object-cover"
+                unoptimized={data.restaurant.logoUrl.startsWith('data:')}
+              />
+            </div>
           ) : null}
           <div className="flex flex-col items-center gap-2 text-center">
             <p className="text-muted-foreground text-sm font-medium tracking-widest uppercase">
@@ -650,12 +654,16 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-3 py-2">
           <div className="flex min-w-0 items-center gap-2">
             {data.restaurant.logoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={data.restaurant.logoUrl}
-                alt={data.restaurant.name}
-                className="size-8 shrink-0 rounded-md object-cover"
-              />
+              <div className="relative size-8 shrink-0 overflow-hidden rounded-md">
+                <Image
+                  src={data.restaurant.logoUrl}
+                  alt={data.restaurant.name}
+                  fill
+                  sizes="32px"
+                  className="object-cover"
+                  unoptimized={data.restaurant.logoUrl.startsWith('data:')}
+                />
+              </div>
             ) : null}
             <div className="min-w-0">
               <div className="font-heading truncate text-base font-medium">

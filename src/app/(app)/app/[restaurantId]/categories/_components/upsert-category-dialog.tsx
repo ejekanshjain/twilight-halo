@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
+import { FileUpload } from '~/app/(app)/app/components/file-upload'
 import { Button } from '~/components/ui/button'
 import {
   Dialog,
@@ -47,7 +48,8 @@ export function UpsertCategoryDialog({
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-    reset
+    reset,
+    setValue
   } = useForm<UpsertCategoryForm>({
     resolver: zodResolver(upsertCategorySchema) as any,
     defaultValues: {
@@ -152,15 +154,21 @@ export function UpsertCategoryDialog({
             </FieldContent>
           </Field>
 
-          <Field orientation="vertical">
+          <Field orientation="vertical" data-invalid={!!errors.imageUrl}>
             <FieldContent>
-              <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
-                Image URL (Optional)
+              <FieldTitle className="mb-1.5 flex w-full justify-between text-[13px] font-semibold">
+                <span>Image</span>
+                <span className="text-muted-foreground font-normal">
+                  Optional
+                </span>
               </FieldTitle>
-              <Input
-                placeholder="https://..."
-                {...register('imageUrl')}
-                aria-invalid={!!errors.imageUrl}
+              <FileUpload
+                accept="image/*"
+                restaurantId={restaurantId}
+                currentUrl={category?.imageResolvedUrl}
+                onClientUploadFinish={key => setValue('imageUrl', key ?? '')}
+                className="w-28"
+                sizes="112px"
               />
               <FieldError
                 errors={[errors.imageUrl]}

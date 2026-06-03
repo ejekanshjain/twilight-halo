@@ -21,6 +21,13 @@ import {
 import { assertCanManageRestaurant } from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
 import { setupIndiaTaxConfig } from '~/lib/setup-india-tax-config'
+import {
+  confirmUpload,
+  deleteFile,
+  isR2Configured,
+  isR2Key,
+  resolveImageUrl
+} from '~/lib/storage'
 import { THEME_COLOR_KEYS } from '~/lib/theme'
 import { stringValidation } from '~/lib/validations'
 import {
@@ -189,7 +196,10 @@ export const getRestaurants = authActionClient.action(
         )
         .where(eq(restaurantUsersTable.userId, user.id))
         .orderBy(restaurantsTable.name)
-      return restaurants
+      return restaurants.map(r => ({
+        ...r,
+        logoUrl: resolveImageUrl(r.logoUrl)
+      }))
     } catch (err) {
       console.error('Actions Error: getRestaurants', err)
       return null
@@ -344,7 +354,7 @@ export const updateRestaurantSettingsAction = authActionClient
     try {
       const restaurant = await db.query.restaurantsTable.findFirst({
         where: eq(restaurantsTable.id, parsedInput.id),
-        columns: { id: true, ownerId: true, slug: true }
+        columns: { id: true, ownerId: true, slug: true, logoUrl: true }
       })
 
       if (!restaurant) {
@@ -400,6 +410,21 @@ export const updateRestaurantSettingsAction = authActionClient
         })
         .where(eq(restaurantsTable.id, parsedInput.id))
         .returning()
+
+      if (isR2Configured()) {
+        const newKey = parsedInput.logoUrl || null
+        const oldKey = restaurant.logoUrl || null
+        const newIsR2Key = isR2Key(newKey)
+        const oldIsR2Key = isR2Key(oldKey)
+
+        if (newIsR2Key && newKey !== oldKey) {
+          // Confirm the new upload and delete the old R2 file if any
+          await confirmUpload(newKey, oldIsR2Key ? oldKey : null)
+        } else if (!newKey && oldIsR2Key) {
+          // Logo was cleared — delete the old R2 file
+          await deleteFile(oldKey).catch(() => {})
+        }
+      }
 
       return updated
     } catch (err: any) {

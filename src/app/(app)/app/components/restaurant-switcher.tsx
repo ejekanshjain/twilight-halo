@@ -1,6 +1,7 @@
 'use client'
 
 import { ChevronsUpDown, PlusCircle, StoreIcon } from 'lucide-react'
+import Image from 'next/image'
 import { useParams, useRouter } from 'next/navigation'
 import * as React from 'react'
 
@@ -36,16 +37,22 @@ function RestaurantLogo({
 }) {
   if (logoUrl) {
     return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={logoUrl}
-        alt={name}
+      <div
         className={
           size === 'lg'
-            ? 'aspect-square size-8 rounded-lg object-cover'
-            : 'size-full rounded-sm object-cover'
+            ? 'relative aspect-square size-8 overflow-hidden rounded-lg'
+            : 'relative size-full overflow-hidden rounded-sm'
         }
-      />
+      >
+        <Image
+          src={logoUrl}
+          alt={name}
+          fill
+          sizes={size === 'lg' ? '32px' : '100vw'}
+          className="object-cover"
+          unoptimized={logoUrl.startsWith('data:')}
+        />
+      </div>
     )
   }
   return size === 'lg' ? (

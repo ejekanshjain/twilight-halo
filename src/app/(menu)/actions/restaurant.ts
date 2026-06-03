@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { db } from '~/db'
 import { restaurantsTable } from '~/db/schema'
 import { actionClient } from '~/lib/safe-action'
+import { resolveImageUrl } from '~/lib/storage'
 import { stringValidation } from '~/lib/validations'
 
 const getRestaurantBySlug = actionClient
@@ -16,7 +17,7 @@ const getRestaurantBySlug = actionClient
   )
   .action(async ({ parsedInput: { slug } }) => {
     try {
-      return await db.query.restaurantsTable.findFirst({
+      const restaurant = await db.query.restaurantsTable.findFirst({
         where: eq(restaurantsTable.slug, slug),
         columns: {
           id: true,
@@ -30,6 +31,11 @@ const getRestaurantBySlug = actionClient
           logoUrl: true
         }
       })
+
+      if (restaurant?.logoUrl)
+        restaurant.logoUrl = resolveImageUrl(restaurant.logoUrl)
+
+      return restaurant
     } catch (err) {
       console.error('Actions Error: getRestaurantBySlug', err)
       return null

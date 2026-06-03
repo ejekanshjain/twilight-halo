@@ -17,6 +17,10 @@ const nextConfig: NextConfig = {
       {
         // test
         hostname: 'images.unsplash.com'
+      },
+      {
+        // dev
+        hostname: 'pub-54235c5321cd40418789d6776ac6ccd5.r2.dev'
       }
     ]
   },

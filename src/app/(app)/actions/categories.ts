@@ -12,6 +12,13 @@ import {
   assertMember
 } from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
+import {
+  confirmUpload,
+  deleteFile,
+  isR2Configured,
+  isR2Key,
+  resolveImageUrl
+} from '~/lib/storage'
 import { stringValidation } from '~/lib/validations'
 import { upsertCategorySchema } from './categories.validation'
 
@@ -24,6 +31,14 @@ export const upsertCategoryAction = authActionClient
       await assertCanManageRestaurant(data.restaurantId, user.id)
 
       if (id) {
+        const existing = await db.query.menuCategoriesTable.findFirst({
+          where: and(
+            eq(menuCategoriesTable.id, id),
+            eq(menuCategoriesTable.restaurantId, data.restaurantId)
+          ),
+          columns: { imageUrl: true }
+        })
+
         const [updated] = await db
           .update(menuCategoriesTable)
           .set({
@@ -43,6 +58,20 @@ export const upsertCategoryAction = authActionClient
           throw new Error('Category not found or failed to update.')
         }
 
+        if (isR2Configured()) {
+          const newKey = data.imageUrl || null
+          const oldKey = existing?.imageUrl || null
+          const newIsR2Key = isR2Key(newKey)
+          const oldIsR2Key = isR2Key(oldKey)
+          if (newIsR2Key && newKey !== oldKey) {
+            await confirmUpload(newKey, oldIsR2Key ? oldKey : null).catch(err =>
+              console.error('confirmUpload failed (non-fatal):', err)
+            )
+          } else if (!newKey && oldIsR2Key) {
+            await deleteFile(oldKey).catch(() => {})
+          }
+        }
+
         return updated
       }
 
@@ -59,6 +88,16 @@ export const upsertCategoryAction = authActionClient
 
       if (!inserted) {
         throw new Error('Failed to create category record.')
+      }
+
+      if (isR2Configured()) {
+        const newKey = data.imageUrl || null
+        const newIsR2Key = isR2Key(newKey)
+        if (newIsR2Key) {
+          await confirmUpload(newKey).catch(err =>
+            console.error('confirmUpload failed (non-fatal):', err)
+          )
+        }
       }
 
       return inserted
@@ -163,7 +202,14 @@ export const getCategoriesAction = authActionClient
         db.select({ count: count() }).from(menuCategoriesTable).where(where)
       ])
 
-      return [results, total[0]?.count || 0] as const
+      // imageUrl stays the raw stored key (for round-tripping on save);
+      // imageResolvedUrl is the renderable URL used for the dialog preview.
+      const resolved = results.map(c => ({
+        ...c,
+        imageResolvedUrl: resolveImageUrl(c.imageUrl)
+      }))
+
+      return [resolved, total[0]?.count || 0] as const
     }
   )
 

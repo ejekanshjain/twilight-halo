@@ -19,6 +19,13 @@ import {
   assertMember
 } from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
+import {
+  confirmUpload,
+  deleteFile,
+  isR2Configured,
+  isR2Key,
+  resolveImageUrl
+} from '~/lib/storage'
 import { stringValidation } from '~/lib/validations'
 import { upsertMenuItemSchema } from './menu.validation'
 
@@ -30,6 +37,16 @@ export const upsertMenuItemAction = authActionClient
       const imageUrls = (rawImageUrls ?? []).filter(url => url.trim() !== '')
 
       await assertCanManageRestaurant(data.restaurantId, user.id)
+
+      // Fetch old image keys before the transaction deletes them (update path only)
+      let oldImageKeys: string[] = []
+      if (id && isR2Configured()) {
+        const existing = await db
+          .select({ url: menuItemImagesTable.url })
+          .from(menuItemImagesTable)
+          .where(eq(menuItemImagesTable.menuItemId, id))
+        oldImageKeys = existing.map(r => r.url).filter(Boolean)
+      }
 
       let taxClassId: string | null = data.taxClassId ? data.taxClassId : null
 
@@ -106,6 +123,24 @@ export const upsertMenuItemAction = authActionClient
         return menuItem
       })
 
+      if (isR2Configured()) {
+        const newR2Keys = imageUrls.filter(isR2Key)
+        const oldR2Keys = oldImageKeys.filter(isR2Key)
+
+        for (const key of newR2Keys) {
+          if (!oldR2Keys.includes(key)) {
+            await confirmUpload(key).catch(err =>
+              console.error('confirmUpload failed (non-fatal):', err)
+            )
+          }
+        }
+        for (const key of oldR2Keys) {
+          if (!newR2Keys.includes(key)) {
+            await deleteFile(key).catch(() => {})
+          }
+        }
+      }
+
       return result
     } catch (err: any) {
       console.error('Failed to upsert menu item:', err)
@@ -140,7 +175,12 @@ export const getMenuItemImagesAction = authActionClient
         .from(menuItemImagesTable)
         .where(eq(menuItemImagesTable.menuItemId, menuItemId))
         .orderBy(asc(menuItemImagesTable.sortOrder))
-      return images.map(img => img.url)
+      // Return the raw stored key (for round-tripping on save) plus a resolved
+      // URL (for rendering the preview in the dialog).
+      return images.map(img => ({
+        key: img.url,
+        resolvedUrl: resolveImageUrl(img.url)
+      }))
     }
   )
 

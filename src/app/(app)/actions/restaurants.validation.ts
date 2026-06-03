@@ -71,7 +71,7 @@ export const createRestaurantSchema = z
 export const updateRestaurantSettingsSchema = createRestaurantSchema.safeExtend(
   {
     id: stringValidation,
-    logoUrl: z.url('Must be a valid logo URL').optional().or(z.literal('')),
+    logoUrl: z.string().optional(),
     enableOrdering: z.boolean(),
     enablePayment: z.boolean()
   }

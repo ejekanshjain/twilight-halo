@@ -1,6 +1,7 @@
 'use client'
 
 import { Loader2, Plus, Store } from 'lucide-react'
+import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
@@ -18,12 +19,16 @@ function RestaurantCardLogo({
 }) {
   if (logoUrl) {
     return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={logoUrl}
-        alt={name}
-        className="size-10 rounded-lg object-cover"
-      />
+      <div className="relative size-10 overflow-hidden rounded-lg">
+        <Image
+          src={logoUrl}
+          alt={name}
+          fill
+          sizes="40px"
+          className="object-cover"
+          unoptimized={logoUrl.startsWith('data:')}
+        />
+      </div>
     )
   }
   return (

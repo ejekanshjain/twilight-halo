@@ -9,12 +9,7 @@ export const upsertCategorySchema = z.object({
   restaurantId: stringValidation,
   name: stringValidation,
   description: z.string().trim().optional().or(z.literal('')),
-  imageUrl: z
-    .string()
-    .trim()
-    .url('Must be a valid URL')
-    .optional()
-    .or(z.literal('')),
+  imageUrl: z.string().optional(),
   sortOrder: z.number().int().default(0)
 })
 

@@ -3,7 +3,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
   BadgeCheck,
-  ImageIcon,
   Loader2,
   MapPin,
   Save,
@@ -26,6 +25,7 @@ import {
   updateRestaurantSettingsSchema,
   type UpdateRestaurantSettingsForm
 } from '~/app/(app)/actions/restaurants.validation'
+import { FileUpload } from '~/app/(app)/app/components/file-upload'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import {
@@ -59,6 +59,7 @@ type RestaurantSettings = UpdateRestaurantSettingsForm & {
   ownerId: string
   role: string
   isOwner: boolean
+  id: string
 }
 
 type PlanCapabilities = {
@@ -171,10 +172,12 @@ function SelectField({
 
 export function RestaurantSettingsForm({
   restaurant,
-  plan
+  plan,
+  logoCurrentUrl
 }: {
   restaurant: RestaurantSettings
   plan: PlanCapabilities
+  logoCurrentUrl?: string | null
 }) {
   const router = useRouter()
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
@@ -185,6 +188,7 @@ export function RestaurantSettingsForm({
     register,
     handleSubmit,
     control,
+    setValue,
     formState: { errors }
   } = useForm<UpdateRestaurantSettingsForm>({
     resolver: zodResolver(updateRestaurantSettingsSchema),
@@ -210,7 +214,6 @@ export function RestaurantSettingsForm({
     }
   })
 
-  const logoUrl = useWatch({ control, name: 'logoUrl' })
   const country = useWatch({ control, name: 'country' })
 
   const { execute: executeDelete, isExecuting: isDeleting } = useAction(
@@ -264,37 +267,25 @@ export function RestaurantSettingsForm({
           error={errors.slug}
           {...register('slug')}
         />
-        <TextField
-          label="Logo URL"
-          optional
-          placeholder="https://example.com/logo.png"
-          error={errors.logoUrl}
-          className="sm:col-span-2"
-          {...register('logoUrl')}
-        />
-        <div className="border-border bg-muted/30 flex min-h-24 items-center gap-4 rounded-lg border p-4 sm:col-span-2">
-          <div className="bg-background flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border">
-            {logoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={logoUrl}
-                alt=""
-                className="h-full w-full object-cover"
-                onError={event => {
-                  event.currentTarget.style.display = 'none'
-                }}
-              />
-            ) : (
-              <ImageIcon className="text-muted-foreground h-6 w-6" />
-            )}
-          </div>
-          <div className="min-w-0">
-            <p className="text-sm font-medium">Logo preview</p>
-            <p className="text-muted-foreground truncate text-sm">
-              {logoUrl || 'No logo URL set'}
-            </p>
-          </div>
-        </div>
+        <Field orientation="vertical" data-invalid={!!errors.logoUrl}>
+          <FieldContent>
+            <FieldTitle className="mb-1.5 flex w-full justify-between text-[13px] font-semibold">
+              <span>Logo</span>
+              <span className="text-muted-foreground font-normal">
+                Optional
+              </span>
+            </FieldTitle>
+            <FileUpload
+              accept="image/*"
+              restaurantId={restaurant.id}
+              currentUrl={logoCurrentUrl}
+              onClientUploadFinish={key => setValue('logoUrl', key ?? '')}
+              className="w-32"
+              sizes="128px"
+            />
+            <FieldError errors={[errors.logoUrl]} className="text-[13px]" />
+          </FieldContent>
+        </Field>
       </Section>
 
       <Section

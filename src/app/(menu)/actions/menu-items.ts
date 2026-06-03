@@ -11,6 +11,7 @@ import {
   menuItemsTable
 } from '~/db/schema'
 import { actionClient } from '~/lib/safe-action'
+import { resolveImageUrl } from '~/lib/storage'
 import { stringValidation } from '~/lib/validations'
 
 const getMenuItems = actionClient
@@ -79,7 +80,19 @@ const getMenuItems = actionClient
         orderBy: asc(menuItemsTable.sortOrder)
       })
 
-      return menuItems
+      return menuItems.map(item => ({
+        ...item,
+        images: item.images.map(img => ({
+          ...img,
+          url: resolveImageUrl(img.url) ?? img.url
+        })),
+        category: item.category
+          ? {
+              ...item.category,
+              imageUrl: resolveImageUrl(item.category.imageUrl)
+            }
+          : null
+      }))
     } catch (err) {
       console.error('Actions Error: getMenuItems', err)
       return null

@@ -14,6 +14,24 @@ import {
   TEMP_CLEANUP_THRESHOLD_MS
 } from './constants'
 
+/*
+R2 Policy need to be set
+[
+  {
+    "AllowedOrigins": [
+      "http://localhost:3000"
+    ],
+    "AllowedMethods": [
+      "PUT"
+    ],
+    "AllowedHeaders": [
+      "content-type",
+      "content-length"
+    ]
+  }
+]
+*/
+
 /** Returns true when all five R2 env vars are present, enabling R2 mode. When false, the app falls back to base64 dev mode. */
 export function isR2Configured(): boolean {
   return !!(
@@ -147,18 +165,28 @@ export async function confirmUpload(
 }
 
 /**
+ * Returns true when `value` is an R2 object key — i.e. not a base64 data URL,
+ * not an absolute https URL, and not null/undefined.
+ */
+export function isR2Key(value: string | null | undefined): value is string {
+  return !!value && !value.startsWith('data:') && !value.startsWith('https://')
+}
+
+/**
  * Resolves a stored image value to a renderable URL.
  *
- * Image fields (`logoUrl`, `imageUrl`, etc.) hold one of three shapes:
+ * Image fields (`logoUrl`, `imageUrl`, etc.) hold one of four shapes:
  * - R2 object key (prod) → prepends `R2_PUBLIC_URL`
  * - `data:` base64 string (dev, no R2 credentials) → returned as-is
+ * - `https://` absolute URL (external) → returned as-is
  * - `null` / `undefined` → returns `null`
  */
 export function resolveImageUrl(
   value: string | null | undefined
 ): string | null {
   if (!value) return null
-  if (value.startsWith('data:')) return value
+  if (!isR2Key(value)) return value
+  if (!isR2Configured()) return null
   return `${env.R2_PUBLIC_URL}/${value}`
 }
 

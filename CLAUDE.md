@@ -41,6 +41,10 @@ Defined and validated in [src/env.ts](src/env.ts) via `@t3-oss/env-nextjs`:
 - `GOOGLE_GENERATIVE_AI_API_KEY`
 - `PAYMENT_GATEWAY_ENCRYPTION_KEY` — 64-character hex string (generate with `bun run gen:key`)
 
+**R2 storage (optional — all five required to enable R2 mode, otherwise falls back to base64 dev mode):**
+
+- `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL`
+
 ## Architecture
 
 **Stack:** Next.js 16 App Router, React 19, TypeScript, Drizzle ORM (PostgreSQL), Better Auth, shadcn/ui, Tailwind CSS 4, Zod, next-safe-action, TanStack Query.
@@ -97,6 +101,14 @@ Schema is all in [src/db/schema.ts](src/db/schema.ts). All enums live in [src/db
 Payment gateway credentials (Stripe/Razorpay) are stored encrypted in the `payment_gateways` table. Use `decryptGatewaySecret` from [src/lib/payment-gateway-crypto.ts](src/lib/payment-gateway-crypto.ts) to read them. Global gateways (no `restaurantId`) handle SaaS subscription billing; restaurant-scoped gateways handle customer orders.
 
 Webhook handlers: `src/app/api/payments/stripe/webhook/` and `src/app/api/payments/razorpay/webhook/`.
+
+### File storage (R2)
+
+Storage logic is in [src/lib/storage.ts](src/lib/storage.ts). When all five R2 env vars are present, files are uploaded directly to R2 via presigned PUT URLs; otherwise the app falls back to base64 data URLs (dev mode).
+
+Image DB fields hold one of: R2 object key, `data:` base64, or `https://` URL. Use `resolveImageUrl` before rendering and `isR2Key` before calling `confirmUpload`/`deleteFile`. Call `confirmUpload(newKey, oldKey?)` in the server action that saves the resource to mark the upload permanent and delete the replaced file.
+
+The `FileUpload` component ([src/app/(app)/app/components/file-upload.tsx](<src/app/(app)/app/components/file-upload.tsx>)) handles the client-side upload flow. Pass `currentUrl` as the output of `resolveImageUrl` from the parent server component. The `sizes` prop must match the rendered widget width.
 
 ### Email
 
