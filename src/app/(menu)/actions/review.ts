@@ -1,40 +1,11 @@
 'use server'
 
 import { and, eq } from 'drizzle-orm'
-import { z } from 'zod'
 import { db } from '~/db'
 import { orderReviewsTable, salesOrdersTable } from '~/db/schema'
 import { actionClient } from '~/lib/safe-action'
-import { stringValidation } from '~/lib/validations'
 import { handleGuestSession } from './lib'
 import { submitReviewSchema } from './review.validation'
-
-export const getOrderReviewAction = actionClient
-  .inputSchema(z.object({ orderId: stringValidation }))
-  .action(async ({ parsedInput: { orderId } }) => {
-    const guestSessionId = await handleGuestSession()
-    if (!guestSessionId) return null
-
-    const order = await db.query.salesOrdersTable.findFirst({
-      where: and(
-        eq(salesOrdersTable.id, orderId),
-        eq(salesOrdersTable.guestSessionId, guestSessionId)
-      ),
-      columns: { id: true, status: true },
-      with: {
-        review: { columns: { rating: true, comment: true } }
-      }
-    })
-
-    if (!order) return null
-
-    return {
-      reviewable: order.status === 'completed',
-      review: order.review
-        ? { rating: order.review.rating, comment: order.review.comment }
-        : null
-    }
-  })
 
 export const submitOrderReviewAction = actionClient
   .inputSchema(submitReviewSchema)
