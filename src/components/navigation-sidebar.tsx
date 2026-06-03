@@ -73,12 +73,27 @@ export function NavigationSidebar({ header, groups }: NavigationSidebarProps) {
     }
   }
 
+  const allItems = groups.flatMap(g => g.items)
+
   const isItemActive = (item: { url: string; exact?: boolean }) => {
     if (item.exact) {
       return pathname === item.url
     }
 
-    return pathname === item.url || pathname.startsWith(`${item.url}/`)
+    if (pathname !== item.url && !pathname.startsWith(`${item.url}/`)) {
+      return false
+    }
+
+    // Yield to a more specific sibling that also matches
+    const moreSpecificExists = allItems.some(
+      other =>
+        other.url !== item.url &&
+        other.url.length > item.url.length &&
+        other.url.startsWith(item.url) &&
+        (pathname === other.url || pathname.startsWith(`${other.url}/`))
+    )
+
+    return !moreSpecificExists
   }
 
   const isSubItemActive = (
