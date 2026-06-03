@@ -14,13 +14,16 @@ const nextConfig: NextConfig = {
       {
         hostname: 'lh3.googleusercontent.com'
       },
+      ...(env.R2_PUBLIC_URL
+        ? [
+            {
+              hostname: env.R2_PUBLIC_URL
+            }
+          ]
+        : []),
       {
         // test
         hostname: 'images.unsplash.com'
-      },
-      {
-        // dev
-        hostname: 'pub-54235c5321cd40418789d6776ac6ccd5.r2.dev'
       }
     ]
   },
