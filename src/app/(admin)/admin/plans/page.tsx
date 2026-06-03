@@ -122,6 +122,7 @@ export default function PlansPage() {
         isLoading={isLoading}
         totalCount={data?.[1]}
         enableSearch
+        initialSearch={params.search}
         searchPlaceholder="Search plans by name or code..."
         manualPagination
         manualSorting

@@ -471,6 +471,7 @@ export function MembersContent({ restaurantId }: { restaurantId: string }) {
           isLoading={membersLoading}
           totalCount={memberData?.[1]}
           enableSearch
+          initialSearch={memberParams.search}
           searchPlaceholder="Search members by name or email..."
           manualPagination
           manualSorting
@@ -510,6 +511,7 @@ export function MembersContent({ restaurantId }: { restaurantId: string }) {
           isLoading={invitesLoading}
           totalCount={inviteData?.[1]}
           enableSearch
+          initialSearch={inviteParams.search}
           searchPlaceholder="Search invitations by email..."
           manualPagination
           manualSorting

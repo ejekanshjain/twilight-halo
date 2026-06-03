@@ -184,6 +184,7 @@ export function SupportTicketsTable({
         isLoading={isLoading}
         totalCount={data?.[1]}
         enableSearch
+        initialSearch={params.search}
         searchPlaceholder={
           mode === 'admin'
             ? 'Search by ticket #, subject or user...'

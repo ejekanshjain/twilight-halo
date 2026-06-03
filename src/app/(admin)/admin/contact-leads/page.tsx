@@ -106,6 +106,7 @@ export default function ContactLeadsPage() {
         isLoading={isLoading}
         totalCount={data?.[1]}
         enableSearch
+        initialSearch={params.search}
         searchPlaceholder="Search by name, email, subject or message..."
         manualPagination
         manualSorting

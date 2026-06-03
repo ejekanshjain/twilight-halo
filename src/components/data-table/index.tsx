@@ -314,6 +314,7 @@ export function DataTable<TData, TValue>({
   isLoading = false,
   enableSearch = false,
   searchPlaceholder = 'Search...',
+  initialSearch = '',
   totalCount,
   onParamsChange,
   manualPagination = false,
@@ -326,7 +327,7 @@ export function DataTable<TData, TValue>({
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = useState<SortingState>(initialSorting)
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
-  const [searchValue, setSearchValue] = useState('')
+  const [searchValue, setSearchValue] = useState(initialSearch)
   const [pagination, setPagination] = useState({
     pageIndex: controlledPageIndex,
     pageSize: controlledPageSize

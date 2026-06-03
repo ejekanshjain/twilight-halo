@@ -45,6 +45,8 @@ export interface DataTableProps<TData, TValue> {
   enableSearch?: boolean
   /** Placeholder text for the search input. */
   searchPlaceholder?: string
+  /** Initial value for the search input (e.g. restored from URL query params). */
+  initialSearch?: string
   /** Total row count for server-side pagination info. */
   totalCount?: number
   /** Callback fired when pagination, sorting, search or filters change. */

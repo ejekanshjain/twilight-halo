@@ -310,6 +310,7 @@ export default function MenuPage() {
         isLoading={isLoading || isCategoriesLoading || isTaxClassesLoading}
         totalCount={data?.[1]}
         enableSearch
+        initialSearch={params.search}
         searchPlaceholder="Search menu items by name, description, or category..."
         manualPagination
         manualSorting

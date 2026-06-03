@@ -233,6 +233,7 @@ export default function TablesPage() {
         isLoading={isLoading}
         totalCount={data?.[1]}
         enableSearch
+        initialSearch={params.search}
         searchPlaceholder="Search tables by name or slug..."
         manualPagination
         manualSorting

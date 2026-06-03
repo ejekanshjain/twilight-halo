@@ -162,6 +162,7 @@ export default function CategoriesPage() {
         isLoading={isLoading}
         totalCount={data?.[1]}
         enableSearch
+        initialSearch={params.search}
         searchPlaceholder="Search categories by name or description..."
         manualPagination
         manualSorting

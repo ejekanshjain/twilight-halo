@@ -143,6 +143,7 @@ export default function FeedbacksPage() {
         isLoading={isLoading}
         totalCount={data?.[1]}
         enableSearch
+        initialSearch={params.search}
         searchPlaceholder="Search by comment or user..."
         manualPagination
         manualSorting

@@ -189,6 +189,7 @@ export function PaymentGatewaysContent() {
         isLoading={isLoading}
         totalCount={data?.[1]}
         enableSearch
+        initialSearch={params.search}
         searchPlaceholder="Search gateways by name or integration..."
         manualPagination
         manualSorting

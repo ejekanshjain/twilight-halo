@@ -324,6 +324,7 @@ export default function UsersPage() {
         isLoading={isLoading}
         totalCount={data?.[1]}
         enableSearch
+        initialSearch={params.search}
         searchPlaceholder="Search users..."
         manualPagination
         manualSorting

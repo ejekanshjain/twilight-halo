@@ -145,6 +145,7 @@ export default function SubscriptionsPage() {
         isLoading={isLoading}
         totalCount={data?.[1]}
         enableSearch
+        initialSearch={params.search}
         searchPlaceholder="Search by user or plan..."
         manualPagination
         manualSorting

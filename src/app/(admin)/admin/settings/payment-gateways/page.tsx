@@ -182,6 +182,7 @@ export default function PaymentGatewaysPage() {
         isLoading={isLoading}
         totalCount={data?.[1]}
         enableSearch
+        initialSearch={params.search}
         searchPlaceholder="Search payment gateways..."
         manualPagination
         manualSorting
