@@ -17,7 +17,7 @@ const nextConfig: NextConfig = {
       ...(env.R2_PUBLIC_URL
         ? [
             {
-              hostname: env.R2_PUBLIC_URL
+              hostname: new URL(env.R2_PUBLIC_URL).hostname
             }
           ]
         : []),
