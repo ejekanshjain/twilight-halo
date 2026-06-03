@@ -335,7 +335,7 @@ export function RestaurantDashboard() {
                 #{o.orderNumber}
               </Link>,
               o.customerName,
-              o.tableName ?? '—',
+              o.tableName ?? '-',
               <Badge key={`${o.id}-s`} variant="secondary">
                 {prettyLabel(o.status)}
               </Badge>,

@@ -59,7 +59,7 @@ export default function ReviewsPage() {
             #{row.original.orderNumber}
           </Link>
         ) : (
-          <span className="text-muted-foreground">—</span>
+          <span className="text-muted-foreground">-</span>
         )
     },
     {
@@ -67,7 +67,7 @@ export default function ReviewsPage() {
       header: 'Customer',
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-sm">{row.original.customerName || '—'}</span>
+        <span className="text-sm">{row.original.customerName || '-'}</span>
       )
     },
     {

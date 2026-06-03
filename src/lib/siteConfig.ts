@@ -15,7 +15,7 @@ export const siteConfig = {
   logo: '/logo-light.png',
   logoDark: '/logo-dark.png',
   tagline: 'Scan. Order. Pay!',
-  description: `Turn Tables Faster with Smart QR Ordering. Empower your staff and increase average order values with Grubbitt's zero-hardware digital menu. Guests order and pay from their phones—giving you smoother shifts and happier diners.`,
+  description: `Turn Tables Faster with Smart QR Ordering. Empower your staff and increase average order values with Grubbitt's zero-hardware digital menu. Guests order and pay from their phones-giving you smoother shifts and happier diners.`,
   hero: {
     title: 'Turn Tables Faster with Smart QR Ordering',
     heroPlatter: '/hero-platter.png',
