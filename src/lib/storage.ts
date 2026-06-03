@@ -108,7 +108,8 @@ export async function generateUploadUrl(params: {
     ? `uploads/restaurants/${params.restaurantId}`
     : `uploads/misc`
 
-  const key = `${folder}/${createId()}.${ext}`
+  const fileId = createId()
+  const key = `${folder}/${fileId}.${ext}`
 
   const client = getR2Client()
   const uploadUrl = await getSignedUrl(
@@ -123,6 +124,7 @@ export async function generateUploadUrl(params: {
   )
 
   await db.insert(fileUploadsTable).values({
+    id: `file_upload_${fileId}`,
     key,
     originalName: params.filename,
     mimeType: params.mimeType,
