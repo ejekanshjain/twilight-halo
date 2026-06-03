@@ -36,3 +36,13 @@ export const CART_SESSION_COOKIE_NAME = 'cart_session_id'
 
 /** Cart session cookie expiration time: 1 day */
 export const CART_COOKIE_MAX_AGE = 60 * 60 * 24
+
+// ============================================
+// R2 STORAGE CONFIGURATION
+// ============================================
+
+/* Presigned URL TTL in seconds */
+export const PRESIGNED_URL_TTL_SECONDS = 900 // 15 min to complete the upload
+
+/* Temp cleanup threshold in milliseconds */
+export const TEMP_CLEANUP_THRESHOLD_MS = 2 * 60 * 60 * 1000 // 2 hours
