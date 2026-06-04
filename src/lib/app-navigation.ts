@@ -13,7 +13,7 @@ import {
   Users,
   UtensilsCrossed,
   Zap
-} from 'lucide-react'
+} from '~/components/animated-icons'
 import { SidebarNavGroup } from '~/components/navigation-sidebar'
 import { isManagerRole } from './rbac'
 

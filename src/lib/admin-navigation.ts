@@ -16,7 +16,7 @@ import {
   Ticket,
   Users,
   Utensils
-} from 'lucide-react'
+} from '~/components/animated-icons'
 import { SidebarNavGroup } from '~/components/navigation-sidebar'
 
 /**
