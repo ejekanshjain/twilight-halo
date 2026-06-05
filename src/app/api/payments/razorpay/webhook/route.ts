@@ -5,11 +5,11 @@ import { NextResponse } from 'next/server'
 import { db } from '~/db'
 import {
   planPricesTable,
+  restaurantsTable,
   subscriptionInvoicesTable,
-  subscriptionsTable,
-  usersTable
+  subscriptionsTable
 } from '~/db/schema'
-import { getGlobalGateway } from '~/lib/saas-billing'
+import { getPlatformRazorpay } from '~/lib/saas-billing'
 
 const RZP_TO_LOCAL_STATUS: Record<
   string,
@@ -60,29 +60,26 @@ function toDate(unix?: number | null): Date | null {
   return new Date(unix * 1000)
 }
 
-async function resolveUserIdFromCustomer(
+async function resolveRestaurantId(
   customerId: string | undefined,
   notes?: Record<string, string>
 ): Promise<string | null> {
-  if (notes?.userId) return notes.userId
+  if (notes?.restaurantId) return notes.restaurantId
   if (!customerId) return null
-  const user = await db.query.usersTable.findFirst({
-    where: eq(usersTable.razorpayCustomerId, customerId),
+  const restaurant = await db.query.restaurantsTable.findFirst({
+    where: eq(restaurantsTable.razorpayCustomerId, customerId),
     columns: { id: true }
   })
-  return user?.id ?? null
+  return restaurant?.id ?? null
 }
 
-async function upsertFromSubscription(
-  entity: RzpSubscriptionEntity,
-  paymentGatewayId: string
-) {
-  const userId = await resolveUserIdFromCustomer(
+async function upsertFromSubscription(entity: RzpSubscriptionEntity) {
+  const restaurantId = await resolveRestaurantId(
     entity.customer_id,
     entity.notes
   )
-  if (!userId) {
-    console.warn('[razorpay-webhook] no user for subscription', entity.id)
+  if (!restaurantId) {
+    console.warn('[razorpay-webhook] no restaurant for subscription', entity.id)
     return
   }
 
@@ -106,6 +103,11 @@ async function upsertFromSubscription(
     toDate(entity.end_at) ??
     new Date()
 
+  const graceEndsAt =
+    status === 'past_due'
+      ? new Date(periodEnd.getTime() + 24 * 60 * 60 * 1000)
+      : null
+
   const existing = await db.query.subscriptionsTable.findFirst({
     where: eq(subscriptionsTable.gatewaySubscriptionId, entity.id)
   })
@@ -116,42 +118,41 @@ async function upsertFromSubscription(
       .set({
         planId: localPlanId,
         priceId: localPriceId,
-        paymentGatewayId,
         status,
         currentPeriodStart: periodStart,
         currentPeriodEnd: periodEnd,
+        graceEndsAt: status === 'past_due' ? graceEndsAt : null,
         canceledAt: status === 'canceled' ? new Date() : existing.canceledAt
       })
       .where(eq(subscriptionsTable.id, existing.id))
     return
   }
 
-  // Replace any prior trial subscription for this user.
+  // Replace any prior trial subscription for this restaurant.
   await db
     .delete(subscriptionsTable)
     .where(
       and(
-        eq(subscriptionsTable.userId, userId),
+        eq(subscriptionsTable.restaurantId, restaurantId),
         eq(subscriptionsTable.status, 'trialing')
       )
     )
 
   await db.insert(subscriptionsTable).values({
-    userId,
+    restaurantId,
     planId: localPlanId,
     priceId: localPriceId,
-    paymentGatewayId,
     gatewaySubscriptionId: entity.id,
     status,
     currentPeriodStart: periodStart,
-    currentPeriodEnd: periodEnd
+    currentPeriodEnd: periodEnd,
+    graceEndsAt: status === 'past_due' ? graceEndsAt : null
   })
 }
 
 async function recordPayment(
   payment: RzpPaymentEntity,
   subscription: RzpSubscriptionEntity | undefined,
-  paymentGatewayId: string,
   eventId: string
 ) {
   const subId =
@@ -166,8 +167,7 @@ async function recordPayment(
     .insert(subscriptionInvoicesTable)
     .values({
       subscriptionId: localSub.id,
-      userId: localSub.userId,
-      paymentGatewayId,
+      restaurantId: localSub.restaurantId,
       planId: localSub.planId,
       priceId: localSub.priceId!,
       gatewayProvider: 'Razorpay',
@@ -188,20 +188,14 @@ async function recordPayment(
 }
 
 export async function POST(request: Request) {
-  const gateway = await getGlobalGateway('Razorpay')
-  if (!gateway) {
-    return NextResponse.json(
-      { error: 'Razorpay gateway not configured' },
-      { status: 500 }
-    )
-  }
+  const { webhookSecret } = getPlatformRazorpay()
 
   const signature = (await headers()).get('x-razorpay-signature')
   if (!signature) {
     return NextResponse.json({ error: 'Missing signature' }, { status: 400 })
   }
   const body = await request.text()
-  if (!verifySignature(body, signature, gateway.webhookSecret)) {
+  if (!verifySignature(body, signature, webhookSecret)) {
     return NextResponse.json({ error: 'Invalid signature' }, { status: 400 })
   }
 
@@ -236,15 +230,15 @@ export async function POST(request: Request) {
       case 'subscription.pending':
       case 'subscription.updated':
         if (subscription) {
-          await upsertFromSubscription(subscription, gateway.id)
+          await upsertFromSubscription(subscription)
         }
         if (payment && payload.event === 'subscription.charged') {
-          await recordPayment(payment, subscription, gateway.id, eventId)
+          await recordPayment(payment, subscription, eventId)
         }
         break
       case 'payment.failed':
         if (subscription && payment) {
-          await recordPayment(payment, subscription, gateway.id, eventId)
+          await recordPayment(payment, subscription, eventId)
         }
         break
       default:

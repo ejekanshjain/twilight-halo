@@ -13,12 +13,9 @@ import {
   restaurantTablesTable,
   restaurantUsersTable
 } from '~/db/schema'
-import {
-  assertRestaurantQuota,
-  getUserActivePlanCached,
-  planRequired
-} from '~/lib/plan-limits'
+import { getRestaurantPlanCached, planRequired } from '~/lib/plan-limits'
 import { assertCanManageRestaurant } from '~/lib/restaurant-access'
+import { grantTrial } from '~/lib/saas-billing'
 import { authActionClient } from '~/lib/safe-action'
 import { setupIndiaTaxConfig } from '~/lib/setup-india-tax-config'
 import {
@@ -56,37 +53,6 @@ export const createRestaurantAction = authActionClient
 
       if (existing) {
         throw new Error('A restaurant with this slug already exists.')
-      }
-
-      const plan = await getUserActivePlanCached(ctx.user.id)
-      planRequired(plan)
-
-      await assertRestaurantQuota(ctx.user.id)
-
-      const tableCount = parsedInput.numberOfTables
-      if (tableCount > plan.maxTablesPerRestaurant) {
-        throw new Error(
-          `Your ${plan.name} plan allows up to ${plan.maxTablesPerRestaurant} tables per restaurant.`
-        )
-      }
-
-      if (menuItems && menuItems.length > plan.maxMenuItems) {
-        throw new Error(
-          `Your ${plan.name} plan allows up to ${plan.maxMenuItems} menu items per restaurant.`
-        )
-      }
-
-      if (menuItems && menuItems.length > 0) {
-        const uniqueCategoryNames = [
-          ...new Set(menuItems.map(item => item.category.name.trim()))
-        ]
-
-        const categoryLimit = Math.ceil(plan.maxMenuItems / 4)
-        if (uniqueCategoryNames.length > categoryLimit) {
-          throw new Error(
-            `Your ${plan.name} plan allows up to ${categoryLimit} categories per restaurant.`
-          )
-        }
       }
 
       const result = await db.transaction(async tx => {
@@ -170,6 +136,12 @@ export const createRestaurantAction = authActionClient
 
         return restaurantRecord
       })
+
+      try {
+        await grantTrial(result.id)
+      } catch (err) {
+        console.error('[createRestaurantAction] grantTrial failed:', err)
+      }
 
       return result
     } catch (err) {
@@ -287,7 +259,7 @@ export const getRestaurantSettingsAction = authActionClient
         throw new Error('Restaurant not found.')
       }
 
-      const plan = await getUserActivePlanCached(restaurant.ownerId)
+      const plan = await getRestaurantPlanCached(restaurantId)
 
       return {
         restaurant: {
@@ -373,7 +345,7 @@ export const updateRestaurantSettingsAction = authActionClient
         throw new Error('A restaurant with this slug already exists.')
       }
 
-      const plan = await getUserActivePlanCached(restaurant.ownerId)
+      const plan = await getRestaurantPlanCached(parsedInput.id)
       planRequired(plan)
 
       if (parsedInput.enableOrdering && !plan.enableOrdering) {
@@ -477,13 +449,7 @@ export const generateThemeFromPromptAction = authActionClient
     try {
       await assertCanManageRestaurant(parsedInput.restaurantId, user.id)
 
-      const restaurant = await db.query.restaurantsTable.findFirst({
-        where: eq(restaurantsTable.id, parsedInput.restaurantId),
-        columns: { ownerId: true }
-      })
-      if (!restaurant) throw new Error('Restaurant not found.')
-
-      const plan = await getUserActivePlanCached(restaurant.ownerId)
+      const plan = await getRestaurantPlanCached(parsedInput.restaurantId)
       planRequired(plan)
       if (!plan.enableTheme) {
         throw new Error(

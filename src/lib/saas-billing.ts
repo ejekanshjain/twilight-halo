@@ -1,82 +1,22 @@
-import { and, desc, eq, gt, isNull, or } from 'drizzle-orm'
-import { db, type DbTx } from '~/db'
+import { and, desc, eq, gt, or } from 'drizzle-orm'
+import { db } from '~/db'
 import {
-  paymentGatewaysTable,
   plansTable,
+  restaurantsTable,
   subscriptionInvoicesTable,
-  subscriptionsTable,
-  usersTable,
-  type PaymentGatewayConfig
+  subscriptionsTable
 } from '~/db/schema'
-import { decryptGatewaySecret } from './payment-gateway-crypto'
+import { env } from '~/env'
 import { RazorpayClient } from './razorpay'
-import { StripeClient } from './stripe'
 
-const TRIAL_DAYS = 90
+const TRIAL_DAYS = 1
 
-export type GatewayIntegration = 'Stripe' | 'Razorpay'
-
-export type DecryptedGateway = {
-  id: string
-  integration: GatewayIntegration
-  configId: string
-  secret: string
-  webhookSecret: string
-}
-
-export async function getGlobalGateway(
-  integration: GatewayIntegration,
-  tx: DbTx | typeof db = db
-): Promise<DecryptedGateway | null> {
-  const row = await tx.query.paymentGatewaysTable.findFirst({
-    where: and(
-      isNull(paymentGatewaysTable.restaurantId),
-      eq(paymentGatewaysTable.integration, integration),
-      eq(paymentGatewaysTable.isActive, true)
-    )
-  })
-  if (!row) return null
-  const config = row.config as PaymentGatewayConfig
+export function getPlatformRazorpay() {
   return {
-    id: row.id,
-    integration,
-    configId: config.id,
-    secret: decryptGatewaySecret(config.secret),
-    webhookSecret: decryptGatewaySecret(config.webhookSecret)
+    keyId: env.RAZORPAY_KEY_ID,
+    keySecret: env.RAZORPAY_KEY_SECRET,
+    webhookSecret: env.RAZORPAY_WEBHOOK_SECRET
   }
-}
-
-export async function getOrCreateStripeCustomer(
-  userId: string
-): Promise<{ stripeCustomerId: string; gateway: DecryptedGateway }> {
-  const gateway = await getGlobalGateway('Stripe')
-  if (!gateway) {
-    throw new Error('Stripe billing is not configured.')
-  }
-  const user = await db.query.usersTable.findFirst({
-    where: eq(usersTable.id, userId),
-    columns: {
-      id: true,
-      email: true,
-      name: true,
-      stripeCustomerId: true
-    }
-  })
-  if (!user) throw new Error('User not found.')
-  if (user.stripeCustomerId) {
-    return { stripeCustomerId: user.stripeCustomerId, gateway }
-  }
-  const stripe = StripeClient(gateway.secret)
-  const customer = await stripe.customers.create({
-    email: user.email,
-    name: user.name,
-    metadata: { userId: user.id }
-  })
-  await db
-    .update(usersTable)
-    .set({ stripeCustomerId: customer.id })
-    .where(eq(usersTable.id, user.id))
-  return { stripeCustomerId: customer.id, gateway }
 }
 
 async function fetchRazorpayCustomerByEmail(
@@ -95,43 +35,47 @@ async function fetchRazorpayCustomerByEmail(
 }
 
 export async function getOrCreateRazorpayCustomer(
-  userId: string
-): Promise<{ razorpayCustomerId: string; gateway: DecryptedGateway }> {
-  const gateway = await getGlobalGateway('Razorpay')
-  if (!gateway) {
-    throw new Error('Razorpay billing is not configured.')
-  }
-  const user = await db.query.usersTable.findFirst({
-    where: eq(usersTable.id, userId),
+  restaurantId: string
+): Promise<string> {
+  const restaurant = await db.query.restaurantsTable.findFirst({
+    where: eq(restaurantsTable.id, restaurantId),
     columns: {
       id: true,
-      email: true,
       name: true,
+      email: true,
+      billingEmail: true,
       phone: true,
+      slug: true,
       razorpayCustomerId: true
     }
   })
-  if (!user) throw new Error('User not found.')
-  if (user.razorpayCustomerId) {
-    return { razorpayCustomerId: user.razorpayCustomerId, gateway }
-  }
-  const razorpay = RazorpayClient(gateway.configId, gateway.secret)
+  if (!restaurant) throw new Error('Restaurant not found.')
+  if (restaurant.razorpayCustomerId) return restaurant.razorpayCustomerId
+
+  const { keyId, keySecret } = getPlatformRazorpay()
+  const razorpay = RazorpayClient(keyId, keySecret)
+
+  const email =
+    restaurant.billingEmail ??
+    restaurant.email ??
+    `billing+${restaurant.slug}@twilighthalo.com`
+
   let customerId: string
   try {
     const customer = await razorpay.customers.create({
-      name: user.name,
-      email: user.email,
-      contact: user.phone || undefined,
+      name: restaurant.name,
+      email,
+      contact: restaurant.phone || undefined,
       fail_existing: 0,
-      notes: { userId: user.id }
+      notes: { restaurantId: restaurant.id }
     })
     customerId = customer.id
   } catch (err: any) {
     if (err?.error?.description?.includes('Customer already exists')) {
       const existing = await fetchRazorpayCustomerByEmail(
-        user.email,
-        gateway.configId,
-        gateway.secret
+        email,
+        keyId,
+        keySecret
       )
       if (!existing)
         throw new Error(
@@ -142,17 +86,19 @@ export async function getOrCreateRazorpayCustomer(
       throw err
     }
   }
+
   await db
-    .update(usersTable)
+    .update(restaurantsTable)
     .set({ razorpayCustomerId: customerId })
-    .where(eq(usersTable.id, user.id))
-  return { razorpayCustomerId: customerId, gateway }
+    .where(eq(restaurantsTable.id, restaurant.id))
+
+  return customerId
 }
 
-export async function getCurrentSubscription(userId: string) {
+export async function getCurrentSubscription(restaurantId: string) {
   return await db.query.subscriptionsTable.findFirst({
     where: and(
-      eq(subscriptionsTable.userId, userId),
+      eq(subscriptionsTable.restaurantId, restaurantId),
       or(
         eq(subscriptionsTable.status, 'active'),
         eq(subscriptionsTable.status, 'trialing'),
@@ -162,16 +108,15 @@ export async function getCurrentSubscription(userId: string) {
     ),
     with: {
       plan: true,
-      price: true,
-      paymentGateway: true
+      price: true
     },
     orderBy: [desc(subscriptionsTable.createdAt)]
   })
 }
 
-export async function getInvoiceHistory(userId: string, limit = 12) {
+export async function getInvoiceHistory(restaurantId: string, limit = 12) {
   return await db.query.subscriptionInvoicesTable.findMany({
-    where: eq(subscriptionInvoicesTable.userId, userId),
+    where: eq(subscriptionInvoicesTable.restaurantId, restaurantId),
     orderBy: [desc(subscriptionInvoicesTable.createdAt)],
     limit,
     with: {
@@ -181,10 +126,10 @@ export async function getInvoiceHistory(userId: string, limit = 12) {
   })
 }
 
-export async function grantTrial(userId: string): Promise<void> {
+export async function grantTrial(restaurantId: string): Promise<void> {
   const existing = await db.query.subscriptionsTable.findFirst({
     where: and(
-      eq(subscriptionsTable.userId, userId),
+      eq(subscriptionsTable.restaurantId, restaurantId),
       gt(subscriptionsTable.currentPeriodEnd, new Date())
     )
   })
@@ -196,7 +141,7 @@ export async function grantTrial(userId: string): Promise<void> {
   })
   if (!trialPlan) {
     console.warn(
-      `[saas-billing] grantTrial skipped - no active trial plan for user ${userId}`
+      `[saas-billing] grantTrial skipped - no active trial plan for restaurant ${restaurantId}`
     )
     return
   }
@@ -205,7 +150,7 @@ export async function grantTrial(userId: string): Promise<void> {
   const trialEnd = new Date(now.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000)
 
   await db.insert(subscriptionsTable).values({
-    userId,
+    restaurantId,
     planId: trialPlan.id,
     status: 'trialing',
     currentPeriodStart: now,

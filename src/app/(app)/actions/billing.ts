@@ -4,31 +4,29 @@ import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '~/db'
 import { planPricesTable, plansTable, subscriptionsTable } from '~/db/schema'
-import { env } from '~/env'
 import { RazorpayClient } from '~/lib/razorpay'
+import { assertCanManageRestaurant } from '~/lib/restaurant-access'
 import {
   getCurrentSubscription,
-  getGlobalGateway,
   getInvoiceHistory,
   getOrCreateRazorpayCustomer,
-  getOrCreateStripeCustomer
+  getPlatformRazorpay
 } from '~/lib/saas-billing'
 import { authActionClient } from '~/lib/safe-action'
-import { StripeClient } from '~/lib/stripe'
+import { stringValidation } from '~/lib/validations'
 
-type GatewayIntegration = 'Stripe' | 'Razorpay'
+const restaurantIdSchema = z.object({
+  restaurantId: stringValidation
+})
 
-const priceIdSchema = z.object({ priceId: z.string().trim().min(1) })
+const priceSchema = z.object({
+  restaurantId: stringValidation,
+  priceId: stringValidation
+})
 
-export const getBillingOverviewAction = authActionClient.action(
-  async ({ ctx: { user } }) => {
-    const [subscription, invoices] = await Promise.all([
-      getCurrentSubscription(user.id),
-      getInvoiceHistory(user.id)
-    ])
-    return { subscription: subscription ?? null, invoices }
-  }
-)
+function razorpayPeriodForCycle(cycle: string): 'monthly' | 'yearly' {
+  return cycle === 'annual' ? 'yearly' : 'monthly'
+}
 
 async function loadPriceOrThrow(priceId: string) {
   const price = await db.query.planPricesTable.findFirst({
@@ -45,51 +43,6 @@ async function loadPriceOrThrow(priceId: string) {
 }
 
 type LoadedPrice = Awaited<ReturnType<typeof loadPriceOrThrow>>
-
-function stripeIntervalForCycle(cycle: LoadedPrice['cycle']): 'month' | 'year' {
-  return cycle === 'annual' ? 'year' : 'month'
-}
-
-function razorpayPeriodForCycle(
-  cycle: LoadedPrice['cycle']
-): 'monthly' | 'yearly' {
-  return cycle === 'annual' ? 'yearly' : 'monthly'
-}
-
-async function ensureStripePriceId(
-  price: LoadedPrice,
-  stripe: ReturnType<typeof StripeClient>
-): Promise<string> {
-  if (price.stripePriceId) return price.stripePriceId
-
-  const created = await stripe.prices.create({
-    currency: price.currencyCode.toLowerCase(),
-    unit_amount: price.amountInSmallestUnit,
-    recurring: { interval: stripeIntervalForCycle(price.cycle) },
-    product_data: {
-      name: price.plan?.name
-        ? `${price.plan.name} (${price.cycle})`
-        : `Plan (${price.cycle})`,
-      metadata: {
-        planId: price.planId,
-        priceId: price.id,
-        cycle: price.cycle
-      }
-    },
-    metadata: {
-      planId: price.planId,
-      priceId: price.id,
-      cycle: price.cycle
-    }
-  })
-
-  await db
-    .update(planPricesTable)
-    .set({ stripePriceId: created.id })
-    .where(eq(planPricesTable.id, price.id))
-
-  return created.id
-}
 
 async function ensureRazorpayPlanId(
   price: LoadedPrice,
@@ -122,79 +75,34 @@ async function ensureRazorpayPlanId(
   return created.id
 }
 
-async function pickIntegrationForCheckout(
-  price: LoadedPrice
-): Promise<GatewayIntegration> {
-  if (price.razorpayPlanId) return 'Razorpay'
-  if (price.stripePriceId) return 'Stripe'
-
-  const [stripeGateway, razorpayGateway] = await Promise.all([
-    getGlobalGateway('Stripe'),
-    getGlobalGateway('Razorpay')
-  ])
-
-  if (!stripeGateway && !razorpayGateway) {
-    throw new Error('No billing gateway is configured.')
-  }
-
-  // Practical default: INR → Razorpay (if available), otherwise Stripe.
-  if (price.currencyCode === 'INR' && razorpayGateway) return 'Razorpay'
-  if (stripeGateway) return 'Stripe'
-  return 'Razorpay'
-}
+export const getBillingOverviewAction = authActionClient
+  .inputSchema(restaurantIdSchema)
+  .action(async ({ parsedInput: { restaurantId }, ctx: { user } }) => {
+    await assertCanManageRestaurant(restaurantId, user.id)
+    const [subscription, invoices] = await Promise.all([
+      getCurrentSubscription(restaurantId),
+      getInvoiceHistory(restaurantId)
+    ])
+    return { subscription: subscription ?? null, invoices }
+  })
 
 export const createCheckoutSessionAction = authActionClient
-  .inputSchema(priceIdSchema)
-  .action(async ({ parsedInput: { priceId }, ctx: { user } }) => {
+  .inputSchema(priceSchema)
+  .action(async ({ parsedInput: { restaurantId, priceId }, ctx: { user } }) => {
+    await assertCanManageRestaurant(restaurantId, user.id)
+
     const price = await loadPriceOrThrow(priceId)
-    const integration = await pickIntegrationForCheckout(price)
-    const current = await getCurrentSubscription(user.id)
+    const current = await getCurrentSubscription(restaurantId)
 
     if (current && current.status !== 'trialing') {
       throw new Error(
-        'You already have an active subscription. Use change plan instead.'
+        'This restaurant already has an active subscription. Use change plan instead.'
       )
     }
 
-    const baseUrl = env.BETTER_AUTH_URL
-    const successUrl = `${baseUrl}/app/billing?status=success`
-    const cancelUrl = `${baseUrl}/app/billing?status=cancelled`
-
-    if (integration === 'Stripe') {
-      const { stripeCustomerId, gateway } = await getOrCreateStripeCustomer(
-        user.id
-      )
-      const stripe = StripeClient(gateway.secret)
-
-      const stripePriceId = await ensureStripePriceId(price, stripe)
-
-      const session = await stripe.checkout.sessions.create({
-        mode: 'subscription',
-        customer: stripeCustomerId,
-        line_items: [{ price: stripePriceId, quantity: 1 }],
-        success_url: successUrl,
-        cancel_url: cancelUrl,
-        metadata: {
-          userId: user.id,
-          planId: price.planId,
-          priceId: price.id
-        },
-        subscription_data: {
-          metadata: {
-            userId: user.id,
-            planId: price.planId,
-            priceId: price.id
-          }
-        }
-      })
-      if (!session.url) throw new Error('Stripe did not return a checkout URL.')
-      return { url: session.url }
-    }
-
-    const { razorpayCustomerId, gateway } = await getOrCreateRazorpayCustomer(
-      user.id
-    )
-    const razorpay = RazorpayClient(gateway.configId, gateway.secret)
+    const razorpayCustomerId = await getOrCreateRazorpayCustomer(restaurantId)
+    const { keyId, keySecret } = getPlatformRazorpay()
+    const razorpay = RazorpayClient(keyId, keySecret)
 
     const razorpayPlanId = await ensureRazorpayPlanId(price, razorpay)
 
@@ -205,83 +113,57 @@ export const createCheckoutSessionAction = authActionClient
       total_count: totalCount,
       customer_id: razorpayCustomerId,
       notes: {
-        userId: user.id,
+        restaurantId,
         planId: price.planId,
         priceId: price.id
       }
     } as any)
+
     const url = subscription.short_url
     if (!url) throw new Error('Razorpay did not return a payment URL.')
     return { url }
   })
 
 export const changePlanAction = authActionClient
-  .inputSchema(priceIdSchema)
-  .action(async ({ parsedInput: { priceId }, ctx: { user } }) => {
+  .inputSchema(priceSchema)
+  .action(async ({ parsedInput: { restaurantId, priceId }, ctx: { user } }) => {
+    await assertCanManageRestaurant(restaurantId, user.id)
+
     const price = await loadPriceOrThrow(priceId)
-    const current = await getCurrentSubscription(user.id)
-    if (!current || !current.gatewaySubscriptionId || !current.paymentGateway) {
+    const current = await getCurrentSubscription(restaurantId)
+    if (!current || !current.gatewaySubscriptionId) {
       throw new Error('No active paid subscription to change.')
     }
     if (current.priceId === price.id) {
       throw new Error('You are already on this plan.')
     }
-    const integration = current.paymentGateway.integration
-    const gateway = await getGlobalGateway(integration)
-    if (!gateway) throw new Error(`${integration} billing is not configured.`)
 
-    if (integration === 'Stripe') {
-      const stripe = StripeClient(gateway.secret)
+    const { keyId, keySecret } = getPlatformRazorpay()
+    const razorpay = RazorpayClient(keyId, keySecret)
 
-      const stripePriceId = await ensureStripePriceId(price, stripe)
+    const razorpayPlanId = await ensureRazorpayPlanId(price, razorpay)
 
-      const sub = await stripe.subscriptions.retrieve(
-        current.gatewaySubscriptionId
-      )
-      const itemId = sub.items.data[0]?.id
-      if (!itemId) throw new Error('Stripe subscription item missing.')
-      await stripe.subscriptions.update(current.gatewaySubscriptionId, {
-        items: [{ id: itemId, price: stripePriceId }],
-        proration_behavior: 'create_prorations',
-        metadata: {
-          userId: user.id,
-          planId: price.planId,
-          priceId: price.id
-        }
-      })
-    } else {
-      const razorpay = RazorpayClient(gateway.configId, gateway.secret)
-
-      const razorpayPlanId = await ensureRazorpayPlanId(price, razorpay)
-
-      await razorpay.subscriptions.update(current.gatewaySubscriptionId, {
-        plan_id: razorpayPlanId,
-        schedule_change_at: 'now'
-      } as never)
-    }
+    await razorpay.subscriptions.update(current.gatewaySubscriptionId, {
+      plan_id: razorpayPlanId,
+      schedule_change_at: 'now'
+    } as never)
 
     return { ok: true }
   })
 
-export const cancelSubscriptionAction = authActionClient.action(
-  async ({ ctx: { user } }) => {
-    const current = await getCurrentSubscription(user.id)
-    if (!current || !current.gatewaySubscriptionId || !current.paymentGateway) {
+export const cancelSubscriptionAction = authActionClient
+  .inputSchema(restaurantIdSchema)
+  .action(async ({ parsedInput: { restaurantId }, ctx: { user } }) => {
+    await assertCanManageRestaurant(restaurantId, user.id)
+
+    const current = await getCurrentSubscription(restaurantId)
+    if (!current || !current.gatewaySubscriptionId) {
       throw new Error('No active paid subscription to cancel.')
     }
-    const integration = current.paymentGateway.integration
-    const gateway = await getGlobalGateway(integration)
-    if (!gateway) throw new Error(`${integration} billing is not configured.`)
 
-    if (integration === 'Stripe') {
-      const stripe = StripeClient(gateway.secret)
-      await stripe.subscriptions.update(current.gatewaySubscriptionId, {
-        cancel_at_period_end: true
-      })
-    } else {
-      const razorpay = RazorpayClient(gateway.configId, gateway.secret)
-      await razorpay.subscriptions.cancel(current.gatewaySubscriptionId, true)
-    }
+    const { keyId, keySecret } = getPlatformRazorpay()
+    const razorpay = RazorpayClient(keyId, keySecret)
+    await razorpay.subscriptions.cancel(current.gatewaySubscriptionId, true)
 
     await db
       .update(subscriptionsTable)
@@ -289,39 +171,7 @@ export const cancelSubscriptionAction = authActionClient.action(
       .where(eq(subscriptionsTable.id, current.id))
 
     return { ok: true }
-  }
-)
-
-export const resumeSubscriptionAction = authActionClient.action(
-  async ({ ctx: { user } }) => {
-    const current = await getCurrentSubscription(user.id)
-    if (!current || !current.gatewaySubscriptionId || !current.paymentGateway) {
-      throw new Error('No subscription to resume.')
-    }
-    if (!current.cancelAtPeriodEnd) {
-      throw new Error('Subscription is not scheduled for cancellation.')
-    }
-    const integration = current.paymentGateway.integration
-    if (integration !== 'Stripe') {
-      throw new Error(
-        'Resume is only supported for Stripe subscriptions. Please re-subscribe to continue with Razorpay.'
-      )
-    }
-    const gateway = await getGlobalGateway(integration)
-    if (!gateway) throw new Error('Stripe billing is not configured.')
-    const stripe = StripeClient(gateway.secret)
-    await stripe.subscriptions.update(current.gatewaySubscriptionId, {
-      cancel_at_period_end: false
-    })
-
-    await db
-      .update(subscriptionsTable)
-      .set({ cancelAtPeriodEnd: false, canceledAt: null })
-      .where(eq(subscriptionsTable.id, current.id))
-
-    return { ok: true }
-  }
-)
+  })
 
 export const getAvailablePlansAction = authActionClient.action(async () => {
   const plans = await db.query.plansTable.findMany({
