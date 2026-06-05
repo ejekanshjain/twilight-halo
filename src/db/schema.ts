@@ -8,7 +8,6 @@
 import { sql } from 'drizzle-orm'
 import {
   boolean,
-  check,
   decimal,
   index,
   integer,
@@ -52,9 +51,6 @@ export const usersTable = pgTable('users', {
   banReason: text('ban_reason'),
   banExpires: commonFieldDefs.date('ban_expires'),
   phone: varchar('phone', { length: 20 }).unique(),
-
-  stripeCustomerId: varchar('stripe_customer_id', { length: 255 }).unique(),
-  razorpayCustomerId: varchar('razorpay_customer_id', { length: 255 }).unique(),
   ...commonFieldDefs.dates
 })
 
@@ -121,10 +117,7 @@ export const plansTable = pgTable(
     hidden: boolean('hidden').notNull().default(false),
     trial: boolean('trial').notNull().default(false),
 
-    maxRestaurants: integer('max_restaurants').notNull().default(1),
-    maxTablesPerRestaurant: integer('max_tables_per_restaurant')
-      .notNull()
-      .default(20),
+    maxTables: integer('max_tables').notNull().default(20),
     maxMenuItems: integer('max_menu_items').notNull().default(50),
     maxStaffUsers: integer('max_staff_users').notNull().default(5),
     maxOrdersPerMonth: integer('max_orders_per_month').notNull().default(0),
@@ -134,9 +127,6 @@ export const plansTable = pgTable(
     enableInvoicing: boolean('enable_invoicing').notNull().default(false),
     enablePayments: boolean('enable_payments').notNull().default(false),
     enableEmailIntegration: boolean('enable_email_integration')
-      .notNull()
-      .default(false),
-    enableWhatsappIntegration: boolean('enable_whatsapp_integration')
       .notNull()
       .default(false),
     ...commonFieldDefs.dates
@@ -164,31 +154,20 @@ export const planPricesTable = pgTable(
     }).notNull(),
     effectiveFrom: commonFieldDefs.date('effective_from').notNull(),
 
-    stripePriceId: varchar('stripe_price_id'),
-    razorpayPlanId: varchar('razorpay_plan_id'),
+    razorpayPlanId: varchar('razorpay_plan_id').unique(),
 
     ...commonFieldDefs.dates
   },
-  table => [
-    index().on(table.planId),
-    index().on(table.effectiveFrom),
-    check(
-      'plan_stripe_or_razorpay_id',
-      sql`(stripe_price_id IS NOT NULL) OR (razorpay_plan_id IS NOT NULL)`
-    )
-  ]
+  table => [index().on(table.planId), index().on(table.effectiveFrom)]
 )
 
 export const subscriptionsTable = pgTable(
   'subscriptions',
   {
     id: commonFieldDefs.id('subscription'),
-    userId: text('user_id')
+    restaurantId: varchar('restaurant_id')
       .notNull()
-      .references(() => usersTable.id, { onDelete: 'cascade' }),
-    paymentGatewayId: varchar('payment_gateway_id').references(
-      () => paymentGatewaysTable.id
-    ),
+      .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
     planId: varchar('plan_id')
       .notNull()
       .references(() => plansTable.id),
@@ -198,21 +177,21 @@ export const subscriptionsTable = pgTable(
     currentPeriodStart: commonFieldDefs.date('current_period_start').notNull(),
     currentPeriodEnd: commonFieldDefs.date('current_period_end').notNull(),
     trialEndsAt: commonFieldDefs.date('trial_ends_at'),
+    graceEndsAt: commonFieldDefs.date('grace_ends_at'),
     canceledAt: commonFieldDefs.date('canceled_at'),
     cancelAtPeriodEnd: boolean('cancel_at_period_end').default(false).notNull(),
     ...commonFieldDefs.dates
   },
   table => [
-    index().on(table.userId),
-    index().on(table.userId, table.status, table.currentPeriodEnd),
+    index().on(table.restaurantId),
+    index().on(table.restaurantId, table.status, table.currentPeriodEnd),
     index().on(table.planId),
     index().on(table.priceId),
-    index().on(table.paymentGatewayId),
     uniqueIndex('subscriptions_gateway_subscription_id_unique_idx')
       .on(table.gatewaySubscriptionId)
       .where(sql`${table.gatewaySubscriptionId} IS NOT NULL`),
-    uniqueIndex('subscriptions_one_live_per_user_idx')
-      .on(table.userId)
+    uniqueIndex('subscriptions_one_live_per_restaurant_idx')
+      .on(table.restaurantId)
       .where(
         sql`${table.status} IN ('trialing','active','past_due','incomplete')`
       )
@@ -238,12 +217,9 @@ export const subscriptionInvoicesTable = pgTable(
     subscriptionId: varchar('subscription_id')
       .notNull()
       .references(() => subscriptionsTable.id, { onDelete: 'cascade' }),
-    userId: varchar('user_id')
+    restaurantId: varchar('restaurant_id')
       .notNull()
-      .references(() => usersTable.id, { onDelete: 'cascade' }),
-    paymentGatewayId: varchar('payment_gateway_id')
-      .notNull()
-      .references(() => paymentGatewaysTable.id),
+      .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
     planId: varchar('plan_id')
       .notNull()
       .references(() => plansTable.id),
@@ -283,11 +259,10 @@ export const subscriptionInvoicesTable = pgTable(
       .on(table.gatewayEventId)
       .where(sql`${table.gatewayEventId} IS NOT NULL`),
     index().on(table.subscriptionId, table.paidAt),
-    index().on(table.userId, table.status),
-    index().on(table.paymentGatewayId),
+    index().on(table.restaurantId, table.status),
     index().on(table.planId),
     index().on(table.priceId),
-    index().on(table.userId, table.createdAt)
+    index().on(table.restaurantId, table.createdAt)
   ]
 )
 
@@ -321,6 +296,11 @@ export const restaurantsTable = pgTable(
     ownerId: varchar('owner_id')
       .notNull()
       .references(() => usersTable.id),
+
+    razorpayCustomerId: varchar('razorpay_customer_id', {
+      length: 255
+    }).unique(),
+    billingEmail: varchar('billing_email'),
 
     logoUrl: text('logo_url'),
     theme: jsonb('theme').$type<RestaurantTheme>(),
@@ -418,10 +398,9 @@ export const paymentGatewaysTable = pgTable(
     integration: paymentGatewayIntegrationEnum().notNull(),
     config: jsonb('config').$type<PaymentGatewayConfig>().notNull(),
     isActive: commonFieldDefs.isActive,
-    restaurantId: varchar('restaurant_id').references(
-      () => restaurantsTable.id,
-      { onDelete: 'cascade' }
-    ),
+    restaurantId: varchar('restaurant_id')
+      .notNull()
+      .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
     ...commonFieldDefs.dates
   },
   table => [

@@ -8,7 +8,7 @@ At the beginning of every new session, load the "caveman" skill in "full" mode i
 
 ## What is this project
 
-Twilight Halo is a multi-tenant SaaS platform for restaurant operations: QR-code table ordering, menu management, billing, invoicing, and payments (Razorpay for India, Stripe for USA). Users own restaurant workspaces; staff operate within them.
+Twilight Halo is a multi-tenant SaaS platform for restaurant operations: QR-code table ordering, menu management, billing, invoicing, and payments. Users own restaurant workspaces; staff operate within them.
 
 ## Commands
 
@@ -40,6 +40,7 @@ Defined and validated in [src/env.ts](src/env.ts) via `@t3-oss/env-nextjs`:
 - `EMAIL_SERVER_USER`, `EMAIL_SERVER_PASSWORD`, `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT`, `EMAIL_FROM`
 - `GOOGLE_GENERATIVE_AI_API_KEY`
 - `PAYMENT_GATEWAY_ENCRYPTION_KEY` — 64-character hex string (generate with `bun run gen:key`)
+- `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` — platform Razorpay credentials for SaaS subscription billing
 
 **R2 storage (optional — all five required to enable R2 mode, otherwise falls back to base64 dev mode):**
 
@@ -90,7 +91,7 @@ Restaurant-level access is asserted via helpers in [src/lib/restaurant-access.ts
 
 ### Plan/quota enforcement
 
-Plans gate features (ordering, invoicing, payments, email, WhatsApp) and set numeric limits (restaurants, tables, menu items, staff, monthly orders). Quota assertions live in [src/lib/plan-limits.ts](src/lib/plan-limits.ts) — call the relevant `assert*Quota` function before creating any resource.
+Plans gate features (ordering, invoicing, payments, email) and set numeric limits (tables, menu items, staff, monthly orders). Quota assertions live in [src/lib/plan-limits.ts](src/lib/plan-limits.ts) — call the relevant `assert*Quota` function before creating any resource.
 
 ### Database
 
@@ -98,9 +99,11 @@ Schema is all in [src/db/schema.ts](src/db/schema.ts). All enums live in [src/db
 
 ### Payment gateways
 
-Payment gateway credentials (Stripe/Razorpay) are stored encrypted in the `payment_gateways` table. Use `decryptGatewaySecret` from [src/lib/payment-gateway-crypto.ts](src/lib/payment-gateway-crypto.ts) to read them. Global gateways (no `restaurantId`) handle SaaS subscription billing; restaurant-scoped gateways handle customer orders.
+**SaaS billing (platform):** credentials come from env vars (`RAZORPAY_KEY_ID` etc.) — no DB row. Used by `src/lib/saas-billing.ts` to create Razorpay customers (keyed to restaurants), manage subscription checkout, and handle webhooks.
 
-Webhook handlers: `src/app/api/payments/stripe/webhook/` and `src/app/api/payments/razorpay/webhook/`.
+**Diner payments (per restaurant):** credentials are stored encrypted in the `payment_gateways` table. Use `decryptGatewaySecret` from [src/lib/payment-gateway-crypto.ts](src/lib/payment-gateway-crypto.ts) to read them.
+
+Webhook handlers: `src/app/api/payments/razorpay/webhook/route.ts`.
 
 ### File storage (R2)
 

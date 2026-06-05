@@ -10,27 +10,20 @@ export const features: {
   {
     key: 'enable_qr_menu',
     description:
-      'Enables the generation of QR codes for each table in a restaurant, allowing customers to access the menu digitally by scanning the code.'
+      'Enables the generation of QR codes for each table, allowing customers to access the menu digitally by scanning the code.'
   },
   {
-    key: 'max_restaurants',
-    description:
-      'Defines the maximum number of restaurants that a user can create under their account.'
-  },
-  {
-    key: 'max_tables_per_restaurant',
-    description:
-      'Specifies the maximum number of tables that can be created for each restaurant.'
+    key: 'max_tables',
+    description: 'Specifies the maximum number of tables that can be created.'
   },
   {
     key: 'max_menu_items',
-    description:
-      'Defines the maximum number of menu items that can be added to each restaurant.'
+    description: 'Defines the maximum number of menu items that can be added.'
   },
   {
     key: 'max_staff_users',
     description:
-      'Specifies the maximum number of staff users that can be added to each restaurant for managing operations.'
+      'Specifies the maximum number of staff users that can be added for managing operations.'
   },
   {
     key: 'enable_analytics',
@@ -66,10 +59,5 @@ export const features: {
     key: 'enable_email_integration',
     description:
       'Allows restaurants for sending communications to customers via email.'
-  },
-  {
-    key: 'enable_whatsapp_integration',
-    description:
-      'Allows restaurants for sending communications to customers via WhatsApp.'
   }
 ]

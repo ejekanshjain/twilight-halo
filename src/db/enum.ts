@@ -76,7 +76,7 @@ export const taxExemptionTypeEnum = pgEnum('tax_exemption_type_enum', [
 
 export const paymentGatewayIntegrationEnum = pgEnum(
   'payment_gateway_integration_enum',
-  ['Razorpay', 'Stripe']
+  ['Razorpay']
 )
 
 // ─── Support ticket enums ────────────────────────────────────────────────────

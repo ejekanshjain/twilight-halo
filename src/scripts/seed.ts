@@ -22,7 +22,6 @@ import {
   menuItemAddOnsTable,
   menuItemImagesTable,
   menuItemsTable,
-  paymentGatewaysTable,
   planPricesTable,
   plansTable,
   restaurantsTable,
@@ -33,7 +32,6 @@ import {
   taxRatesTable,
   usersTable
 } from '~/db/schema'
-import { encryptGatewaySecret } from '~/lib/payment-gateway-crypto'
 
 /**
  * Main seeding entry point.
@@ -110,8 +108,7 @@ async function main() {
         code: 'essentials',
         description: 'Basic features for small restaurants',
         sortOrder: 0,
-        maxRestaurants: 1,
-        maxTablesPerRestaurant: 20,
+        maxTables: 20,
         maxMenuItems: 100,
         maxStaffUsers: 5,
         maxOrdersPerMonth: 0,
@@ -119,8 +116,7 @@ async function main() {
         enableOrdering: false,
         enableInvoicing: false,
         enablePayments: false,
-        enableEmailIntegration: false,
-        enableWhatsappIntegration: false
+        enableEmailIntegration: false
       },
       {
         id: plan2Id,
@@ -129,17 +125,15 @@ async function main() {
         description: 'Advanced features for growing restaurants',
         sortOrder: 1,
         popular: true,
-        maxRestaurants: 5,
-        maxTablesPerRestaurant: 50,
+        maxTables: 50,
         maxMenuItems: 200,
         maxStaffUsers: 20,
-        maxOrdersPerMonth: 100000,
+        maxOrdersPerMonth: 10000,
         enableTheme: true,
         enableOrdering: true,
         enableInvoicing: true,
         enablePayments: true,
-        enableEmailIntegration: false,
-        enableWhatsappIntegration: false
+        enableEmailIntegration: false
       },
       {
         id: plan3Id,
@@ -147,17 +141,15 @@ async function main() {
         code: 'ultimate',
         description: 'Premium features for large restaurants',
         sortOrder: 2,
-        maxRestaurants: 25,
-        maxTablesPerRestaurant: 100,
+        maxTables: 100,
         maxMenuItems: 500,
-        maxStaffUsers: 100,
-        maxOrdersPerMonth: 1000000,
+        maxStaffUsers: 50,
+        maxOrdersPerMonth: 100000,
         enableTheme: true,
         enableOrdering: true,
         enableInvoicing: true,
         enablePayments: true,
-        enableEmailIntegration: true,
-        enableWhatsappIntegration: true
+        enableEmailIntegration: true
       },
       {
         id: plan4Id,
@@ -167,40 +159,35 @@ async function main() {
         hidden: true,
         trial: true,
         sortOrder: -1,
-        maxRestaurants: 25,
-        maxTablesPerRestaurant: 100,
+        maxTables: 100,
         maxMenuItems: 500,
-        maxStaffUsers: 100,
-        maxOrdersPerMonth: 1000000,
+        maxStaffUsers: 50,
+        maxOrdersPerMonth: 100000,
         enableTheme: true,
         enableOrdering: true,
         enableInvoicing: true,
         enablePayments: true,
-        enableEmailIntegration: true,
-        enableWhatsappIntegration: true
+        enableEmailIntegration: true
       }
     ])
 
-    // const ultimatePlanUSDPriceId = planPricesTable.id.defaultFn!()
     const ultimatePlanINRPriceId = planPricesTable.id.defaultFn!()
     await tx.insert(planPricesTable).values([
       {
         planId: plan1Id,
         currencyCode: 'INR',
         cycle: 'monthly',
-        amountInSmallestUnit: 59900,
-        displayAmount: '599',
-        effectiveFrom: today,
-        razorpayPlanId: 'test'
+        amountInSmallestUnit: 49900,
+        displayAmount: '499',
+        effectiveFrom: today
       },
       {
         planId: plan1Id,
         currencyCode: 'INR',
         cycle: 'annual',
-        amountInSmallestUnit: 599900,
-        displayAmount: '5999',
-        effectiveFrom: today,
-        razorpayPlanId: 'test'
+        amountInSmallestUnit: 499900,
+        displayAmount: '4999',
+        effectiveFrom: today
       },
       // {
       //   planId: plan1Id,
@@ -208,8 +195,7 @@ async function main() {
       //   cycle: 'monthly',
       //   amountInSmallestUnit: 999,
       //   displayAmount: '9.99',
-      //   effectiveFrom: today,
-      //   stripePriceId: 'test'
+      //   effectiveFrom: today
       // },
       // {
       //   planId: plan1Id,
@@ -217,26 +203,23 @@ async function main() {
       //   cycle: 'annual',
       //   amountInSmallestUnit: 9999,
       //   displayAmount: '99.99',
-      //   effectiveFrom: today,
-      //   stripePriceId: 'test'
+      //   effectiveFrom: today
       // },
       {
         planId: plan2Id,
         currencyCode: 'INR',
         cycle: 'monthly',
-        amountInSmallestUnit: 149900,
-        displayAmount: '1499',
-        effectiveFrom: today,
-        razorpayPlanId: 'test'
+        amountInSmallestUnit: 99900,
+        displayAmount: '999',
+        effectiveFrom: today
       },
       {
         planId: plan2Id,
         currencyCode: 'INR',
         cycle: 'annual',
-        amountInSmallestUnit: 1499900,
-        displayAmount: '14999',
-        effectiveFrom: today,
-        razorpayPlanId: 'test'
+        amountInSmallestUnit: 999900,
+        displayAmount: '9999',
+        effectiveFrom: today
       },
       // {
       //   planId: plan2Id,
@@ -244,8 +227,7 @@ async function main() {
       //   cycle: 'monthly',
       //   amountInSmallestUnit: 2999,
       //   displayAmount: '29.99',
-      //   effectiveFrom: today,
-      //   stripePriceId: 'test'
+      //   effectiveFrom: today
       // },
       // {
       //   planId: plan2Id,
@@ -253,27 +235,24 @@ async function main() {
       //   cycle: 'annual',
       //   amountInSmallestUnit: 29999,
       //   displayAmount: '299.99',
-      //   effectiveFrom: today,
-      //   stripePriceId: 'test'
+      //   effectiveFrom: today
       // },
       {
         planId: plan3Id,
         currencyCode: 'INR',
         cycle: 'monthly',
-        amountInSmallestUnit: 399900,
-        displayAmount: '3999',
-        effectiveFrom: today,
-        razorpayPlanId: 'test'
+        amountInSmallestUnit: 299900,
+        displayAmount: '2999',
+        effectiveFrom: today
       },
       {
         id: ultimatePlanINRPriceId,
         planId: plan3Id,
         currencyCode: 'INR',
         cycle: 'annual',
-        amountInSmallestUnit: 3999900,
-        displayAmount: '39999',
-        effectiveFrom: today,
-        razorpayPlanId: 'test'
+        amountInSmallestUnit: 2999900,
+        displayAmount: '29999',
+        effectiveFrom: today
       }
       // {
       //   planId: plan3Id,
@@ -281,8 +260,7 @@ async function main() {
       //   cycle: 'monthly',
       //   amountInSmallestUnit: 9999,
       //   displayAmount: '99.99',
-      //   effectiveFrom: today,
-      //   stripePriceId: 'test'
+      //   effectiveFrom: today
       // },
       // {
       //   id: ultimatePlanUSDPriceId,
@@ -291,75 +269,8 @@ async function main() {
       //   cycle: 'annual',
       //   amountInSmallestUnit: 99999,
       //   displayAmount: '999.99',
-      //   effectiveFrom: today,
-      //   stripePriceId: 'test'
+      //   effectiveFrom: today
       // }
-    ])
-
-    // Insert payment gateways
-    // const stripePgId = paymentGatewaysTable.id.defaultFn!()
-    const razorpayPgId = paymentGatewaysTable.id.defaultFn!()
-    await tx.insert(paymentGatewaysTable).values([
-      // {
-      //   id: stripePgId,
-      //   name: 'Stripe Test',
-      //   integration: 'Stripe',
-      //   config: {
-      //     id: 'stripe',
-      //     secret: encryptGatewaySecret('secret'),
-      //     webhookSecret: encryptGatewaySecret('whsec_test')
-      //   }
-      // },
-      {
-        id: razorpayPgId,
-        name: 'Razorpay Test',
-        integration: 'Razorpay',
-        config: {
-          id: 'razorpay',
-          secret: encryptGatewaySecret('secret'),
-          webhookSecret: encryptGatewaySecret('whsec_test')
-        }
-      }
-    ])
-
-    // Assign plans to users
-    await tx.insert(subscriptionsTable).values([
-      // {
-      //   userId: user1Id,
-      //   status: 'active',
-      //   planId: plan2Id,
-      //   currentPeriodStart: today,
-      //   currentPeriodEnd: oneYearLater,
-      //   paymentGatewayId: stripePgId,
-      //   priceId: ultimatePlanUSDPriceId
-      // },
-      {
-        userId: user2Id,
-        status: 'active',
-        planId: plan3Id,
-        currentPeriodStart: today,
-        currentPeriodEnd: oneYearLater,
-        paymentGatewayId: razorpayPgId,
-        priceId: ultimatePlanINRPriceId
-      },
-      {
-        userId: superadmin1Id,
-        status: 'active',
-        planId: plan3Id,
-        currentPeriodStart: today,
-        currentPeriodEnd: oneYearLater,
-        paymentGatewayId: razorpayPgId,
-        priceId: ultimatePlanINRPriceId
-      },
-      {
-        userId: superadmin2Id,
-        status: 'active',
-        planId: plan3Id,
-        currentPeriodStart: today,
-        currentPeriodEnd: oneYearLater,
-        paymentGatewayId: razorpayPgId,
-        priceId: ultimatePlanINRPriceId
-      }
     ])
 
     // -------------------------------------------------------------------------
@@ -409,6 +320,26 @@ async function main() {
         logoUrl:
           'https://plus.unsplash.com/premium_photo-1684952851239-a9cc9567884e',
         ownerId: user2Id
+      }
+    ])
+
+    // Seed per-restaurant subscriptions
+    await tx.insert(subscriptionsTable).values([
+      {
+        restaurantId: restaurant1Id,
+        status: 'active',
+        planId: plan3Id,
+        priceId: ultimatePlanINRPriceId,
+        currentPeriodStart: today,
+        currentPeriodEnd: oneYearLater
+      },
+      {
+        restaurantId: restaurant2Id,
+        status: 'active',
+        planId: plan3Id,
+        priceId: ultimatePlanINRPriceId,
+        currentPeriodStart: today,
+        currentPeriodEnd: oneYearLater
       }
     ])
 

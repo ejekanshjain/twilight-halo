@@ -27,7 +27,8 @@ export const createRestaurantSchema = z
     currencyCode: currencyCodeSchema,
     timezone: stringValidation,
     gstin: z.string().trim().optional().or(z.literal('')),
-    pan: z.string().trim().optional().or(z.literal(''))
+    pan: z.string().trim().optional().or(z.literal('')),
+    billingEmail: z.email().optional().or(z.literal(''))
   })
   .superRefine((data, ctx) => {
     if (data.country === 'India') {

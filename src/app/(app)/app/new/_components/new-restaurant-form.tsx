@@ -55,6 +55,7 @@ export function NewRestaurantForm({
         Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata',
       gstin: '',
       pan: '',
+      billingEmail: '',
       menuItems: [],
       numberOfTables: 10
     }) as any

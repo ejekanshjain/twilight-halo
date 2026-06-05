@@ -65,9 +65,7 @@ export const usersRelations = relations(usersTable, ({ many }) => ({
   accounts: many(accountsTable),
   sessions: many(sessionsTable),
   ownedRestaurants: many(restaurantsTable),
-  restaurantUsers: many(restaurantUsersTable),
-  subscriptions: many(subscriptionsTable),
-  subscriptionInvoices: many(subscriptionInvoicesTable)
+  restaurantUsers: many(restaurantUsersTable)
 }))
 
 export const accountsRelations = relations(accountsTable, ({ one }) => ({
@@ -94,6 +92,8 @@ export const restaurantsRelations = relations(
     users: many(restaurantUsersTable),
     invitations: many(restaurantInvitationsTable),
     tables: many(restaurantTablesTable),
+    subscriptions: many(subscriptionsTable),
+    subscriptionInvoices: many(subscriptionInvoicesTable),
     paymentGateways: many(paymentGatewaysTable),
     taxClasses: many(taxClassesTable),
     menuCategories: many(menuCategoriesTable),
@@ -174,9 +174,7 @@ export const paymentGatewaysRelations = relations(
       fields: [paymentGatewaysTable.restaurantId],
       references: [restaurantsTable.id]
     }),
-    checkouts: many(checkoutsTable),
-    subscriptions: many(subscriptionsTable),
-    subscriptionInvoices: many(subscriptionInvoicesTable)
+    checkouts: many(checkoutsTable)
   })
 )
 
@@ -627,13 +625,9 @@ export const planPricesRelations = relations(
 export const subscriptionsRelations = relations(
   subscriptionsTable,
   ({ one, many }) => ({
-    user: one(usersTable, {
-      fields: [subscriptionsTable.userId],
-      references: [usersTable.id]
-    }),
-    paymentGateway: one(paymentGatewaysTable, {
-      fields: [subscriptionsTable.paymentGatewayId],
-      references: [paymentGatewaysTable.id]
+    restaurant: one(restaurantsTable, {
+      fields: [subscriptionsTable.restaurantId],
+      references: [restaurantsTable.id]
     }),
     plan: one(plansTable, {
       fields: [subscriptionsTable.planId],
@@ -654,13 +648,9 @@ export const subscriptionInvoicesRelations = relations(
       fields: [subscriptionInvoicesTable.subscriptionId],
       references: [subscriptionsTable.id]
     }),
-    user: one(usersTable, {
-      fields: [subscriptionInvoicesTable.userId],
-      references: [usersTable.id]
-    }),
-    paymentGateway: one(paymentGatewaysTable, {
-      fields: [subscriptionInvoicesTable.paymentGatewayId],
-      references: [paymentGatewaysTable.id]
+    restaurant: one(restaurantsTable, {
+      fields: [subscriptionInvoicesTable.restaurantId],
+      references: [restaurantsTable.id]
     }),
     plan: one(plansTable, {
       fields: [subscriptionInvoicesTable.planId],

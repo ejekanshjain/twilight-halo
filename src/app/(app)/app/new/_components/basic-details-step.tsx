@@ -314,6 +314,28 @@ export function BasicDetailsStep({
                 </Field>
               </>
             ) : null}
+
+            <Field
+              orientation="vertical"
+              className="sm:col-span-2"
+              data-invalid={!!errors.billingEmail}
+            >
+              <FieldContent>
+                <FieldTitle className="flex w-full justify-between">
+                  <span>Billing Email</span>
+                  <span className="text-muted-foreground font-normal">
+                    Optional
+                  </span>
+                </FieldTitle>
+                <Input
+                  type="email"
+                  placeholder="billing@moonlight.com"
+                  {...register('billingEmail')}
+                  aria-invalid={!!errors.billingEmail}
+                />
+                <FieldError errors={[errors.billingEmail]} />
+              </FieldContent>
+            </Field>
           </div>
         </div>
       </section>
