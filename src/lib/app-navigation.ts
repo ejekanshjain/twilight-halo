@@ -5,6 +5,7 @@ import {
   Home,
   ListTree,
   Palette,
+  Repeat,
   Settings,
   ShoppingBag,
   Star,
@@ -100,6 +101,11 @@ export function getAppNavigation(
     groups.splice(3, 0, {
       label: 'Billing',
       items: [
+        {
+          title: 'Subscription',
+          url: `/app/${restaurantId}/billing`,
+          icon: Repeat
+        },
         {
           title: 'Tax Classes',
           url: `/app/${restaurantId}/tax-classes`,

@@ -35,8 +35,13 @@ export default async function MenuPage({
     where: and(
       eq(subscriptionsTable.restaurantId, restaurantId),
       or(
-        eq(subscriptionsTable.status, 'active'),
-        eq(subscriptionsTable.status, 'trialing'),
+        and(
+          or(
+            eq(subscriptionsTable.status, 'active'),
+            eq(subscriptionsTable.status, 'trialing')
+          ),
+          gt(subscriptionsTable.currentPeriodEnd, now)
+        ),
         and(
           eq(subscriptionsTable.status, 'past_due'),
           gt(subscriptionsTable.graceEndsAt, now)

@@ -8,7 +8,6 @@
  */
 
 import {
-  CreditCard,
   Home,
   MessageSquare,
   Package,
@@ -83,11 +82,6 @@ export const adminNavigation: SidebarNavGroup[] = [
         title: 'Users & Roles',
         url: '/admin/settings/users',
         icon: Users
-      },
-      {
-        title: 'Payment Gateways',
-        url: '/admin/settings/payment-gateways',
-        icon: CreditCard
       }
     ]
   }
