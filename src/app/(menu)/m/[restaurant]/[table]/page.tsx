@@ -1,9 +1,11 @@
+import { and, eq, gt, or } from 'drizzle-orm'
 import { notFound } from 'next/navigation'
 import { getGuestInfo } from '~/app/(menu)/actions/guest'
 import { getMenuItemsCached } from '~/app/(menu)/actions/menu-items'
 import { getRestaurantBySlugCached } from '~/app/(menu)/actions/restaurant'
 import { getTableCached } from '~/app/(menu)/actions/table'
-import { getUserActivePlanCached } from '~/lib/plan-limits'
+import { db } from '~/db'
+import { subscriptionsTable } from '~/db/schema'
 import { sortArrayOfObjects } from '~/lib/sort-array-of-objects'
 import { buildThemeCss, hasThemeColors } from '~/lib/theme'
 import { Menu } from './menu'
@@ -25,19 +27,40 @@ export default async function MenuPage({
 
   if (!restaurant.data) return notFound()
 
-  const [plan, table, menuItems, guestInfo] = await Promise.all([
-    getUserActivePlanCached(restaurant.data.ownerId),
+  const restaurantId = restaurant.data.id
+
+  const now = new Date()
+
+  const sub = await db.query.subscriptionsTable.findFirst({
+    where: and(
+      eq(subscriptionsTable.restaurantId, restaurantId),
+      or(
+        eq(subscriptionsTable.status, 'active'),
+        eq(subscriptionsTable.status, 'trialing'),
+        and(
+          eq(subscriptionsTable.status, 'past_due'),
+          gt(subscriptionsTable.graceEndsAt, now)
+        )
+      )
+    ),
+    with: { plan: true }
+  })
+
+  const plan = sub?.plan
+  if (!plan) return notFound()
+
+  const [table, menuItems, guestInfo] = await Promise.all([
     getTableCached({
-      restaurantId: restaurant.data.id,
+      restaurantId,
       slug: params.table
     }),
     getMenuItemsCached({
-      restaurantId: restaurant.data.id
+      restaurantId
     }),
     getGuestInfo()
   ])
 
-  if (!plan || !table.data || !menuItems.data?.length) return notFound()
+  if (!table.data || !menuItems.data?.length) return notFound()
 
   const uniqueCategories: Record<string, MenuData['menuItems'][number]> = {}
 
