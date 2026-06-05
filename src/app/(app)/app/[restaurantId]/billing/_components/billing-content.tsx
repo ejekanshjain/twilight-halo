@@ -9,8 +9,7 @@ import {
   changePlanAction,
   createCheckoutSessionAction,
   getAvailablePlansAction,
-  getBillingOverviewAction,
-  resumeSubscriptionAction
+  getBillingOverviewAction
 } from '~/app/(app)/actions/billing'
 import { Button } from '~/components/ui/button'
 import {
@@ -21,18 +20,21 @@ import { CurrentSubscriptionCard } from './current-subscription-card'
 import { InvoiceHistoryTable } from './invoice-history-table'
 import { PlanGrid } from './plan-grid'
 
-export function BillingContent() {
+export function BillingContent({ restaurantId }: { restaurantId: string }) {
   const queryClient = useQueryClient()
   const [pendingPriceId, setPendingPriceId] = useState<string | null>(null)
 
   const overview = useSafeActionQuery(
-    'billing-overview',
-    getBillingOverviewAction
+    `billing-overview-${restaurantId}`,
+    getBillingOverviewAction,
+    { restaurantId }
   )
   const plans = useSafeActionQuery('billing-plans', getAvailablePlansAction)
 
   const refetchOverview = () =>
-    queryClient.invalidateQueries({ queryKey: ['billing-overview'] })
+    queryClient.invalidateQueries({
+      queryKey: [`billing-overview-${restaurantId}`]
+    })
 
   const checkout = useSafeActionMutation(createCheckoutSessionAction, {
     onSuccess: data => {
@@ -54,14 +56,6 @@ export function BillingContent() {
   const cancel = useSafeActionMutation(cancelSubscriptionAction, {
     onSuccess: () => {
       toast.success('Subscription will end at the end of the current period.')
-      refetchOverview()
-    },
-    onError: err => toast.error(err.message)
-  })
-
-  const resume = useSafeActionMutation(resumeSubscriptionAction, {
-    onSuccess: () => {
-      toast.success('Subscription resumed.')
       refetchOverview()
     },
     onError: err => toast.error(err.message)
@@ -91,9 +85,9 @@ export function BillingContent() {
   function onSelectPlan(priceId: string) {
     setPendingPriceId(priceId)
     if (subscription && subscription.status !== 'trialing') {
-      change.mutate({ priceId })
+      change.mutate({ restaurantId, priceId })
     } else {
-      checkout.mutate({ priceId })
+      checkout.mutate({ restaurantId, priceId })
     }
   }
 
@@ -101,10 +95,8 @@ export function BillingContent() {
     <div className="flex flex-col gap-8">
       <CurrentSubscriptionCard
         subscription={subscription}
-        onCancel={() => cancel.mutate(undefined)}
-        onResume={() => resume.mutate(undefined)}
+        onCancel={() => cancel.mutate({ restaurantId })}
         cancelPending={cancel.isPending}
-        resumePending={resume.isPending}
       />
       <PlanGrid
         plans={availablePlans}

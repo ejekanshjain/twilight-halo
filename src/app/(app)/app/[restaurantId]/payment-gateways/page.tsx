@@ -23,7 +23,7 @@ export default async function PaymentGatewaysPage({
         title="Payment Gateways Not Available"
         message="Your current plan does not include payment gateway management. Upgrade your plan to unlock this feature."
         icon={Lock}
-        link={{ href: '/app/billing', text: 'Upgrade Plan' }}
+        link={{ href: `/app/${restaurantId}/billing`, text: 'Upgrade Plan' }}
       />
     )
   }

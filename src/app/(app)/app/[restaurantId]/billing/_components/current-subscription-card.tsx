@@ -43,15 +43,11 @@ const STATUS_VARIANT: Record<string, string> = {
 export function CurrentSubscriptionCard({
   subscription,
   onCancel,
-  onResume,
-  cancelPending,
-  resumePending
+  cancelPending
 }: {
   subscription: Subscription
   onCancel: () => void
-  onResume: () => void
   cancelPending: boolean
-  resumePending: boolean
 }) {
   const [now, setNow] = useState<number | null>(null)
   useEffect(() => {
@@ -146,9 +142,9 @@ export function CurrentSubscriptionCard({
             </Button>
           ) : null}
           {subscription.cancelAtPeriodEnd ? (
-            <Button onClick={onResume} disabled={resumePending}>
-              {resumePending ? 'Resuming...' : 'Resume subscription'}
-            </Button>
+            <p className="text-muted-foreground text-sm">
+              Re-subscribe after the period ends.
+            </p>
           ) : null}
         </div>
       </CardContent>

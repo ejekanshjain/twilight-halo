@@ -20,7 +20,6 @@ type Price = {
   currencyCode: string
   cycle: 'monthly' | 'annual' | string
   displayAmount: string
-  stripePriceId: string | null
   razorpayPlanId: string | null
 }
 

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { stringValidation } from '~/lib/validations'
 
-export const PAYMENT_GATEWAY_INTEGRATIONS = ['Razorpay', 'Stripe'] as const
+export const PAYMENT_GATEWAY_INTEGRATIONS = ['Razorpay'] as const
 export type PaymentGatewayIntegration =
   (typeof PAYMENT_GATEWAY_INTEGRATIONS)[number]
 

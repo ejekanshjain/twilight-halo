@@ -37,8 +37,7 @@ export async function getPublicPlans(): Promise<PublicPlan[]> {
     features: {
       enable_menu_management: true,
       enable_qr_menu: true,
-      max_restaurants: plan.maxRestaurants,
-      max_tables_per_restaurant: plan.maxTablesPerRestaurant,
+      max_tables: plan.maxTables,
       max_menu_items: plan.maxMenuItems,
       max_staff_users: plan.maxStaffUsers,
       max_orders_per_month: plan.maxOrdersPerMonth,
@@ -46,8 +45,7 @@ export async function getPublicPlans(): Promise<PublicPlan[]> {
       enable_ordering: plan.enableOrdering,
       enable_invoice_generation: plan.enableInvoicing,
       enable_payments: plan.enablePayments,
-      enable_email_integration: plan.enableEmailIntegration,
-      enable_whatsapp_integration: plan.enableWhatsappIntegration
+      enable_email_integration: plan.enableEmailIntegration
     },
     prices: plan.prices.map(price => ({
       id: price.id,

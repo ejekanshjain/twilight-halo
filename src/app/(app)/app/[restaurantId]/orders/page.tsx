@@ -20,7 +20,7 @@ export default async function OrdersPage({
         title="Online Ordering Not Available"
         message="Your current plan does not include online ordering. Upgrade your plan to unlock this feature."
         icon={Lock}
-        link={{ href: '/app/billing', text: 'Upgrade Plan' }}
+        link={{ href: `/app/${restaurantId}/billing`, text: 'Upgrade Plan' }}
       />
     )
   }
