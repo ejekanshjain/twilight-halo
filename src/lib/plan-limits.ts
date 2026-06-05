@@ -5,7 +5,6 @@ import {
   menuCategoriesTable,
   menuItemsTable,
   plansTable,
-  restaurantsTable,
   restaurantTablesTable,
   restaurantUsersTable,
   salesOrdersTable,
@@ -14,10 +13,10 @@ import {
 
 type Plan = typeof plansTable.$inferSelect
 
-const getUserActivePlan = async (userId: string) => {
+const getRestaurantPlan = async (restaurantId: string) => {
   const sub = await db.query.subscriptionsTable.findFirst({
     where: and(
-      eq(subscriptionsTable.userId, userId),
+      eq(subscriptionsTable.restaurantId, restaurantId),
       or(
         eq(subscriptionsTable.status, 'active'),
         eq(subscriptionsTable.status, 'trialing')
@@ -32,26 +31,7 @@ const getUserActivePlan = async (userId: string) => {
   return sub?.plan
 }
 
-export const getUserActivePlanCached = cache(getUserActivePlan)
-
-const getRestaurantPlan = async (restaurantId: string) => {
-  const restaurant = await db.query.restaurantsTable.findFirst({
-    where: eq(restaurantsTable.id, restaurantId),
-    columns: { ownerId: true }
-  })
-  if (!restaurant) return
-  return await getUserActivePlanCached(restaurant.ownerId)
-}
-
-const getRestaurantPlanCached = cache(getRestaurantPlan)
-
-const getRestaurantCount = async (userId: string) => {
-  const [row] = await db
-    .select({ count: count() })
-    .from(restaurantsTable)
-    .where(eq(restaurantsTable.ownerId, userId))
-  return row?.count || 0
-}
+export const getRestaurantPlanCached = cache(getRestaurantPlan)
 
 const getTableCount = async (restaurantId: string) => {
   const [row] = await db
@@ -119,28 +99,14 @@ export function planRequired(plan?: Plan): asserts plan is Plan {
   }
 }
 
-export async function assertRestaurantQuota(userId: string, adding = 1) {
-  const plan = await getUserActivePlanCached(userId)
-  planRequired(plan)
-  if (plan.maxRestaurants < 0) return
-  const current = await getRestaurantCount(userId)
-  if (current + adding > plan.maxRestaurants) {
-    throw new Error(
-      `Your ${plan.name} plan allows up to ${plan.maxRestaurants} restaurant${
-        plan.maxRestaurants === 1 ? '' : 's'
-      }. Upgrade your plan to add more.`
-    )
-  }
-}
-
 export async function assertTableQuota(restaurantId: string, adding = 1) {
   const plan = await getRestaurantPlanCached(restaurantId)
   planRequired(plan)
-  if (plan.maxTablesPerRestaurant < 0) return
+  if (plan.maxTables < 0) return
   const current = await getTableCount(restaurantId)
-  if (current + adding > plan.maxTablesPerRestaurant) {
+  if (current + adding > plan.maxTables) {
     throw new Error(
-      `Your ${plan.name} plan allows up to ${plan.maxTablesPerRestaurant} tables per restaurant. Upgrade your plan to add more.`
+      `Your ${plan.name} plan allows up to ${plan.maxTables} tables. Upgrade your plan to add more.`
     )
   }
 }
@@ -152,7 +118,7 @@ export async function assertMenuItemQuota(restaurantId: string, adding = 1) {
   const current = await getMenuItemCount(restaurantId)
   if (current + adding > plan.maxMenuItems) {
     throw new Error(
-      `Your ${plan.name} plan allows up to ${plan.maxMenuItems} menu items per restaurant. Upgrade your plan to add more.`
+      `Your ${plan.name} plan allows up to ${plan.maxMenuItems} menu items. Upgrade your plan to add more.`
     )
   }
 }
@@ -168,7 +134,7 @@ export async function assertMenuCategoriesQuota(
   const categoryLimit = Math.ceil(plan.maxMenuItems / 4)
   if (current + adding > categoryLimit) {
     throw new Error(
-      `Your ${plan.name} plan allows up to ${categoryLimit} menu categories per restaurant. Upgrade your plan to add more.`
+      `Your ${plan.name} plan allows up to ${categoryLimit} menu categories. Upgrade your plan to add more.`
     )
   }
 }
@@ -180,7 +146,7 @@ export async function assertStaffQuota(restaurantId: string, adding = 1) {
   const current = await getStaffCount(restaurantId)
   if (current + adding > plan.maxStaffUsers) {
     throw new Error(
-      `Your ${plan.name} plan allows up to ${plan.maxStaffUsers} staff users per restaurant. Upgrade your plan to add more.`
+      `Your ${plan.name} plan allows up to ${plan.maxStaffUsers} staff users. Upgrade your plan to add more.`
     )
   }
 }
