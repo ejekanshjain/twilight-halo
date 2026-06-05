@@ -215,12 +215,14 @@ export const getAdminDashboard = adminActionClient
             id: subscriptionsTable.id,
             status: subscriptionsTable.status,
             createdAt: subscriptionsTable.createdAt,
-            userName: usersTable.name,
-            userEmail: usersTable.email,
+            restaurantName: restaurantsTable.name,
             planName: plansTable.name
           })
           .from(subscriptionsTable)
-          .leftJoin(usersTable, eq(subscriptionsTable.userId, usersTable.id))
+          .leftJoin(
+            restaurantsTable,
+            eq(subscriptionsTable.restaurantId, restaurantsTable.id)
+          )
           .leftJoin(plansTable, eq(subscriptionsTable.planId, plansTable.id))
           .orderBy(desc(subscriptionsTable.createdAt))
           .limit(6),

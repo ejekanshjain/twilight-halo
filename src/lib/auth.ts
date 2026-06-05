@@ -17,7 +17,6 @@ import {
 import { env } from '~/env'
 import { sendMagicLinkEmail, sendWelcomeEmail } from './email-service'
 import { ac, adminRoles, roles } from './permissions'
-import { grantTrial } from './saas-billing'
 import { siteConfig } from './siteConfig'
 
 /**
@@ -86,11 +85,6 @@ export const auth = betterAuth({
             ])
           } catch (error) {
             console.error('Failed to send welcome email:', error)
-          }
-          try {
-            await grantTrial(user.id)
-          } catch (error) {
-            console.error('Failed to grant trial subscription:', error)
           }
         }
       }

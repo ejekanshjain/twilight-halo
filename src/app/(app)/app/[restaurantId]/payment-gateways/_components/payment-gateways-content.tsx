@@ -17,14 +17,14 @@ import {
   useQueryStates
 } from 'nuqs'
 import { toast } from 'sonner'
-import { DataTable } from '~/components/data-table'
-import { SortOrderEnum } from '~/components/data-table/enum'
-import { PageHeading } from '~/components/page-heading'
 import {
   paymentGatewayBaseColumns,
   paymentGatewayFilters,
   type PaymentGatewayRow
-} from '~/components/payment-gateway-columns'
+} from '~/app/(app)/app/[restaurantId]/payment-gateways/_components/payment-gateway-columns'
+import { DataTable } from '~/components/data-table'
+import { SortOrderEnum } from '~/components/data-table/enum'
+import { PageHeading } from '~/components/page-heading'
 import { Button } from '~/components/ui/button'
 import {
   DropdownMenu,

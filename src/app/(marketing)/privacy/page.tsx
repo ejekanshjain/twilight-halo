@@ -34,7 +34,7 @@ export default function PrivacyPage() {
         <p>
           We do not share your personal information with third parties except as
           necessary to provide our services (e.g., payment processors like
-          Stripe or Razorpay) or to comply with the law.
+          Razorpay) or to comply with the law.
         </p>
 
         <h2 className="text-foreground mt-8 text-2xl font-semibold">

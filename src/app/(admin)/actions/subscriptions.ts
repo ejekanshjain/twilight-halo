@@ -14,7 +14,7 @@ import {
 import { z } from 'zod'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
-import { plansTable, subscriptionsTable, usersTable } from '~/db/schema'
+import { plansTable, restaurantsTable, subscriptionsTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { adminActionClient } from '~/lib/safe-action'
 
@@ -43,25 +43,26 @@ export const getSubscriptions = adminActionClient
       const query = db
         .select({
           id: subscriptionsTable.id,
-          userId: subscriptionsTable.userId,
+          restaurantId: subscriptionsTable.restaurantId,
           status: subscriptionsTable.status,
           currentPeriodStart: subscriptionsTable.currentPeriodStart,
           currentPeriodEnd: subscriptionsTable.currentPeriodEnd,
           cancelAtPeriodEnd: subscriptionsTable.cancelAtPeriodEnd,
           createdAt: subscriptionsTable.createdAt,
-          userEmail: usersTable.email,
-          userName: usersTable.name,
+          restaurantName: restaurantsTable.name,
           planName: plansTable.name
         })
         .from(subscriptionsTable)
-        .leftJoin(usersTable, eq(subscriptionsTable.userId, usersTable.id))
+        .leftJoin(
+          restaurantsTable,
+          eq(subscriptionsTable.restaurantId, restaurantsTable.id)
+        )
         .leftJoin(plansTable, eq(subscriptionsTable.planId, plansTable.id))
 
       const where = and(
         search
           ? or(
-              ilike(usersTable.email, `%${search}%`),
-              ilike(usersTable.name, `%${search}%`),
+              ilike(restaurantsTable.name, `%${search}%`),
               ilike(plansTable.name, `%${search}%`)
             )
           : undefined,
@@ -83,7 +84,10 @@ export const getSubscriptions = adminActionClient
         db
           .select({ count: count() })
           .from(subscriptionsTable)
-          .leftJoin(usersTable, eq(subscriptionsTable.userId, usersTable.id))
+          .leftJoin(
+            restaurantsTable,
+            eq(subscriptionsTable.restaurantId, restaurantsTable.id)
+          )
           .leftJoin(plansTable, eq(subscriptionsTable.planId, plansTable.id))
           .where(where)
       ])

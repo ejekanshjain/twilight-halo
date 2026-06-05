@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
-import { PaymentGatewayFormFields } from '~/components/payment-gateway-form-fields'
+import { PaymentGatewayFormFields } from '~/app/(app)/app/[restaurantId]/payment-gateways/_components/payment-gateway-form-fields'
 import { Button } from '~/components/ui/button'
 import {
   Dialog,
@@ -27,7 +27,7 @@ interface UpsertPaymentGatewayDialogProps {
   gateway?: {
     id: string
     name: string
-    integration: 'Razorpay' | 'Stripe'
+    integration: 'Razorpay'
     configId?: string | null
   }
   children: React.ReactNode
@@ -46,7 +46,7 @@ export function UpsertPaymentGatewayDialog({
       id: gateway?.id,
       restaurantId,
       name: gateway?.name ?? '',
-      integration: (gateway?.integration ?? 'Stripe') as any,
+      integration: (gateway?.integration ?? 'Razorpay') as any,
       configId: gateway?.configId ?? '',
       configSecret: '',
       configWebhookSecret: ''

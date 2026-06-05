@@ -22,14 +22,13 @@ import {
 
 type Subscription = {
   id: string
-  userId: string
+  restaurantId: string
   status: string
   currentPeriodStart: Date | string
   currentPeriodEnd: Date | string
   cancelAtPeriodEnd: boolean
   createdAt: Date
-  userEmail: string | null
-  userName: string | null
+  restaurantName: string | null
   planName: string | null
 }
 
@@ -44,18 +43,13 @@ const filters: DataTableFilter[] = [
 
 const columns: ColumnDef<Subscription, any>[] = [
   {
-    accessorKey: 'user',
-    header: 'User',
+    accessorKey: 'restaurant',
+    header: 'Restaurant',
     enableSorting: false,
     cell: ({ row }) => (
-      <div className="flex flex-col">
-        <span className="text-sm font-medium">
-          {row.original.userName || '-'}
-        </span>
-        <span className="text-muted-foreground text-xs">
-          {row.original.userEmail || '-'}
-        </span>
-      </div>
+      <span className="text-sm font-medium">
+        {row.original.restaurantName || '-'}
+      </span>
     )
   },
   {
@@ -146,7 +140,7 @@ export default function SubscriptionsPage() {
         totalCount={data?.[1]}
         enableSearch
         initialSearch={params.search}
-        searchPlaceholder="Search by user or plan..."
+        searchPlaceholder="Search by restaurant or plan..."
         manualPagination
         manualSorting
         pageIndex={params.page - 1}

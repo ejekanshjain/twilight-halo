@@ -263,7 +263,7 @@ export function AdminDashboard({ isSuperAdmin }: { isSuperAdmin: boolean }) {
             empty="No subscriptions yet"
             head={['Customer', 'Plan', 'Status']}
             rows={(lists?.recentSubscriptions ?? []).map(s => [
-              s.userName ?? s.userEmail ?? '-',
+              s.restaurantName ?? '-',
               s.planName ?? '-',
               <Badge key={s.id} variant="secondary">
                 {prettyLabel(s.status)}

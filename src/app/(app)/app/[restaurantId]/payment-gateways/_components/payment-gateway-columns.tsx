@@ -30,11 +30,7 @@ export const paymentGatewayFilters: DataTableFilter[] = [
   {
     id: 'integration',
     label: 'Integration',
-    options: [
-      { label: 'Stripe', value: 'Stripe' },
-      { label: 'Razorpay', value: 'Razorpay' },
-      { label: 'Test', value: 'Test' }
-    ]
+    options: [{ label: 'Razorpay', value: 'Razorpay' }]
   }
 ]
 

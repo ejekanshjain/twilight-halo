@@ -161,6 +161,50 @@ export const planPricesTable = pgTable(
   table => [index().on(table.planId), index().on(table.effectiveFrom)]
 )
 
+export const restaurantsTable = pgTable(
+  'restaurants',
+  {
+    id: commonFieldDefs.id('restaurant'),
+    name: varchar('name').notNull(),
+    slug: varchar('slug').notNull().unique(),
+
+    phone: varchar('phone', { length: 20 }),
+    email: varchar('email'),
+
+    addressLine1: varchar('address_line1').notNull(),
+    addressLine2: varchar('address_line2'),
+    city: varchar('city', { length: 100 }).notNull(),
+    state: varchar('state', { length: 100 }),
+    postalCode: varchar('postal_code', { length: 20 }).notNull(),
+    country: varchar('country', { length: 100 }).notNull(),
+
+    currencyCode: varchar('currency_code', { length: 3 }).notNull(),
+    timezone: varchar('timezone').notNull(),
+
+    enableOrdering: boolean('enable_ordering').notNull().default(false),
+    enablePayment: boolean('enable_payment').notNull().default(false),
+
+    // India Tax Fields
+    gstin: varchar('gstin'),
+    pan: varchar('pan'),
+
+    ownerId: varchar('owner_id')
+      .notNull()
+      .references(() => usersTable.id),
+
+    razorpayCustomerId: varchar('razorpay_customer_id', {
+      length: 255
+    }).unique(),
+    billingEmail: varchar('billing_email'),
+
+    logoUrl: text('logo_url'),
+    theme: jsonb('theme').$type<RestaurantTheme>(),
+
+    ...commonFieldDefs.dates
+  },
+  table => [index().on(table.ownerId)]
+)
+
 export const subscriptionsTable = pgTable(
   'subscriptions',
   {
@@ -264,50 +308,6 @@ export const subscriptionInvoicesTable = pgTable(
     index().on(table.priceId),
     index().on(table.restaurantId, table.createdAt)
   ]
-)
-
-export const restaurantsTable = pgTable(
-  'restaurants',
-  {
-    id: commonFieldDefs.id('restaurant'),
-    name: varchar('name').notNull(),
-    slug: varchar('slug').notNull().unique(),
-
-    phone: varchar('phone', { length: 20 }),
-    email: varchar('email'),
-
-    addressLine1: varchar('address_line1').notNull(),
-    addressLine2: varchar('address_line2'),
-    city: varchar('city', { length: 100 }).notNull(),
-    state: varchar('state', { length: 100 }),
-    postalCode: varchar('postal_code', { length: 20 }).notNull(),
-    country: varchar('country', { length: 100 }).notNull(),
-
-    currencyCode: varchar('currency_code', { length: 3 }).notNull(),
-    timezone: varchar('timezone').notNull(),
-
-    enableOrdering: boolean('enable_ordering').notNull().default(false),
-    enablePayment: boolean('enable_payment').notNull().default(false),
-
-    // India Tax Fields
-    gstin: varchar('gstin'),
-    pan: varchar('pan'),
-
-    ownerId: varchar('owner_id')
-      .notNull()
-      .references(() => usersTable.id),
-
-    razorpayCustomerId: varchar('razorpay_customer_id', {
-      length: 255
-    }).unique(),
-    billingEmail: varchar('billing_email'),
-
-    logoUrl: text('logo_url'),
-    theme: jsonb('theme').$type<RestaurantTheme>(),
-
-    ...commonFieldDefs.dates
-  },
-  table => [index().on(table.ownerId)]
 )
 
 export const restaurantUsersTable = pgTable(

@@ -50,7 +50,7 @@ export function PaymentGatewayFormFields({
             Gateway Name
           </FieldTitle>
           <Input
-            placeholder="e.g. Stripe (Primary)"
+            placeholder="e.g. Razorpay (Primary)"
             {...register('name')}
             aria-invalid={!!errors.name}
           />

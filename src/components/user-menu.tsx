@@ -1,6 +1,6 @@
 'use client'
 
-import { CreditCard, LogOut, UserCog } from 'lucide-react'
+import { LogOut, UserCog } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ThemeToggle } from '~/components/theme-toggle'
@@ -72,12 +72,6 @@ export function UserMenu({
             <Link href="/profile">
               <UserCog className="mr-2 size-4" />
               <span>Profile</span>
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link href="/app/billing">
-              <CreditCard className="mr-2 size-4" />
-              <span>Billing</span>
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem
