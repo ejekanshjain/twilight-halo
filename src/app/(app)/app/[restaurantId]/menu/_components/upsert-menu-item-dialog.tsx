@@ -33,6 +33,7 @@ import {
   SelectValue
 } from '~/components/ui/select'
 import { Textarea } from '~/components/ui/textarea'
+import { FileUpload } from '../../../../../../components/file-upload'
 import {
   getMenuItemImagesAction,
   upsertMenuItemAction
@@ -41,7 +42,6 @@ import {
   upsertMenuItemSchema,
   type UpsertMenuItemForm
 } from '../../../../actions/menu.validation'
-import { FileUpload } from '../../../_components/file-upload'
 import { useRestaurantContext } from '../../../_components/restaurant-context'
 
 interface UpsertMenuItemDialogProps {

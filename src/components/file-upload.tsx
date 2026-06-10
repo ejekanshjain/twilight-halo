@@ -4,7 +4,7 @@ import { File, FileText, Loader2, Music, Upload, Video, X } from 'lucide-react'
 import Image from 'next/image'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { generateUploadUrlAction } from '~/app/(app)/actions/uploads'
+import { generateUploadUrlAction } from '~/app/actions/uploads'
 import { Button } from '~/components/ui/button'
 import { cn } from '~/lib/cn'
 

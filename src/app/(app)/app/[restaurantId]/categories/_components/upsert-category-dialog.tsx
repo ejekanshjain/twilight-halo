@@ -23,12 +23,12 @@ import {
 } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { Textarea } from '~/components/ui/textarea'
+import { FileUpload } from '../../../../../../components/file-upload'
 import { upsertCategoryAction } from '../../../../actions/categories'
 import {
   upsertCategorySchema,
   type UpsertCategoryForm
 } from '../../../../actions/categories.validation'
-import { FileUpload } from '../../../_components/file-upload'
 
 interface UpsertCategoryDialogProps {
   restaurantId: string

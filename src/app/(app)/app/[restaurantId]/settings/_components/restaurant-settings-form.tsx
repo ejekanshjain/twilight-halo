@@ -52,7 +52,7 @@ import {
   SelectValue
 } from '~/components/ui/select'
 import { Switch } from '~/components/ui/switch'
-import { FileUpload } from '../../../_components/file-upload'
+import { FileUpload } from '../../../../../../components/file-upload'
 import { TransferOwnershipDialog } from './transfer-ownership-dialog'
 
 type RestaurantSettings = UpdateRestaurantSettingsForm & {
