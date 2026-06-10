@@ -29,7 +29,7 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     serverActions: {
-      bodySizeLimit: '64mb'
+      bodySizeLimit: env.APP_ENV === 'production' ? undefined : '64mb'
     }
   }
 }

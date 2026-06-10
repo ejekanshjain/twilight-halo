@@ -10,5 +10,5 @@ export const generateUploadUrlSchema = z.object({
     .int()
     .positive()
     .max(MAX_FILE_SIZE_BYTES, `File must be under ${MAX_FILE_SIZE_MB}MB`),
-  restaurantId: stringValidation
+  restaurantId: stringValidation.optional()
 })
