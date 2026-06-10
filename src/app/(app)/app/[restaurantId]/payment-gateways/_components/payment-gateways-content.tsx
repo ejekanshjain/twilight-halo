@@ -40,7 +40,7 @@ import {
   setPaymentGatewayActiveAction,
   setPaymentGatewayInactiveAction
 } from '../../../../actions/payment-gateways'
-import { useRestaurantContext } from '../../../components/restaurant-context'
+import { useRestaurantContext } from '../../../_components/restaurant-context'
 import { UpsertPaymentGatewayDialog } from './upsert-payment-gateway-dialog'
 
 export function PaymentGatewaysContent() {

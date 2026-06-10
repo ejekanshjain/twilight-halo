@@ -7,12 +7,12 @@ import {
   getOrdersAction,
   updateOrderStatusAction
 } from '~/app/(app)/actions/orders'
+import { useRestaurantContext } from '~/app/(app)/app/_components/restaurant-context'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
-import { useRestaurantContext } from '../../../../components/restaurant-context'
 import { LiveOrderBoard } from '../../_components/live-order-board'
 
 export function LiveOrdersClient() {

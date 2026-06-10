@@ -6,7 +6,6 @@ import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
-import { FileUpload } from '~/app/(app)/app/components/file-upload'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
 import {
@@ -42,7 +41,8 @@ import {
   upsertMenuItemSchema,
   type UpsertMenuItemForm
 } from '../../../../actions/menu.validation'
-import { useRestaurantContext } from '../../../components/restaurant-context'
+import { FileUpload } from '../../../_components/file-upload'
+import { useRestaurantContext } from '../../../_components/restaurant-context'
 
 interface UpsertMenuItemDialogProps {
   restaurantId: string

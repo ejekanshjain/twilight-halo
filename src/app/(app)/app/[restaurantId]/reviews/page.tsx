@@ -16,7 +16,7 @@ import { PageHeading } from '~/components/page-heading'
 import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { getReviews } from '../../../actions/reviews'
-import { useRestaurantContext } from '../../components/restaurant-context'
+import { useRestaurantContext } from '../../_components/restaurant-context'
 
 type Review = {
   id: string

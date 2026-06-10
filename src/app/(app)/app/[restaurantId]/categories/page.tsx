@@ -25,7 +25,7 @@ import {
   deleteCategoryAction,
   getCategoriesAction
 } from '../../../actions/categories'
-import { useRestaurantContext } from '../../components/restaurant-context'
+import { useRestaurantContext } from '../../_components/restaurant-context'
 import { UpsertCategoryDialog } from './_components/upsert-category-dialog'
 
 type Category = {

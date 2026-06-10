@@ -23,6 +23,7 @@ import {
   updateOrderItemsAction,
   updateOrderStatusAction
 } from '~/app/(app)/actions/orders'
+import { useRestaurantContext } from '~/app/(app)/app/_components/restaurant-context'
 import { PageHeading } from '~/components/page-heading'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
@@ -34,7 +35,6 @@ import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
-import { useRestaurantContext } from '../../../../components/restaurant-context'
 
 interface OrderDetailClientProps {
   restaurantId: string

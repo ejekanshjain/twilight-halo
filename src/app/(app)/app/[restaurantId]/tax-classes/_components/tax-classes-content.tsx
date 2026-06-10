@@ -21,7 +21,7 @@ import {
   deleteTaxClassAction,
   getTaxClassesAction
 } from '../../../../actions/tax-classes'
-import { useRestaurantContext } from '../../../components/restaurant-context'
+import { useRestaurantContext } from '../../../_components/restaurant-context'
 import { UpsertTaxClassDialog } from './upsert-tax-class-dialog'
 
 type TaxRate = {

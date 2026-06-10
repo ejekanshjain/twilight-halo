@@ -14,6 +14,7 @@ import {
   getOrdersAction,
   updateOrderStatusAction
 } from '~/app/(app)/actions/orders'
+import { useRestaurantContext } from '~/app/(app)/app/_components/restaurant-context'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { PageHeading } from '~/components/page-heading'
 import { Badge } from '~/components/ui/badge'
@@ -30,7 +31,6 @@ import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
-import { useRestaurantContext } from '../../../../components/restaurant-context'
 import {
   LiveOrderBoard,
   LiveOrderStatus

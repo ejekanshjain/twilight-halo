@@ -18,7 +18,7 @@ import { Badge } from '~/components/ui/badge'
 import { formatCurrency } from '~/lib/format-currency'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { getOrdersAction } from '../../../../actions/orders'
-import { useRestaurantContext } from '../../../components/restaurant-context'
+import { useRestaurantContext } from '../../../_components/restaurant-context'
 
 type OrderStatus = 'pending' | 'preparing' | 'ready' | 'completed' | 'cancelled'
 

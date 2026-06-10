@@ -6,9 +6,9 @@ import { ImpersonationBanner } from '~/components/impersonation-banner'
 import { SidebarInset, SidebarProvider } from '~/components/ui/sidebar'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import { getAuthSession } from '~/lib/auth'
-import { AppSidebar } from '../../../components/app-sidebar'
 import { getRestaurantsCached } from '../actions/restaurants'
-import { AppHeader } from './components/app-header'
+import { AppHeader } from './_components/app-header'
+import { AppSidebar } from './_components/app-sidebar'
 
 export default async function AppLayout({
   children

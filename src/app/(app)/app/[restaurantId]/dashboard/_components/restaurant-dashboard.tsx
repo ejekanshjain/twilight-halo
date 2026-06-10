@@ -36,7 +36,7 @@ import { useDashboardRange } from '~/components/dashboard/use-dashboard-range'
 import { Badge } from '~/components/ui/badge'
 import { isManagerRole } from '~/lib/rbac'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
-import { useRestaurantContext } from '../../../components/restaurant-context'
+import { useRestaurantContext } from '../../../_components/restaurant-context'
 
 export function RestaurantDashboard() {
   const { id: restaurantId, currencyCode, role } = useRestaurantContext()

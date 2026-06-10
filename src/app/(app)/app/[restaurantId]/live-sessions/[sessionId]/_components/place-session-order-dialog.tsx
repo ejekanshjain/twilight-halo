@@ -16,6 +16,7 @@ import {
   createSessionOrderAction,
   getOrderableMenuItemsAction
 } from '~/app/(app)/actions/live-sessions'
+import { useRestaurantContext } from '~/app/(app)/app/_components/restaurant-context'
 import { AddOnDialog, AddOnDialogItem } from '~/components/add-on-dialog'
 import { Button } from '~/components/ui/button'
 import {
@@ -40,7 +41,6 @@ import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
-import { useRestaurantContext } from '../../../../components/restaurant-context'
 
 type OrderableItem = NonNullable<
   Awaited<ReturnType<typeof getOrderableMenuItemsAction>>['data']

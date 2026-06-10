@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation'
 import { getRestaurantByIdCached } from '../../actions/restaurants'
-import { RestaurantContextProvider } from '../components/restaurant-context'
+import { RestaurantContextProvider } from '../_components/restaurant-context'
 
 export default async function Layout({
   children,

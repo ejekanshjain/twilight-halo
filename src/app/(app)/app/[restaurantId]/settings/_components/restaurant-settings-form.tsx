@@ -25,7 +25,6 @@ import {
   updateRestaurantSettingsSchema,
   type UpdateRestaurantSettingsForm
 } from '~/app/(app)/actions/restaurants.validation'
-import { FileUpload } from '~/app/(app)/app/components/file-upload'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import {
@@ -53,6 +52,7 @@ import {
   SelectValue
 } from '~/components/ui/select'
 import { Switch } from '~/components/ui/switch'
+import { FileUpload } from '../../../_components/file-upload'
 import { TransferOwnershipDialog } from './transfer-ownership-dialog'
 
 type RestaurantSettings = UpdateRestaurantSettingsForm & {

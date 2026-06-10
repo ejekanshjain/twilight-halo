@@ -33,7 +33,7 @@ import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { getCategoryOptionsAction } from '../../../actions/categories'
 import { deleteMenuItemAction, getMenuItemsAction } from '../../../actions/menu'
 import { getTaxClassOptionsAction } from '../../../actions/tax-classes'
-import { useRestaurantContext } from '../../components/restaurant-context'
+import { useRestaurantContext } from '../../_components/restaurant-context'
 import { UpsertMenuItemDialog } from './_components/upsert-menu-item-dialog'
 
 type MenuItem = {

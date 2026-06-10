@@ -9,7 +9,7 @@ import {
   SidebarMenuItem
 } from '~/components/ui/sidebar'
 import { getAdminNavigation } from '~/lib/admin-navigation'
-import { NavigationSidebar } from './navigation-sidebar'
+import { NavigationSidebar } from '../../../../components/navigation-sidebar'
 
 export const AdminSidebar: FC<{
   companyName: string

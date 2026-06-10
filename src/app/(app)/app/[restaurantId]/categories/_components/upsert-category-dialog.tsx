@@ -5,7 +5,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
-import { FileUpload } from '~/app/(app)/app/components/file-upload'
 import { Button } from '~/components/ui/button'
 import {
   Dialog,
@@ -29,6 +28,7 @@ import {
   upsertCategorySchema,
   type UpsertCategoryForm
 } from '../../../../actions/categories.validation'
+import { FileUpload } from '../../../_components/file-upload'
 
 interface UpsertCategoryDialogProps {
   restaurantId: string

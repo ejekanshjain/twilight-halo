@@ -3,7 +3,7 @@
 import { useParams } from 'next/navigation'
 import { NavigationSidebar } from '~/components/navigation-sidebar'
 import { getAppNavigation } from '~/lib/app-navigation'
-import { RestaurantSwitcher } from '../app/(app)/app/components/restaurant-switcher'
+import { RestaurantSwitcher } from './restaurant-switcher'
 
 type Restaurant = {
   id: string

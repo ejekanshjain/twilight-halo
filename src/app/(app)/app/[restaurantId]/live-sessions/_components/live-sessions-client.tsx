@@ -25,7 +25,7 @@ import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
-import { useRestaurantContext } from '../../../components/restaurant-context'
+import { useRestaurantContext } from '../../../_components/restaurant-context'
 
 type TableCard = {
   id: string
