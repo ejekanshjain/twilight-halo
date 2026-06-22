@@ -4,7 +4,7 @@ This file provides shared guidance for agentic coding tools working in this repo
 
 ## Behaviour
 
-At the beginning of every new session, load the "caveman" skill in "full" mode if it is available.
+At the beginning of every new session, load the "ponytail" skill in "lite" mode if it is available.
 
 ## What is this project
 
