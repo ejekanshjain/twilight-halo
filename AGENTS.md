@@ -2,10 +2,6 @@
 
 This file provides shared guidance for agentic coding tools working in this repository.
 
-## Behaviour
-
-At the beginning of every new session, load the "ponytail" skill in "lite" mode if it is available.
-
 ## What is this project
 
 Twilight Halo is a multi-tenant SaaS platform for restaurant operations: QR-code table ordering, menu management, billing, invoicing, and payments. Users own restaurant workspaces; staff operate within them.
