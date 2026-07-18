@@ -1,10 +1,10 @@
 'use client'
 
-import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui'
 import * as React from 'react'
+import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui'
 
-import { CheckIcon, ChevronRightIcon } from 'lucide-react'
 import { cn } from '~/lib/cn'
+import { CheckIcon, ChevronRightIcon } from 'lucide-react'
 
 function DropdownMenu({
   ...props
@@ -256,18 +256,18 @@ function DropdownMenuSubContent({
 
 export {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
+  DropdownMenuPortal,
+  DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuGroup,
-  DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuPortal,
+  DropdownMenuItem,
+  DropdownMenuCheckboxItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuSub,
-  DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-  DropdownMenuTrigger
+  DropdownMenuSubContent
 }

@@ -2,7 +2,7 @@
 
 import { motion } from 'framer-motion'
 import Image from 'next/image'
-import { SectionHeader } from '~/components/ui/section-header'
+import { SectionHeader } from '~/components/section-header'
 import { siteConfig } from '~/lib/siteConfig'
 
 export function PricingHero() {

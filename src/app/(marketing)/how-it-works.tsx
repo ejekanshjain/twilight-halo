@@ -3,7 +3,7 @@
 import { motion } from 'framer-motion'
 import { Layout, QrCode, Rocket, Sparkles, Zap } from 'lucide-react'
 import Image from 'next/image'
-import { SectionHeader } from '~/components/ui/section-header'
+import { SectionHeader } from '~/components/section-header'
 import { cn } from '~/lib/cn'
 import { siteConfig } from '~/lib/siteConfig'
 

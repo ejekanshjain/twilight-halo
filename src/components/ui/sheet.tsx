@@ -1,11 +1,11 @@
 'use client'
 
-import { Dialog as SheetPrimitive } from 'radix-ui'
 import * as React from 'react'
+import { Dialog as SheetPrimitive } from 'radix-ui'
 
-import { XIcon } from 'lucide-react'
-import { Button } from '~/components/ui/button'
 import { cn } from '~/lib/cn'
+import { Button } from '~/components/ui/button'
+import { XIcon } from 'lucide-react'
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />
@@ -133,11 +133,11 @@ function SheetDescription({
 
 export {
   Sheet,
+  SheetTrigger,
   SheetClose,
   SheetContent,
-  SheetDescription,
-  SheetFooter,
   SheetHeader,
+  SheetFooter,
   SheetTitle,
-  SheetTrigger
+  SheetDescription
 }
