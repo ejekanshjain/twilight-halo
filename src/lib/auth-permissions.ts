@@ -14,7 +14,7 @@
  * These statements/roles are shared by both the server (`auth.ts`) and the
  * client (`auth-client.ts`) so permission checks stay consistent everywhere.
  *
- * @module lib/permissions
+ * @module lib/auth-permissions
  */
 
 import { createAccessControl } from 'better-auth/plugins/access'

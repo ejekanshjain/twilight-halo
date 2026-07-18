@@ -16,7 +16,7 @@ import {
 } from 'better-auth/client/plugins'
 import { createAuthClient } from 'better-auth/react'
 import type { auth } from './auth'
-import { ac, roles } from './permissions'
+import { ac, roles } from './auth-permissions'
 
 /**
  * Destructured auth client exports for convenient access to:

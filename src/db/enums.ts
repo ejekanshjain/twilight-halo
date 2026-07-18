@@ -3,6 +3,8 @@
  *
  * Each exported constant maps to a Postgres `CREATE TYPE ... AS ENUM` and is
  * referenced by one or more table columns in `schema.ts`.
+ *
+ * @module db/enums
  */
 import { pgEnum } from 'drizzle-orm/pg-core'
 

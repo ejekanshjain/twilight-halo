@@ -68,7 +68,7 @@ Actions live alongside routes in `actions/` directories. Zod validation schemas 
 
 ### Two-tier RBAC
 
-**System level** (Better Auth admin plugin, defined in [src/lib/permissions.ts](src/lib/permissions.ts)):
+**System level** (Better Auth admin plugin, defined in [src/lib/auth-permissions.ts](src/lib/auth-permissions.ts)):
 
 - `user` — regular customer (no admin panel)
 - `admin` — can access `/admin`, customer data, support, and restaurant plan assignments; no user-management access
@@ -90,7 +90,7 @@ Restaurant plan assignments are manual and date-based. Assignment history is sto
 
 ### Database
 
-Schema is all in [src/db/schema.ts](src/db/schema.ts). All enums live in [src/db/enum.ts](src/db/enum.ts). Reusable column helpers (CUID IDs, timestamps, decimal prices) are in `src/db/common.ts`. IDs use CUID2 with a model-name prefix (e.g., `user_xxx`, `restaurant_xxx`).
+Schema is all in [src/db/schema.ts](src/db/schema.ts). All enums live in [src/db/enums.ts](src/db/enums.ts). Reusable column helpers (CUID IDs, timestamps, decimal prices) are in `src/db/common.ts`. IDs use CUID2 with a model-name prefix (e.g., `user_xxx`, `restaurant_xxx`).
 
 ### File storage (R2)
 

@@ -1,7 +1,7 @@
 /**
  * @fileoverview Drizzle ORM table definitions for the application database.
  *
- * All Postgres enums live in `./enum.ts` and reusable column helpers
+ * All Postgres enums live in `./enums.ts` and reusable column helpers
  * (CUID IDs, timestamps, decimals, etc.) live in `./common.ts`.
  * This file focuses solely on table structure and indexes.
  */
@@ -34,9 +34,9 @@ import {
   supportTicketStatusEnum,
   taxCalculationTypeEnum,
   taxExemptionTypeEnum
-} from './enum'
+} from './enums'
 
-export * from './enum'
+export * from './enums'
 
 export const usersTable = pgTable('users', {
   id: commonFieldDefs.id('user'),

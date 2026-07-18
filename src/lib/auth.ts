@@ -16,7 +16,7 @@ import {
 } from '~/db/schema'
 import { env } from '~/env'
 import { sendMagicLinkEmail, sendWelcomeEmail } from './email-service'
-import { ac, adminRoles, roles } from './permissions'
+import { ac, adminRoles, roles } from './auth-permissions'
 import { siteConfig } from './siteConfig'
 
 /**
