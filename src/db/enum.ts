@@ -13,15 +13,6 @@ export const billingCycleEnum = pgEnum('billing_cycle_enum', [
   'annual'
 ])
 
-export const subscriptionStatusEnum = pgEnum('subscription_status_enum', [
-  'trialing',
-  'active',
-  'past_due',
-  'canceled',
-  'incomplete',
-  'unpaid'
-])
-
 // ─── Restaurant enums ────────────────────────────────────────────────────
 export const restaurantUserRoleEnum = pgEnum('restaurant_user_role_enum', [
   'owner',
@@ -49,7 +40,7 @@ export const menuItemTypeEnum = pgEnum('menu_item_type_enum', [
   'vegan'
 ])
 
-// ─── Tax & pricing enums ─────────────────────────────────────────────────────
+// ─── Tax & pricing enums ────────────────────────────────────────────────────
 
 export const discountTypeEnum = pgEnum('discount_type_enum', [
   'percentage',
@@ -71,13 +62,6 @@ export const taxExemptionTypeEnum = pgEnum('tax_exemption_type_enum', [
   'percentage',
   'amount'
 ])
-
-// ─── Payment gateway enums ───────────────────────────────────────────────────
-
-export const paymentGatewayIntegrationEnum = pgEnum(
-  'payment_gateway_integration_enum',
-  ['Razorpay']
-)
 
 // ─── Support ticket enums ────────────────────────────────────────────────────
 

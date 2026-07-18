@@ -13,7 +13,7 @@ export default async function InvitePage({
 
   if (!authSession) {
     const callbackUrl = `/invite/${token}`
-    redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`)
+    return redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`)
   }
 
   return (

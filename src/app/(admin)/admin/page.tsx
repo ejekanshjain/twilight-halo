@@ -9,5 +9,5 @@ export default async function AdminPage() {
     return notFound()
   }
 
-  return <AdminDashboard isSuperAdmin={authSession.isSuperAdmin} />
+  return <AdminDashboard />
 }

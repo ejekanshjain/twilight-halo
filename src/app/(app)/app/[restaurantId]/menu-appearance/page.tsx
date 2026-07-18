@@ -23,7 +23,6 @@ export default async function MenuAppearancePage({
         title="Theme Customization Not Available"
         message="Your current plan does not include menu appearance customization. Upgrade your plan to unlock this feature."
         icon={Lock}
-        link={{ href: `/app/${restaurantId}/billing`, text: 'Upgrade Plan' }}
       />
     )
   }

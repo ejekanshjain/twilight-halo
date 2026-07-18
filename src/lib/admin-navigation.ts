@@ -11,7 +11,6 @@ import {
   Home,
   MessageSquare,
   Package,
-  Repeat,
   Ticket,
   Users,
   Utensils
@@ -38,7 +37,7 @@ export const adminNavigation: SidebarNavGroup[] = [
     label: 'Customers',
     items: [
       {
-        title: 'All Restaurants',
+        title: 'Restaurants',
         url: '/admin/restaurants',
         icon: Utensils
       },
@@ -60,17 +59,12 @@ export const adminNavigation: SidebarNavGroup[] = [
     ]
   },
   {
-    label: 'Subscriptions & Billing',
+    label: 'Plans',
     items: [
       {
         title: 'All Plans',
         url: '/admin/plans',
         icon: Package
-      },
-      {
-        title: 'All Subscriptions',
-        url: '/admin/subscriptions',
-        icon: Repeat
       }
     ]
   },

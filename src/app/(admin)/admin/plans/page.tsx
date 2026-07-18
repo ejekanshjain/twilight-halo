@@ -93,10 +93,7 @@ export default function PlansPage() {
     page: queryState.page,
     limit: queryState.limit,
     sortBy: (queryState.sortBy ?? undefined) as
-      | 'name'
-      | 'code'
-      | 'createdAt'
-      | undefined,
+      'name' | 'code' | 'createdAt' | undefined,
     sortOrder: (queryState.sortOrder ?? undefined) as SortOrderEnum | undefined,
     search: queryState.search ?? undefined,
     filters: queryState.filters ?? undefined

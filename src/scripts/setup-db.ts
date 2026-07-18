@@ -48,40 +48,7 @@ import { db } from '~/db'
  */
 async function main() {
   // ===========================================================================
-  // SECTION 1: Subscription Invoice Counter
-  // ===========================================================================
-
-  /**
-   * Atomically increments the global subscription invoice counter and returns
-   * a formatted invoice number.
-   *
-   * Format: INV-NNNNNNNN (padded to 8 digits)
-   *
-   * Single-row upsert pattern using id=1 as the lock to generate globally
-   * sequential invoice numbers for platform subscriptions.
-   *
-   * @returns {TEXT} e.g. "INV-00000001"
-   */
-  await db.execute(sql`CREATE OR REPLACE FUNCTION get_next_subscription_invoice_number()
-RETURNS TEXT AS $$
-DECLARE
-    new_number INTEGER;
-BEGIN
-    -- Single-row upsert pattern using id=1 as the lock
-    INSERT INTO subscription_invoice_counter (id, counter)
-    VALUES (1, 1)
-    ON CONFLICT (id)
-    DO UPDATE
-    SET counter = subscription_invoice_counter.counter + 1
-    RETURNING counter INTO new_number;
-
-    -- Format: INV-NNNNNN (padded to 8 digits)
-    RETURN 'INV-'|| LPAD(new_number::TEXT, 8, '0');
-END;
-$$ LANGUAGE plpgsql;`)
-
-  // ===========================================================================
-  // SECTION 2: Sales Order Counter
+  // SECTION 1: Sales Order Counter
   // ===========================================================================
 
   /**
@@ -149,7 +116,7 @@ $$ LANGUAGE plpgsql;`)
   `)
 
   // ===========================================================================
-  // SECTION 3: Invoice Counter
+  // SECTION 2: Invoice Counter
   // ===========================================================================
 
   /**
@@ -207,7 +174,7 @@ $$ LANGUAGE plpgsql;`)
   `)
 
   // ===========================================================================
-  // SECTION 4: Payment Counter
+  // SECTION 3: Payment Counter
   // ===========================================================================
 
   /**
@@ -217,8 +184,7 @@ $$ LANGUAGE plpgsql;`)
    * Format: PAY-NNNNNN (e.g. PAY-000001)
    *
    * Payment numbers are intentionally NOT year-scoped - a globally sequential
-   * PAY number per restaurant is easier for reconciliation with Razorpay /
-   * Stripe webhooks and bank statements.
+   * PAY number per restaurant is easier for reconciliation and bank statements.
    *
    * @param {TEXT} p_restaurant_id - The restaurant's ID (CUID)
    * @returns {TEXT} e.g. "PAY-000001"
@@ -266,7 +232,7 @@ $$ LANGUAGE plpgsql;`)
   `)
 
   // ===========================================================================
-  // SECTION 5: Support Ticket Counter Function
+  // SECTION 4: Support Ticket Counter Function
   // ===========================================================================
 
   /**

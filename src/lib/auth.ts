@@ -145,8 +145,8 @@ export const auth = betterAuth({
  * - Type-safe session data
  *
  * `isAdmin` is true for both `admin` and `superadmin` (admin-panel access).
- * `isSuperAdmin` is true only for `superadmin` (user & payment-gateway
- * management, role changes and impersonation).
+ * `isSuperAdmin` is true only for `superadmin` (user management, role changes,
+ * and impersonation).
  *
  * @returns Session with user and role flags, or null if not authenticated
  */

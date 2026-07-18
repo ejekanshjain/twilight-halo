@@ -4,7 +4,6 @@ import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import { ErrorDisplay } from '~/components/error'
 import { ImpersonationBanner } from '~/components/impersonation-banner'
 import { SidebarInset, SidebarProvider } from '~/components/ui/sidebar'
-import { TooltipProvider } from '~/components/ui/tooltip'
 import { getAuthSession } from '~/lib/auth'
 import { getRestaurantsCached } from '../actions/restaurants'
 import { AppHeader } from './_components/app-header'
@@ -38,19 +37,15 @@ export default async function AppLayout({
   const defaultOpen = sidebarStateCookie !== 'false'
 
   return (
-    <TooltipProvider>
-      <NuqsAdapter>
-        <SidebarProvider defaultOpen={defaultOpen}>
-          <AppSidebar restaurants={restaurants.data} />
-          <SidebarInset>
-            {authSession.session.impersonatedBy ? (
-              <ImpersonationBanner />
-            ) : null}
-            <AppHeader user={authSession.user} restaurants={restaurants.data} />
-            <div className="flex flex-1 flex-col gap-4 p-4">{children}</div>
-          </SidebarInset>
-        </SidebarProvider>
-      </NuqsAdapter>
-    </TooltipProvider>
+    <NuqsAdapter>
+      <SidebarProvider defaultOpen={defaultOpen}>
+        <AppSidebar restaurants={restaurants.data} />
+        <SidebarInset>
+          {authSession.session.impersonatedBy ? <ImpersonationBanner /> : null}
+          <AppHeader user={authSession.user} restaurants={restaurants.data} />
+          <div className="flex flex-1 flex-col gap-4 p-4">{children}</div>
+        </SidebarInset>
+      </SidebarProvider>
+    </NuqsAdapter>
   )
 }

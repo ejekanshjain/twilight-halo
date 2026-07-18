@@ -55,10 +55,7 @@ export default function CategoriesPage() {
     page: queryState.page,
     limit: queryState.limit,
     sortBy: (queryState.sortBy ?? undefined) as
-      | 'name'
-      | 'sortOrder'
-      | 'createdAt'
-      | undefined,
+      'name' | 'sortOrder' | 'createdAt' | undefined,
     sortOrder: (queryState.sortOrder ?? undefined) as SortOrderEnum | undefined,
     search: queryState.search ?? undefined
   }

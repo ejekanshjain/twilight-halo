@@ -94,11 +94,7 @@ export default function MenuPage() {
     page: queryState.page,
     limit: queryState.limit,
     sortBy: (queryState.sortBy ?? undefined) as
-      | 'name'
-      | 'price'
-      | 'sortOrder'
-      | 'createdAt'
-      | undefined,
+      'name' | 'price' | 'sortOrder' | 'createdAt' | undefined,
     sortOrder: (queryState.sortOrder ?? undefined) as SortOrderEnum | undefined,
     search: queryState.search ?? undefined,
     filters: queryState.filters ?? undefined

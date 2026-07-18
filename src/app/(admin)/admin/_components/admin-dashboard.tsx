@@ -2,9 +2,9 @@
 
 import {
   BuildingIcon,
-  CreditCardIcon,
   LifeBuoyIcon,
   MailIcon,
+  PackageCheckIcon,
   UsersIcon
 } from 'lucide-react'
 import Link from 'next/link'
@@ -12,27 +12,20 @@ import { getAdminDashboard } from '~/app/(admin)/actions/dashboard'
 import { ChartCard } from '~/components/dashboard/chart-card'
 import {
   CategoryBars,
-  CategoryDonut,
   chartColor,
   ChartSkeleton,
   prettyLabel,
   RecentTable,
-  TimeBars,
   TrendArea
 } from '~/components/dashboard/charts'
 import { DateRangePicker } from '~/components/dashboard/date-range-picker'
-import {
-  formatCurrency,
-  formatCurrencyCompact,
-  formatDateLabel,
-  formatNumber
-} from '~/components/dashboard/format'
+import { formatNumber } from '~/components/dashboard/format'
 import { StatCard } from '~/components/dashboard/stat-card'
 import { useDashboardRange } from '~/components/dashboard/use-dashboard-range'
 import { Badge } from '~/components/ui/badge'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 
-export function AdminDashboard({ isSuperAdmin }: { isSuperAdmin: boolean }) {
+export function AdminDashboard() {
   const { fromISO, toISO } = useDashboardRange()
   const { data, isLoading } = useSafeActionQuery(
     'admin-dashboard',
@@ -68,9 +61,9 @@ export function AdminDashboard({ isSuperAdmin }: { isSuperAdmin: boolean }) {
           loading={isLoading}
         />
         <StatCard
-          label="Active subscriptions"
-          value={formatNumber(kpis?.activeSubscriptions ?? 0)}
-          icon={CreditCardIcon}
+          label="Restaurants with plan"
+          value={formatNumber(kpis?.assignedRestaurants ?? 0)}
+          icon={PackageCheckIcon}
           loading={isLoading}
         />
         <StatCard
@@ -97,16 +90,6 @@ export function AdminDashboard({ isSuperAdmin }: { isSuperAdmin: boolean }) {
           icon={MailIcon}
           loading={isLoading}
         />
-        {isSuperAdmin &&
-          (kpis?.mrrByCurrency ?? []).map(m => (
-            <StatCard
-              key={m.currency}
-              label={`MRR (${m.currency})`}
-              value={formatCurrency(m.amount, m.currency)}
-              icon={CreditCardIcon}
-              loading={isLoading}
-            />
-          ))}
       </div>
 
       {/* Trend charts */}
@@ -160,30 +143,14 @@ export function AdminDashboard({ isSuperAdmin }: { isSuperAdmin: boolean }) {
         </ChartCard>
 
         <ChartCard
-          title="Subscriptions by status"
-          description="All subscriptions by current status"
-        >
-          {isLoading ? (
-            <ChartSkeleton />
-          ) : (
-            <CategoryDonut
-              data={(charts?.subscriptionStatus ?? []).map(s => ({
-                label: prettyLabel(s.status),
-                value: s.count
-              }))}
-            />
-          )}
-        </ChartCard>
-
-        <ChartCard
-          title="Active plans"
-          description="Active subscriptions per plan"
+          title="Assigned plans"
+          description="Restaurants by their current plan"
         >
           {isLoading ? (
             <ChartSkeleton />
           ) : (
             <CategoryBars
-              data={(charts?.subsByPlan ?? []).map(p => ({
+              data={(charts?.restaurantsByPlan ?? []).map(p => ({
                 label: p.plan ?? 'Unknown',
                 value: p.count
               }))}
@@ -226,24 +193,6 @@ export function AdminDashboard({ isSuperAdmin }: { isSuperAdmin: boolean }) {
             />
           )}
         </ChartCard>
-
-        {isSuperAdmin &&
-          charts?.revenueByCurrency?.currencies.map((currency, i) => (
-            <ChartCard
-              key={currency}
-              title={`Revenue collected (${currency})`}
-              description="Paid subscription invoices"
-            >
-              <TimeBars
-                data={charts.revenueByCurrency!.series}
-                dataKey={currency}
-                label={`Revenue (${currency})`}
-                color={chartColor(i + 1)}
-                valueFormatter={v => formatCurrencyCompact(v, currency)}
-                labelFormatter={v => formatDateLabel(String(v))}
-              />
-            </ChartCard>
-          ))}
       </div>
 
       {/* Recent activity */}
@@ -257,16 +206,19 @@ export function AdminDashboard({ isSuperAdmin }: { isSuperAdmin: boolean }) {
           />
         </ChartCard>
 
-        <ChartCard title="Recent subscriptions" contentClassName="px-0 sm:px-0">
+        <ChartCard
+          title="Recent plan assignments"
+          contentClassName="px-0 sm:px-0"
+        >
           <RecentTable
             loading={isLoading}
-            empty="No subscriptions yet"
-            head={['Customer', 'Plan', 'Status']}
-            rows={(lists?.recentSubscriptions ?? []).map(s => [
-              s.restaurantName ?? '-',
-              s.planName ?? '-',
-              <Badge key={s.id} variant="secondary">
-                {prettyLabel(s.status)}
+            empty="No plan assignments yet"
+            head={['Restaurant', 'Plan', 'Status']}
+            rows={(lists?.recentPlanAssignments ?? []).map(assignment => [
+              assignment.restaurantName,
+              assignment.planName,
+              <Badge key={assignment.id} variant="secondary">
+                {assignment.isActive ? 'Active' : 'Ended'}
               </Badge>
             ])}
           />

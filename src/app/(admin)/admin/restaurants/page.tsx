@@ -20,6 +20,7 @@ import {
   getDistinctCountries,
   getRestaurants
 } from '../../actions/restaurants'
+import { AssignPlanDialog } from './_components/assign-plan-dialog'
 
 type Restaurant = {
   id: string
@@ -32,6 +33,11 @@ type Restaurant = {
   country: string
   enableOrdering: boolean
   enablePayment: boolean
+  plan: {
+    id: string
+    name: string
+    code: string
+  } | null
   createdAt: Date
 }
 
@@ -132,6 +138,23 @@ const columns: ColumnDef<Restaurant, any>[] = [
     )
   },
   {
+    accessorKey: 'plan',
+    header: 'Plan',
+    enableSorting: false,
+    cell: ({ row }) => (
+      <div className="flex items-center gap-2">
+        <Badge variant={row.original.plan ? 'default' : 'secondary'}>
+          {row.original.plan?.name ?? 'Unassigned'}
+        </Badge>
+        <AssignPlanDialog
+          restaurantId={row.original.id}
+          restaurantName={row.original.name}
+          currentPlanId={row.original.plan?.id ?? null}
+        />
+      </div>
+    )
+  },
+  {
     accessorKey: 'createdAt',
     header: 'Added',
     enableSorting: true,
@@ -153,10 +176,7 @@ export default function RestaurantsPage() {
     page: queryState.page,
     limit: queryState.limit,
     sortBy: (queryState.sortBy ?? undefined) as
-      | 'name'
-      | 'email'
-      | 'createdAt'
-      | undefined,
+      'name' | 'email' | 'createdAt' | undefined,
     sortOrder: (queryState.sortOrder ?? undefined) as SortOrderEnum | undefined,
     search: queryState.search ?? undefined,
     filters: queryState.filters ?? undefined

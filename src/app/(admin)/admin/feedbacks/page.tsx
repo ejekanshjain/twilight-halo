@@ -115,9 +115,7 @@ export default function FeedbacksPage() {
     page: queryState.page,
     limit: queryState.limit,
     sortBy: (queryState.sortBy ?? undefined) as
-      | 'createdAt'
-      | 'rating'
-      | undefined,
+      'createdAt' | 'rating' | undefined,
     sortOrder: (queryState.sortOrder ?? undefined) as SortOrderEnum | undefined,
     search: queryState.search ?? undefined,
     filters: queryState.filters ?? undefined

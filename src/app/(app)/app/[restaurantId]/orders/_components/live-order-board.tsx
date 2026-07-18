@@ -21,11 +21,7 @@ import { Separator } from '~/components/ui/separator'
 import { formatCurrency } from '~/lib/format-currency'
 
 export type LiveOrderStatus =
-  | 'pending'
-  | 'preparing'
-  | 'ready'
-  | 'completed'
-  | 'cancelled'
+  'pending' | 'preparing' | 'ready' | 'completed' | 'cancelled'
 
 export type LiveOrder = {
   id: string

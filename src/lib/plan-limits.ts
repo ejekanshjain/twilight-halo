@@ -1,4 +1,4 @@
-import { and, count, eq, gt, gte, inArray, lt, or } from 'drizzle-orm'
+import { and, count, eq, gte, inArray, lt } from 'drizzle-orm'
 import { cache } from 'react'
 import { db } from '~/db'
 import {
@@ -10,6 +10,7 @@ import {
   salesOrdersTable,
   subscriptionsTable
 } from '~/db/schema'
+import { activePlanAssignmentWhere } from '~/lib/plan-assignments'
 
 type Plan = typeof plansTable.$inferSelect
 
@@ -17,11 +18,7 @@ const getRestaurantPlan = async (restaurantId: string) => {
   const sub = await db.query.subscriptionsTable.findFirst({
     where: and(
       eq(subscriptionsTable.restaurantId, restaurantId),
-      or(
-        eq(subscriptionsTable.status, 'active'),
-        eq(subscriptionsTable.status, 'trialing')
-      ),
-      gt(subscriptionsTable.currentPeriodEnd, new Date())
+      activePlanAssignmentWhere()
     ),
     with: {
       plan: true

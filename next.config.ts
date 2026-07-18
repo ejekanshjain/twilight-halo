@@ -28,6 +28,7 @@ const nextConfig: NextConfig = {
     ]
   },
   experimental: {
+    useTypeScriptCli: true,
     serverActions: {
       bodySizeLimit: env.APP_ENV === 'production' ? undefined : '64mb'
     }

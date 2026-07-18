@@ -63,7 +63,7 @@ export const authActionClient = actionClient.use(async ({ ctx, next }) => {
  * Action client for the admin panel.
  *
  * Allows both `admin` and `superadmin` roles. Use for actions that any
- * admin-panel user may run (customer data, support, billing overviews).
+ * admin-panel user may run (customer data, plan assignments, and support).
  */
 export const adminActionClient = authActionClient.use(async ({ ctx, next }) => {
   if (!ctx.isAdmin) {
@@ -82,9 +82,8 @@ export const adminActionClient = authActionClient.use(async ({ ctx, next }) => {
 /**
  * Action client restricted to the `superadmin` role.
  *
- * Use for privileged operations — user management, role changes,
- * impersonation and payment-gateway management — that `admin` users must not
- * be able to perform.
+ * Use for privileged operations — user management, role changes, and
+ * impersonation — that `admin` users must not be able to perform.
  */
 export const superAdminActionClient = adminActionClient.use(
   async ({ ctx, next }) => {

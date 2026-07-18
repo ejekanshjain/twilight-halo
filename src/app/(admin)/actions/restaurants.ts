@@ -5,6 +5,7 @@ import {
   asc,
   count,
   desc,
+  eq,
   ilike,
   inArray,
   isNotNull,
@@ -13,8 +14,9 @@ import {
 import { z } from 'zod'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
-import { restaurantsTable } from '~/db/schema'
+import { plansTable, restaurantsTable, subscriptionsTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
+import { activePlanAssignmentWhere } from '~/lib/plan-assignments'
 import { adminActionClient } from '~/lib/safe-action'
 
 export const getRestaurants = adminActionClient
@@ -64,6 +66,22 @@ export const getRestaurants = adminActionClient
           where,
           limit,
           offset: (page - 1) * limit,
+          with: {
+            subscriptions: {
+              where: activePlanAssignmentWhere(),
+              limit: 1,
+              columns: {},
+              with: {
+                plan: {
+                  columns: {
+                    id: true,
+                    name: true,
+                    code: true
+                  }
+                }
+              }
+            }
+          },
           orderBy: [
             sortOrder === SortOrderEnum.ASC
               ? asc(restaurantsTable[sortBy || 'createdAt'])
@@ -73,7 +91,13 @@ export const getRestaurants = adminActionClient
         db.select({ count: count() }).from(restaurantsTable).where(where)
       ])
 
-      return [results, total[0]?.count || 0] as const
+      return [
+        results.map(({ subscriptions, ...restaurant }) => ({
+          ...restaurant,
+          plan: subscriptions[0]?.plan ?? null
+        })),
+        total[0]?.count || 0
+      ] as const
     }
   )
 
@@ -103,6 +127,87 @@ export const getDistinctCities = adminActionClient
         value: r.city!,
         label: r.city!
       }))
+  })
+
+export const getAssignablePlans = adminActionClient.action(async () => {
+  return await db.query.plansTable.findMany({
+    where: and(eq(plansTable.isActive, true), eq(plansTable.trial, false)),
+    columns: {
+      id: true,
+      name: true,
+      code: true
+    },
+    orderBy: [asc(plansTable.sortOrder), asc(plansTable.name)]
+  })
+})
+
+export const assignRestaurantPlan = adminActionClient
+  .inputSchema(
+    z.object({
+      restaurantId: z.string().min(1),
+      planId: z.string().min(1).nullable()
+    })
+  )
+  .action(async ({ parsedInput: { restaurantId, planId } }) => {
+    if (planId) {
+      const plan = await db.query.plansTable.findFirst({
+        where: and(
+          eq(plansTable.id, planId),
+          eq(plansTable.isActive, true),
+          eq(plansTable.trial, false)
+        ),
+        columns: { id: true }
+      })
+
+      if (!plan) {
+        throw new Error('The selected plan is not available for assignment.')
+      }
+    }
+
+    const restaurant = await db.query.restaurantTablesTable.findFirst({
+      where: eq(restaurantsTable.id, restaurantId),
+      columns: { id: true }
+    })
+
+    if (!restaurant) {
+      throw new Error('Restaurant not found.')
+    }
+
+    return await db.transaction(async tx => {
+      const currentAssignment = await tx.query.subscriptionsTable.findFirst({
+        where: and(
+          eq(subscriptionsTable.restaurantId, restaurantId),
+          activePlanAssignmentWhere()
+        ),
+        columns: { planId: true }
+      })
+
+      if ((currentAssignment?.planId ?? null) === planId) {
+        return { id: restaurant.id }
+      }
+
+      const endsAt = new Date()
+
+      await tx
+        .update(subscriptionsTable)
+        .set({ endsAt: endsAt })
+        .where(
+          and(
+            eq(subscriptionsTable.restaurantId, restaurantId),
+            activePlanAssignmentWhere(endsAt)
+          )
+        )
+
+      if (planId) {
+        await tx.insert(subscriptionsTable).values({
+          restaurantId,
+          planId,
+          startedAt: endsAt
+        })
+      }
+
+      return { id: restaurant.id }
+    })
   })
 
 export const getDistinctCountries = adminActionClient

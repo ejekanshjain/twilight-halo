@@ -327,19 +327,15 @@ async function main() {
     await tx.insert(subscriptionsTable).values([
       {
         restaurantId: restaurant1Id,
-        status: 'active',
         planId: plan3Id,
-        priceId: ultimatePlanINRPriceId,
-        currentPeriodStart: today,
-        currentPeriodEnd: oneYearLater
+        startedAt: today,
+        endsAt: oneYearLater
       },
       {
         restaurantId: restaurant2Id,
-        status: 'active',
         planId: plan3Id,
-        priceId: ultimatePlanINRPriceId,
-        currentPeriodStart: today,
-        currentPeriodEnd: oneYearLater
+        startedAt: today,
+        endsAt: oneYearLater
       }
     ])
 

@@ -133,14 +133,9 @@ export function MembersContent({ restaurantId }: { restaurantId: string }) {
     page: memberQuery.mPage,
     limit: memberQuery.mLimit,
     sortBy: (memberQuery.mSortBy ?? undefined) as
-      | 'name'
-      | 'email'
-      | 'role'
-      | 'createdAt'
-      | undefined,
+      'name' | 'email' | 'role' | 'createdAt' | undefined,
     sortOrder: (memberQuery.mSortOrder ?? undefined) as
-      | SortOrderEnum
-      | undefined,
+      SortOrderEnum | undefined,
     search: memberQuery.mSearch ?? undefined,
     filters: memberQuery.mFilters ?? undefined
   }
@@ -150,13 +145,9 @@ export function MembersContent({ restaurantId }: { restaurantId: string }) {
     page: inviteQuery.iPage,
     limit: inviteQuery.iLimit,
     sortBy: (inviteQuery.iSortBy ?? undefined) as
-      | 'email'
-      | 'role'
-      | 'createdAt'
-      | undefined,
+      'email' | 'role' | 'createdAt' | undefined,
     sortOrder: (inviteQuery.iSortOrder ?? undefined) as
-      | SortOrderEnum
-      | undefined,
+      SortOrderEnum | undefined,
     search: inviteQuery.iSearch ?? undefined,
     filters: inviteQuery.iFilters ?? undefined
   }

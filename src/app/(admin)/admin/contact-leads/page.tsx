@@ -78,10 +78,7 @@ export default function ContactLeadsPage() {
     page: queryState.page,
     limit: queryState.limit,
     sortBy: (queryState.sortBy ?? undefined) as
-      | 'createdAt'
-      | 'name'
-      | 'email'
-      | undefined,
+      'createdAt' | 'name' | 'email' | undefined,
     sortOrder: (queryState.sortOrder ?? undefined) as SortOrderEnum | undefined,
     search: queryState.search ?? undefined
   }

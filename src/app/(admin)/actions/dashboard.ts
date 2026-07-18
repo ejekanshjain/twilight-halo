@@ -1,26 +1,14 @@
 'use server'
 
-import {
-  and,
-  count,
-  desc,
-  eq,
-  gte,
-  inArray,
-  isNotNull,
-  lt,
-  sql
-} from 'drizzle-orm'
+import { and, count, desc, eq, gte, inArray, lt } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { z } from 'zod'
 import { db } from '~/db'
 import {
   contactLeadsTable,
-  planPricesTable,
   plansTable,
   restaurantsTable,
   salesOrdersTable,
-  subscriptionInvoicesTable,
   subscriptionsTable,
   supportTicketsTable,
   usersTable
@@ -31,12 +19,11 @@ import {
   getGranularity,
   getPreviousRange,
   pctDelta,
-  toNumber,
   zeroFill
 } from '~/lib/dashboard-metrics'
+import { activePlanAssignmentWhere } from '~/lib/plan-assignments'
 import { adminActionClient } from '~/lib/safe-action'
 
-const ACTIVE_SUB_STATUSES = ['active', 'trialing'] as const
 const OPEN_TICKET_STATUSES = [
   'open',
   'in_progress',
@@ -63,8 +50,7 @@ export const getAdminDashboard = adminActionClient
       to: z.coerce.date()
     })
   )
-  .action(async ({ parsedInput: { from, to }, ctx }) => {
-    const isSuperAdmin = ctx.isSuperAdmin
+  .action(async ({ parsedInput: { from, to } }) => {
     const granularity = getGranularity(from, to)
     const keys = buildBucketKeys(from, to, granularity)
     const prev = getPreviousRange(from, to)
@@ -72,7 +58,7 @@ export const getAdminDashboard = adminActionClient
     const [
       totalUsersRow,
       totalRestaurantsRow,
-      activeSubsRow,
+      assignedRestaurantsRow,
       openTicketsRow,
       newUsers,
       newUsersPrev,
@@ -86,7 +72,7 @@ export const getAdminDashboard = adminActionClient
       db
         .select({ value: count() })
         .from(subscriptionsTable)
-        .where(inArray(subscriptionsTable.status, [...ACTIVE_SUB_STATUSES])),
+        .where(activePlanAssignmentWhere()),
       db
         .select({ value: count() })
         .from(supportTicketsTable)
@@ -109,7 +95,6 @@ export const getAdminDashboard = adminActionClient
       )
     ])
 
-    // ---- Time series (zero-filled) ----
     const [signupRows, restaurantRows, orderRows] = await Promise.all([
       db
         .select({
@@ -149,16 +134,8 @@ export const getAdminDashboard = adminActionClient
         .groupBy(bucketExpr(salesOrdersTable.createdAt, granularity))
     ])
 
-    // ---- Breakdowns ----
-    const [subStatusRows, subsByPlanRows, ticketStatusRows, topRestaurantRows] =
+    const [restaurantsByPlanRows, ticketStatusRows, topRestaurantRows] =
       await Promise.all([
-        db
-          .select({
-            status: subscriptionsTable.status,
-            value: count()
-          })
-          .from(subscriptionsTable)
-          .groupBy(subscriptionsTable.status),
         db
           .select({
             plan: plansTable.name,
@@ -166,7 +143,7 @@ export const getAdminDashboard = adminActionClient
           })
           .from(subscriptionsTable)
           .innerJoin(plansTable, eq(subscriptionsTable.planId, plansTable.id))
-          .where(inArray(subscriptionsTable.status, [...ACTIVE_SUB_STATUSES]))
+          .where(activePlanAssignmentWhere())
           .groupBy(plansTable.name),
         db
           .select({
@@ -197,8 +174,7 @@ export const getAdminDashboard = adminActionClient
           .limit(8)
       ])
 
-    // ---- Recent activity lists ----
-    const [recentSignups, recentSubscriptions, recentTickets, recentLeads] =
+    const [recentSignups, recentPlanAssignments, recentTickets, recentLeads] =
       await Promise.all([
         db
           .select({
@@ -213,18 +189,18 @@ export const getAdminDashboard = adminActionClient
         db
           .select({
             id: subscriptionsTable.id,
-            status: subscriptionsTable.status,
-            createdAt: subscriptionsTable.createdAt,
+            startedAt: subscriptionsTable.startedAt,
+            endsAt: subscriptionsTable.endsAt,
             restaurantName: restaurantsTable.name,
             planName: plansTable.name
           })
           .from(subscriptionsTable)
-          .leftJoin(
+          .innerJoin(
             restaurantsTable,
             eq(subscriptionsTable.restaurantId, restaurantsTable.id)
           )
-          .leftJoin(plansTable, eq(subscriptionsTable.planId, plansTable.id))
-          .orderBy(desc(subscriptionsTable.createdAt))
+          .innerJoin(plansTable, eq(subscriptionsTable.planId, plansTable.id))
+          .orderBy(desc(subscriptionsTable.startedAt))
           .limit(6),
         db
           .select({
@@ -252,84 +228,7 @@ export const getAdminDashboard = adminActionClient
           .limit(6)
       ])
 
-    // ---- Superadmin-only financials ----
-    let mrrByCurrency: Array<{ currency: string; amount: number }> | null = null
-    let revenueByCurrency: {
-      currencies: string[]
-      series: Array<Record<string, string | number>>
-      totalsByCurrency: Array<{ currency: string; amount: number }>
-    } | null = null
-
-    if (isSuperAdmin) {
-      const [mrrRows, revenueRows] = await Promise.all([
-        db
-          .select({
-            currency: planPricesTable.currencyCode,
-            cycle: planPricesTable.cycle,
-            amount: planPricesTable.amountInSmallestUnit
-          })
-          .from(subscriptionsTable)
-          .innerJoin(
-            planPricesTable,
-            eq(subscriptionsTable.priceId, planPricesTable.id)
-          )
-          .where(inArray(subscriptionsTable.status, [...ACTIVE_SUB_STATUSES])),
-        db
-          .select({
-            bucket: bucketExpr(subscriptionInvoicesTable.paidAt, granularity),
-            currency: subscriptionInvoicesTable.currencyCode,
-            amount: sql<string>`coalesce(sum(${subscriptionInvoicesTable.totalAmountInSmallestUnit}), 0)`
-          })
-          .from(subscriptionInvoicesTable)
-          .where(
-            and(
-              isNotNull(subscriptionInvoicesTable.paidAt),
-              gte(subscriptionInvoicesTable.paidAt, from),
-              lt(subscriptionInvoicesTable.paidAt, to)
-            )
-          )
-          .groupBy(
-            bucketExpr(subscriptionInvoicesTable.paidAt, granularity),
-            subscriptionInvoicesTable.currencyCode
-          )
-      ])
-
-      // MRR: normalise annual plans to a monthly figure, group by currency.
-      const mrrMap = new Map<string, number>()
-      for (const r of mrrRows) {
-        const monthly = r.cycle === 'annual' ? r.amount / 12 : r.amount
-        mrrMap.set(r.currency, (mrrMap.get(r.currency) ?? 0) + monthly / 100)
-      }
-      mrrByCurrency = [...mrrMap.entries()]
-        .map(([currency, amount]) => ({ currency, amount }))
-        .sort((a, b) => b.amount - a.amount)
-
-      // Pivot paid-invoice revenue into a per-currency multi-series shape.
-      const currencies = [...new Set(revenueRows.map(r => r.currency))].sort()
-      const byBucket = new Map<string, Record<string, number>>()
-      const totals = new Map<string, number>()
-      for (const r of revenueRows) {
-        const amt = toNumber(r.amount) / 100
-        if (!byBucket.has(r.bucket)) byBucket.set(r.bucket, {})
-        byBucket.get(r.bucket)![r.currency] = amt
-        totals.set(r.currency, (totals.get(r.currency) ?? 0) + amt)
-      }
-      revenueByCurrency = {
-        currencies,
-        series: keys.map(date => {
-          const row: Record<string, string | number> = { date }
-          for (const c of currencies) row[c] = byBucket.get(date)?.[c] ?? 0
-          return row
-        }),
-        totalsByCurrency: currencies.map(currency => ({
-          currency,
-          amount: totals.get(currency) ?? 0
-        }))
-      }
-    }
-
     return {
-      isSuperAdmin,
       kpis: {
         totalUsers: totalUsersRow[0]?.value ?? 0,
         newUsers,
@@ -337,37 +236,35 @@ export const getAdminDashboard = adminActionClient
         totalRestaurants: totalRestaurantsRow[0]?.value ?? 0,
         newRestaurants,
         newRestaurantsDelta: pctDelta(newRestaurants, newRestaurantsPrev),
-        activeSubscriptions: activeSubsRow[0]?.value ?? 0,
+        assignedRestaurants: assignedRestaurantsRow[0]?.value ?? 0,
         openTickets: openTicketsRow[0]?.value ?? 0,
         newLeads,
-        newLeadsDelta: pctDelta(newLeads, newLeadsPrev),
-        mrrByCurrency
+        newLeadsDelta: pctDelta(newLeads, newLeadsPrev)
       },
       charts: {
         signups: zeroFill(keys, signupRows),
         restaurants: zeroFill(keys, restaurantRows),
         orderVolume: zeroFill(keys, orderRows),
-        subscriptionStatus: subStatusRows.map(r => ({
-          status: r.status,
-          count: r.value
+        restaurantsByPlan: restaurantsByPlanRows.map(row => ({
+          plan: row.plan,
+          count: row.value
         })),
-        subsByPlan: subsByPlanRows.map(r => ({
-          plan: r.plan,
-          count: r.value
+        ticketsByStatus: ticketStatusRows.map(row => ({
+          status: row.status,
+          count: row.value
         })),
-        ticketsByStatus: ticketStatusRows.map(r => ({
-          status: r.status,
-          count: r.value
-        })),
-        topRestaurants: topRestaurantRows.map(r => ({
-          name: r.name,
-          orders: r.value
-        })),
-        revenueByCurrency
+        topRestaurants: topRestaurantRows.map(row => ({
+          name: row.name,
+          orders: row.value
+        }))
       },
       lists: {
         recentSignups,
-        recentSubscriptions,
+        recentPlanAssignments: recentPlanAssignments.map(assignment => ({
+          ...assignment,
+          isActive:
+            !assignment.endsAt || assignment.endsAt.getTime() > Date.now()
+        })),
         recentTickets,
         recentLeads
       }

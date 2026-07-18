@@ -37,6 +37,7 @@ import { env } from '~/env'
 import { siteConfig } from '~/lib/siteConfig'
 import { geistMono, geistSans } from './fonts'
 import './globals.css'
+import { TooltipProvider } from '~/components/ui/tooltip'
 
 export const metadata: Metadata = {
   title: {
@@ -81,10 +82,12 @@ export default function RootLayout({
       <body>
         <ReactQueryProvider>
           <ThemeProvider>
-            <Loader />
-            {children}
-            {env.APP_ENV === 'development' ? <ScreenSize /> : null}
-            <Toaster />
+            <TooltipProvider>
+              <Loader />
+              {children}
+              {env.APP_ENV === 'development' ? <ScreenSize /> : null}
+              <Toaster />
+            </TooltipProvider>
           </ThemeProvider>
         </ReactQueryProvider>
       </body>

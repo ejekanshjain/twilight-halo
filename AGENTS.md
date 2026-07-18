@@ -21,7 +21,6 @@ bun run db:seed      # Seed database
 bun run db:reset     # Reset database
 
 bun run email:dev    # React Email preview server (src/emails/)
-bun run gen:key      # Generate PAYMENT_GATEWAY_ENCRYPTION_KEY
 ```
 
 ## Required environment variables
@@ -35,8 +34,6 @@ Defined and validated in [src/env.ts](src/env.ts) via `@t3-oss/env-nextjs`:
 - `BETTER_AUTH_GOOGLE_ID`, `BETTER_AUTH_GOOGLE_SECRET`
 - `EMAIL_SERVER_USER`, `EMAIL_SERVER_PASSWORD`, `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT`, `EMAIL_FROM`
 - `GOOGLE_GENERATIVE_AI_API_KEY`
-- `PAYMENT_GATEWAY_ENCRYPTION_KEY` — 64-character hex string (generate with `bun run gen:key`)
-- `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` — platform Razorpay credentials for SaaS subscription billing
 
 **R2 storage (optional — all five required to enable R2 mode, otherwise falls back to base64 dev mode):**
 
@@ -74,8 +71,8 @@ Actions live alongside routes in `actions/` directories. Zod validation schemas 
 **System level** (Better Auth admin plugin, defined in [src/lib/permissions.ts](src/lib/permissions.ts)):
 
 - `user` — regular customer (no admin panel)
-- `admin` — can access `/admin` panel, customer data, support; no user-management or payment gateway access
-- `superadmin` — full control, including user management, impersonation, payment gateways
+- `admin` — can access `/admin`, customer data, support, and restaurant plan assignments; no user-management access
+- `superadmin` — full control, including user management and impersonation
 
 **Restaurant level** (defined in [src/lib/rbac.ts](src/lib/rbac.ts)):
 
@@ -89,17 +86,11 @@ Restaurant-level access is asserted via helpers in [src/lib/restaurant-access.ts
 
 Plans gate features (ordering, invoicing, payments, email) and set numeric limits (tables, menu items, staff, monthly orders). Quota assertions live in [src/lib/plan-limits.ts](src/lib/plan-limits.ts) — call the relevant `assert*Quota` function before creating any resource.
 
+Restaurant plan assignments are manual and date-based. Assignment history is stored in the `subscriptions` table using `startedAt` and `endsAt`; the currently effective row is the restaurant's active plan. Admin and superadmin users assign plans from `/admin/restaurants`. New restaurants receive the active trial plan automatically.
+
 ### Database
 
 Schema is all in [src/db/schema.ts](src/db/schema.ts). All enums live in [src/db/enum.ts](src/db/enum.ts). Reusable column helpers (CUID IDs, timestamps, decimal prices) are in `src/db/common.ts`. IDs use CUID2 with a model-name prefix (e.g., `user_xxx`, `restaurant_xxx`).
-
-### Payment gateways
-
-**SaaS billing (platform):** credentials come from env vars (`RAZORPAY_KEY_ID` etc.) — no DB row. Used by `src/lib/saas-billing.ts` to create Razorpay customers (keyed to restaurants), manage subscription checkout, and handle webhooks.
-
-**Diner payments (per restaurant):** credentials are stored encrypted in the `payment_gateways` table. Use `decryptGatewaySecret` from [src/lib/payment-gateway-crypto.ts](src/lib/payment-gateway-crypto.ts) to read them.
-
-Webhook handlers: `src/app/api/payments/razorpay/webhook/route.ts`.
 
 ### File storage (R2)
 
@@ -112,3 +103,12 @@ The `FileUpload` component ([src/app/(app)/app/components/file-upload.tsx](<src/
 ### Email
 
 Templates are React Email components in `src/emails/`. Send via helpers in [src/lib/email-service.ts](src/lib/email-service.ts), which uses Nodemailer under the hood.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+<!-- END:nextjs-agent-rules -->

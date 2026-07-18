@@ -13,9 +13,9 @@ import {
   restaurantTablesTable,
   restaurantUsersTable
 } from '~/db/schema'
+import { grantTrial } from '~/lib/plan-assignments'
 import { getRestaurantPlanCached, planRequired } from '~/lib/plan-limits'
 import { assertCanManageRestaurant } from '~/lib/restaurant-access'
-import { grantTrial } from '~/lib/saas-billing'
 import { authActionClient } from '~/lib/safe-action'
 import { setupIndiaTaxConfig } from '~/lib/setup-india-tax-config'
 import {
@@ -265,11 +265,9 @@ export const getRestaurantSettingsAction = authActionClient
         restaurant: {
           ...restaurant,
           country: (restaurant.country === 'USA' ? 'USA' : 'India') as
-            | 'India'
-            | 'USA',
+            'India' | 'USA',
           currencyCode: (restaurant.currencyCode === 'USD' ? 'USD' : 'INR') as
-            | 'INR'
-            | 'USD',
+            'INR' | 'USD',
           phone: restaurant.phone ?? '',
           email: restaurant.email ?? '',
           addressLine2: restaurant.addressLine2 ?? '',
@@ -458,7 +456,7 @@ export const generateThemeFromPromptAction = authActionClient
       }
 
       const result = await generateText({
-        model: google('gemini-3.1-flash-lite-preview'),
+        model: google('gemini-3.5-flash'),
         system: `You are a professional UI/UX color system designer specializing in restaurant digital menus.
 Generate a complete, beautiful, and cohesive color theme for a restaurant menu.
 

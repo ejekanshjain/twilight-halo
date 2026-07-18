@@ -1,11 +1,9 @@
 import {
   Activity,
   BadgePercent,
-  CreditCard,
   Home,
   ListTree,
   Palette,
-  Repeat,
   Settings,
   ShoppingBag,
   Star,
@@ -98,30 +96,14 @@ export function getAppNavigation(
   ]
 
   if (canManage) {
-    groups.splice(3, 0, {
-      label: 'Billing',
+    groups.push({
+      label: 'Configuration',
       items: [
-        {
-          title: 'Subscription',
-          url: `/app/${restaurantId}/billing`,
-          icon: Repeat
-        },
         {
           title: 'Tax Classes',
           url: `/app/${restaurantId}/tax-classes`,
           icon: BadgePercent
         },
-        {
-          title: 'Payment Gateways',
-          url: `/app/${restaurantId}/payment-gateways`,
-          icon: CreditCard
-        }
-      ]
-    })
-
-    groups.push({
-      label: 'Configuration',
-      items: [
         {
           title: 'Members',
           url: `/app/${restaurantId}/members`,

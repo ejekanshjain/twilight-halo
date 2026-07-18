@@ -81,10 +81,7 @@ export function OrdersClient() {
     page: queryState.page,
     limit: queryState.limit,
     sortBy: (queryState.sortBy ?? undefined) as
-      | 'orderNumber'
-      | 'createdAt'
-      | 'total'
-      | undefined,
+      'orderNumber' | 'createdAt' | 'total' | undefined,
     sortOrder: (queryState.sortOrder ?? undefined) as SortOrderEnum | undefined,
     search: queryState.search ?? undefined,
     filters: queryState.filters ?? undefined
