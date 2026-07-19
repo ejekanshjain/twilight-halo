@@ -25,6 +25,7 @@ import {
   invoiceItemDiscountsTable,
   invoiceItemTaxRatesTable,
   invoiceItemsTable,
+  invoiceOrdersTable,
   invoicesTable,
   menuCategoriesTable,
   menuItemAddOnGroupsTable,
@@ -32,6 +33,7 @@ import {
   menuItemImagesTable,
   menuItemsTable,
   orderReviewsTable,
+  paymentRefundsTable,
   paymentsTable,
   planPricesTable,
   plansTable,
@@ -58,7 +60,25 @@ export const usersRelations = relations(usersTable, ({ many }) => ({
   accounts: many(accountsTable),
   sessions: many(sessionsTable),
   ownedRestaurants: many(restaurantsTable),
-  restaurantUsers: many(restaurantUsersTable)
+  restaurantUsers: many(restaurantUsersTable),
+  issuedInvoices: many(invoicesTable, {
+    relationName: 'invoiceIssuedBy'
+  }),
+  voidedInvoices: many(invoicesTable, {
+    relationName: 'invoiceVoidedBy'
+  }),
+  recordedPayments: many(paymentsTable, {
+    relationName: 'paymentRecordedBy'
+  }),
+  voidedPayments: many(paymentsTable, {
+    relationName: 'paymentVoidedBy'
+  }),
+  cancelledSalesOrders: many(salesOrdersTable, {
+    relationName: 'salesOrderCancelledBy'
+  }),
+  recordedPaymentRefunds: many(paymentRefundsTable, {
+    relationName: 'paymentRefundRecordedBy'
+  })
 }))
 
 export const accountsRelations = relations(accountsTable, ({ one }) => ({
@@ -268,7 +288,8 @@ export const restaurantTableSessionsRelations = relations(
       fields: [restaurantTableSessionsTable.guestSessionId],
       references: [guestSessionsTable.id]
     }),
-    salesOrders: many(salesOrdersTable)
+    salesOrders: many(salesOrdersTable),
+    invoices: many(invoicesTable)
   })
 )
 
@@ -332,8 +353,13 @@ export const salesOrdersRelations = relations(
       fields: [salesOrdersTable.sessionId],
       references: [restaurantTableSessionsTable.id]
     }),
+    cancelledBy: one(usersTable, {
+      fields: [salesOrdersTable.cancelledByUserId],
+      references: [usersTable.id],
+      relationName: 'salesOrderCancelledBy'
+    }),
     items: many(salesOrderItemsTable),
-    invoices: many(invoicesTable),
+    invoiceOrders: many(invoiceOrdersTable),
     review: one(orderReviewsTable)
   })
 )
@@ -413,17 +439,42 @@ export const invoicesRelations = relations(invoicesTable, ({ one, many }) => ({
     fields: [invoicesTable.restaurantId],
     references: [restaurantsTable.id]
   }),
+  session: one(restaurantTableSessionsTable, {
+    fields: [invoicesTable.sessionId],
+    references: [restaurantTableSessionsTable.id]
+  }),
   table: one(restaurantTablesTable, {
     fields: [invoicesTable.tableId],
     references: [restaurantTablesTable.id]
   }),
-  salesOrder: one(salesOrdersTable, {
-    fields: [invoicesTable.salesOrderId],
-    references: [salesOrdersTable.id]
+  issuedBy: one(usersTable, {
+    fields: [invoicesTable.issuedByUserId],
+    references: [usersTable.id],
+    relationName: 'invoiceIssuedBy'
   }),
+  voidedBy: one(usersTable, {
+    fields: [invoicesTable.voidedByUserId],
+    references: [usersTable.id],
+    relationName: 'invoiceVoidedBy'
+  }),
+  orders: many(invoiceOrdersTable),
   items: many(invoiceItemsTable),
   payments: many(paymentsTable)
 }))
+
+export const invoiceOrdersRelations = relations(
+  invoiceOrdersTable,
+  ({ one }) => ({
+    invoice: one(invoicesTable, {
+      fields: [invoiceOrdersTable.invoiceId],
+      references: [invoicesTable.id]
+    }),
+    salesOrder: one(salesOrdersTable, {
+      fields: [invoiceOrdersTable.salesOrderId],
+      references: [salesOrdersTable.id]
+    })
+  })
+)
 
 export const invoiceItemsRelations = relations(
   invoiceItemsTable,
@@ -484,7 +535,7 @@ export const invoiceItemTaxRatesRelations = relations(
   })
 )
 
-export const paymentsRelations = relations(paymentsTable, ({ one }) => ({
+export const paymentsRelations = relations(paymentsTable, ({ one, many }) => ({
   restaurant: one(restaurantsTable, {
     fields: [paymentsTable.restaurantId],
     references: [restaurantsTable.id]
@@ -492,8 +543,34 @@ export const paymentsRelations = relations(paymentsTable, ({ one }) => ({
   invoice: one(invoicesTable, {
     fields: [paymentsTable.invoiceId],
     references: [invoicesTable.id]
-  })
+  }),
+  recordedBy: one(usersTable, {
+    fields: [paymentsTable.recordedByUserId],
+    references: [usersTable.id],
+    relationName: 'paymentRecordedBy'
+  }),
+  voidedBy: one(usersTable, {
+    fields: [paymentsTable.voidedByUserId],
+    references: [usersTable.id],
+    relationName: 'paymentVoidedBy'
+  }),
+  refunds: many(paymentRefundsTable)
 }))
+
+export const paymentRefundsRelations = relations(
+  paymentRefundsTable,
+  ({ one }) => ({
+    payment: one(paymentsTable, {
+      fields: [paymentRefundsTable.paymentId],
+      references: [paymentsTable.id]
+    }),
+    recordedBy: one(usersTable, {
+      fields: [paymentRefundsTable.recordedByUserId],
+      references: [usersTable.id],
+      relationName: 'paymentRefundRecordedBy'
+    })
+  })
+)
 
 export const plansRelations = relations(plansTable, ({ many }) => ({
   prices: many(planPricesTable),

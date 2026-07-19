@@ -25,8 +25,11 @@ import {
   billingCycleEnum,
   discountApplyEnum,
   discountTypeEnum,
+  invoicePaymentStatusEnum,
+  invoiceStatusEnum,
   menuItemStatusEnum,
   menuItemTypeEnum,
+  paymentStatusEnum,
   restaurantInvitationStatusEnum,
   restaurantUserRoleEnum,
   salesOrderStatusEnum,
@@ -598,10 +601,17 @@ export const salesOrdersTable = pgTable(
       }
     ),
     status: salesOrderStatusEnum('status').default('pending').notNull(),
+    cancelledAt: commonFieldDefs.date('cancelled_at'),
+    cancelledByUserId: varchar('cancelled_by_user_id').references(
+      () => usersTable.id,
+      { onDelete: 'set null' }
+    ),
+    cancellationReason: text('cancellation_reason'),
 
     customerName: varchar('customer_name').notNull(),
     customerEmail: varchar('customer_email'),
     customerPhone: varchar('customer_phone', { length: 20 }),
+    customerTaxNumber: varchar('customer_tax_number'),
     customerNotes: text('customer_notes'),
 
     itemSubtotal: commonFieldDefs.priceRequired('item_subtotal'),
@@ -612,8 +622,6 @@ export const salesOrdersTable = pgTable(
     totalDiscount: commonFieldDefs.priceRequired('total_discount'),
     totalTax: commonFieldDefs.priceRequired('total_tax'),
     total: commonFieldDefs.priceRequired('total'),
-
-    taxNumber: varchar('tax_number'),
 
     ...commonFieldDefs.dates
   },
@@ -727,17 +735,56 @@ export const invoicesTable = pgTable(
     restaurantId: varchar('restaurant_id')
       .notNull()
       .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
+    status: invoiceStatusEnum('status').notNull().default('issued'),
+    paymentStatus: invoicePaymentStatusEnum('payment_status')
+      .notNull()
+      .default('unpaid'),
+    sessionId: varchar('session_id').references(
+      () => restaurantTableSessionsTable.id,
+      {
+        onDelete: 'set null'
+      }
+    ),
     tableId: varchar('table_id').references(() => restaurantTablesTable.id, {
       onDelete: 'set null'
     }),
-    salesOrderId: varchar('sales_order_id')
-      .notNull()
-      .references(() => salesOrdersTable.id, { onDelete: 'cascade' }),
+    tableName: varchar('table_name'),
+
+    issuedAt: commonFieldDefs.date('issued_at').notNull().defaultNow(),
+    issuedByUserId: varchar('issued_by_user_id').references(
+      () => usersTable.id,
+      { onDelete: 'set null' }
+    ),
+    voidedAt: commonFieldDefs.date('voided_at'),
+    voidedByUserId: varchar('voided_by_user_id').references(
+      () => usersTable.id,
+      { onDelete: 'set null' }
+    ),
+    voidReason: text('void_reason'),
+
+    currencyCode: varchar('currency_code', { length: 3 }).notNull(),
 
     customerName: varchar('customer_name').notNull(),
     customerEmail: varchar('customer_email'),
     customerPhone: varchar('customer_phone', { length: 20 }),
+    customerTaxNumber: varchar('customer_tax_number'),
     customerNotes: text('customer_notes'),
+
+    restaurantName: varchar('restaurant_name').notNull(),
+    restaurantPhone: varchar('restaurant_phone', { length: 20 }),
+    restaurantEmail: varchar('restaurant_email'),
+    restaurantGstin: varchar('restaurant_gstin'),
+    restaurantPan: varchar('restaurant_pan'),
+    restaurantAddressLine1: varchar('restaurant_address_line_1').notNull(),
+    restaurantAddressLine2: varchar('restaurant_address_line_2'),
+    restaurantCity: varchar('restaurant_city', { length: 100 }).notNull(),
+    restaurantState: varchar('restaurant_state', { length: 100 }),
+    restaurantPostalCode: varchar('restaurant_postal_code', {
+      length: 20
+    }).notNull(),
+    restaurantCountry: varchar('restaurant_country', {
+      length: 100
+    }).notNull(),
 
     itemSubtotal: commonFieldDefs.priceRequired('item_subtotal'),
     itemTotalDiscount: commonFieldDefs.priceRequired('item_total_discount'),
@@ -747,15 +794,45 @@ export const invoicesTable = pgTable(
     totalDiscount: commonFieldDefs.priceRequired('total_discount'),
     totalTax: commonFieldDefs.priceRequired('total_tax'),
     total: commonFieldDefs.priceRequired('total'),
-
-    taxNumber: varchar('tax_number'),
+    amountPaid: commonFieldDefs.priceRequired('amount_paid'),
+    amountRefunded: commonFieldDefs.priceRequired('amount_refunded'),
 
     ...commonFieldDefs.dates
   },
   table => [
     unique().on(table.restaurantId, table.invoiceNumber),
     index().on(table.restaurantId),
+    index().on(table.restaurantId, table.issuedAt),
+    index().on(table.restaurantId, table.status, table.paymentStatus),
+    index().on(table.sessionId),
     index().on(table.tableId),
+    uniqueIndex('invoices_one_issued_session_close_idx')
+      .on(table.sessionId)
+      .where(sql`${table.sessionId} IS NOT NULL AND ${table.status} = 'issued'`)
+  ]
+)
+
+export const invoiceOrdersTable = pgTable(
+  'invoice_orders',
+  {
+    id: commonFieldDefs.id('invoice_order'),
+    invoiceId: varchar('invoice_id')
+      .notNull()
+      .references(() => invoicesTable.id, { onDelete: 'cascade' }),
+    salesOrderId: varchar('sales_order_id')
+      .notNull()
+      .references(() => salesOrdersTable.id, {
+        onDelete: 'cascade'
+      }),
+    releasedAt: commonFieldDefs.date('released_at'),
+    ...commonFieldDefs.dates
+  },
+  table => [
+    unique().on(table.invoiceId, table.salesOrderId),
+    uniqueIndex('invoice_orders_one_active_invoice_per_order_idx')
+      .on(table.salesOrderId)
+      .where(sql`${table.releasedAt} IS NULL`),
+    index().on(table.invoiceId),
     index().on(table.salesOrderId)
   ]
 )
@@ -766,7 +843,7 @@ export const invoiceItemsTable = pgTable(
     id: commonFieldDefs.id('invoice_item'),
     salesOrderItemId: varchar('sales_order_item_id')
       .notNull()
-      .references(() => salesOrderItemsTable.id, { onDelete: 'cascade' }),
+      .references(() => salesOrderItemsTable.id),
     invoiceId: varchar('invoice_id')
       .notNull()
       .references(() => invoicesTable.id, { onDelete: 'cascade' }),
@@ -863,11 +940,52 @@ export const paymentsTable = pgTable(
       .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
     invoiceId: varchar('invoice_id')
       .notNull()
-      .references(() => invoicesTable.id),
+      .references(() => invoicesTable.id, { onDelete: 'cascade' }),
+    status: paymentStatusEnum('status').notNull().default('completed'),
     amount: commonFieldDefs.priceRequired('amount'),
+    refundedAmount: commonFieldDefs.priceRequired('refunded_amount'),
+    currencyCode: varchar('currency_code', { length: 3 }).notNull(),
+    receivedAt: commonFieldDefs.date('received_at').notNull().defaultNow(),
+    recordedByUserId: varchar('recorded_by_user_id').references(
+      () => usersTable.id,
+      { onDelete: 'set null' }
+    ),
+    notes: text('notes'),
+    voidedAt: commonFieldDefs.date('voided_at'),
+    voidedByUserId: varchar('voided_by_user_id').references(
+      () => usersTable.id,
+      { onDelete: 'set null' }
+    ),
+    voidReason: text('void_reason'),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.restaurantId), index().on(table.invoiceId)]
+  table => [
+    unique().on(table.restaurantId, table.paymentNumber),
+    index().on(table.restaurantId),
+    index().on(table.invoiceId),
+    index().on(table.invoiceId, table.status),
+    index().on(table.restaurantId, table.receivedAt),
+    index().on(table.restaurantId, table.status)
+  ]
+)
+
+export const paymentRefundsTable = pgTable(
+  'payment_refunds',
+  {
+    id: commonFieldDefs.id('payment_refund'),
+    paymentId: varchar('payment_id')
+      .notNull()
+      .references(() => paymentsTable.id, { onDelete: 'cascade' }),
+    amount: commonFieldDefs.priceRequired('amount'),
+    reason: text('reason').notNull(),
+    refundedAt: commonFieldDefs.date('refunded_at').notNull().defaultNow(),
+    recordedByUserId: varchar('recorded_by_user_id').references(
+      () => usersTable.id,
+      { onDelete: 'set null' }
+    ),
+    ...commonFieldDefs.dates
+  },
+  table => [index().on(table.paymentId), index().on(table.refundedAt)]
 )
 
 export const orderReviewsTable = pgTable(

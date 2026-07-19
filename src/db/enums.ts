@@ -87,3 +87,23 @@ export const salesOrderStatusEnum = pgEnum('sales_order_status_enum', [
   'completed',
   'cancelled'
 ])
+
+// ─── Invoice & payment enums ────────────────────────────────────────────────────
+
+export const invoiceStatusEnum = pgEnum('invoice_status_enum', [
+  'issued',
+  'voided'
+])
+
+export const invoicePaymentStatusEnum = pgEnum('invoice_payment_status_enum', [
+  'unpaid',
+  'partially_paid',
+  'paid'
+])
+
+export const paymentStatusEnum = pgEnum('payment_status_enum', [
+  'completed',
+  'voided',
+  'partially_refunded',
+  'refunded'
+])
