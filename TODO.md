@@ -1,3 +1,4 @@
-Reports
-Invoice Generation -> merge orders in session
+Tests
 Documentation
+Reports
+AI Chat
