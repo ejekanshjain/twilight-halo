@@ -24,6 +24,10 @@ const nextConfig: NextConfig = {
       {
         // test
         hostname: 'images.unsplash.com'
+      },
+      {
+        // test
+        hostname: 'plus.unsplash.com'
       }
     ]
   },
