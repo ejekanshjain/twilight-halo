@@ -242,6 +242,7 @@ export const createOrderAction = actionClient
               customerPhone,
               customerEmail,
               customerNotes,
+              currencyCode: restaurant.currencyCode,
               itemSubtotal: overall.item.subtotal,
               itemTotalDiscount: overall.item.totalDiscount,
               itemTotalTax: overall.item.totalTax,

@@ -474,6 +474,7 @@ export const createSessionOrderAction = authActionClient
             parsedInput.customerName?.trim() || `${session.table.name} guest`,
           customerPhone: parsedInput.customerPhone || null,
           customerNotes: parsedInput.customerNotes || null,
+          currencyCode: session.restaurant.currencyCode,
           itemSubtotal: overall.item.subtotal,
           itemTotalDiscount: overall.item.totalDiscount,
           itemTotalTax: overall.item.totalTax,

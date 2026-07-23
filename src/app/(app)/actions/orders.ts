@@ -5,7 +5,6 @@ import { z } from 'zod'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
 import {
-  restaurantsTable,
   salesOrderItemsTable,
   salesOrdersTable,
   salesOrderStatusEnum
@@ -246,23 +245,17 @@ export const updateOrderItemsAction = authActionClient
     }) => {
       await assertCanOperateRestaurant(restaurantId, user.id)
 
-      const [order, restaurant] = await Promise.all([
-        db.query.salesOrdersTable.findFirst({
-          where: and(
-            eq(salesOrdersTable.id, orderId),
-            eq(salesOrdersTable.restaurantId, restaurantId)
-          ),
-          with: {
-            items: {
-              with: { taxRates: true, discounts: true }
-            }
+      const order = await db.query.salesOrdersTable.findFirst({
+        where: and(
+          eq(salesOrdersTable.id, orderId),
+          eq(salesOrdersTable.restaurantId, restaurantId)
+        ),
+        with: {
+          items: {
+            with: { taxRates: true, discounts: true }
           }
-        }),
-        db.query.restaurantsTable.findFirst({
-          where: eq(restaurantsTable.id, restaurantId),
-          columns: { currencyCode: true }
-        })
-      ])
+        }
+      })
 
       if (!order) throw new Error('Order not found')
 
@@ -283,7 +276,7 @@ export const updateOrderItemsAction = authActionClient
         throw new Error('Cannot remove all items from an order')
       }
 
-      const currencyCode = restaurant?.currencyCode ?? 'USD'
+      const currencyCode = order.currencyCode
 
       await db.transaction(async tx => {
         for (const [itemId, newQty] of updateMap) {

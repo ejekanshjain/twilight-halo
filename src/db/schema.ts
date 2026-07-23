@@ -616,6 +616,8 @@ export const salesOrdersTable = pgTable(
     customerTaxNumber: varchar('customer_tax_number'),
     customerNotes: text('customer_notes'),
 
+    currencyCode: varchar('currency_code', { length: 3 }).notNull(),
+
     itemSubtotal: commonFieldDefs.priceRequired('item_subtotal'),
     itemTotalDiscount: commonFieldDefs.priceRequired('item_total_discount'),
     itemTotalTax: commonFieldDefs.priceRequired('item_total_tax'),
@@ -767,8 +769,6 @@ export const invoicesTable = pgTable(
     ),
     voidReason: text('void_reason'),
 
-    currencyCode: varchar('currency_code', { length: 3 }).notNull(),
-
     customerName: varchar('customer_name').notNull(),
     customerEmail: varchar('customer_email'),
     customerPhone: varchar('customer_phone', { length: 20 }),
@@ -790,6 +790,8 @@ export const invoicesTable = pgTable(
     restaurantCountry: varchar('restaurant_country', {
       length: 100
     }).notNull(),
+
+    currencyCode: varchar('currency_code', { length: 3 }).notNull(),
 
     itemSubtotal: commonFieldDefs.priceRequired('item_subtotal'),
     itemTotalDiscount: commonFieldDefs.priceRequired('item_total_discount'),
@@ -950,9 +952,9 @@ export const paymentsTable = pgTable(
     status: paymentStatusEnum('status').notNull().default('completed'),
     method: paymentMethodEnum('method').notNull(),
     paymentReference: varchar('payment_reference', { length: 255 }),
+    currencyCode: varchar('currency_code', { length: 3 }).notNull(),
     amount: commonFieldDefs.priceRequired('amount'),
     refundedAmount: commonFieldDefs.priceRequired('refunded_amount'),
-    currencyCode: varchar('currency_code', { length: 3 }).notNull(),
     receivedAt: commonFieldDefs.date('received_at').notNull().defaultNow(),
     recordedByUserId: varchar('recorded_by_user_id').references(
       () => usersTable.id,
@@ -987,6 +989,7 @@ export const paymentRefundsTable = pgTable(
       .references(() => paymentsTable.id, { onDelete: 'cascade' }),
     method: paymentMethodEnum('method').notNull(),
     paymentReference: varchar('payment_reference', { length: 255 }),
+    currencyCode: varchar('currency_code', { length: 3 }).notNull(),
     amount: commonFieldDefs.priceRequired('amount'),
     reason: text('reason').notNull(),
     refundedAt: commonFieldDefs.date('refunded_at').notNull().defaultNow(),
