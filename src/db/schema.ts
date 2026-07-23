@@ -25,7 +25,8 @@ import {
   billingCycleEnum,
   discountApplyEnum,
   discountTypeEnum,
-  invoicePaymentStatusEnum,
+  invoiceRefundStatusEnum,
+  invoiceSettlementStatusEnum,
   invoiceStatusEnum,
   menuItemStatusEnum,
   menuItemTypeEnum,
@@ -737,9 +738,12 @@ export const invoicesTable = pgTable(
       .notNull()
       .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
     status: invoiceStatusEnum('status').notNull().default('issued'),
-    paymentStatus: invoicePaymentStatusEnum('payment_status')
+    settlementStatus: invoiceSettlementStatusEnum('settlement_status')
       .notNull()
       .default('unpaid'),
+    refundStatus: invoiceRefundStatusEnum('refund_status')
+      .notNull()
+      .default('none'),
     sessionId: varchar('session_id').references(
       () => restaurantTableSessionsTable.id,
       {
@@ -804,7 +808,8 @@ export const invoicesTable = pgTable(
     unique().on(table.restaurantId, table.invoiceNumber),
     index().on(table.restaurantId),
     index().on(table.restaurantId, table.issuedAt),
-    index().on(table.restaurantId, table.status, table.paymentStatus),
+    index().on(table.restaurantId, table.status, table.settlementStatus),
+    index().on(table.restaurantId, table.status, table.refundStatus),
     index().on(table.sessionId),
     index().on(table.tableId),
     uniqueIndex('invoices_one_issued_session_close_idx')

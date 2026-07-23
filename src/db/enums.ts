@@ -95,10 +95,15 @@ export const invoiceStatusEnum = pgEnum('invoice_status_enum', [
   'voided'
 ])
 
-export const invoicePaymentStatusEnum = pgEnum('invoice_payment_status_enum', [
-  'unpaid',
-  'partially_paid',
-  'paid'
+export const invoiceSettlementStatusEnum = pgEnum(
+  'invoice_settlement_status_enum',
+  ['unpaid', 'partially_paid', 'paid']
+)
+
+export const invoiceRefundStatusEnum = pgEnum('invoice_refund_status_enum', [
+  'none',
+  'partially_refunded',
+  'fully_refunded'
 ])
 
 export const paymentStatusEnum = pgEnum('payment_status_enum', [
