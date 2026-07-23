@@ -29,6 +29,7 @@ import {
   invoiceStatusEnum,
   menuItemStatusEnum,
   menuItemTypeEnum,
+  paymentMethodEnum,
   paymentStatusEnum,
   restaurantInvitationStatusEnum,
   restaurantUserRoleEnum,
@@ -942,6 +943,8 @@ export const paymentsTable = pgTable(
       .notNull()
       .references(() => invoicesTable.id, { onDelete: 'cascade' }),
     status: paymentStatusEnum('status').notNull().default('completed'),
+    method: paymentMethodEnum('method').notNull(),
+    paymentReference: varchar('payment_reference', { length: 255 }),
     amount: commonFieldDefs.priceRequired('amount'),
     refundedAmount: commonFieldDefs.priceRequired('refunded_amount'),
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
@@ -965,6 +968,7 @@ export const paymentsTable = pgTable(
     index().on(table.invoiceId),
     index().on(table.invoiceId, table.status),
     index().on(table.restaurantId, table.receivedAt),
+    index().on(table.restaurantId, table.method, table.receivedAt),
     index().on(table.restaurantId, table.status)
   ]
 )
@@ -976,6 +980,8 @@ export const paymentRefundsTable = pgTable(
     paymentId: varchar('payment_id')
       .notNull()
       .references(() => paymentsTable.id, { onDelete: 'cascade' }),
+    method: paymentMethodEnum('method').notNull(),
+    paymentReference: varchar('payment_reference', { length: 255 }),
     amount: commonFieldDefs.priceRequired('amount'),
     reason: text('reason').notNull(),
     refundedAt: commonFieldDefs.date('refunded_at').notNull().defaultNow(),

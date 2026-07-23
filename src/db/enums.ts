@@ -107,3 +107,11 @@ export const paymentStatusEnum = pgEnum('payment_status_enum', [
   'partially_refunded',
   'refunded'
 ])
+
+export const paymentMethodEnum = pgEnum('payment_method_enum', [
+  'cash',
+  'card',
+  'upi',
+  'bank_transfer',
+  'other'
+])
