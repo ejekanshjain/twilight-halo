@@ -172,7 +172,8 @@ export function OrderDetailClient({
   }
 
   const items = order.items || []
-  const isTerminal = ['completed', 'cancelled'].includes(order.status)
+  const isTerminal =
+    ['completed', 'cancelled'].includes(order.status) || !!order.activeInvoice
   const allRemoved =
     isEditing && Object.values(editQuantities).every(q => q === 0)
 
@@ -204,8 +205,24 @@ export function OrderDetailClient({
               {order.table.name}
             </Badge>
           )}
+          {order.activeInvoice && (
+            <Badge variant="outline" asChild>
+              <Link
+                href={`/app/${restaurantId}/invoices/${order.activeInvoice.id}`}
+              >
+                Invoice {order.activeInvoice.invoiceNumber}
+              </Link>
+            </Badge>
+          )}
         </div>
       </PageHeading>
+
+      {order.activeInvoice && (
+        <div className="border-info/25 bg-info/10 text-info rounded-lg border px-3 py-2 text-sm">
+          This order is on an active invoice and cannot be edited or cancelled.
+          Void the invoice first if you need to correct it.
+        </div>
+      )}
 
       {/* Status action bar */}
       {!isTerminal && (

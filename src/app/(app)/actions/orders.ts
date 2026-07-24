@@ -1,10 +1,21 @@
 'use server'
 
-import { and, asc, count, desc, eq, ilike, inArray, or } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNull,
+  or
+} from 'drizzle-orm'
 import { z } from 'zod'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
 import {
+  invoiceOrdersTable,
   salesOrderItemsTable,
   salesOrdersTable,
   salesOrderStatusEnum
@@ -36,6 +47,25 @@ const TERMINAL_ORDER_STATUSES: ReadonlySet<OrderStatus> = new Set([
   'completed',
   'cancelled'
 ])
+
+async function assertNotActivelyInvoiced(
+  orderId: string,
+  orderNumber?: string
+) {
+  const active = await db.query.invoiceOrdersTable.findFirst({
+    where: and(
+      eq(invoiceOrdersTable.salesOrderId, orderId),
+      isNull(invoiceOrdersTable.releasedAt)
+    ),
+    columns: { id: true }
+  })
+  if (active) {
+    const label = orderNumber ? `Order #${orderNumber}` : 'This order'
+    throw new Error(
+      `${label} is on an active invoice and cannot be changed. Void the invoice first to correct it.`
+    )
+  }
+}
 
 /**
  * Allowed forward transitions for the order status state machine.
@@ -148,7 +178,7 @@ export const updateOrderStatusAction = authActionClient
           eq(salesOrdersTable.id, orderId),
           eq(salesOrdersTable.restaurantId, restaurantId)
         ),
-        columns: { status: true }
+        columns: { status: true, orderNumber: true }
       })
 
       if (!order) {
@@ -167,11 +197,25 @@ export const updateOrderStatusAction = authActionClient
             `Cannot change order status from ${order.status} to ${status}.`
           )
         }
+
+        if (status === 'cancelled') {
+          await assertNotActivelyInvoiced(orderId, order.orderNumber)
+        }
       }
 
       const [updated] = await db
         .update(salesOrdersTable)
-        .set({ status, updatedAt: new Date() })
+        .set({
+          status,
+          updatedAt: new Date(),
+          ...(status === 'cancelled'
+            ? {
+                cancelledAt: new Date(),
+                cancelledByUserId: user.id,
+                cancellationReason: 'Cancelled by staff'
+              }
+            : {})
+        })
         .where(
           and(
             eq(salesOrdersTable.id, orderId),
@@ -214,13 +258,40 @@ export const getOrderByIdAction = authActionClient
             discounts: true,
             taxRates: true
           }
+        },
+        invoiceOrders: {
+          columns: {
+            id: true,
+            invoiceId: true,
+            releasedAt: true
+          },
+          with: {
+            invoice: {
+              columns: {
+                id: true,
+                invoiceNumber: true,
+                status: true
+              }
+            }
+          }
         }
       }
     })
 
     if (!order) throw new Error('Order not found')
 
-    return order
+    const activeInvoice = order.invoiceOrders.find(io => io.releasedAt === null)
+
+    return {
+      ...order,
+      activeInvoice: activeInvoice
+        ? {
+            id: activeInvoice.invoice.id,
+            invoiceNumber: activeInvoice.invoice.invoiceNumber,
+            status: activeInvoice.invoice.status
+          }
+        : null
+    }
   })
 
 export const updateOrderItemsAction = authActionClient
@@ -264,6 +335,8 @@ export const updateOrderItemsAction = authActionClient
           `This order is ${order.status} and its items can no longer be edited.`
         )
       }
+
+      await assertNotActivelyInvoiced(orderId, order.orderNumber)
 
       const updateMap = new Map(items.map(i => [i.id, i.quantity]))
 
