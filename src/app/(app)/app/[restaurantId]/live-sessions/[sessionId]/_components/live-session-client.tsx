@@ -4,12 +4,13 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Loader2, Plus, Square, TableProperties } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import {
-  closeTableSessionAction,
-  getLiveSessionAction
-} from '~/app/(app)/actions/live-sessions'
+  closeTableSessionWithInvoiceAction,
+  previewSessionCloseAction
+} from '~/app/(app)/actions/invoices'
+import { getLiveSessionAction } from '~/app/(app)/actions/live-sessions'
 import {
   getOrdersAction,
   updateOrderStatusAction
@@ -27,6 +28,10 @@ import {
   DialogHeader,
   DialogTitle
 } from '~/components/ui/dialog'
+import { Input } from '~/components/ui/input'
+import { Label } from '~/components/ui/label'
+import { Textarea } from '~/components/ui/textarea'
+import { formatCurrency } from '~/lib/format-currency'
 import {
   useSafeActionMutation,
   useSafeActionQuery
@@ -65,6 +70,12 @@ export function LiveSessionClient({
   const [placeOrderOpen, setPlaceOrderOpen] = useState(false)
   const [closeDialogOpen, setCloseDialogOpen] = useState(false)
 
+  const [customerName, setCustomerName] = useState('')
+  const [customerPhone, setCustomerPhone] = useState('')
+  const [customerEmail, setCustomerEmail] = useState('')
+  const [customerTaxNumber, setCustomerTaxNumber] = useState('')
+  const [customerNotes, setCustomerNotes] = useState('')
+
   const ordersQueryKey = `live-session-orders-${sessionId}`
 
   const { data: session } = useSafeActionQuery(
@@ -94,6 +105,24 @@ export function LiveSessionClient({
     { refetchInterval: 10_000 }
   )
 
+  const { data: closePreview, isLoading: isPreviewLoading } =
+    useSafeActionQuery(
+      `session-close-preview-${sessionId}`,
+      previewSessionCloseAction,
+      { restaurantId, sessionId },
+      { enabled: closeDialogOpen }
+    )
+
+  useEffect(() => {
+    if (!closeDialogOpen || !closePreview?.suggestedCustomer) return
+    const c = closePreview.suggestedCustomer
+    setCustomerName(c.customerName)
+    setCustomerPhone(c.customerPhone ?? '')
+    setCustomerEmail(c.customerEmail ?? '')
+    setCustomerTaxNumber(c.customerTaxNumber ?? '')
+    setCustomerNotes(c.customerNotes ?? '')
+  }, [closeDialogOpen, closePreview?.suggestedCustomer])
+
   const { mutate: updateStatus } = useSafeActionMutation(
     updateOrderStatusAction,
     {
@@ -118,17 +147,28 @@ export function LiveSessionClient({
   )
 
   const { mutate: closeSession, isPending: isClosingSession } =
-    useSafeActionMutation(closeTableSessionAction, {
-      onSuccess: () => {
-        toast.success('Session closed')
+    useSafeActionMutation(closeTableSessionWithInvoiceAction, {
+      onSuccess: result => {
+        if (result?.invoice) {
+          toast.success(
+            `Session closed · Invoice ${result.invoice.invoiceNumber} created`
+          )
+          queryClient.invalidateQueries({
+            queryKey: [`invoices-${restaurantId}`]
+          })
+          setCloseDialogOpen(false)
+          router.push(`/app/${restaurantId}/invoices/${result.invoice.id}`)
+        } else {
+          toast.success('Session closed')
+          setCloseDialogOpen(false)
+          router.push(`/app/${restaurantId}/live-sessions`)
+        }
         queryClient.invalidateQueries({
           queryKey: [`live-sessions-${restaurantId}`]
         })
         queryClient.invalidateQueries({
           queryKey: [`live-orders-${restaurantId}`]
         })
-        setCloseDialogOpen(false)
-        router.push(`/app/${restaurantId}/live-sessions`)
       },
       onError: err => toast.error(err.message || 'Failed to close session')
     })
@@ -142,9 +182,39 @@ export function LiveSessionClient({
       })
     : null
   const isSessionClosed = !!session?.endedAt
-  const activeOrderCount = orders.filter(o =>
-    ACTIVE_ORDER_STATUSES.includes(o.status)
-  ).length
+  const activeOrderCount =
+    closePreview?.activeOrderCount ??
+    orders.filter(o => ACTIVE_ORDER_STATUSES.includes(o.status)).length
+
+  const billableCount = closePreview?.billableOrders.length ?? 0
+  const needsCustomerConfirm =
+    billableCount > 0 &&
+    (closePreview?.customerDetailsDiffer || billableCount > 0)
+
+  const handleClose = () => {
+    if (activeOrderCount > 0) return
+
+    if (billableCount > 0) {
+      if (!customerName.trim()) {
+        toast.error('Customer name is required for the invoice')
+        return
+      }
+      closeSession({
+        restaurantId,
+        sessionId,
+        customer: {
+          customerName: customerName.trim(),
+          customerPhone: customerPhone.trim() || null,
+          customerEmail: customerEmail.trim() || null,
+          customerTaxNumber: customerTaxNumber.trim() || null,
+          customerNotes: customerNotes.trim() || null
+        }
+      })
+      return
+    }
+
+    closeSession({ restaurantId, sessionId })
+  }
 
   return (
     <div className="space-y-6">
@@ -224,21 +294,125 @@ export function LiveSessionClient({
       />
 
       <Dialog open={closeDialogOpen} onOpenChange={setCloseDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Close this session?</DialogTitle>
             <DialogDescription>
               This will mark {session?.table?.name ?? 'this table'} as inactive.
-              A new order from the customer QR or staff screen will start a new
-              session for the table.
+              {billableCount > 0
+                ? ' A session-close invoice will be created for remaining completed orders.'
+                : ' A new order will start a new session for the table.'}
             </DialogDescription>
           </DialogHeader>
-          {activeOrderCount > 0 && (
-            <div className="border-warning/25 bg-warning/10 text-warning rounded-lg border px-3 py-2 text-sm">
-              Resolve {activeOrderCount} active order
-              {activeOrderCount === 1 ? '' : 's'} before closing this session.
+
+          {isPreviewLoading ? (
+            <div className="text-muted-foreground flex items-center gap-2 text-sm">
+              <Loader2 className="size-4 animate-spin" />
+              Checking orders…
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {activeOrderCount > 0 && (
+                <div className="border-warning/25 bg-warning/10 text-warning rounded-lg border px-3 py-2 text-sm">
+                  Resolve {activeOrderCount} active order
+                  {activeOrderCount === 1 ? '' : 's'} before closing this
+                  session.
+                </div>
+              )}
+
+              {billableCount > 0 && activeOrderCount === 0 && (
+                <div className="space-y-3">
+                  <div className="bg-muted/40 rounded-lg border px-3 py-2 text-sm">
+                    <p className="font-medium">
+                      {billableCount} order
+                      {billableCount === 1 ? '' : 's'} will be invoiced
+                    </p>
+                    <p className="text-muted-foreground text-xs">
+                      Est. total{' '}
+                      {formatCurrency(
+                        closePreview?.currencyCode || currencyCode,
+                        closePreview?.estimatedTotal ?? 0
+                      )}
+                    </p>
+                    <ul className="text-muted-foreground mt-2 space-y-0.5 text-xs">
+                      {closePreview?.billableOrders.map(o => (
+                        <li key={o.id}>
+                          #{o.orderNumber} · {o.customerName} ·{' '}
+                          {formatCurrency(
+                            o.currencyCode || currencyCode,
+                            o.total
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  {closePreview?.customerDetailsDiffer && (
+                    <p className="text-warning text-xs">
+                      Customer details differ across orders. Confirm the invoice
+                      customer below.
+                    </p>
+                  )}
+
+                  {needsCustomerConfirm && (
+                    <div className="grid gap-2">
+                      <div className="space-y-1">
+                        <Label htmlFor="close-customer-name">
+                          Customer name *
+                        </Label>
+                        <Input
+                          id="close-customer-name"
+                          value={customerName}
+                          onChange={e => setCustomerName(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="close-customer-phone">Phone</Label>
+                        <Input
+                          id="close-customer-phone"
+                          value={customerPhone}
+                          onChange={e => setCustomerPhone(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="close-customer-email">Email</Label>
+                        <Input
+                          id="close-customer-email"
+                          value={customerEmail}
+                          onChange={e => setCustomerEmail(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="close-customer-tax">Tax number</Label>
+                        <Input
+                          id="close-customer-tax"
+                          value={customerTaxNumber}
+                          onChange={e => setCustomerTaxNumber(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="close-customer-notes">Notes</Label>
+                        <Textarea
+                          id="close-customer-notes"
+                          value={customerNotes}
+                          onChange={e => setCustomerNotes(e.target.value)}
+                          rows={2}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {billableCount === 0 && activeOrderCount === 0 && (
+                <p className="text-muted-foreground text-sm">
+                  No uninvoiced completed orders. The session will close without
+                  creating an invoice.
+                </p>
+              )}
             </div>
           )}
+
           <DialogFooter>
             <Button
               variant="outline"
@@ -249,13 +423,18 @@ export function LiveSessionClient({
             </Button>
             <Button
               variant="destructive"
-              disabled={isClosingSession || activeOrderCount > 0}
-              onClick={() => closeSession({ restaurantId, sessionId })}
+              disabled={
+                isClosingSession ||
+                isPreviewLoading ||
+                activeOrderCount > 0 ||
+                (billableCount > 0 && !customerName.trim())
+              }
+              onClick={handleClose}
             >
               {isClosingSession && (
                 <Loader2 className="mr-2 size-4 animate-spin" />
               )}
-              Close Session
+              {billableCount > 0 ? 'Close & invoice' : 'Close Session'}
             </Button>
           </DialogFooter>
         </DialogContent>

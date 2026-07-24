@@ -1,6 +1,6 @@
 'use server'
 
-import { and, asc, count, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '~/db'
 import {
@@ -134,71 +134,6 @@ export const startTableSessionAction = authActionClient
 
     return created
   })
-
-export const closeTableSessionAction = authActionClient
-  .inputSchema(
-    z.object({
-      restaurantId: stringValidation,
-      sessionId: stringValidation
-    })
-  )
-  .action(
-    async ({ parsedInput: { restaurantId, sessionId }, ctx: { user } }) => {
-      await assertCanOperateRestaurant(restaurantId, user.id)
-
-      const session = await db.query.restaurantTableSessionsTable.findFirst({
-        where: and(
-          eq(restaurantTableSessionsTable.id, sessionId),
-          eq(restaurantTableSessionsTable.restaurantId, restaurantId),
-          isNull(restaurantTableSessionsTable.endedAt)
-        ),
-        columns: {
-          id: true
-        }
-      })
-
-      if (!session) {
-        throw new Error('Active session not found.')
-      }
-
-      const [activeOrders] = await db
-        .select({ count: count() })
-        .from(salesOrdersTable)
-        .where(
-          and(
-            eq(salesOrdersTable.sessionId, sessionId),
-            inArray(salesOrdersTable.status, [...activeOrderStatuses])
-          )
-        )
-
-      if ((activeOrders?.count ?? 0) > 0) {
-        throw new Error(
-          'Complete or cancel all active orders before closing this session.'
-        )
-      }
-
-      const [closed] = await db
-        .update(restaurantTableSessionsTable)
-        .set({
-          endedAt: new Date()
-        })
-        .where(
-          and(
-            eq(restaurantTableSessionsTable.id, sessionId),
-            eq(restaurantTableSessionsTable.restaurantId, restaurantId),
-            isNull(restaurantTableSessionsTable.endedAt)
-          )
-        )
-        .returning({
-          id: restaurantTableSessionsTable.id,
-          endedAt: restaurantTableSessionsTable.endedAt
-        })
-
-      if (!closed) throw new Error('Failed to close session.')
-
-      return closed
-    }
-  )
 
 export const getLiveSessionAction = authActionClient
   .inputSchema(

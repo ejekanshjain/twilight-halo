@@ -1,0 +1,862 @@
+'use client'
+
+import { useQueryClient } from '@tanstack/react-query'
+import { format } from 'date-fns'
+import {
+  ArrowLeft,
+  Ban,
+  FileText,
+  Loader2,
+  RotateCcw,
+  Wallet
+} from 'lucide-react'
+import Link from 'next/link'
+import { useState } from 'react'
+import { toast } from 'sonner'
+import {
+  getInvoiceByIdAction,
+  recordPaymentAction,
+  refundPaymentAction,
+  voidInvoiceAction,
+  voidPaymentAction
+} from '~/app/(app)/actions/invoices'
+import { PageHeading } from '~/components/page-heading'
+import { Badge } from '~/components/ui/badge'
+import { Button } from '~/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '~/components/ui/dialog'
+import { Input } from '~/components/ui/input'
+import { Label } from '~/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '~/components/ui/select'
+import { Separator } from '~/components/ui/separator'
+import { Textarea } from '~/components/ui/textarea'
+import { PAYMENT_METHOD_LABELS, type PaymentMethod } from '~/lib/invoices'
+import { formatCurrency } from '~/lib/format-currency'
+import {
+  useSafeActionMutation,
+  useSafeActionQuery
+} from '~/lib/safe-action-client'
+
+const METHODS = Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]
+
+function settlementClass(status: string) {
+  switch (status) {
+    case 'paid':
+      return 'bg-success/15 text-success border-success/20'
+    case 'partially_paid':
+      return 'bg-warning/15 text-warning border-warning/20'
+    default:
+      return 'bg-muted text-muted-foreground border-border'
+  }
+}
+
+export function InvoiceDetailClient({
+  restaurantId,
+  invoiceId
+}: {
+  restaurantId: string
+  invoiceId: string
+}) {
+  const queryClient = useQueryClient()
+  const queryKey = `invoice-${invoiceId}`
+
+  const { data: invoice, isLoading } = useSafeActionQuery(
+    queryKey,
+    getInvoiceByIdAction,
+    { restaurantId, invoiceId }
+  )
+
+  const [payOpen, setPayOpen] = useState(false)
+  const [voidInvoiceOpen, setVoidInvoiceOpen] = useState(false)
+  const [voidPaymentId, setVoidPaymentId] = useState<string | null>(null)
+  const [refundPaymentId, setRefundPaymentId] = useState<string | null>(null)
+
+  const [payMethod, setPayMethod] = useState<PaymentMethod>('cash')
+  const [payAmount, setPayAmount] = useState('')
+  const [payRef, setPayRef] = useState('')
+  const [payNotes, setPayNotes] = useState('')
+
+  const [voidReason, setVoidReason] = useState('')
+  const [voidPaymentReason, setVoidPaymentReason] = useState('')
+
+  const [refundMethod, setRefundMethod] = useState<PaymentMethod>('cash')
+  const [refundAmount, setRefundAmount] = useState('')
+  const [refundReason, setRefundReason] = useState('')
+  const [refundRef, setRefundRef] = useState('')
+
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: [queryKey] })
+    queryClient.invalidateQueries({ queryKey: [`invoices-${restaurantId}`] })
+  }
+
+  const { mutate: recordPayment, isPending: isPaying } = useSafeActionMutation(
+    recordPaymentAction,
+    {
+      onSuccess: () => {
+        toast.success('Payment recorded')
+        setPayOpen(false)
+        setPayAmount('')
+        setPayRef('')
+        setPayNotes('')
+        invalidate()
+      },
+      onError: err => toast.error(err.message || 'Failed to record payment')
+    }
+  )
+
+  const { mutate: voidPayment, isPending: isVoidingPayment } =
+    useSafeActionMutation(voidPaymentAction, {
+      onSuccess: () => {
+        toast.success('Payment voided')
+        setVoidPaymentId(null)
+        setVoidPaymentReason('')
+        invalidate()
+      },
+      onError: err => toast.error(err.message || 'Failed to void payment')
+    })
+
+  const { mutate: refundPayment, isPending: isRefunding } =
+    useSafeActionMutation(refundPaymentAction, {
+      onSuccess: () => {
+        toast.success('Refund recorded')
+        setRefundPaymentId(null)
+        setRefundAmount('')
+        setRefundReason('')
+        setRefundRef('')
+        invalidate()
+      },
+      onError: err => toast.error(err.message || 'Failed to record refund')
+    })
+
+  const { mutate: voidInvoice, isPending: isVoidingInvoice } =
+    useSafeActionMutation(voidInvoiceAction, {
+      onSuccess: () => {
+        toast.success('Invoice voided')
+        setVoidInvoiceOpen(false)
+        setVoidReason('')
+        invalidate()
+      },
+      onError: err => toast.error(err.message || 'Failed to void invoice')
+    })
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-24">
+        <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
+      </div>
+    )
+  }
+
+  if (!invoice) {
+    return (
+      <div className="py-24 text-center">
+        <p className="text-muted-foreground">Invoice not found.</p>
+        <Button variant="outline" size="sm" className="mt-4" asChild>
+          <Link href={`/app/${restaurantId}/invoices`}>
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to Invoices
+          </Link>
+        </Button>
+      </div>
+    )
+  }
+
+  const currency = invoice.currencyCode
+  const isIssued = invoice.status === 'issued'
+  const canPay =
+    isIssued &&
+    (invoice.settlementStatus === 'unpaid' ||
+      invoice.settlementStatus === 'partially_paid')
+  const canVoidInvoice =
+    isIssued &&
+    Number(invoice.amountPaid) === 0 &&
+    invoice.payments.every(
+      p => p.status === 'voided' || p.status === 'refunded'
+    )
+
+  const refundTarget = invoice.payments.find(p => p.id === refundPaymentId)
+
+  return (
+    <div className="space-y-6">
+      <Button variant="ghost" size="sm" className="-ml-2" asChild>
+        <Link href={`/app/${restaurantId}/invoices`}>
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          Back to Invoices
+        </Link>
+      </Button>
+
+      <PageHeading
+        title={`Invoice ${invoice.invoiceNumber}`}
+        description={`Issued ${format(new Date(invoice.issuedAt), 'PPPp')}${
+          invoice.issuedBy?.name ? ` by ${invoice.issuedBy.name}` : ''
+        }`}
+        icon={FileText}
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge
+            variant="outline"
+            className={
+              invoice.status === 'voided'
+                ? 'bg-destructive/15 text-destructive border-destructive/20'
+                : 'bg-info/15 text-info border-info/20'
+            }
+          >
+            {invoice.status}
+          </Badge>
+          {isIssued && (
+            <Badge
+              variant="outline"
+              className={settlementClass(invoice.settlementStatus)}
+            >
+              {invoice.settlementStatus.replaceAll('_', ' ')}
+            </Badge>
+          )}
+          {invoice.refundStatus !== 'none' && (
+            <Badge
+              variant="outline"
+              className="bg-warning/15 text-warning border-warning/20"
+            >
+              {invoice.refundStatus.replaceAll('_', ' ')}
+            </Badge>
+          )}
+          {canPay && (
+            <Button
+              size="sm"
+              onClick={() => {
+                setPayAmount(Number(invoice.balanceDue).toFixed(2))
+                setPayOpen(true)
+              }}
+            >
+              <Wallet className="mr-2 h-4 w-4" />
+              Record payment
+            </Button>
+          )}
+          {canVoidInvoice && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setVoidInvoiceOpen(true)}
+            >
+              <Ban className="mr-2 h-4 w-4" />
+              Void invoice
+            </Button>
+          )}
+        </div>
+      </PageHeading>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="text-base">Line items</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {invoice.items.map(item => (
+              <div key={item.id} className="space-y-1">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="font-medium">
+                      {item.itemName}{' '}
+                      <span className="text-muted-foreground font-normal">
+                        × {item.quantity}
+                      </span>
+                    </p>
+                    {item.addOns.length > 0 && (
+                      <p className="text-muted-foreground text-xs">
+                        {item.addOns
+                          .map(a => a.addOnName)
+                          .join(', ')}
+                      </p>
+                    )}
+                  </div>
+                  <p className="font-mono text-sm">
+                    {formatCurrency(currency, item.total)}
+                  </p>
+                </div>
+              </div>
+            ))}
+            <Separator />
+            <div className="space-y-1 text-sm">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Subtotal</span>
+                <span>{formatCurrency(currency, invoice.subTotal)}</span>
+              </div>
+              {Number(invoice.totalDiscount) > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Discount</span>
+                  <span>
+                    -{formatCurrency(currency, invoice.totalDiscount)}
+                  </span>
+                </div>
+              )}
+              {Number(invoice.totalTax) > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Tax</span>
+                  <span>{formatCurrency(currency, invoice.totalTax)}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-base font-semibold">
+                <span>Total</span>
+                <span>{formatCurrency(currency, invoice.total)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Paid (net)</span>
+                <span>{formatCurrency(currency, invoice.amountPaid)}</span>
+              </div>
+              {Number(invoice.amountRefunded) > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Refunded</span>
+                  <span>
+                    {formatCurrency(currency, invoice.amountRefunded)}
+                  </span>
+                </div>
+              )}
+              <div className="flex justify-between font-medium">
+                <span>Balance due</span>
+                <span>{formatCurrency(currency, invoice.balanceDue)}</span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Customer</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-1 text-sm">
+              <p className="font-medium">{invoice.customerName}</p>
+              {invoice.customerPhone && (
+                <p className="text-muted-foreground">{invoice.customerPhone}</p>
+              )}
+              {invoice.customerEmail && (
+                <p className="text-muted-foreground">{invoice.customerEmail}</p>
+              )}
+              {invoice.customerTaxNumber && (
+                <p className="text-muted-foreground">
+                  Tax: {invoice.customerTaxNumber}
+                </p>
+              )}
+              {invoice.tableName && (
+                <p className="text-muted-foreground">
+                  Table: {invoice.tableName}
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Restaurant</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-1 text-sm">
+              <p className="font-medium">{invoice.restaurantName}</p>
+              <p className="text-muted-foreground">
+                {invoice.restaurantAddressLine1}
+                {invoice.restaurantAddressLine2
+                  ? `, ${invoice.restaurantAddressLine2}`
+                  : ''}
+              </p>
+              <p className="text-muted-foreground">
+                {invoice.restaurantCity}
+                {invoice.restaurantState ? `, ${invoice.restaurantState}` : ''}{' '}
+                {invoice.restaurantPostalCode}
+              </p>
+              {invoice.restaurantGstin && (
+                <p className="text-muted-foreground">
+                  GSTIN: {invoice.restaurantGstin}
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          {invoice.orders.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Orders</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2 text-sm">
+                {invoice.orders.map(link => (
+                  <div
+                    key={link.id}
+                    className="flex items-center justify-between gap-2"
+                  >
+                    <Link
+                      href={`/app/${restaurantId}/orders/${link.salesOrder.id}`}
+                      className="text-primary font-mono hover:underline"
+                    >
+                      #{link.salesOrder.orderNumber}
+                    </Link>
+                    <span className="text-muted-foreground text-xs">
+                      {link.releasedAt ? 'Released' : 'Active'}
+                    </span>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Payments</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {invoice.payments.length === 0 ? (
+            <p className="text-muted-foreground text-sm">No payments yet.</p>
+          ) : (
+            <div className="space-y-4">
+              {invoice.payments.map(payment => {
+                const remaining =
+                  Number(payment.amount) - Number(payment.refundedAmount)
+                const canVoidPayment =
+                  isIssued &&
+                  payment.status === 'completed' &&
+                  Number(payment.refundedAmount) === 0
+                const canRefund =
+                  isIssued &&
+                  payment.status !== 'voided' &&
+                  payment.status !== 'refunded' &&
+                  remaining > 0
+
+                return (
+                  <div
+                    key={payment.id}
+                    className="rounded-lg border px-4 py-3"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-sm font-semibold">
+                            {payment.paymentNumber}
+                          </span>
+                          <Badge variant="outline" className="text-xs">
+                            {PAYMENT_METHOD_LABELS[
+                              payment.method as PaymentMethod
+                            ] ?? payment.method}
+                          </Badge>
+                          <Badge
+                            variant="outline"
+                            className={
+                              payment.status === 'voided'
+                                ? 'bg-destructive/15 text-destructive border-destructive/20'
+                                : payment.status === 'refunded'
+                                  ? 'bg-muted text-muted-foreground'
+                                  : 'bg-success/15 text-success border-success/20'
+                            }
+                          >
+                            {payment.status.replaceAll('_', ' ')}
+                          </Badge>
+                        </div>
+                        <p className="text-muted-foreground mt-1 text-xs">
+                          {format(new Date(payment.receivedAt), 'MMM d, h:mm a')}
+                          {payment.recordedBy?.name
+                            ? ` · ${payment.recordedBy.name}`
+                            : ''}
+                          {payment.paymentReference
+                            ? ` · Ref ${payment.paymentReference}`
+                            : ''}
+                        </p>
+                        {payment.voidReason && (
+                          <p className="text-destructive mt-1 text-xs">
+                            Void: {payment.voidReason}
+                          </p>
+                        )}
+                      </div>
+                      <div className="text-right">
+                        <p className="font-mono font-semibold">
+                          {formatCurrency(currency, payment.amount)}
+                        </p>
+                        {Number(payment.refundedAmount) > 0 && (
+                          <p className="text-muted-foreground text-xs">
+                            Refunded{' '}
+                            {formatCurrency(currency, payment.refundedAmount)}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {payment.refunds.length > 0 && (
+                      <div className="border-muted mt-3 space-y-1 border-t pt-2">
+                        {payment.refunds.map(refund => (
+                          <div
+                            key={refund.id}
+                            className="text-muted-foreground flex justify-between text-xs"
+                          >
+                            <span>
+                              Refund ·{' '}
+                              {PAYMENT_METHOD_LABELS[
+                                refund.method as PaymentMethod
+                              ] ?? refund.method}{' '}
+                              · {refund.reason}
+                            </span>
+                            <span>
+                              {formatCurrency(currency, refund.amount)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {(canVoidPayment || canRefund) && (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {canRefund && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setRefundPaymentId(payment.id)
+                              setRefundAmount(remaining.toFixed(2))
+                              setRefundMethod(
+                                payment.method as PaymentMethod
+                              )
+                            }}
+                          >
+                            <RotateCcw className="mr-1 h-3.5 w-3.5" />
+                            Refund
+                          </Button>
+                        )}
+                        {canVoidPayment && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-destructive"
+                            onClick={() => setVoidPaymentId(payment.id)}
+                          >
+                            <Ban className="mr-1 h-3.5 w-3.5" />
+                            Void entry
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {invoice.status === 'voided' && (
+        <Card className="border-destructive/30">
+          <CardContent className="text-destructive py-4 text-sm">
+            Voided
+            {invoice.voidedAt
+              ? ` on ${format(new Date(invoice.voidedAt), 'PPPp')}`
+              : ''}
+            {invoice.voidedBy?.name ? ` by ${invoice.voidedBy.name}` : ''}
+            {invoice.voidReason ? `: ${invoice.voidReason}` : ''}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Record payment */}
+      <Dialog open={payOpen} onOpenChange={setPayOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Record payment</DialogTitle>
+            <DialogDescription>
+              Balance due:{' '}
+              {formatCurrency(currency, invoice.balanceDue)}. Overpayment is not
+              allowed.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3">
+            <div className="space-y-1.5">
+              <Label>Method</Label>
+              <Select
+                value={payMethod}
+                onValueChange={v => setPayMethod(v as PaymentMethod)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {METHODS.map(m => (
+                    <SelectItem key={m} value={m}>
+                      {PAYMENT_METHOD_LABELS[m]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="pay-amount">Amount</Label>
+              <Input
+                id="pay-amount"
+                inputMode="decimal"
+                value={payAmount}
+                onChange={e => setPayAmount(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="pay-ref">Reference (optional)</Label>
+              <Input
+                id="pay-ref"
+                value={payRef}
+                onChange={e => setPayRef(e.target.value)}
+                placeholder="UPI RRN, bank ref, etc."
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="pay-notes">Notes</Label>
+              <Textarea
+                id="pay-notes"
+                value={payNotes}
+                onChange={e => setPayNotes(e.target.value)}
+                rows={2}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={isPaying}
+              onClick={() => setPayOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              disabled={isPaying}
+              onClick={() =>
+                recordPayment({
+                  restaurantId,
+                  invoiceId,
+                  method: payMethod,
+                  amount: payAmount,
+                  paymentReference: payRef || null,
+                  notes: payNotes || null
+                })
+              }
+            >
+              {isPaying && (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              )}
+              Save payment
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Void payment */}
+      <Dialog
+        open={!!voidPaymentId}
+        onOpenChange={open => {
+          if (!open) {
+            setVoidPaymentId(null)
+            setVoidPaymentReason('')
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Void payment entry</DialogTitle>
+            <DialogDescription>
+              Use only when money was never actually received (duplicate or
+              mistyped entry). No refund record is created.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5">
+            <Label htmlFor="void-pay-reason">Reason *</Label>
+            <Textarea
+              id="void-pay-reason"
+              value={voidPaymentReason}
+              onChange={e => setVoidPaymentReason(e.target.value)}
+              rows={3}
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={isVoidingPayment}
+              onClick={() => setVoidPaymentId(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={isVoidingPayment || !voidPaymentReason.trim()}
+              onClick={() => {
+                if (!voidPaymentId) return
+                voidPayment({
+                  restaurantId,
+                  paymentId: voidPaymentId,
+                  voidReason: voidPaymentReason.trim()
+                })
+              }}
+            >
+              {isVoidingPayment && (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              )}
+              Void payment
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Refund payment */}
+      <Dialog
+        open={!!refundPaymentId}
+        onOpenChange={open => {
+          if (!open) {
+            setRefundPaymentId(null)
+            setRefundAmount('')
+            setRefundReason('')
+            setRefundRef('')
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Record refund</DialogTitle>
+            <DialogDescription>
+              {refundTarget
+                ? `Refundable remaining: ${formatCurrency(
+                    currency,
+                    (
+                      Number(refundTarget.amount) -
+                      Number(refundTarget.refundedAmount)
+                    ).toFixed(2)
+                  )}`
+                : 'Money returned against this payment.'}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3">
+            <div className="space-y-1.5">
+              <Label>Refund method</Label>
+              <Select
+                value={refundMethod}
+                onValueChange={v => setRefundMethod(v as PaymentMethod)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {METHODS.map(m => (
+                    <SelectItem key={m} value={m}>
+                      {PAYMENT_METHOD_LABELS[m]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="refund-amount">Amount</Label>
+              <Input
+                id="refund-amount"
+                inputMode="decimal"
+                value={refundAmount}
+                onChange={e => setRefundAmount(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="refund-reason">Reason *</Label>
+              <Textarea
+                id="refund-reason"
+                value={refundReason}
+                onChange={e => setRefundReason(e.target.value)}
+                rows={2}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="refund-ref">Reference (optional)</Label>
+              <Input
+                id="refund-ref"
+                value={refundRef}
+                onChange={e => setRefundRef(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={isRefunding}
+              onClick={() => setRefundPaymentId(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              disabled={isRefunding || !refundReason.trim()}
+              onClick={() => {
+                if (!refundPaymentId) return
+                refundPayment({
+                  restaurantId,
+                  paymentId: refundPaymentId,
+                  method: refundMethod,
+                  amount: refundAmount,
+                  reason: refundReason.trim(),
+                  paymentReference: refundRef || null
+                })
+              }}
+            >
+              {isRefunding && (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              )}
+              Save refund
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Void invoice */}
+      <Dialog open={voidInvoiceOpen} onOpenChange={setVoidInvoiceOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Void invoice</DialogTitle>
+            <DialogDescription>
+              Orders on this invoice will be released so they can be re-invoiced
+              or corrected. This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5">
+            <Label htmlFor="void-inv-reason">Reason *</Label>
+            <Textarea
+              id="void-inv-reason"
+              value={voidReason}
+              onChange={e => setVoidReason(e.target.value)}
+              rows={3}
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={isVoidingInvoice}
+              onClick={() => setVoidInvoiceOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={isVoidingInvoice || !voidReason.trim()}
+              onClick={() =>
+                voidInvoice({
+                  restaurantId,
+                  invoiceId,
+                  voidReason: voidReason.trim()
+                })
+              }
+            >
+              {isVoidingInvoice && (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              )}
+              Void invoice
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
