@@ -10,6 +10,7 @@ import {
   inArray,
   isNull,
   lt,
+  ne,
   sql
 } from 'drizzle-orm'
 import { z } from 'zod'
@@ -238,12 +239,13 @@ export const getRestaurantDashboard = authActionClient
       db.select({ value: count() }).from(salesOrdersTable).where(inPrevRange),
       db
         .select({
-          value: sql<string>`coalesce(sum(${paymentsTable.amount}), 0)`
+          value: sql<string>`coalesce(sum(${paymentsTable.amount} - ${paymentsTable.refundedAmount}), 0)`
         })
         .from(paymentsTable)
         .where(
           and(
             eq(paymentsTable.restaurantId, restaurantId),
+            ne(paymentsTable.status, 'voided'),
             gte(paymentsTable.createdAt, from),
             lt(paymentsTable.createdAt, to)
           )
