@@ -1,6 +1,7 @@
 import {
   Activity,
   BadgePercent,
+  FileText,
   Home,
   ListTree,
   Palette,
@@ -71,6 +72,11 @@ export function getAppNavigation(
           title: 'Orders',
           url: `/app/${restaurantId}/orders`,
           icon: ShoppingBag
+        },
+        {
+          title: 'Invoices',
+          url: `/app/${restaurantId}/invoices`,
+          icon: FileText
         },
         ...(canManage
           ? [

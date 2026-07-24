@@ -159,3 +159,14 @@ export async function assertOrderQuota(restaurantId: string, adding = 1) {
     )
   }
 }
+
+export async function assertInvoicingEnabled(restaurantId: string) {
+  const plan = await getRestaurantPlanCached(restaurantId)
+  planRequired(plan)
+  if (!plan.enableInvoicing) {
+    throw new Error(
+      `Your ${plan.name} plan does not include invoicing. Upgrade your plan to generate invoices and record payments.`
+    )
+  }
+  return plan
+}
