@@ -177,16 +177,16 @@ async function main() {
         planId: plan1Id,
         currencyCode: 'INR',
         cycle: 'monthly',
-        amountInSmallestUnit: 49900,
-        displayAmount: '499',
+        amountInSmallestUnit: 179900,
+        displayAmount: '1799',
         effectiveFrom: today
       },
       {
         planId: plan1Id,
         currencyCode: 'INR',
         cycle: 'annual',
-        amountInSmallestUnit: 499900,
-        displayAmount: '4999',
+        amountInSmallestUnit: 1799900,
+        displayAmount: '17999',
         effectiveFrom: today
       },
       // {
@@ -209,16 +209,16 @@ async function main() {
         planId: plan2Id,
         currencyCode: 'INR',
         cycle: 'monthly',
-        amountInSmallestUnit: 99900,
-        displayAmount: '999',
+        amountInSmallestUnit: 299900,
+        displayAmount: '2999',
         effectiveFrom: today
       },
       {
         planId: plan2Id,
         currencyCode: 'INR',
         cycle: 'annual',
-        amountInSmallestUnit: 999900,
-        displayAmount: '9999',
+        amountInSmallestUnit: 2999900,
+        displayAmount: '29999',
         effectiveFrom: today
       },
       // {
@@ -241,8 +241,8 @@ async function main() {
         planId: plan3Id,
         currencyCode: 'INR',
         cycle: 'monthly',
-        amountInSmallestUnit: 299900,
-        displayAmount: '2999',
+        amountInSmallestUnit: 599900,
+        displayAmount: '5999',
         effectiveFrom: today
       },
       {
@@ -250,8 +250,8 @@ async function main() {
         planId: plan3Id,
         currencyCode: 'INR',
         cycle: 'annual',
-        amountInSmallestUnit: 2999900,
-        displayAmount: '29999',
+        amountInSmallestUnit: 5999900,
+        displayAmount: '59999',
         effectiveFrom: today
       }
       // {
