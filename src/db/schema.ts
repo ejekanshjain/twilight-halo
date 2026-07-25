@@ -1046,7 +1046,7 @@ export const supportTicketsTable = pgTable(
     ticketNumber: varchar('ticket_number')
       .notNull()
       .unique()
-      .default(sql`get_next_support_ticket_number()`),
+      .$defaultFn(() => ''),
     userId: varchar('user_id').references(() => usersTable.id),
     subject: varchar('subject').notNull(),
 
