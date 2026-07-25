@@ -20,6 +20,7 @@ import {
   salesOrderItemsTable,
   salesOrdersTable,
   subscriptionsTable,
+  supportTicketsTable,
   usersTable
 } from '~/db/schema'
 import type { RestaurantRole } from '~/lib/rbac'
@@ -202,6 +203,21 @@ export class Fixtures {
   }
 
   /**
+   * Platform user for admin-panel tests (`admin` | `superadmin`).
+   * Not attached to any restaurant unless you also call `addMember`.
+   */
+  async platformUser(
+    role: 'admin' | 'superadmin',
+    overrides?: { name?: string; email?: string }
+  ): Promise<User> {
+    return this.createUser({
+      name: overrides?.name ?? `Platform ${role}`,
+      email: overrides?.email,
+      role
+    })
+  }
+
+  /**
    * Minimal ops stack for order/invoice tests: table, open session, category,
    * active menu item. Restaurant cascade cleans these up.
    */
@@ -346,6 +362,9 @@ export class Fixtures {
       this.restaurantIds = []
     }
     if (this.userIds.length) {
+      await db
+        .delete(supportTicketsTable)
+        .where(inArray(supportTicketsTable.userId, this.userIds))
       await db.delete(usersTable).where(inArray(usersTable.id, this.userIds))
       this.userIds = []
     }
