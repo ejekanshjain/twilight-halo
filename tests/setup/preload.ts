@@ -1,14 +1,47 @@
 /**
- * Bun test preload (runs before every test file).
+ * Bun test preload (runs before every test file / worker).
  *
+ * - In-memory PGlite Postgres (Electric WASM) via `~/db` mock
  * - `react.cache` → identity
  * - `getAuthSession` → AsyncLocalStorage (parallel-safe)
  * - `next/headers` cookies → ALS-scoped cookie jar (parallel-safe guest cart)
+ *
+ * Set `TEST_DATABASE=postgres` to use the real `DATABASE_URL` instead of PGlite.
  */
 import { mock } from 'bun:test'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+
+// ---------------------------------------------------------------------------
+// Database: PGlite (default) or real Postgres (escape hatch)
+// ---------------------------------------------------------------------------
+
+/** Default to WASM in-memory Postgres; opt into real PG with TEST_DATABASE=postgres. */
+process.env.TEST_DATABASE ??= 'pglite'
+
+if (process.env.TEST_DATABASE === 'pglite') {
+  // Avoid requiring a live Postgres URL when only PGlite is used.
+  // Other env vars (auth, email, etc.) still come from `.env` / CI secrets.
+  process.env.DATABASE_URL ??= 'postgres://pglite.local/test'
+
+  const { initPgliteDatabase } = await import('./pglite-db')
+  const db = await initPgliteDatabase()
+
+  const dbModule = {
+    db,
+  }
+
+  mock.module('~/db', () => dbModule)
+  mock.module(
+    path.resolve(import.meta.dir, '../../src/db/index.ts'),
+    () => dbModule
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Auth + cookies
+// ---------------------------------------------------------------------------
 
 type MockAuthSession = {
   user: { id: string; email: string; name: string; role?: string | null }

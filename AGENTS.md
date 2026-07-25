@@ -33,7 +33,8 @@ bun run db:studio    # Open Drizzle Studio
 bun run db:seed      # Seed database
 bun run db:reset     # Reset database
 
-bun test             # Bun tests (needs Postgres + schema via db:push)
+bun test             # Bun tests (uses in-memory PGlite by default)
+bun run test:real    # Same test suite against real Postgres (TEST_DATABASE=postgres)
 bun run email:dev    # React Email preview server (src/emails/)
 ```
 
@@ -135,7 +136,11 @@ Templates are React Email components in `src/emails/`. Send via helpers in [src/
 
 **TDD:** For new features, bugs, or behavior changes, write tests (including edge cases) or update existing ones.
 
-Bun tests hit the local DB (`DATABASE_URL`), create throwaway fixtures, and call real server actions. Auth is **mocked** (`getAuthSession` via AsyncLocalStorage). Preload: [tests/setup/preload.ts](tests/setup/preload.ts). Helpers: [tests/helpers/fixtures.ts](tests/helpers/fixtures.ts).
+Bun tests use **in-memory Postgres via Electric PGlite** (WASM) by default. Preload boots one PGlite instance per worker, applies the Drizzle schema + custom functions/triggers, and mocks `~/db`. Auth is **mocked** (`getAuthSession` via AsyncLocalStorage). Preload: [tests/setup/preload.ts](tests/setup/preload.ts). PGlite bootstrap: [tests/setup/pglite-db.ts](tests/setup/pglite-db.ts). Helpers: [tests/helpers/fixtures.ts](tests/helpers/fixtures.ts).
+
+Escape hatch for running tests against a real server: `bun run test:real` (sets `TEST_DATABASE=postgres`; requires `DATABASE_URL` + schema via `db:push`).
+
+**PGlite constraint:** single connection. Never call the outer `db` client (or helpers that use it) from inside `db.transaction(...)` - that deadlocks. Run plan/quota checks and other outer-db reads before opening the transaction, or pass `tx` into loaders.
 
 ```ts
 const fx = new Fixtures()
