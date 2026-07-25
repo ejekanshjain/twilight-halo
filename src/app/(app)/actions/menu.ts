@@ -76,6 +76,10 @@ export const upsertMenuItemAction = authActionClient
         taxClassId
       }
 
+      if (!id) {
+        await assertMenuItemQuota(data.restaurantId)
+      }
+
       const result = await db.transaction(async tx => {
         let menuItem
 
@@ -99,8 +103,6 @@ export const upsertMenuItemAction = authActionClient
             .delete(menuItemImagesTable)
             .where(eq(menuItemImagesTable.menuItemId, id))
         } else {
-          await assertMenuItemQuota(data.restaurantId)
-
           const [inserted] = await tx
             .insert(menuItemsTable)
             .values(menuItemData)

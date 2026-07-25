@@ -15,7 +15,7 @@ import {
 } from 'drizzle-orm'
 import { z } from 'zod'
 import { SortOrderEnum } from '~/components/data-table/enum'
-import { db } from '~/db'
+import { db, type DbTx } from '~/db'
 import {
   invoiceOrdersTable,
   invoicesTable,
@@ -86,9 +86,10 @@ async function loadRestaurantSnapshot(restaurantId: string) {
 
 async function loadOrdersForInvoice(
   restaurantId: string,
-  salesOrderIds: string[]
+  salesOrderIds: string[],
+  client: typeof db | DbTx = db
 ): Promise<OrderForInvoice[]> {
-  const orders = await db.query.salesOrdersTable.findMany({
+  const orders = await client.query.salesOrdersTable.findMany({
     where: and(
       eq(salesOrdersTable.restaurantId, restaurantId),
       inArray(salesOrdersTable.id, salesOrderIds)
@@ -488,7 +489,7 @@ export const createInvoiceFromOrdersAction = authActionClient
         throw new Error('One or more orders were not found in this restaurant.')
       }
 
-      const orders = await loadOrdersForInvoice(restaurantId, uniqueIds)
+      const orders = await loadOrdersForInvoice(restaurantId, uniqueIds, tx)
 
       // Re-check active invoice links inside the transaction
       const activeLinks = await tx
@@ -566,6 +567,14 @@ export const closeTableSessionWithInvoiceAction = authActionClient
 
     const restaurant = await loadRestaurantSnapshot(restaurantId)
 
+    let planAllowsInvoicing = false
+    try {
+      await assertInvoicingEnabled(restaurantId)
+      planAllowsInvoicing = true
+    } catch {
+      planAllowsInvoicing = false
+    }
+
     return db.transaction(async tx => {
       const [session] = await tx
         .select()
@@ -599,13 +608,6 @@ export const closeTableSessionWithInvoiceAction = authActionClient
       }
 
       // Prevent new orders from racing: session is locked; close after invoice work.
-      let planAllowsInvoicing = false
-      try {
-        await assertInvoicingEnabled(restaurantId)
-        planAllowsInvoicing = true
-      } catch {
-        planAllowsInvoicing = false
-      }
 
       let invoiceResult: {
         id: string
