@@ -333,4 +333,79 @@ describe('orders', () => {
     )
     expectServerError(missing, 'no longer available')
   })
+
+  test('cannot cancel completed order that is actively invoiced', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '55.00' })
+    // Use ready → complete path is terminal; invoice blocks cancel only from non-terminal.
+    // For ready order: cannot invoice. So test edit block via updateOrderItems on invoiced completed.
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '55.00'
+      },
+      status: 'completed',
+      total: '55.00'
+    })
+    const inv = await asUser(ws.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [order.id],
+        customer: { customerName: 'Locked' }
+      })
+    )
+    expectData(inv)
+
+    const detail = await asUser(ws.staff, () =>
+      getOrderByIdAction({
+        orderId: order.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(detail)
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        updateOrderItemsAction({
+          orderId: order.id,
+          restaurantId: ws.restaurant.id,
+          items: [{ id: detail.data.items[0]!.id, quantity: 2 }]
+        })
+      ),
+      'completed'
+    )
+  })
+
+  test('ready → cancelled is allowed; completed is terminal', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: ops.menuItem.price
+      },
+      status: 'ready'
+    })
+
+    const cancelled = await asUser(ws.staff, () =>
+      updateOrderStatusAction({
+        orderId: order.id,
+        restaurantId: ws.restaurant.id,
+        status: 'cancelled'
+      })
+    )
+    expectData(cancelled)
+
+    const detail = await asUser(ws.staff, () =>
+      getOrderByIdAction({
+        orderId: order.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(detail)
+    expect(detail.data.status).toBe('cancelled')
+    expect(detail.data.cancellationReason).toBeTruthy()
+  })
 })

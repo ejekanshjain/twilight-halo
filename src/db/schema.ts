@@ -352,7 +352,7 @@ export const taxRatesTable = pgTable(
     id: commonFieldDefs.id('tax_rate'),
     taxClassId: varchar('tax_class_id')
       .notNull()
-      .references(() => taxClassesTable.id),
+      .references(() => taxClassesTable.id, { onDelete: 'cascade' }),
     name: varchar('name').notNull(),
     rate: decimal('rate', { precision: 10, scale: 4 }).notNull(),
     priority: integer('priority').notNull().default(0),

@@ -301,7 +301,7 @@ export const createOrderAction = actionClient
               )
             }
 
-            if (calcItem.taxRates) {
+            if (calcItem.taxRates?.length) {
               await tx.insert(salesOrderItemTaxRatesTable).values(
                 calcItem.taxRates.map(r => ({
                   ...r,

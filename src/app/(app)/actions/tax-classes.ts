@@ -106,8 +106,6 @@ export const deleteTaxClassAction = authActionClient
         throw new Error('Tax class not found or failed to delete.')
       }
 
-      await tx.delete(taxRatesTable).where(eq(taxRatesTable.taxClassId, id))
-
       return deleted
     })
   })

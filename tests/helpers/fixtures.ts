@@ -7,15 +7,15 @@
  *   await asUser(ws.owner, () => someAction(...))
  */
 import { createId } from '@paralleldrive/cuid2'
-import { eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { db } from '~/db'
 import {
   menuCategoriesTable,
   menuItemsTable,
   plansTable,
   restaurantsTable,
-  restaurantTablesTable,
   restaurantTableSessionsTable,
+  restaurantTablesTable,
   restaurantUsersTable,
   salesOrderItemsTable,
   salesOrdersTable,
@@ -23,7 +23,11 @@ import {
   usersTable
 } from '~/db/schema'
 import type { RestaurantRole } from '~/lib/rbac'
-import { runWithAuthSession } from '../setup/preload'
+import {
+  clearTestCookies,
+  runWithAuthSession,
+  runWithCookies
+} from '../setup/preload'
 
 type User = typeof usersTable.$inferSelect
 type Plan = typeof plansTable.$inferSelect
@@ -321,7 +325,18 @@ export class Fixtures {
     return order
   }
 
+  /** Track an externally created restaurant for cleanup. */
+  trackRestaurant(id: string) {
+    this.restaurantIds.push(id)
+  }
+
+  /** Stop tracking a restaurant (e.g. after successful deleteRestaurantAction). */
+  untrackRestaurant(id: string) {
+    this.restaurantIds = this.restaurantIds.filter(r => r !== id)
+  }
+
   async cleanup() {
+    clearTestCookies()
     // Restaurant ON DELETE CASCADE removes sessions, menu, orders, invoices,
     // payments, members, etc.
     if (this.restaurantIds.length) {
@@ -338,6 +353,22 @@ export class Fixtures {
       await db.delete(plansTable).where(inArray(plansTable.id, this.planIds))
       this.planIds = []
     }
+  }
+
+  /**
+   * Override plan feature/quota fields on an existing throwaway plan
+   * (e.g. maxOrdersPerMonth for quota tests).
+   */
+  async updatePlan(
+    planId: string,
+    patch: Partial<typeof plansTable.$inferInsert>
+  ) {
+    const [row] = await db
+      .update(plansTable)
+      .set(patch)
+      .where(eq(plansTable.id, planId))
+      .returning()
+    return row
   }
 }
 
@@ -361,14 +392,32 @@ export function asUser<T>(user: User, fn: () => Promise<T>): Promise<T> {
   )
 }
 
-/** Run `fn` with getAuthSession() returning null (logged out). */
+/**
+ * Run `fn` logged out with an isolated cookie jar (guest cart / public menu).
+ * Nested `asAnonymous` calls reuse the same jar so multi-step checkout works:
+ *
+ *   await asAnonymous(async () => {
+ *     await addToCart(...)
+ *     await createOrderAction(...)
+ *   })
+ */
 export function asAnonymous<T>(fn: () => Promise<T>): Promise<T> {
-  return runWithAuthSession(null, fn)
+  return runWithCookies(() => runWithAuthSession(null, fn))
 }
 
 export async function getRestaurantById(id: string) {
   return db.query.restaurantsTable.findFirst({
     where: eq(restaurantsTable.id, id)
+  })
+}
+
+/** Membership row for a user in a restaurant (for changeRole/removeMember). */
+export async function getMembership(restaurantId: string, userId: string) {
+  return db.query.restaurantUsersTable.findFirst({
+    where: and(
+      eq(restaurantUsersTable.restaurantId, restaurantId),
+      eq(restaurantUsersTable.userId, userId)
+    )
   })
 }
 

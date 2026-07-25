@@ -120,9 +120,10 @@ await asUser(ws.owner, () => someAction(...))
 - `fx.workspace({ plan: 'essentials' | 'pro' | 'ultimate' })` — full workspace
 - `fx.ops(restaurant)` — table, open session, category, menu item for order/invoice tests
 - `fx.seedOrder(restaurant, { menuItem, status?, total? })` — insert a sales order (+ line)
+- `fx.updatePlan(planId, patch)` — tweak throwaway plan quotas/flags
 - `fx.addMember(restaurantId, 'admin' | 'staff')` — extra member on a restaurant
-- `asUser(user, fn)` / `asAnonymous(fn)` — actor for the action call
-- `fx.cleanup()` — delete tracked restaurants (DB cascade drops transactions and related things to restaurant), users, plans
+- `asUser(user, fn)` / `asAnonymous(fn)` — actor for the action call (public menu uses `asAnonymous` + cookie jar)
+- `fx.cleanup()` — delete tracked restaurants (cascade), users, plans
 
 <!-- BEGIN:nextjs-agent-rules -->
 

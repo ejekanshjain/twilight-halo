@@ -1,0 +1,115 @@
+import { afterEach, describe, expect, test } from 'bun:test'
+import {
+  generateThemeFromPromptAction,
+  getRestaurantSettingsAction,
+  updateRestaurantSettingsAction,
+  updateRestaurantThemeAction
+} from '~/app/(app)/actions/restaurants'
+import {
+  asUser,
+  expectData,
+  expectServerError,
+  Fixtures,
+  restaurantSettingsInput
+} from '../helpers'
+
+describe('theme & settings', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('member can get restaurant settings with plan flags', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const settings = await asUser(ws.staff, () =>
+      getRestaurantSettingsAction(ws.restaurant.id)
+    )
+    expectData(settings)
+    expect(settings.data.restaurant.id).toBe(ws.restaurant.id)
+    expect(settings.data.plan?.enableOrdering).toBe(true)
+    expect(settings.data.plan?.enableInvoicing).toBe(true)
+  })
+
+  test('outsider cannot get restaurant settings', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const other = await fx.workspace({ plan: 'pro' })
+
+    expectServerError(
+      await asUser(other.owner, () =>
+        getRestaurantSettingsAction(ws.restaurant.id)
+      )
+    )
+  })
+
+  test('owner can update theme colors', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const result = await asUser(ws.owner, () =>
+      updateRestaurantThemeAction({
+        restaurantId: ws.restaurant.id,
+        theme: {
+          light: { primary: '#ff0000', background: '#ffffff' },
+          dark: { primary: '#cc0000', background: '#111111' },
+          radius: '0.5'
+        }
+      })
+    )
+    expectData<NonNullable<(typeof result)['data']>>(result)
+    expect(result.data.theme?.light?.primary).toBe('#ff0000')
+  })
+
+  test('staff cannot update theme', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        updateRestaurantThemeAction({
+          restaurantId: ws.restaurant.id,
+          theme: {
+            light: { primary: '#0000ff' },
+            dark: { primary: '#0000aa' }
+          }
+        })
+      )
+    )
+  })
+
+  test('AI theme generation requires enableTheme plan flag', async () => {
+    const ws = await fx.workspace({ plan: 'essentials' })
+    // essentials has enableTheme: false
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        generateThemeFromPromptAction({
+          restaurantId: ws.restaurant.id,
+          prompt: 'warm Italian trattoria with terracotta tones'
+        })
+      )
+    )
+  })
+
+  test('owner can toggle ordering when plan allows', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: false }
+    })
+
+    const on = await asUser(ws.owner, () =>
+      updateRestaurantSettingsAction(
+        restaurantSettingsInput(ws.restaurant, { enableOrdering: true })
+      )
+    )
+    expectData<NonNullable<(typeof on)['data']>>(on)
+    expect(on.data.enableOrdering).toBe(true)
+
+    const off = await asUser(ws.owner, () =>
+      updateRestaurantSettingsAction(
+        restaurantSettingsInput(
+          { ...ws.restaurant, enableOrdering: true },
+          { enableOrdering: false }
+        )
+      )
+    )
+    expectData<NonNullable<(typeof off)['data']>>(off)
+    expect(off.data.enableOrdering).toBe(false)
+  })
+})
