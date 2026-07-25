@@ -2,15 +2,25 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import {
   deleteCategoryAction,
   getCategoriesAction,
+  getCategoryOptionsAction,
   upsertCategoryAction
 } from '~/app/(app)/actions/categories'
 import {
   deleteMenuItemAction,
+  getMenuItemImagesAction,
   getMenuItemsAction,
   upsertMenuItemAction
 } from '~/app/(app)/actions/menu'
 import { upsertTaxClassAction } from '~/app/(app)/actions/tax-classes'
-import { asUser, expectData, expectServerError, Fixtures } from '../helpers'
+import { db } from '~/db'
+import { menuItemImagesTable } from '~/db/schema'
+import {
+  asAnonymous,
+  asUser,
+  expectData,
+  expectServerError,
+  Fixtures
+} from '../helpers'
 
 describe('categories', () => {
   const fx = new Fixtures()
@@ -382,6 +392,84 @@ describe('menu security (IDOR, auth, scoping)', () => {
           limit: 10
         })
       )
+    )
+  })
+})
+
+describe('menu options and images', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('member can load category options; outsider cannot', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+    const outsider = await fx.workspace({ plan: 'pro' })
+
+    const options = await asUser(ws.staff, () =>
+      getCategoryOptionsAction(ws.restaurant.id)
+    )
+    expectData(options)
+    expect(options.data.some(c => c.id === ops.category.id)).toBe(true)
+
+    expectServerError(
+      await asUser(outsider.owner, () =>
+        getCategoryOptionsAction(ws.restaurant.id)
+      )
+    )
+    expectServerError(
+      await asAnonymous(() => getCategoryOptionsAction(ws.restaurant.id)),
+      'Unauthorized'
+    )
+  })
+
+  test('member can list menu item images; IDOR and missing item fail', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+    const other = await fx.workspace({ plan: 'pro' })
+
+    await db.insert(menuItemImagesTable).values([
+      {
+        menuItemId: ops.menuItem.id,
+        url: 'data:image/png;base64,abc',
+        sortOrder: 0
+      },
+      {
+        menuItemId: ops.menuItem.id,
+        url: 'https://cdn.example.com/item.jpg',
+        sortOrder: 1
+      }
+    ])
+
+    const images = await asUser(ws.staff, () =>
+      getMenuItemImagesAction({
+        menuItemId: ops.menuItem.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(images)
+    expect(images.data).toHaveLength(2)
+    expect(images.data[0]!.key).toBe('data:image/png;base64,abc')
+    expect(images.data[0]!.resolvedUrl).toBeTruthy()
+
+    // Foreign restaurantId + foreign item
+    expectServerError(
+      await asUser(other.owner, () =>
+        getMenuItemImagesAction({
+          menuItemId: ops.menuItem.id,
+          restaurantId: other.restaurant.id
+        })
+      ),
+      'not found'
+    )
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        getMenuItemImagesAction({
+          menuItemId: 'menu_item_missing',
+          restaurantId: ws.restaurant.id
+        })
+      ),
+      'not found'
     )
   })
 })

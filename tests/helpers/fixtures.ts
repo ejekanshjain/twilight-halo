@@ -10,6 +10,7 @@ import { createId } from '@paralleldrive/cuid2'
 import { and, eq, inArray } from 'drizzle-orm'
 import { db } from '~/db'
 import {
+  fileUploadsTable,
   menuCategoriesTable,
   menuItemsTable,
   plansTable,
@@ -24,11 +25,44 @@ import {
   usersTable
 } from '~/db/schema'
 import type { RestaurantRole } from '~/lib/rbac'
+import { deleteFile, isR2Configured } from '~/lib/storage'
 import {
   clearTestCookies,
   runWithAuthSession,
   runWithCookies
 } from '../setup/preload'
+
+/**
+ * Remove file_uploads rows for the given filter, deleting R2 objects first when
+ * storage is configured. Tests often only create the tracking row (presign) and
+ * never PUT the object — R2 delete failures are ignored, DB rows are always removed.
+ */
+async function cleanupFileUploads(
+  where: ReturnType<typeof inArray>
+): Promise<void> {
+  const rows = await db
+    .select({ key: fileUploadsTable.key })
+    .from(fileUploadsTable)
+    .where(where)
+
+  if (!rows.length) return
+
+  if (isR2Configured()) {
+    for (const row of rows) {
+      try {
+        await deleteFile(row.key)
+      } catch {
+        // Object may not exist (presign-only tests) — still drop the DB row.
+        await db
+          .delete(fileUploadsTable)
+          .where(eq(fileUploadsTable.key, row.key))
+      }
+    }
+    return
+  }
+
+  await db.delete(fileUploadsTable).where(where)
+}
 
 type User = typeof usersTable.$inferSelect
 type Plan = typeof plansTable.$inferSelect
@@ -353,9 +387,10 @@ export class Fixtures {
 
   async cleanup() {
     clearTestCookies()
-    // Restaurant ON DELETE CASCADE removes sessions, menu, orders, invoices,
-    // payments, members, etc.
     if (this.restaurantIds.length) {
+      await cleanupFileUploads(
+        inArray(fileUploadsTable.restaurantId, this.restaurantIds)
+      )
       await db
         .delete(restaurantsTable)
         .where(inArray(restaurantsTable.id, this.restaurantIds))
@@ -365,6 +400,9 @@ export class Fixtures {
       await db
         .delete(supportTicketsTable)
         .where(inArray(supportTicketsTable.userId, this.userIds))
+      await cleanupFileUploads(
+        inArray(fileUploadsTable.uploadedBy, this.userIds)
+      )
       await db.delete(usersTable).where(inArray(usersTable.id, this.userIds))
       this.userIds = []
     }

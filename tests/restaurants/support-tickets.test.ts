@@ -191,4 +191,46 @@ describe('restaurant support tickets', () => {
       'Forbidden'
     )
   })
+
+  test('customer reply after admin response moves ticket back to in_progress', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const admin = await fx.platformUser('admin')
+
+    const ticket = await asUser(ws.owner, () =>
+      createSupportTicketAction({
+        subject: 'Status flow',
+        priority: 'medium',
+        message: 'First message'
+      })
+    )
+    expectData(ticket)
+
+    await asUser(admin, () =>
+      addSupportTicketMessageAction({
+        ticketId: ticket.data.id,
+        message: 'Admin reply'
+      })
+    )
+
+    const waiting = await asUser(ws.owner, () =>
+      getSupportTicketDetailsAction(ticket.data.id)
+    )
+    expectData(waiting)
+    expect(waiting.data.ticket.status).toBe('waiting_customer')
+
+    expectData(
+      await asUser(ws.owner, () =>
+        addSupportTicketMessageAction({
+          ticketId: ticket.data.id,
+          message: 'Customer follow-up'
+        })
+      )
+    )
+
+    const after = await asUser(ws.owner, () =>
+      getSupportTicketDetailsAction(ticket.data.id)
+    )
+    expectData(after)
+    expect(after.data.ticket.status).toBe('in_progress')
+  })
 })
