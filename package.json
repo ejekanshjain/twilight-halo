@@ -13,7 +13,7 @@
     "start": "bun --bun next start",
     "lint": "eslint",
     "type-check": "tsc --noEmit --incremental false",
-    "format": "prettier --write \"./src/**/*.{js,cjs,mjs,jsx,ts,tsx,mdx}\" --write \"./tests/**/*.{js,cjs,mjs,jsx,ts,tsx,mdx}\"",
+    "format": "prettier --log-level silent --write \"./src/**/*.{js,cjs,mjs,jsx,ts,tsx,mdx}\" --write \"./tests/**/*.{js,cjs,mjs,jsx,ts,tsx,mdx}\"",
     "test": "bun test",
     "db:push": "bun ./src/scripts/setup-db.ts && drizzle-kit push",
     "db:seed": "bun ./src/scripts/seed.ts",

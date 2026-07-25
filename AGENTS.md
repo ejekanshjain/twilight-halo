@@ -24,6 +24,19 @@ bun test             # Bun tests (needs Postgres + schema via db:push)
 bun run email:dev    # React Email preview server (src/emails/)
 ```
 
+### Formatting after changes
+
+After editing code, run Prettier before finishing:
+
+- **Few files** — format only what you touched:
+  ```bash
+  bunx prettier --write path/to/file.ts path/to/other.tsx
+  ```
+- **Many files / broad refactor** — format the whole codebase:
+  ```bash
+  bun run format
+  ```
+
 ## Required environment variables
 
 Defined and validated in [src/env.ts](src/env.ts) via `@t3-oss/env-nextjs`:
