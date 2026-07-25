@@ -33,11 +33,11 @@ import { ReactQueryProvider } from '~/components/react-query-provider'
 import { ScreenSize } from '~/components/screen-size'
 import { ThemeProvider } from '~/components/theme-provider'
 import { Toaster } from '~/components/ui/sonner'
+import { TooltipProvider } from '~/components/ui/tooltip'
 import { env } from '~/env'
 import { siteConfig } from '~/lib/siteConfig'
 import { geistMono, geistSans } from './fonts'
 import './globals.css'
-import { TooltipProvider } from '~/components/ui/tooltip'
 
 export const metadata: Metadata = {
   title: {

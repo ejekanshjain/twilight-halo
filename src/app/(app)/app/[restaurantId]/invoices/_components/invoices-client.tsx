@@ -88,22 +88,17 @@ export function InvoicesClient() {
     page: queryState.page,
     limit: queryState.limit,
     sortBy: (queryState.sortBy ?? undefined) as
-      | 'invoiceNumber'
-      | 'issuedAt'
-      | 'total'
-      | 'amountPaid'
-      | undefined,
+      'invoiceNumber' | 'issuedAt' | 'total' | 'amountPaid' | undefined,
     sortOrder: (queryState.sortOrder ?? undefined) as SortOrderEnum | undefined,
     search: queryState.search ?? undefined,
     filters: queryState.filters
       ? {
-          status: queryState.filters.status as InvoiceRow['status'][] | undefined,
+          status: queryState.filters.status as
+            InvoiceRow['status'][] | undefined,
           settlementStatus: queryState.filters.settlementStatus as
-            | InvoiceRow['settlementStatus'][]
-            | undefined,
+            InvoiceRow['settlementStatus'][] | undefined,
           refundStatus: queryState.filters.refundStatus as
-            | InvoiceRow['refundStatus'][]
-            | undefined
+            InvoiceRow['refundStatus'][] | undefined
         }
       : undefined
   }
@@ -211,7 +206,10 @@ export function InvoicesClient() {
       header: 'Total',
       enableSorting: true,
       cell: ({ row }) =>
-        formatCurrency(row.original.currencyCode || currencyCode, row.original.total)
+        formatCurrency(
+          row.original.currencyCode || currencyCode,
+          row.original.total
+        )
     },
     {
       accessorKey: 'amountPaid',

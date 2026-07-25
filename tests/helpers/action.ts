@@ -6,8 +6,7 @@ type ActionResult = {
   validationErrors?: unknown
 }
 
-const MASKED =
-  'something went wrong while executing the operation.'
+const MASKED = 'something went wrong while executing the operation.'
 
 export function expectData<T>(
   result: ActionResult | undefined

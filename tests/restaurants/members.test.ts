@@ -160,10 +160,7 @@ describe('members', () => {
     expect(changed.data.role).toBe('admin')
 
     // cannot change owner's role
-    const ownerMembership = await getMembership(
-      ws.restaurant.id,
-      ws.owner.id
-    )
+    const ownerMembership = await getMembership(ws.restaurant.id, ws.owner.id)
     expectServerError(
       await asUser(ws.admin, () =>
         changeMemberRoleAction({
@@ -186,10 +183,7 @@ describe('members', () => {
 
   test('cannot remove primary owner', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
-    const ownerMembership = await getMembership(
-      ws.restaurant.id,
-      ws.owner.id
-    )
+    const ownerMembership = await getMembership(ws.restaurant.id, ws.owner.id)
 
     expectServerError(
       await asUser(ws.admin, () =>

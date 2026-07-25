@@ -692,9 +692,9 @@ describe('invoices', () => {
     )
     expectData(unpaid)
     expect(unpaid.data[1]).toBeGreaterThanOrEqual(1)
-    expect(
-      unpaid.data[0].every(i => i.settlementStatus === 'unpaid')
-    ).toBe(true)
+    expect(unpaid.data[0].every(i => i.settlementStatus === 'unpaid')).toBe(
+      true
+    )
   })
 
   test('anonymous cannot list invoices', async () => {
@@ -1012,4 +1012,3 @@ describe('invoices', () => {
     expect(second.data.invoiceNumber).toBeTruthy()
   })
 })
-

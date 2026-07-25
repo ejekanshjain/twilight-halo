@@ -15,8 +15,8 @@ import {
   verificationsTable
 } from '~/db/schema'
 import { env } from '~/env'
-import { sendMagicLinkEmail, sendWelcomeEmail } from './email-service'
 import { ac, adminRoles, roles } from './auth-permissions'
+import { sendMagicLinkEmail, sendWelcomeEmail } from './email-service'
 import { siteConfig } from './siteConfig'
 
 /**

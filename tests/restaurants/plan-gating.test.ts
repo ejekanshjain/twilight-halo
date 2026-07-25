@@ -180,4 +180,3 @@ describe('plan gating & restaurant feature flags', () => {
     )
   })
 })
-

@@ -43,8 +43,8 @@ import {
 } from '~/components/ui/select'
 import { Separator } from '~/components/ui/separator'
 import { Textarea } from '~/components/ui/textarea'
-import { PAYMENT_METHOD_LABELS, type PaymentMethod } from '~/lib/invoices'
 import { formatCurrency } from '~/lib/format-currency'
+import { PAYMENT_METHOD_LABELS, type PaymentMethod } from '~/lib/invoices'
 import {
   useSafeActionMutation,
   useSafeActionQuery
@@ -275,9 +275,7 @@ export function InvoiceDetailClient({
                     </p>
                     {item.addOns.length > 0 && (
                       <p className="text-muted-foreground text-xs">
-                        {item.addOns
-                          .map(a => a.addOnName)
-                          .join(', ')}
+                        {item.addOns.map(a => a.addOnName).join(', ')}
                       </p>
                     )}
                   </div>
@@ -371,7 +369,9 @@ export function InvoiceDetailClient({
               </p>
               <p className="text-muted-foreground">
                 {invoice.restaurantCity}
-                {invoice.restaurantState ? `, ${invoice.restaurantState}` : ''}{' '}
+                {invoice.restaurantState
+                  ? `, ${invoice.restaurantState}`
+                  : ''}{' '}
                 {invoice.restaurantPostalCode}
               </p>
               {invoice.restaurantGstin && (
@@ -433,10 +433,7 @@ export function InvoiceDetailClient({
                   remaining > 0
 
                 return (
-                  <div
-                    key={payment.id}
-                    className="rounded-lg border px-4 py-3"
-                  >
+                  <div key={payment.id} className="rounded-lg border px-4 py-3">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
@@ -462,7 +459,10 @@ export function InvoiceDetailClient({
                           </Badge>
                         </div>
                         <p className="text-muted-foreground mt-1 text-xs">
-                          {format(new Date(payment.receivedAt), 'MMM d, h:mm a')}
+                          {format(
+                            new Date(payment.receivedAt),
+                            'MMM d, h:mm a'
+                          )}
                           {payment.recordedBy?.name
                             ? ` · ${payment.recordedBy.name}`
                             : ''}
@@ -520,9 +520,7 @@ export function InvoiceDetailClient({
                             onClick={() => {
                               setRefundPaymentId(payment.id)
                               setRefundAmount(remaining.toFixed(2))
-                              setRefundMethod(
-                                payment.method as PaymentMethod
-                              )
+                              setRefundMethod(payment.method as PaymentMethod)
                             }}
                           >
                             <RotateCcw className="mr-1 h-3.5 w-3.5" />
@@ -569,9 +567,8 @@ export function InvoiceDetailClient({
           <DialogHeader>
             <DialogTitle>Record payment</DialogTitle>
             <DialogDescription>
-              Balance due:{' '}
-              {formatCurrency(currency, invoice.balanceDue)}. Overpayment is not
-              allowed.
+              Balance due: {formatCurrency(currency, invoice.balanceDue)}.
+              Overpayment is not allowed.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3">
@@ -642,9 +639,7 @@ export function InvoiceDetailClient({
                 })
               }
             >
-              {isPaying && (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              )}
+              {isPaying && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Save payment
             </Button>
           </DialogFooter>
@@ -802,9 +797,7 @@ export function InvoiceDetailClient({
                 })
               }}
             >
-              {isRefunding && (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              )}
+              {isRefunding && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Save refund
             </Button>
           </DialogFooter>

@@ -12,12 +12,7 @@ import {
   getTablesAction,
   upsertTableAction
 } from '~/app/(app)/actions/tables'
-import {
-  asUser,
-  expectData,
-  expectServerError,
-  Fixtures
-} from '../helpers'
+import { asUser, expectData, expectServerError, Fixtures } from '../helpers'
 
 describe('tables', () => {
   const fx = new Fixtures()

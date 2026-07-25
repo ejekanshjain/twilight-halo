@@ -4,12 +4,7 @@ import {
   deleteRestaurantAction,
   getRestaurantSettingsAction
 } from '~/app/(app)/actions/restaurants'
-import {
-  asUser,
-  expectData,
-  expectServerError,
-  Fixtures
-} from '../helpers'
+import { asUser, expectData, expectServerError, Fixtures } from '../helpers'
 
 describe('restaurant lifecycle', () => {
   const fx = new Fixtures()

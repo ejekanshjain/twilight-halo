@@ -2,8 +2,8 @@
 
 import { motion } from 'framer-motion'
 import { Check, Shield, Star, X, Zap } from 'lucide-react'
-import { Button } from '~/components/ui/button'
 import { SectionHeader } from '~/components/section-header'
+import { Button } from '~/components/ui/button'
 import { usePricingSelector } from '~/hooks/use-pricing-selector'
 import { cn } from '~/lib/cn'
 import { features } from '~/lib/features'

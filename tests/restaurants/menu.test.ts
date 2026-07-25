@@ -9,12 +9,7 @@ import {
   getMenuItemsAction,
   upsertMenuItemAction
 } from '~/app/(app)/actions/menu'
-import {
-  asUser,
-  expectData,
-  expectServerError,
-  Fixtures
-} from '../helpers'
+import { asUser, expectData, expectServerError, Fixtures } from '../helpers'
 
 describe('categories', () => {
   const fx = new Fixtures()
@@ -70,7 +65,9 @@ describe('categories', () => {
     )
     // delete may throw or return error depending on implementation
     if (result?.serverError) {
-      expect(result.serverError.toLowerCase()).toMatch(/item|cannot|in use|menu/)
+      expect(result.serverError.toLowerCase()).toMatch(
+        /item|cannot|in use|menu/
+      )
     } else {
       // if soft-allowed, category might still exist with items — either way assert items remain
       const items = await asUser(ws.owner, () =>
