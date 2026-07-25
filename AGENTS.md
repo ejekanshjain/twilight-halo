@@ -20,6 +20,7 @@ bun run db:studio    # Open Drizzle Studio
 bun run db:seed      # Seed database
 bun run db:reset     # Reset database
 
+bun test             # Bun tests (needs Postgres + schema via db:push)
 bun run email:dev    # React Email preview server (src/emails/)
 ```
 
@@ -103,6 +104,23 @@ The `FileUpload` component ([src/app/(app)/app/components/file-upload.tsx](<src/
 ### Email
 
 Templates are React Email components in `src/emails/`. Send via helpers in [src/lib/email-service.ts](src/lib/email-service.ts), which uses Nodemailer under the hood.
+
+### Tests
+
+Bun tests hit the local DB (`DATABASE_URL`), create throwaway fixtures, and call real server actions. Auth is **mocked** (`getAuthSession` via AsyncLocalStorage). Preload: [tests/setup/preload.ts](tests/setup/preload.ts). Helpers: [tests/helpers/fixtures.ts](tests/helpers/fixtures.ts).
+
+```ts
+const fx = new Fixtures()
+afterEach(() => fx.cleanup())
+
+const ws = await fx.workspace({ plan: 'pro' }) // plan + restaurant + owner/admin/staff
+await asUser(ws.owner, () => someAction(...))
+```
+
+- `fx.workspace({ plan: 'essentials' | 'pro' | 'ultimate' })` — full workspace
+- `fx.addMember(restaurantId, 'admin' | 'staff')` — extra member on a restaurant
+- `asUser(user, fn)` / `asAnonymous(fn)` — actor for the action call
+- `fx.cleanup()` — delete only tracked rows (restaurants cascade first); never truncate shared tables
 
 <!-- BEGIN:nextjs-agent-rules -->
 

@@ -14,6 +14,7 @@
     "lint": "eslint",
     "type-check": "tsc --noEmit --incremental false",
     "format": "prettier --write \"./src/**/*.{js,cjs,mjs,jsx,ts,tsx}\"",
+    "test": "bun test",
     "db:push": "bun ./src/scripts/setup-db.ts && drizzle-kit push",
     "db:seed": "bun ./src/scripts/seed.ts",
     "db:reset": "bun ./src/scripts/reset-db.ts",
