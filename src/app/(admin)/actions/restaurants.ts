@@ -164,7 +164,7 @@ export const assignRestaurantPlan = adminActionClient
       }
     }
 
-    const restaurant = await db.query.restaurantTablesTable.findFirst({
+    const restaurant = await db.query.restaurantsTable.findFirst({
       where: eq(restaurantsTable.id, restaurantId),
       columns: { id: true }
     })
