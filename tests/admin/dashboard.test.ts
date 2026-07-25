@@ -1,0 +1,37 @@
+import { afterEach, describe, expect, test } from 'bun:test'
+import { getAdminDashboard } from '~/app/(admin)/actions/dashboard'
+import { asUser, expectData, expectServerError, Fixtures } from '../helpers'
+
+describe('admin dashboard', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('admin can load dashboard metrics for a date range', async () => {
+    const admin = await fx.platformUser('admin')
+    // Seed some activity
+    await fx.workspace({ plan: 'pro' })
+
+    const from = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+    const to = new Date(Date.now() + 24 * 60 * 60 * 1000)
+
+    const dash = await asUser(admin, () => getAdminDashboard({ from, to }))
+    expectData(dash)
+    expect(typeof dash.data.kpis.totalUsers).toBe('number')
+    expect(typeof dash.data.kpis.totalRestaurants).toBe('number')
+    expect(dash.data.kpis.totalUsers).toBeGreaterThanOrEqual(1)
+    expect(dash.data.kpis.totalRestaurants).toBeGreaterThanOrEqual(1)
+    expect(Array.isArray(dash.data.charts.signups)).toBe(true)
+    expect(Array.isArray(dash.data.lists.recentSignups)).toBe(true)
+  })
+
+  test('regular user cannot load admin dashboard', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const from = new Date(Date.now() - 86400000)
+    const to = new Date()
+
+    expectServerError(
+      await asUser(ws.owner, () => getAdminDashboard({ from, to })),
+      'Forbidden'
+    )
+  })
+})

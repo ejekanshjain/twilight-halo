@@ -1114,3 +1114,162 @@ describe('invoices', () => {
     expect(second.data.invoiceNumber).toBeTruthy()
   })
 })
+
+describe('invoices security (IDOR, auth, scoping)', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('IDOR: cannot access invoice or payment with foreign ids under own restaurantId', async () => {
+    const victim = await fx.workspace({ plan: 'pro' })
+    const attacker = await fx.workspace({ plan: 'pro' })
+    const vOps = await fx.ops(victim.restaurant, { menuPrice: '100.00' })
+    const order = await fx.seedOrder(victim.restaurant, {
+      menuItem: {
+        id: vOps.menuItem.id,
+        name: vOps.menuItem.name,
+        price: '100.00'
+      },
+      total: '100.00'
+    })
+    const inv = await asUser(victim.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: victim.restaurant.id,
+        salesOrderIds: [order.id],
+        customer: { customerName: 'Victim' }
+      })
+    )
+    expectData(inv)
+    const pay = await asUser(victim.staff, () =>
+      recordPaymentAction({
+        restaurantId: victim.restaurant.id,
+        invoiceId: inv.data.id,
+        method: 'cash',
+        amount: '100.00'
+      })
+    )
+    expectData(pay)
+
+    expectServerError(
+      await asUser(attacker.staff, () =>
+        getInvoiceByIdAction({
+          restaurantId: attacker.restaurant.id,
+          invoiceId: inv.data.id
+        })
+      ),
+      'not found'
+    )
+    expectServerError(
+      await asUser(attacker.staff, () =>
+        voidInvoiceAction({
+          restaurantId: attacker.restaurant.id,
+          invoiceId: inv.data.id,
+          voidReason: 'idor'
+        })
+      ),
+      'not found'
+    )
+    expectServerError(
+      await asUser(attacker.staff, () =>
+        voidPaymentAction({
+          restaurantId: attacker.restaurant.id,
+          paymentId: pay.data.payment.id,
+          voidReason: 'idor'
+        })
+      ),
+      'not found'
+    )
+    expectServerError(
+      await asUser(attacker.staff, () =>
+        refundPaymentAction({
+          restaurantId: attacker.restaurant.id,
+          paymentId: pay.data.payment.id,
+          method: 'cash',
+          amount: '10.00',
+          reason: 'idor'
+        })
+      ),
+      'not found'
+    )
+
+    const detail = await asUser(victim.staff, () =>
+      getInvoiceByIdAction({
+        restaurantId: victim.restaurant.id,
+        invoiceId: inv.data.id
+      })
+    )
+    expectData(detail)
+    expect(detail.data.settlementStatus).toBe('paid')
+  })
+
+  test('cannot invoice foreign orders under own restaurantId', async () => {
+    const victim = await fx.workspace({ plan: 'pro' })
+    const attacker = await fx.workspace({ plan: 'pro' })
+    const vOps = await fx.ops(victim.restaurant, { menuPrice: '50.00' })
+    const foreignOrder = await fx.seedOrder(victim.restaurant, {
+      menuItem: {
+        id: vOps.menuItem.id,
+        name: vOps.menuItem.name,
+        price: '50.00'
+      },
+      total: '50.00'
+    })
+    expectServerError(
+      await asUser(attacker.staff, () =>
+        createInvoiceFromOrdersAction({
+          restaurantId: attacker.restaurant.id,
+          salesOrderIds: [foreignOrder.id],
+          customer: { customerName: 'Thief' }
+        })
+      ),
+      'not found'
+    )
+  })
+
+  test('invoice list is scoped to the restaurant', async () => {
+    const a = await fx.workspace({ plan: 'pro' })
+    const b = await fx.workspace({ plan: 'pro' })
+    const aOps = await fx.ops(a.restaurant, { menuPrice: '10.00' })
+    const bOps = await fx.ops(b.restaurant, { menuPrice: '20.00' })
+    const aOrder = await fx.seedOrder(a.restaurant, {
+      menuItem: {
+        id: aOps.menuItem.id,
+        name: aOps.menuItem.name,
+        price: '10.00'
+      },
+      total: '10.00',
+      customerName: 'Inv A'
+    })
+    const bOrder = await fx.seedOrder(b.restaurant, {
+      menuItem: {
+        id: bOps.menuItem.id,
+        name: bOps.menuItem.name,
+        price: '20.00'
+      },
+      total: '20.00',
+      customerName: 'Inv B'
+    })
+    const aInv = await asUser(a.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: a.restaurant.id,
+        salesOrderIds: [aOrder.id],
+        customer: { customerName: 'Inv A' }
+      })
+    )
+    expectData(aInv)
+    const bInv = await asUser(b.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: b.restaurant.id,
+        salesOrderIds: [bOrder.id],
+        customer: { customerName: 'Inv B' }
+      })
+    )
+    expectData(bInv)
+
+    const list = await asUser(a.staff, () =>
+      getInvoicesAction({ restaurantId: a.restaurant.id, page: 1, limit: 50 })
+    )
+    expectData(list)
+    expect(list.data[0].some(i => i.id === aInv.data.id)).toBe(true)
+    expect(list.data[0].some(i => i.id === bInv.data.id)).toBe(false)
+  })
+})

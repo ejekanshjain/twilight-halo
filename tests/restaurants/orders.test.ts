@@ -554,3 +554,143 @@ describe('orders', () => {
     )
   })
 })
+
+describe('orders security (IDOR, auth, scoping)', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('IDOR: cannot read or mutate foreign order with own restaurantId', async () => {
+    const victim = await fx.workspace({ plan: 'pro' })
+    const attacker = await fx.workspace({ plan: 'pro' })
+    const vOps = await fx.ops(victim.restaurant)
+    const aOps = await fx.ops(attacker.restaurant)
+
+    const victimOrder = await fx.seedOrder(victim.restaurant, {
+      menuItem: {
+        id: vOps.menuItem.id,
+        name: vOps.menuItem.name,
+        price: vOps.menuItem.price
+      },
+      status: 'pending'
+    })
+
+    expectServerError(
+      await asUser(attacker.staff, () =>
+        getOrderByIdAction({
+          orderId: victimOrder.id,
+          restaurantId: attacker.restaurant.id
+        })
+      ),
+      'not found'
+    )
+    expectServerError(
+      await asUser(attacker.staff, () =>
+        updateOrderStatusAction({
+          orderId: victimOrder.id,
+          restaurantId: attacker.restaurant.id,
+          status: 'preparing'
+        })
+      ),
+      'not found'
+    )
+
+    const still = await asUser(victim.staff, () =>
+      getOrderByIdAction({
+        orderId: victimOrder.id,
+        restaurantId: victim.restaurant.id
+      })
+    )
+    expectData(still)
+    expect(still.data.status).toBe('pending')
+
+    const attackerOrder = await fx.seedOrder(attacker.restaurant, {
+      menuItem: {
+        id: aOps.menuItem.id,
+        name: aOps.menuItem.name,
+        price: aOps.menuItem.price
+      },
+      status: 'pending'
+    })
+    const attackerDetail = await asUser(attacker.staff, () =>
+      getOrderByIdAction({
+        orderId: attackerOrder.id,
+        restaurantId: attacker.restaurant.id
+      })
+    )
+    expectData(attackerDetail)
+    expectServerError(
+      await asUser(attacker.staff, () =>
+        updateOrderItemsAction({
+          orderId: victimOrder.id,
+          restaurantId: attacker.restaurant.id,
+          items: [{ id: attackerDetail.data.items[0]!.id, quantity: 9 }]
+        })
+      ),
+      'not found'
+    )
+  })
+
+  test('list orders never includes another restaurant rows', async () => {
+    const a = await fx.workspace({ plan: 'pro' })
+    const b = await fx.workspace({ plan: 'pro' })
+    const aOps = await fx.ops(a.restaurant)
+    const bOps = await fx.ops(b.restaurant)
+    const aOrder = await fx.seedOrder(a.restaurant, {
+      menuItem: {
+        id: aOps.menuItem.id,
+        name: aOps.menuItem.name,
+        price: aOps.menuItem.price
+      },
+      customerName: 'Only A'
+    })
+    const bOrder = await fx.seedOrder(b.restaurant, {
+      menuItem: {
+        id: bOps.menuItem.id,
+        name: bOps.menuItem.name,
+        price: bOps.menuItem.price
+      },
+      customerName: 'Only B'
+    })
+
+    const list = await asUser(a.staff, () =>
+      getOrdersAction({ restaurantId: a.restaurant.id, page: 1, limit: 50 })
+    )
+    expectData(list)
+    expect(list.data[0].some(o => o.id === aOrder.id)).toBe(true)
+    expect(list.data[0].some(o => o.id === bOrder.id)).toBe(false)
+    expect(list.data[0].some(o => o.customerName === 'Only B')).toBe(false)
+  })
+
+  test('anonymous cannot list or update orders', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: ops.menuItem.price
+      },
+      status: 'pending'
+    })
+    expectServerError(
+      await asAnonymous(() =>
+        getOrdersAction({
+          restaurantId: ws.restaurant.id,
+          page: 1,
+          limit: 10
+        })
+      ),
+      'Unauthorized'
+    )
+    expectServerError(
+      await asAnonymous(() =>
+        updateOrderStatusAction({
+          orderId: order.id,
+          restaurantId: ws.restaurant.id,
+          status: 'preparing'
+        })
+      ),
+      'Unauthorized'
+    )
+  })
+})

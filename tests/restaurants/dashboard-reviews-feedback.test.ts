@@ -127,7 +127,7 @@ describe('reviews', () => {
     const ops = await fx.ops(ws.restaurant, { menuPrice: '55.00' })
 
     // Nest asUser(staff) inside asAnonymous so guest cookies stay for review.
-    const orderId = await asAnonymous(async () => {
+    const orderId = await asAnonymous(async (): Promise<string> => {
       await addToCart({
         restaurantId: ws.restaurant.id,
         tableId: ops.table.id,
@@ -140,11 +140,12 @@ describe('reviews', () => {
         customerName: 'Reviewer',
         customerPhone: '9000000001'
       })
-      expectData(order)
+      expectData<NonNullable<(typeof order)['data']>>(order)
+      const placedOrderId = order.data.id
 
       expectServerError(
         await submitOrderReviewAction({
-          orderId: order.data.id,
+          orderId: placedOrderId,
           rating: 5,
           comment: 'Too soon'
         }),
@@ -155,7 +156,7 @@ describe('reviews', () => {
         expectData(
           await asUser(ws.staff, () =>
             updateOrderStatusAction({
-              orderId: order.data.id,
+              orderId: placedOrderId,
               restaurantId: ws.restaurant.id,
               status
             })
@@ -164,24 +165,24 @@ describe('reviews', () => {
       }
 
       const review = await submitOrderReviewAction({
-        orderId: order.data.id,
+        orderId: placedOrderId,
         rating: 5,
         comment: 'Excellent!'
       })
-      expectData(review)
+      expectData<NonNullable<(typeof review)['data']>>(review)
       expect(review.data.rating).toBe(5)
       expect(review.data.comment).toBe('Excellent!')
 
       // Upsert: same guest can update their review
       const updated = await submitOrderReviewAction({
-        orderId: order.data.id,
+        orderId: placedOrderId,
         rating: 4,
         comment: 'Still good'
       })
-      expectData(updated)
+      expectData<NonNullable<(typeof updated)['data']>>(updated)
       expect(updated.data.rating).toBe(4)
 
-      return order.data.id
+      return placedOrderId
     })
 
     // Different guest cookie jar cannot review someone else's order
@@ -240,6 +241,54 @@ describe('feedback', () => {
           comment: 'spam'
         })
       )
+    )
+  })
+})
+
+describe('reviews security (auth, RBAC, outsider)', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('outsider cannot list reviews; staff cannot list reviews', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const outsider = await fx.workspace({ plan: 'pro' })
+
+    expectServerError(
+      await asUser(outsider.owner, () =>
+        getReviews({ restaurantId: ws.restaurant.id, page: 1, limit: 10 })
+      )
+    )
+    expectServerError(
+      await asUser(ws.staff, () =>
+        getReviews({ restaurantId: ws.restaurant.id, page: 1, limit: 10 })
+      )
+    )
+  })
+
+  test('anonymous cannot load dashboard or submit feedback', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const from = new Date(Date.now() - 86400000)
+    const to = new Date()
+
+    expectServerError(
+      await asAnonymous(() =>
+        getRestaurantDashboard({
+          restaurantId: ws.restaurant.id,
+          from,
+          to
+        })
+      ),
+      'Unauthorized'
+    )
+    expectServerError(
+      await asAnonymous(() =>
+        createFeedbackAction({
+          restaurantId: ws.restaurant.id,
+          rating: 3,
+          comment: 'anon'
+        })
+      ),
+      'Unauthorized'
     )
   })
 })

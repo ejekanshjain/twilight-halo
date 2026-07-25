@@ -113,3 +113,43 @@ describe('theme & settings', () => {
     expect(off.data.enableOrdering).toBe(false)
   })
 })
+
+describe('settings security (outsider, staff RBAC)', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('outsider and staff cannot update settings or theme', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const outsider = await fx.workspace({ plan: 'pro' })
+
+    expect(
+      (
+        await asUser(outsider.owner, () =>
+          updateRestaurantSettingsAction(restaurantSettingsInput(ws.restaurant))
+        )
+      )?.data ?? null
+    ).toBeNull()
+
+    expect(
+      (
+        await asUser(ws.staff, () =>
+          updateRestaurantSettingsAction(
+            restaurantSettingsInput(ws.restaurant, { name: 'Nope' })
+          )
+        )
+      )?.data ?? null
+    ).toBeNull()
+
+    expectServerError(
+      await asUser(outsider.owner, () =>
+        updateRestaurantThemeAction({
+          restaurantId: ws.restaurant.id,
+          theme: {
+            light: { primary: '#ff0000' },
+            dark: { primary: '#cc0000' }
+          }
+        })
+      )
+    )
+  })
+})

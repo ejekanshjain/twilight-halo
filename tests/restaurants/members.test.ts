@@ -464,3 +464,78 @@ describe('members', () => {
     )
   })
 })
+
+describe('members security (IDOR, scoping)', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('IDOR: membership and invitation ids are scoped to restaurant', async () => {
+    const victim = await fx.workspace({ plan: 'pro' })
+    const attacker = await fx.workspace({ plan: 'pro' })
+
+    const victimStaffMembership = await getMembership(
+      victim.restaurant.id,
+      victim.staff.id
+    )
+    expect(victimStaffMembership).toBeTruthy()
+
+    expectServerError(
+      await asUser(attacker.owner, () =>
+        changeMemberRoleAction({
+          restaurantId: attacker.restaurant.id,
+          membershipId: victimStaffMembership!.id,
+          role: 'admin'
+        })
+      ),
+      'not found'
+    )
+    expectServerError(
+      await asUser(attacker.owner, () =>
+        removeMemberAction({
+          restaurantId: attacker.restaurant.id,
+          membershipId: victimStaffMembership!.id
+        })
+      ),
+      'not found'
+    )
+
+    const invited = await asUser(victim.owner, () =>
+      inviteMemberAction({
+        restaurantId: victim.restaurant.id,
+        email: `idor-invite-${Date.now()}@example.com`,
+        role: 'staff'
+      })
+    )
+    expectData(invited)
+    expectServerError(
+      await asUser(attacker.owner, () =>
+        cancelInvitationAction({
+          restaurantId: attacker.restaurant.id,
+          invitationId: invited.data.id
+        })
+      ),
+      'not found'
+    )
+    expectServerError(
+      await asUser(attacker.owner, () =>
+        resendInvitationAction({
+          restaurantId: attacker.restaurant.id,
+          invitationId: invited.data.id
+        })
+      ),
+      'not found'
+    )
+  })
+
+  test('member list is restaurant-scoped', async () => {
+    const a = await fx.workspace({ plan: 'pro' })
+    const b = await fx.workspace({ plan: 'pro' })
+
+    const list = await asUser(a.owner, () =>
+      getMembersAction({ restaurantId: a.restaurant.id, page: 1, limit: 50 })
+    )
+    expectData(list)
+    expect(list.data[0].every(m => m.userId !== b.owner.id)).toBe(true)
+    expect(list.data[0].some(m => m.userId === a.owner.id)).toBe(true)
+  })
+})

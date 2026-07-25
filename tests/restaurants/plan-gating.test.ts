@@ -2,7 +2,9 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import {
   createInvoiceFromOrdersAction,
   recordPaymentAction,
-  refundPaymentAction
+  refundPaymentAction,
+  voidInvoiceAction,
+  voidPaymentAction
 } from '~/app/(app)/actions/invoices'
 import { createSessionOrderAction } from '~/app/(app)/actions/live-sessions'
 import { updateRestaurantSettingsAction } from '~/app/(app)/actions/restaurants'
@@ -177,6 +179,64 @@ describe('plan gating & restaurant feature flags', () => {
           items: [{ menuItemId: ops.menuItem.id, quantity: 1 }]
         })
       )
+    )
+  })
+})
+
+describe('feature gating: void payment and void invoice', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('void invoice and void payment require enableInvoicing', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '60.00' })
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '60.00'
+      },
+      total: '60.00'
+    })
+    const inv = await asUser(ws.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [order.id],
+        customer: { customerName: 'Gate' }
+      })
+    )
+    expectData(inv)
+    const pay = await asUser(ws.staff, () =>
+      recordPaymentAction({
+        restaurantId: ws.restaurant.id,
+        invoiceId: inv.data.id,
+        method: 'cash',
+        amount: '20.00'
+      })
+    )
+    expectData(pay)
+
+    await fx.updatePlan(ws.plan.id, { enableInvoicing: false })
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        voidPaymentAction({
+          restaurantId: ws.restaurant.id,
+          paymentId: pay.data.payment.id,
+          voidReason: 'gate'
+        })
+      ),
+      'invoicing'
+    )
+    expectServerError(
+      await asUser(ws.staff, () =>
+        voidInvoiceAction({
+          restaurantId: ws.restaurant.id,
+          invoiceId: inv.data.id,
+          voidReason: 'gate'
+        })
+      ),
+      'invoicing'
     )
   })
 })

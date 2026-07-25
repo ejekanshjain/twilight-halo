@@ -303,3 +303,85 @@ describe('menu items', () => {
     expect(item.data.taxClassId).toBe(tax.data.id)
   })
 })
+
+describe('menu security (IDOR, auth, scoping)', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('IDOR: cannot mutate foreign menu item or category with own restaurantId', async () => {
+    const victim = await fx.workspace({ plan: 'pro' })
+    const attacker = await fx.workspace({ plan: 'pro' })
+    const vOps = await fx.ops(victim.restaurant)
+
+    expectServerError(
+      await asUser(attacker.owner, () =>
+        upsertMenuItemAction({
+          id: vOps.menuItem.id,
+          restaurantId: attacker.restaurant.id,
+          name: 'Stolen dish',
+          status: 'active',
+          type: 'veg',
+          price: 1,
+          isAvailable: true,
+          isFeatured: false,
+          sortOrder: 0,
+          isTaxable: false,
+          imageUrls: []
+        })
+      ),
+      'not found'
+    )
+    expectServerError(
+      await asUser(attacker.owner, () =>
+        deleteMenuItemAction({
+          id: vOps.menuItem.id,
+          restaurantId: attacker.restaurant.id
+        })
+      ),
+      'not found'
+    )
+    expectServerError(
+      await asUser(attacker.owner, () =>
+        deleteCategoryAction({
+          id: vOps.category.id,
+          restaurantId: attacker.restaurant.id
+        })
+      ),
+      'not found'
+    )
+
+    const items = await asUser(victim.staff, () =>
+      getMenuItemsAction({
+        restaurantId: victim.restaurant.id,
+        page: 1,
+        limit: 20
+      })
+    )
+    expectData(items)
+    expect(items.data[0].some(i => i.id === vOps.menuItem.id)).toBe(true)
+  })
+
+  test('menu list is restaurant-scoped; outsider cannot list', async () => {
+    const a = await fx.workspace({ plan: 'pro' })
+    const b = await fx.workspace({ plan: 'pro' })
+    await fx.ops(a.restaurant, { itemName: 'A-only dish' })
+    await fx.ops(b.restaurant, { itemName: 'B-only dish' })
+
+    const list = await asUser(a.staff, () =>
+      getMenuItemsAction({ restaurantId: a.restaurant.id, page: 1, limit: 50 })
+    )
+    expectData(list)
+    expect(list.data[0].some(i => i.name === 'A-only dish')).toBe(true)
+    expect(list.data[0].some(i => i.name === 'B-only dish')).toBe(false)
+
+    expectServerError(
+      await asUser(b.owner, () =>
+        getMenuItemsAction({
+          restaurantId: a.restaurant.id,
+          page: 1,
+          limit: 10
+        })
+      )
+    )
+  })
+})

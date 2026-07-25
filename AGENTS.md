@@ -135,8 +135,13 @@ await asUser(ws.owner, () => someAction(...))
 - `fx.seedOrder(restaurant, { menuItem, status?, total? })` — insert a sales order (+ line)
 - `fx.updatePlan(planId, patch)` — tweak throwaway plan quotas/flags
 - `fx.addMember(restaurantId, 'admin' | 'staff')` — extra member on a restaurant
+- `fx.platformUser('admin' | 'superadmin')` — platform user for admin-panel tests
 - `asUser(user, fn)` / `asAnonymous(fn)` — actor for the action call (public menu uses `asAnonymous` + cookie jar)
-- `fx.cleanup()` — delete tracked restaurants (cascade), users, plans
+- `fx.cleanup()` — delete tracked restaurants (cascade), support tickets, users, plans
+
+**Restaurant suite** (`tests/restaurants/`): lifecycle, settings/theme, menu, tables/sessions, orders, invoices, public guest cart/checkout/reviews, members, tax classes, plan gating, quotas, dashboard/feedback, support tickets.
+
+**Admin suite** (`tests/admin/`): dashboard, restaurants/plan assignment, support/feedback/contact leads, auth/RBAC (`admin` vs `superadmin` vs regular user).
 
 <!-- BEGIN:nextjs-agent-rules -->
 

@@ -416,3 +416,122 @@ describe('table sessions', () => {
     )
   })
 })
+
+describe('tables & sessions security (IDOR, auth)', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('IDOR: cannot update/delete foreign table with own restaurantId', async () => {
+    const victim = await fx.workspace({ plan: 'pro' })
+    const attacker = await fx.workspace({ plan: 'pro' })
+    const vOps = await fx.ops(victim.restaurant)
+
+    expectServerError(
+      await asUser(attacker.owner, () =>
+        upsertTableAction({
+          id: vOps.table.id,
+          restaurantId: attacker.restaurant.id,
+          name: 'Hijacked',
+          capacity: 99,
+          isActive: true
+        })
+      ),
+      'not found'
+    )
+    expectServerError(
+      await asUser(attacker.owner, () =>
+        deleteTableAction({
+          id: vOps.table.id,
+          restaurantId: attacker.restaurant.id
+        })
+      ),
+      'not found'
+    )
+
+    const tables = await asUser(victim.staff, () =>
+      getTablesAction({
+        restaurantId: victim.restaurant.id,
+        page: 1,
+        limit: 20
+      })
+    )
+    expectData(tables)
+    expect(tables.data[0].some(t => t.id === vOps.table.id)).toBe(true)
+    expect(tables.data[0].find(t => t.id === vOps.table.id)?.name).not.toBe(
+      'Hijacked'
+    )
+  })
+
+  test('IDOR: cannot start/order/close foreign session or table', async () => {
+    const victim = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const attacker = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const vOps = await fx.ops(victim.restaurant)
+    const aOps = await fx.ops(attacker.restaurant)
+
+    expectServerError(
+      await asUser(attacker.staff, () =>
+        startTableSessionAction({
+          restaurantId: attacker.restaurant.id,
+          tableId: vOps.table.id
+        })
+      ),
+      'not found'
+    )
+    expectServerError(
+      await asUser(attacker.staff, () =>
+        createSessionOrderAction({
+          restaurantId: attacker.restaurant.id,
+          sessionId: vOps.session.id,
+          items: [{ menuItemId: aOps.menuItem.id, quantity: 1 }]
+        })
+      ),
+      'session'
+    )
+    expectServerError(
+      await asUser(attacker.staff, () =>
+        getLiveSessionAction({
+          restaurantId: attacker.restaurant.id,
+          sessionId: vOps.session.id
+        })
+      ),
+      'not found'
+    )
+    expectServerError(
+      await asUser(attacker.staff, () =>
+        closeTableSessionWithInvoiceAction({
+          restaurantId: attacker.restaurant.id,
+          sessionId: vOps.session.id
+        })
+      ),
+      'session'
+    )
+    expectServerError(
+      await asUser(attacker.staff, () =>
+        previewSessionCloseAction({
+          restaurantId: attacker.restaurant.id,
+          sessionId: vOps.session.id
+        })
+      )
+    )
+  })
+
+  test('table list is restaurant-scoped', async () => {
+    const a = await fx.workspace({ plan: 'pro' })
+    const b = await fx.workspace({ plan: 'pro' })
+    const aOps = await fx.ops(a.restaurant)
+    const bOps = await fx.ops(b.restaurant)
+
+    const list = await asUser(a.staff, () =>
+      getTablesAction({ restaurantId: a.restaurant.id, page: 1, limit: 50 })
+    )
+    expectData(list)
+    expect(list.data[0].some(t => t.id === aOps.table.id)).toBe(true)
+    expect(list.data[0].some(t => t.id === bOps.table.id)).toBe(false)
+  })
+})

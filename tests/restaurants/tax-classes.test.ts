@@ -185,3 +185,59 @@ describe('tax classes', () => {
     expect(row.rates.map(r => r.name).sort()).toEqual(['CGST', 'SGST'])
   })
 })
+
+describe('tax classes security (IDOR)', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('IDOR: cannot update or delete foreign tax class with own restaurantId', async () => {
+    const victim = await fx.workspace({ plan: 'pro' })
+    const attacker = await fx.workspace({ plan: 'pro' })
+
+    const tax = await asUser(victim.owner, () =>
+      upsertTaxClassAction({
+        restaurantId: victim.restaurant.id,
+        name: 'Victim GST',
+        isDefault: false,
+        includedInPrice: false,
+        rates: [{ name: 'GST', rate: 5 }]
+      })
+    )
+    expectData(tax)
+
+    expectServerError(
+      await asUser(attacker.owner, () =>
+        upsertTaxClassAction({
+          id: tax.data.id,
+          restaurantId: attacker.restaurant.id,
+          name: 'Hijacked',
+          isDefault: false,
+          includedInPrice: false,
+          rates: [{ name: 'X', rate: 99 }]
+        })
+      ),
+      'Failed to save'
+    )
+    expectServerError(
+      await asUser(attacker.owner, () =>
+        deleteTaxClassAction({
+          id: tax.data.id,
+          restaurantId: attacker.restaurant.id
+        })
+      ),
+      'not found'
+    )
+
+    const list = await asUser(victim.staff, () =>
+      getTaxClassesAction({
+        restaurantId: victim.restaurant.id,
+        page: 1,
+        limit: 20
+      })
+    )
+    expectData(list)
+    expect(
+      list.data[0].some(t => t.id === tax.data.id && t.name === 'Victim GST')
+    ).toBe(true)
+  })
+})

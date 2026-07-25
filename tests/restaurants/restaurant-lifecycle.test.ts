@@ -204,3 +204,54 @@ describe('restaurant lifecycle', () => {
     expect(taxOptions.data.length).toBeGreaterThan(0)
   })
 })
+
+describe('restaurant lifecycle security (auth, RBAC)', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('outsider cannot delete or load settings for another restaurant', async () => {
+    const victim = await fx.workspace({ plan: 'pro' })
+    const outsider = await fx.workspace({ plan: 'pro' })
+
+    expectServerError(
+      await asUser(outsider.owner, () =>
+        getRestaurantSettingsAction(victim.restaurant.id)
+      )
+    )
+    expectServerError(
+      await asUser(outsider.owner, () =>
+        deleteRestaurantAction(victim.restaurant.id)
+      )
+    )
+  })
+
+  test('admin can manage categories but cannot delete restaurant', async () => {
+    const { upsertCategoryAction } =
+      await import('~/app/(app)/actions/categories')
+    const { transferOwnershipAction } =
+      await import('~/app/(app)/actions/members')
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectData(
+      await asUser(ws.admin, () =>
+        upsertCategoryAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Admin Cat',
+          sortOrder: 0
+        })
+      )
+    )
+    expectServerError(
+      await asUser(ws.admin, () => deleteRestaurantAction(ws.restaurant.id))
+    )
+    expectServerError(
+      await asUser(ws.admin, () =>
+        transferOwnershipAction({
+          restaurantId: ws.restaurant.id,
+          newOwnerUserId: ws.staff.id,
+          confirmation: 'TRANSFER'
+        })
+      )
+    )
+  })
+})
