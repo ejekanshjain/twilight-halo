@@ -5,14 +5,25 @@ import {
 } from '~/app/(app)/actions/invoices'
 import {
   createSessionOrderAction,
+  getLiveSessionAction,
+  getLiveSessionsOverviewAction,
+  getOrderableMenuItemsAction,
   startTableSessionAction
 } from '~/app/(app)/actions/live-sessions'
+import { upsertMenuItemAction } from '~/app/(app)/actions/menu'
+import { getOrderByIdAction } from '~/app/(app)/actions/orders'
 import {
   deleteTableAction,
   getTablesAction,
   upsertTableAction
 } from '~/app/(app)/actions/tables'
-import { asUser, expectData, expectServerError, Fixtures } from '../helpers'
+import {
+  asAnonymous,
+  asUser,
+  expectData,
+  expectServerError,
+  Fixtures
+} from '../helpers'
 
 describe('tables', () => {
   const fx = new Fixtures()
@@ -210,5 +221,198 @@ describe('table sessions', () => {
       })
     )
     expectServerError(result, 'active order')
+  })
+
+  test('start session is idempotent for an already-open table', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant)
+
+    const first = await asUser(ws.staff, () =>
+      startTableSessionAction({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id
+      })
+    )
+    expectData(first)
+    expect(first.data.id).toBe(ops.session.id)
+
+    const second = await asUser(ws.staff, () =>
+      startTableSessionAction({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id
+      })
+    )
+    expectData(second)
+    expect(second.data.id).toBe(ops.session.id)
+  })
+
+  test('cannot start session on inactive table', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const table = await asUser(ws.owner, () =>
+      upsertTableAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Inactive',
+        capacity: 2,
+        isActive: false
+      })
+    )
+    expectData(table)
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        startTableSessionAction({
+          restaurantId: ws.restaurant.id,
+          tableId: table.data.id
+        })
+      ),
+      'inactive'
+    )
+  })
+
+  test('session order calculates line totals and rejects inactive items', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '60.00' })
+
+    const order = await asUser(ws.staff, () =>
+      createSessionOrderAction({
+        restaurantId: ws.restaurant.id,
+        sessionId: ops.session.id,
+        customerName: 'POS Guest',
+        items: [{ menuItemId: ops.menuItem.id, quantity: 3 }]
+      })
+    )
+    expectData(order)
+
+    const detail = await asUser(ws.staff, () =>
+      getOrderByIdAction({
+        orderId: order.data.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(detail)
+    expect(Number(detail.data.total)).toBe(180)
+    expect(detail.data.items[0]!.quantity).toBe(3)
+    expect(detail.data.customerName).toBe('POS Guest')
+
+    await asUser(ws.owner, () =>
+      upsertMenuItemAction({
+        id: ops.menuItem.id,
+        restaurantId: ws.restaurant.id,
+        name: ops.menuItem.name,
+        status: 'active',
+        type: 'veg',
+        categoryId: ops.category.id,
+        price: 60,
+        isAvailable: false,
+        isFeatured: false,
+        sortOrder: 0,
+        isTaxable: false,
+        imageUrls: []
+      })
+    )
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        createSessionOrderAction({
+          restaurantId: ws.restaurant.id,
+          sessionId: ops.session.id,
+          items: [{ menuItemId: ops.menuItem.id, quantity: 1 }]
+        })
+      ),
+      'no longer available'
+    )
+  })
+
+  test('live sessions overview and orderable menu require membership', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant)
+    const other = await fx.workspace({ plan: 'pro' })
+
+    const overview = await asUser(ws.staff, () =>
+      getLiveSessionsOverviewAction({ restaurantId: ws.restaurant.id })
+    )
+    expectData(overview)
+    const row = overview.data.find(t => t.id === ops.table.id)
+    expect(row?.activeSession?.id).toBe(ops.session.id)
+
+    const session = await asUser(ws.staff, () =>
+      getLiveSessionAction({
+        restaurantId: ws.restaurant.id,
+        sessionId: ops.session.id
+      })
+    )
+    expectData(session)
+    expect(session.data.id).toBe(ops.session.id)
+
+    const menu = await asUser(ws.staff, () =>
+      getOrderableMenuItemsAction({ restaurantId: ws.restaurant.id })
+    )
+    expectData(menu)
+    expect(menu.data.some(i => i.id === ops.menuItem.id)).toBe(true)
+
+    expectServerError(
+      await asUser(other.owner, () =>
+        getLiveSessionsOverviewAction({ restaurantId: ws.restaurant.id })
+      )
+    )
+
+    expectServerError(
+      await asAnonymous(() =>
+        startTableSessionAction({
+          restaurantId: ws.restaurant.id,
+          tableId: ops.table.id
+        })
+      ),
+      'Unauthorized'
+    )
+  })
+
+  test('session close without invoicing plan still ends the session', async () => {
+    const ws = await fx.workspace({ plan: 'essentials' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '90.00' })
+    await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '90.00'
+      },
+      sessionId: ops.session.id,
+      status: 'completed',
+      total: '90.00'
+    })
+
+    const closed = await asUser(ws.staff, () =>
+      closeTableSessionWithInvoiceAction({
+        restaurantId: ws.restaurant.id,
+        sessionId: ops.session.id
+      })
+    )
+    expectData(closed)
+    expect(closed.data.session.endedAt).toBeTruthy()
+    expect(closed.data.invoice).toBeNull()
+  })
+
+  test('outsider cannot close another restaurant session', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const other = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+
+    expectServerError(
+      await asUser(other.staff, () =>
+        closeTableSessionWithInvoiceAction({
+          restaurantId: ws.restaurant.id,
+          sessionId: ops.session.id
+        })
+      )
+    )
   })
 })

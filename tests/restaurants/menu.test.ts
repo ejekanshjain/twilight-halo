@@ -9,6 +9,7 @@ import {
   getMenuItemsAction,
   upsertMenuItemAction
 } from '~/app/(app)/actions/menu'
+import { upsertTaxClassAction } from '~/app/(app)/actions/tax-classes'
 import { asUser, expectData, expectServerError, Fixtures } from '../helpers'
 
 describe('categories', () => {
@@ -179,5 +180,126 @@ describe('menu items', () => {
       })
     )
     expectData(deleted)
+  })
+
+  test('admin can manage menu; outsider cannot list', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const other = await fx.workspace({ plan: 'pro' })
+
+    const cat = await asUser(ws.admin, () =>
+      upsertCategoryAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Admin Cat',
+        sortOrder: 0
+      })
+    )
+    expectData(cat)
+
+    const item = await asUser(ws.admin, () =>
+      upsertMenuItemAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Admin Dish',
+        status: 'active',
+        type: 'veg',
+        categoryId: cat.data.id,
+        price: 99,
+        isAvailable: true,
+        isFeatured: false,
+        sortOrder: 0,
+        isTaxable: false,
+        imageUrls: []
+      })
+    )
+    expectData(item)
+
+    expectServerError(
+      await asUser(other.owner, () =>
+        getMenuItemsAction({
+          restaurantId: ws.restaurant.id,
+          page: 1,
+          limit: 10
+        })
+      )
+    )
+
+    expectServerError(
+      await asUser(other.owner, () =>
+        upsertMenuItemAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Intruder',
+          status: 'active',
+          type: 'veg',
+          price: 1,
+          isAvailable: true,
+          isFeatured: false,
+          sortOrder: 0,
+          isTaxable: false,
+          imageUrls: []
+        })
+      )
+    )
+  })
+
+  test('empty category can be deleted after items are removed', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+
+    await asUser(ws.owner, () =>
+      deleteMenuItemAction({
+        id: ops.menuItem.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+
+    const deleted = await asUser(ws.owner, () =>
+      deleteCategoryAction({
+        id: ops.category.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(deleted)
+  })
+
+  test('menu item can attach tax class when taxable', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const tax = await asUser(ws.owner, () =>
+      upsertTaxClassAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Item Tax',
+        isDefault: true,
+        includedInPrice: false,
+        rates: [{ name: 'GST', rate: 5 }]
+      })
+    )
+    expectData(tax)
+
+    const cat = await asUser(ws.owner, () =>
+      upsertCategoryAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Taxed',
+        sortOrder: 0
+      })
+    )
+    expectData(cat)
+
+    const item = await asUser(ws.owner, () =>
+      upsertMenuItemAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Taxed Dish',
+        status: 'active',
+        type: 'veg',
+        categoryId: cat.data.id,
+        price: 200,
+        isAvailable: true,
+        isFeatured: false,
+        sortOrder: 0,
+        isTaxable: true,
+        taxClassId: tax.data.id,
+        imageUrls: []
+      })
+    )
+    expectData(item)
+    expect(item.data.isTaxable).toBe(true)
+    expect(item.data.taxClassId).toBe(tax.data.id)
   })
 })

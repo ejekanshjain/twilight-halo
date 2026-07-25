@@ -711,6 +711,108 @@ describe('invoices', () => {
     )
   })
 
+  test('uninvoiced orders list excludes already-invoiced completed orders', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '70.00' })
+    const a = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '70.00'
+      },
+      total: '70.00',
+      status: 'completed'
+    })
+    const b = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '70.00'
+      },
+      total: '70.00',
+      status: 'completed'
+    })
+    await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '70.00'
+      },
+      total: '70.00',
+      status: 'pending'
+    })
+
+    const before = await asUser(ws.staff, () =>
+      getUninvoicedOrdersAction({ restaurantId: ws.restaurant.id })
+    )
+    expectData(before)
+    expect(before.data.some(o => o.id === a.id)).toBe(true)
+    expect(before.data.some(o => o.id === b.id)).toBe(true)
+    expect(before.data.every(o => o.id !== undefined)).toBe(true)
+
+    expectData(
+      await asUser(ws.staff, () =>
+        createInvoiceFromOrdersAction({
+          restaurantId: ws.restaurant.id,
+          salesOrderIds: [a.id],
+          customer: { customerName: 'A' }
+        })
+      )
+    )
+
+    const after = await asUser(ws.staff, () =>
+      getUninvoicedOrdersAction({ restaurantId: ws.restaurant.id })
+    )
+    expectData(after)
+    expect(after.data.some(o => o.id === a.id)).toBe(false)
+    expect(after.data.some(o => o.id === b.id)).toBe(true)
+  })
+
+  test('cross-restaurant member cannot pay or refund another restaurant invoice', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const other = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '80.00' })
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '80.00'
+      },
+      total: '80.00'
+    })
+    const inv = await asUser(ws.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [order.id],
+        customer: { customerName: 'Iso' }
+      })
+    )
+    expectData(inv)
+
+    expectServerError(
+      await asUser(other.staff, () =>
+        recordPaymentAction({
+          restaurantId: ws.restaurant.id,
+          invoiceId: inv.data.id,
+          method: 'cash',
+          amount: '80.00'
+        })
+      )
+    )
+
+    // Also reject when attacker passes their own restaurantId with foreign invoice
+    expectServerError(
+      await asUser(other.staff, () =>
+        recordPaymentAction({
+          restaurantId: other.restaurant.id,
+          invoiceId: inv.data.id,
+          method: 'cash',
+          amount: '80.00'
+        })
+      )
+    )
+  })
+
   test('multiple tenders (cash + upi) can fully settle an invoice', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
     const ops = await fx.ops(ws.restaurant, { menuPrice: '300.00' })

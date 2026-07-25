@@ -408,4 +408,149 @@ describe('orders', () => {
     expect(detail.data.status).toBe('cancelled')
     expect(detail.data.cancellationReason).toBeTruthy()
   })
+
+  test('cannot remove all items from a pending order', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '40.00' })
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '40.00'
+      },
+      status: 'pending',
+      total: '40.00'
+    })
+
+    const detail = await asUser(ws.staff, () =>
+      getOrderByIdAction({
+        orderId: order.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(detail)
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        updateOrderItemsAction({
+          orderId: order.id,
+          restaurantId: ws.restaurant.id,
+          items: [{ id: detail.data.items[0]!.id, quantity: 0 }]
+        })
+      ),
+      'Cannot remove all items'
+    )
+  })
+
+  test('outsider and anonymous cannot mutate orders', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const other = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: ops.menuItem.price
+      },
+      status: 'pending'
+    })
+
+    expectServerError(
+      await asUser(other.staff, () =>
+        updateOrderStatusAction({
+          orderId: order.id,
+          restaurantId: ws.restaurant.id,
+          status: 'preparing'
+        })
+      )
+    )
+
+    expectServerError(
+      await asAnonymous(() =>
+        updateOrderStatusAction({
+          orderId: order.id,
+          restaurantId: ws.restaurant.id,
+          status: 'preparing'
+        })
+      ),
+      'Unauthorized'
+    )
+
+    expectServerError(
+      await asUser(other.owner, () =>
+        getOrderByIdAction({
+          orderId: order.id,
+          restaurantId: ws.restaurant.id
+        })
+      )
+    )
+  })
+
+  test('editing quantities recalculates order totals inside transaction', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '25.00' })
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '25.00'
+      },
+      status: 'preparing',
+      total: '25.00'
+    })
+
+    const detail = await asUser(ws.staff, () =>
+      getOrderByIdAction({
+        orderId: order.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(detail)
+
+    expectData(
+      await asUser(ws.staff, () =>
+        updateOrderItemsAction({
+          orderId: order.id,
+          restaurantId: ws.restaurant.id,
+          items: [{ id: detail.data.items[0]!.id, quantity: 4 }]
+        })
+      )
+    )
+
+    const after = await asUser(ws.staff, () =>
+      getOrderByIdAction({
+        orderId: order.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(after)
+    expect(after.data.items[0]!.quantity).toBe(4)
+    expect(Number(after.data.items[0]!.subtotal)).toBe(100)
+    expect(Number(after.data.total)).toBe(100)
+    expect(Number(after.data.itemSubtotal)).toBe(100)
+  })
+
+  test('invalid status skip pending → ready is rejected', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: ops.menuItem.price
+      },
+      status: 'pending'
+    })
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        updateOrderStatusAction({
+          orderId: order.id,
+          restaurantId: ws.restaurant.id,
+          status: 'ready'
+        })
+      ),
+      'Cannot change order status'
+    )
+  })
 })

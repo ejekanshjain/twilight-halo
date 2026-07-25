@@ -1,10 +1,20 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { getRestaurantDashboard } from '~/app/(app)/actions/dashboard'
 import { createFeedbackAction } from '~/app/(app)/actions/feedbacks'
+import { updateOrderStatusAction } from '~/app/(app)/actions/orders'
 import { getReviews } from '~/app/(app)/actions/reviews'
+import { addToCart } from '~/app/(menu)/actions/cart'
+import { createOrderAction } from '~/app/(menu)/actions/order'
+import { submitOrderReviewAction } from '~/app/(menu)/actions/review'
 import { db } from '~/db'
 import { orderReviewsTable } from '~/db/schema'
-import { asUser, expectData, expectServerError, Fixtures } from '../helpers'
+import {
+  asAnonymous,
+  asUser,
+  expectData,
+  expectServerError,
+  Fixtures
+} from '../helpers'
 
 describe('dashboard', () => {
   const fx = new Fixtures()
@@ -107,6 +117,95 @@ describe('reviews', () => {
         })
       )
     )
+  })
+
+  test('guest can review own completed order; not pending or others', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '55.00' })
+
+    // Nest asUser(staff) inside asAnonymous so guest cookies stay for review.
+    const orderId = await asAnonymous(async () => {
+      await addToCart({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        itemId: ops.menuItem.id,
+        quantity: 1
+      })
+      const order = await createOrderAction({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        customerName: 'Reviewer',
+        customerPhone: '9000000001'
+      })
+      expectData(order)
+
+      expectServerError(
+        await submitOrderReviewAction({
+          orderId: order.data.id,
+          rating: 5,
+          comment: 'Too soon'
+        }),
+        'completed'
+      )
+
+      for (const status of ['preparing', 'ready', 'completed'] as const) {
+        expectData(
+          await asUser(ws.staff, () =>
+            updateOrderStatusAction({
+              orderId: order.data.id,
+              restaurantId: ws.restaurant.id,
+              status
+            })
+          )
+        )
+      }
+
+      const review = await submitOrderReviewAction({
+        orderId: order.data.id,
+        rating: 5,
+        comment: 'Excellent!'
+      })
+      expectData(review)
+      expect(review.data.rating).toBe(5)
+      expect(review.data.comment).toBe('Excellent!')
+
+      // Upsert: same guest can update their review
+      const updated = await submitOrderReviewAction({
+        orderId: order.data.id,
+        rating: 4,
+        comment: 'Still good'
+      })
+      expectData(updated)
+      expect(updated.data.rating).toBe(4)
+
+      return order.data.id
+    })
+
+    // Different guest cookie jar cannot review someone else's order
+    await asAnonymous(async () => {
+      expectServerError(
+        await submitOrderReviewAction({
+          orderId,
+          rating: 1,
+          comment: 'Not mine'
+        }),
+        'not found'
+      )
+    })
+
+    // Manager can see the review in the restaurant dashboard list
+    const list = await asUser(ws.owner, () =>
+      getReviews({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 10
+      })
+    )
+    expectData(list)
+    expect(list.data[0].some(r => r.comment === 'Still good')).toBe(true)
   })
 })
 

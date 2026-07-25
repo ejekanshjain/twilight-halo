@@ -656,7 +656,9 @@ export const salesOrderItemsTable = pgTable(
     quantity: integer('quantity').notNull(),
     unitPrice: commonFieldDefs.priceRequired('unit_price'),
     isTaxable: boolean('is_taxable').notNull().default(false),
-    taxClassId: varchar('tax_class_id').references(() => taxClassesTable.id),
+    taxClassId: varchar('tax_class_id').references(() => taxClassesTable.id, {
+      onDelete: 'set null'
+    }),
     taxCalculationType: taxCalculationTypeEnum(
       'tax_calculation_type'
     ).notNull(),
@@ -864,7 +866,9 @@ export const invoiceItemsTable = pgTable(
     quantity: integer('quantity').notNull(),
     unitPrice: commonFieldDefs.priceRequired('unit_price'),
     isTaxable: boolean('is_taxable').notNull().default(false),
-    taxClassId: varchar('tax_class_id').references(() => taxClassesTable.id),
+    taxClassId: varchar('tax_class_id').references(() => taxClassesTable.id, {
+      onDelete: 'set null'
+    }),
     taxCalculationType: taxCalculationTypeEnum(
       'tax_calculation_type'
     ).notNull(),

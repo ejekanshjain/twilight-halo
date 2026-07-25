@@ -116,4 +116,72 @@ describe('tax classes', () => {
       )
     )
   })
+
+  test('marking a tax class default unsets the previous default in the same transaction', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const first = await asUser(ws.owner, () =>
+      upsertTaxClassAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Default A',
+        isDefault: true,
+        includedInPrice: false,
+        rates: [{ name: 'A', rate: 5 }]
+      })
+    )
+    expectData(first)
+
+    const second = await asUser(ws.owner, () =>
+      upsertTaxClassAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Default B',
+        isDefault: true,
+        includedInPrice: false,
+        rates: [{ name: 'B', rate: 12 }]
+      })
+    )
+    expectData(second)
+    expect(second.data.isDefault).toBe(true)
+
+    const list = await asUser(ws.owner, () =>
+      getTaxClassesAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 20
+      })
+    )
+    expectData(list)
+    const defaults = list.data[0].filter(t => t.isDefault)
+    expect(defaults).toHaveLength(1)
+    expect(defaults[0]!.id).toBe(second.data.id)
+    expect(defaults[0]!.rates).toHaveLength(1)
+    expect(defaults[0]!.rates[0]!.name).toBe('B')
+
+    // Rates are fully replaced on update (delete+insert inside transaction)
+    const updated = await asUser(ws.owner, () =>
+      upsertTaxClassAction({
+        id: second.data.id,
+        restaurantId: ws.restaurant.id,
+        name: 'Default B',
+        isDefault: true,
+        includedInPrice: false,
+        rates: [
+          { name: 'CGST', rate: 6 },
+          { name: 'SGST', rate: 6 }
+        ]
+      })
+    )
+    expectData(updated)
+
+    const after = await asUser(ws.owner, () =>
+      getTaxClassesAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 20
+      })
+    )
+    expectData(after)
+    const row = after.data[0].find(t => t.id === second.data.id)!
+    expect(row.rates.map(r => r.name).sort()).toEqual(['CGST', 'SGST'])
+  })
 })
