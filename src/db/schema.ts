@@ -648,9 +648,9 @@ export const salesOrderItemsTable = pgTable(
     salesOrderId: varchar('sales_order_id')
       .notNull()
       .references(() => salesOrdersTable.id, { onDelete: 'cascade' }),
-    menuItemId: varchar('menu_item_id')
-      .notNull()
-      .references(() => menuItemsTable.id),
+    menuItemId: varchar('menu_item_id').references(() => menuItemsTable.id, {
+      onDelete: 'set null'
+    }),
 
     itemName: varchar('item_name').notNull(),
     quantity: integer('quantity').notNull(),
@@ -849,15 +849,16 @@ export const invoiceItemsTable = pgTable(
   'invoice_items',
   {
     id: commonFieldDefs.id('invoice_item'),
-    salesOrderItemId: varchar('sales_order_item_id')
-      .notNull()
-      .references(() => salesOrderItemsTable.id),
+    salesOrderItemId: varchar('sales_order_item_id').references(
+      () => salesOrderItemsTable.id,
+      { onDelete: 'set null' }
+    ),
     invoiceId: varchar('invoice_id')
       .notNull()
       .references(() => invoicesTable.id, { onDelete: 'cascade' }),
-    menuItemId: varchar('menu_item_id')
-      .notNull()
-      .references(() => menuItemsTable.id),
+    menuItemId: varchar('menu_item_id').references(() => menuItemsTable.id, {
+      onDelete: 'set null'
+    }),
 
     itemName: varchar('item_name').notNull(),
     quantity: integer('quantity').notNull(),

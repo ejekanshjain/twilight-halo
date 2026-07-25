@@ -1,0 +1,713 @@
+import { afterEach, describe, expect, test } from 'bun:test'
+import {
+  closeTableSessionWithInvoiceAction,
+  createInvoiceFromOrdersAction,
+  getInvoiceByIdAction,
+  getInvoicesAction,
+  getUninvoicedOrdersAction,
+  recordPaymentAction,
+  refundPaymentAction,
+  voidInvoiceAction,
+  voidPaymentAction
+} from '~/app/(app)/actions/invoices'
+import {
+  asAnonymous,
+  asUser,
+  expectData,
+  expectServerError,
+  Fixtures
+} from '../helpers'
+
+describe('invoices', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('creates invoice from completed uninvoiced orders', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '250.00' })
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '250.00'
+      },
+      total: '250.00',
+      customerName: 'Alice'
+    })
+
+    const inv = await asUser(ws.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [order.id],
+        customer: {
+          customerName: 'Alice',
+          customerPhone: '9999999999'
+        }
+      })
+    )
+    expectData(inv)
+    expect(inv.data.invoiceNumber).toBeTruthy()
+    expect(Number(inv.data.total)).toBe(250)
+
+    const detail = await asUser(ws.staff, () =>
+      getInvoiceByIdAction({
+        restaurantId: ws.restaurant.id,
+        invoiceId: inv.data.id
+      })
+    )
+    expectData(detail)
+    expect(detail.data.settlementStatus).toBe('unpaid')
+    expect(detail.data.refundStatus).toBe('none')
+    expect(detail.data.customerName).toBe('Alice')
+    expect(detail.data.items.length).toBe(1)
+    expect(Number(detail.data.balanceDue)).toBe(250)
+  })
+
+  test('zero-total invoice is paid on issue', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '0.00' })
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '0.00'
+      },
+      total: '0.00'
+    })
+
+    const inv = await asUser(ws.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [order.id],
+        customer: { customerName: 'Comp' }
+      })
+    )
+    expectData(inv)
+
+    const detail = await asUser(ws.staff, () =>
+      getInvoiceByIdAction({
+        restaurantId: ws.restaurant.id,
+        invoiceId: inv.data.id
+      })
+    )
+    expectData(detail)
+    expect(detail.data.settlementStatus).toBe('paid')
+    expect(Number(detail.data.balanceDue)).toBe(0)
+  })
+
+  test('cannot invoice pending or already-invoiced orders', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+    const pending = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00'
+      },
+      status: 'pending'
+    })
+    const completed = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00'
+      },
+      status: 'completed'
+    })
+
+    const badStatus = await asUser(ws.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [pending.id],
+        customer: { customerName: 'X' }
+      })
+    )
+    expectServerError(badStatus, 'completed')
+
+    const first = await asUser(ws.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [completed.id],
+        customer: { customerName: 'X' }
+      })
+    )
+    expectData(first)
+
+    const duplicate = await asUser(ws.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [completed.id],
+        customer: { customerName: 'X' }
+      })
+    )
+    expectServerError(duplicate, 'active invoice')
+  })
+
+  test('cannot invoice cancelled orders or mix restaurants', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const other = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+    const ops2 = await fx.ops(other.restaurant)
+
+    const cancelled = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: ops.menuItem.price
+      },
+      status: 'cancelled'
+    })
+    const foreign = await fx.seedOrder(other.restaurant, {
+      menuItem: {
+        id: ops2.menuItem.id,
+        name: ops2.menuItem.name,
+        price: ops2.menuItem.price
+      },
+      status: 'completed'
+    })
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        createInvoiceFromOrdersAction({
+          restaurantId: ws.restaurant.id,
+          salesOrderIds: [cancelled.id],
+          customer: { customerName: 'X' }
+        })
+      ),
+      'completed'
+    )
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        createInvoiceFromOrdersAction({
+          restaurantId: ws.restaurant.id,
+          salesOrderIds: [foreign.id],
+          customer: { customerName: 'X' }
+        })
+      ),
+      'not found'
+    )
+  })
+
+  test('combines multiple completed orders onto one invoice', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+    const a = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00'
+      },
+      total: '100.00'
+    })
+    const b = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00'
+      },
+      total: '100.00'
+    })
+
+    const inv = await asUser(ws.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [a.id, b.id],
+        customer: { customerName: 'Party' }
+      })
+    )
+    expectData(inv)
+    expect(Number(inv.data.total)).toBe(200)
+
+    const uninvoiced = await asUser(ws.staff, () =>
+      getUninvoicedOrdersAction({
+        restaurantId: ws.restaurant.id,
+        limit: 50
+      })
+    )
+    expectData(uninvoiced)
+    expect(uninvoiced.data.every(o => o.id !== a.id && o.id !== b.id)).toBe(
+      true
+    )
+  })
+
+  test('essentials plan cannot create invoices', async () => {
+    const ws = await fx.workspace({ plan: 'essentials' })
+    const ops = await fx.ops(ws.restaurant)
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: ops.menuItem.price
+      }
+    })
+
+    const result = await asUser(ws.owner, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [order.id],
+        customer: { customerName: 'X' }
+      })
+    )
+    expectServerError(result, 'invoicing')
+  })
+
+  test('partial and full payment updates settlement status', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '1000.00' })
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '1000.00'
+      },
+      total: '1000.00'
+    })
+    const inv = await asUser(ws.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [order.id],
+        customer: { customerName: 'Pay' }
+      })
+    )
+    expectData(inv)
+
+    const partial = await asUser(ws.staff, () =>
+      recordPaymentAction({
+        restaurantId: ws.restaurant.id,
+        invoiceId: inv.data.id,
+        method: 'cash',
+        amount: '400.00'
+      })
+    )
+    expectData(partial)
+    expect(partial.data.settlementStatus).toBe('partially_paid')
+    expect(Number(partial.data.balanceDue)).toBe(600)
+
+    const full = await asUser(ws.staff, () =>
+      recordPaymentAction({
+        restaurantId: ws.restaurant.id,
+        invoiceId: inv.data.id,
+        method: 'upi',
+        amount: '600.00',
+        paymentReference: 'UPI123'
+      })
+    )
+    expectData(full)
+    expect(full.data.settlementStatus).toBe('paid')
+    expect(Number(full.data.balanceDue)).toBe(0)
+  })
+
+  test('blocks overpayment and payment on voided invoice', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00'
+      },
+      total: '100.00'
+    })
+    const inv = await asUser(ws.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [order.id],
+        customer: { customerName: 'X' }
+      })
+    )
+    expectData(inv)
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        recordPaymentAction({
+          restaurantId: ws.restaurant.id,
+          invoiceId: inv.data.id,
+          method: 'cash',
+          amount: '100.01'
+        })
+      ),
+      'balance due'
+    )
+
+    await asUser(ws.staff, () =>
+      voidInvoiceAction({
+        restaurantId: ws.restaurant.id,
+        invoiceId: inv.data.id,
+        voidReason: 'mistake'
+      })
+    )
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        recordPaymentAction({
+          restaurantId: ws.restaurant.id,
+          invoiceId: inv.data.id,
+          method: 'cash',
+          amount: '10.00'
+        })
+      ),
+      'issued'
+    )
+  })
+
+  test('void mistaken payment restores unpaid settlement', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '500.00' })
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '500.00'
+      },
+      total: '500.00'
+    })
+    const inv = await asUser(ws.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [order.id],
+        customer: { customerName: 'X' }
+      })
+    )
+    expectData(inv)
+
+    const pay = await asUser(ws.staff, () =>
+      recordPaymentAction({
+        restaurantId: ws.restaurant.id,
+        invoiceId: inv.data.id,
+        method: 'cash',
+        amount: '500.00'
+      })
+    )
+    expectData(pay)
+
+    const voided = await asUser(ws.staff, () =>
+      voidPaymentAction({
+        restaurantId: ws.restaurant.id,
+        paymentId: pay.data.payment.id,
+        voidReason: 'duplicate entry'
+      })
+    )
+    expectData(voided)
+
+    const detail = await asUser(ws.staff, () =>
+      getInvoiceByIdAction({
+        restaurantId: ws.restaurant.id,
+        invoiceId: inv.data.id
+      })
+    )
+    expectData(detail)
+    expect(detail.data.settlementStatus).toBe('unpaid')
+    expect(Number(detail.data.amountPaid)).toBe(0)
+    expect(detail.data.refundStatus).toBe('none')
+  })
+
+  test('partial and full refunds update payment and invoice axes', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '1000.00' })
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '1000.00'
+      },
+      total: '1000.00'
+    })
+    const inv = await asUser(ws.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [order.id],
+        customer: { customerName: 'Refundee' }
+      })
+    )
+    expectData(inv)
+
+    const pay = await asUser(ws.staff, () =>
+      recordPaymentAction({
+        restaurantId: ws.restaurant.id,
+        invoiceId: inv.data.id,
+        method: 'card',
+        amount: '1000.00'
+      })
+    )
+    expectData(pay)
+
+    const partialRefund = await asUser(ws.staff, () =>
+      refundPaymentAction({
+        restaurantId: ws.restaurant.id,
+        paymentId: pay.data.payment.id,
+        method: 'cash',
+        amount: '300.00',
+        reason: 'item returned'
+      })
+    )
+    expectData(partialRefund)
+    expect(partialRefund.data.paymentStatus).toBe('partially_refunded')
+
+    let detail = await asUser(ws.staff, () =>
+      getInvoiceByIdAction({
+        restaurantId: ws.restaurant.id,
+        invoiceId: inv.data.id
+      })
+    )
+    expectData(detail)
+    expect(detail.data.settlementStatus).toBe('partially_paid')
+    expect(detail.data.refundStatus).toBe('partially_refunded')
+    expect(Number(detail.data.amountPaid)).toBe(700)
+    expect(Number(detail.data.amountRefunded)).toBe(300)
+
+    // cannot void payment once refunded
+    expectServerError(
+      await asUser(ws.staff, () =>
+        voidPaymentAction({
+          restaurantId: ws.restaurant.id,
+          paymentId: pay.data.payment.id,
+          voidReason: 'nope'
+        })
+      ),
+      'refund'
+    )
+
+    // over-refund blocked
+    expectServerError(
+      await asUser(ws.staff, () =>
+        refundPaymentAction({
+          restaurantId: ws.restaurant.id,
+          paymentId: pay.data.payment.id,
+          method: 'cash',
+          amount: '700.01',
+          reason: 'too much'
+        })
+      ),
+      'refundable'
+    )
+
+    const fullRefund = await asUser(ws.staff, () =>
+      refundPaymentAction({
+        restaurantId: ws.restaurant.id,
+        paymentId: pay.data.payment.id,
+        method: 'cash',
+        amount: '700.00',
+        reason: 'full return'
+      })
+    )
+    expectData(fullRefund)
+    expect(fullRefund.data.paymentStatus).toBe('refunded')
+
+    detail = await asUser(ws.staff, () =>
+      getInvoiceByIdAction({
+        restaurantId: ws.restaurant.id,
+        invoiceId: inv.data.id
+      })
+    )
+    expectData(detail)
+    expect(detail.data.settlementStatus).toBe('unpaid')
+    expect(detail.data.refundStatus).toBe('fully_refunded')
+    expect(Number(detail.data.amountPaid)).toBe(0)
+    expect(Number(detail.data.amountRefunded)).toBe(1000)
+  })
+
+  test('cannot void invoice with completed payment; can after full refund', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00'
+      },
+      total: '100.00'
+    })
+    const inv = await asUser(ws.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [order.id],
+        customer: { customerName: 'X' }
+      })
+    )
+    expectData(inv)
+
+    const pay = await asUser(ws.staff, () =>
+      recordPaymentAction({
+        restaurantId: ws.restaurant.id,
+        invoiceId: inv.data.id,
+        method: 'cash',
+        amount: '100.00'
+      })
+    )
+    expectData(pay)
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        voidInvoiceAction({
+          restaurantId: ws.restaurant.id,
+          invoiceId: inv.data.id,
+          voidReason: 'want void'
+        })
+      ),
+      'Resolve all payments'
+    )
+
+    await asUser(ws.staff, () =>
+      refundPaymentAction({
+        restaurantId: ws.restaurant.id,
+        paymentId: pay.data.payment.id,
+        method: 'cash',
+        amount: '100.00',
+        reason: 'refund before void'
+      })
+    )
+
+    const voided = await asUser(ws.staff, () =>
+      voidInvoiceAction({
+        restaurantId: ws.restaurant.id,
+        invoiceId: inv.data.id,
+        voidReason: 'corrected bill'
+      })
+    )
+    expectData(voided)
+
+    const detail = await asUser(ws.staff, () =>
+      getInvoiceByIdAction({
+        restaurantId: ws.restaurant.id,
+        invoiceId: inv.data.id
+      })
+    )
+    expectData(detail)
+    expect(detail.data.status).toBe('voided')
+    // order released for re-invoice
+    const uninvoiced = await asUser(ws.staff, () =>
+      getUninvoicedOrdersAction({ restaurantId: ws.restaurant.id })
+    )
+    expectData(uninvoiced)
+    expect(uninvoiced.data.some(o => o.id === order.id)).toBe(true)
+  })
+
+  test('session close creates invoice for remaining completed orders', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '80.00' })
+    await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '80.00'
+      },
+      sessionId: ops.session.id,
+      tableId: ops.table.id,
+      total: '80.00',
+      customerName: 'Table guest'
+    })
+
+    const closed = await asUser(ws.staff, () =>
+      closeTableSessionWithInvoiceAction({
+        restaurantId: ws.restaurant.id,
+        sessionId: ops.session.id,
+        customer: { customerName: 'Table guest' }
+      })
+    )
+    expectData(closed)
+    expect(closed.data.invoice).toBeTruthy()
+    expect(Number(closed.data.invoice!.total)).toBe(80)
+    expect(closed.data.session.endedAt).toBeTruthy()
+  })
+
+  test('session close skips already-invoiced orders', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '50.00' })
+    const a = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '50.00'
+      },
+      sessionId: ops.session.id,
+      total: '50.00'
+    })
+    const b = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '50.00'
+      },
+      sessionId: ops.session.id,
+      total: '50.00'
+    })
+
+    await asUser(ws.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [a.id],
+        customer: { customerName: 'Manual' }
+      })
+    )
+
+    const closed = await asUser(ws.staff, () =>
+      closeTableSessionWithInvoiceAction({
+        restaurantId: ws.restaurant.id,
+        sessionId: ops.session.id,
+        customer: { customerName: 'Rest' }
+      })
+    )
+    expectData(closed)
+    expect(closed.data.invoice).toBeTruthy()
+    expect(Number(closed.data.invoice!.total)).toBe(50)
+
+    const detail = await asUser(ws.staff, () =>
+      getInvoiceByIdAction({
+        restaurantId: ws.restaurant.id,
+        invoiceId: closed.data.invoice!.id
+      })
+    )
+    expectData(detail)
+    expect(detail.data.orders.some(o => o.salesOrder.id === b.id)).toBe(true)
+    expect(detail.data.orders.some(o => o.salesOrder.id === a.id)).toBe(false)
+  })
+
+  test('list invoices filters by settlement status', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '10.00' })
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '10.00'
+      },
+      total: '10.00'
+    })
+    await asUser(ws.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [order.id],
+        customer: { customerName: 'List' }
+      })
+    )
+
+    const unpaid = await asUser(ws.staff, () =>
+      getInvoicesAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 10,
+        filters: { settlementStatus: ['unpaid'] }
+      })
+    )
+    expectData(unpaid)
+    expect(unpaid.data[1]).toBeGreaterThanOrEqual(1)
+    expect(
+      unpaid.data[0].every(i => i.settlementStatus === 'unpaid')
+    ).toBe(true)
+  })
+
+  test('anonymous cannot list invoices', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    expectServerError(
+      await asAnonymous(() =>
+        getInvoicesAction({
+          restaurantId: ws.restaurant.id,
+          page: 1,
+          limit: 10
+        })
+      ),
+      'Unauthorized'
+    )
+  })
+})

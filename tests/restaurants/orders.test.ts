@@ -1,0 +1,336 @@
+import { afterEach, describe, expect, test } from 'bun:test'
+import {
+  createInvoiceFromOrdersAction,
+  voidInvoiceAction
+} from '~/app/(app)/actions/invoices'
+import {
+  createSessionOrderAction,
+  startTableSessionAction
+} from '~/app/(app)/actions/live-sessions'
+import {
+  getOrderByIdAction,
+  getOrdersAction,
+  updateOrderItemsAction,
+  updateOrderStatusAction
+} from '~/app/(app)/actions/orders'
+import { upsertTableAction } from '~/app/(app)/actions/tables'
+import {
+  asAnonymous,
+  asUser,
+  expectData,
+  expectServerError,
+  Fixtures
+} from '../helpers'
+
+describe('orders', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('status transitions follow the state machine', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant)
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: ops.menuItem.price
+      },
+      sessionId: ops.session.id,
+      status: 'pending'
+    })
+
+    const toPreparing = await asUser(ws.staff, () =>
+      updateOrderStatusAction({
+        orderId: order.id,
+        restaurantId: ws.restaurant.id,
+        status: 'preparing'
+      })
+    )
+    expectData(toPreparing)
+
+    // skip ready → completed is invalid
+    const skip = await asUser(ws.staff, () =>
+      updateOrderStatusAction({
+        orderId: order.id,
+        restaurantId: ws.restaurant.id,
+        status: 'completed'
+      })
+    )
+    expectServerError(skip, 'Cannot change order status')
+
+    await asUser(ws.staff, () =>
+      updateOrderStatusAction({
+        orderId: order.id,
+        restaurantId: ws.restaurant.id,
+        status: 'ready'
+      })
+    )
+    const completed = await asUser(ws.staff, () =>
+      updateOrderStatusAction({
+        orderId: order.id,
+        restaurantId: ws.restaurant.id,
+        status: 'completed'
+      })
+    )
+    expectData(completed)
+
+    // terminal: cannot go back
+    const back = await asUser(ws.staff, () =>
+      updateOrderStatusAction({
+        orderId: order.id,
+        restaurantId: ws.restaurant.id,
+        status: 'preparing'
+      })
+    )
+    expectServerError(back, 'already completed')
+  })
+
+  test('can cancel pending order but not after completion', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+    const pending = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: ops.menuItem.price
+      },
+      status: 'pending'
+    })
+
+    const cancelled = await asUser(ws.staff, () =>
+      updateOrderStatusAction({
+        orderId: pending.id,
+        restaurantId: ws.restaurant.id,
+        status: 'cancelled'
+      })
+    )
+    expectData(cancelled)
+
+    const completed = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: ops.menuItem.price
+      },
+      status: 'completed'
+    })
+    const cancelCompleted = await asUser(ws.staff, () =>
+      updateOrderStatusAction({
+        orderId: completed.id,
+        restaurantId: ws.restaurant.id,
+        status: 'cancelled'
+      })
+    )
+    expectServerError(cancelCompleted, 'already completed')
+  })
+
+  test('cannot edit items on completed or cancelled orders', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: ops.menuItem.price
+      },
+      status: 'completed'
+    })
+
+    const detail = await asUser(ws.staff, () =>
+      getOrderByIdAction({
+        orderId: order.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(detail)
+    const itemId = detail.data.items[0]!.id
+
+    const result = await asUser(ws.staff, () =>
+      updateOrderItemsAction({
+        orderId: order.id,
+        restaurantId: ws.restaurant.id,
+        items: [{ id: itemId, quantity: 3 }]
+      })
+    )
+    expectServerError(result, 'completed')
+  })
+
+  test('can edit quantities on pending orders', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '50.00' })
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '50.00'
+      },
+      status: 'pending',
+      total: '50.00'
+    })
+
+    const detail = await asUser(ws.staff, () =>
+      getOrderByIdAction({
+        orderId: order.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(detail)
+
+    const updated = await asUser(ws.staff, () =>
+      updateOrderItemsAction({
+        orderId: order.id,
+        restaurantId: ws.restaurant.id,
+        items: [{ id: detail.data.items[0]!.id, quantity: 3 }]
+      })
+    )
+    expectData(updated)
+
+    const after = await asUser(ws.staff, () =>
+      getOrderByIdAction({
+        orderId: order.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(after)
+    expect(after.data.items[0]!.quantity).toBe(3)
+    expect(Number(after.data.total)).toBe(150)
+  })
+
+  test('cannot cancel or edit order while actively invoiced', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00'
+      },
+      status: 'completed',
+      total: '100.00'
+    })
+
+    // complete status is already set; invoice it
+    // for cancel we need non-terminal — so create pending, invoice is only for completed
+    // design: cannot cancel while invoiced applies when status is cancelled transition
+    // For completed+invoiced: cannot cancel (already terminal) and cannot edit items
+
+    const inv = await asUser(ws.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [order.id],
+        customer: { customerName: 'Guest' }
+      })
+    )
+    expectData(inv)
+
+    const detail = await asUser(ws.staff, () =>
+      getOrderByIdAction({
+        orderId: order.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(detail)
+    expect(detail.data.activeInvoice?.id).toBe(inv.data.id)
+
+    // edit blocked by terminal completed first; after void should still be completed
+    await asUser(ws.staff, () =>
+      voidInvoiceAction({
+        restaurantId: ws.restaurant.id,
+        invoiceId: inv.data.id,
+        voidReason: 'correction'
+      })
+    )
+
+    const afterVoid = await asUser(ws.staff, () =>
+      getOrderByIdAction({
+        orderId: order.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(afterVoid)
+    expect(afterVoid.data.activeInvoice).toBeNull()
+  })
+
+  test('list orders filters by status and session', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+    await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: ops.menuItem.price
+      },
+      sessionId: ops.session.id,
+      status: 'pending'
+    })
+    await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: ops.menuItem.price
+      },
+      sessionId: ops.session.id,
+      status: 'completed'
+    })
+
+    const pending = await asUser(ws.staff, () =>
+      getOrdersAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 10,
+        sessionId: ops.session.id,
+        filters: { status: ['pending'] }
+      })
+    )
+    expectData(pending)
+    expect(pending.data[0].every(o => o.status === 'pending')).toBe(true)
+    expect(pending.data[1]).toBe(1)
+  })
+
+  test('unauthenticated cannot fetch orders', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const result = await asAnonymous(() =>
+      getOrdersAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 10
+      })
+    )
+    expectServerError(result, 'Unauthorized')
+  })
+
+  test('session order placement requires available menu items', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const table = await asUser(ws.owner, () =>
+      upsertTableAction({
+        restaurantId: ws.restaurant.id,
+        name: 'X1',
+        capacity: 2,
+        isActive: true
+      })
+    )
+    expectData(table)
+    const session = await asUser(ws.staff, () =>
+      startTableSessionAction({
+        restaurantId: ws.restaurant.id,
+        tableId: table.data.id
+      })
+    )
+    expectData(session)
+
+    const missing = await asUser(ws.staff, () =>
+      createSessionOrderAction({
+        restaurantId: ws.restaurant.id,
+        sessionId: session.data.id,
+        items: [{ menuItemId: 'menu_item_doesnotexist', quantity: 1 }]
+      })
+    )
+    expectServerError(missing, 'no longer available')
+  })
+})

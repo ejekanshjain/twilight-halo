@@ -10,9 +10,15 @@ import { createId } from '@paralleldrive/cuid2'
 import { eq, inArray } from 'drizzle-orm'
 import { db } from '~/db'
 import {
+  menuCategoriesTable,
+  menuItemsTable,
   plansTable,
   restaurantsTable,
+  restaurantTablesTable,
+  restaurantTableSessionsTable,
   restaurantUsersTable,
+  salesOrderItemsTable,
+  salesOrdersTable,
   subscriptionsTable,
   usersTable
 } from '~/db/schema'
@@ -191,7 +197,133 @@ export class Fixtures {
     return user
   }
 
+  /**
+   * Minimal ops stack for order/invoice tests: table, open session, category,
+   * active menu item. Restaurant cascade cleans these up.
+   */
+  async ops(
+    restaurant: Restaurant,
+    options: { menuPrice?: string; itemName?: string } = {}
+  ) {
+    const s = uid()
+    const price = options.menuPrice ?? '100.00'
+
+    const [table] = await db
+      .insert(restaurantTablesTable)
+      .values({
+        id: `restaurant_table_${createId()}`,
+        restaurantId: restaurant.id,
+        name: `T-${s.slice(-4)}`,
+        capacity: 4,
+        slug: `t-${s}`,
+        isActive: true
+      })
+      .returning()
+    if (!table) throw new Error('Failed to create table')
+
+    const [session] = await db
+      .insert(restaurantTableSessionsTable)
+      .values({
+        id: `restaurant_table_session_${createId()}`,
+        restaurantId: restaurant.id,
+        tableId: table.id,
+        customerName: ''
+      })
+      .returning()
+    if (!session) throw new Error('Failed to create session')
+
+    const [category] = await db
+      .insert(menuCategoriesTable)
+      .values({
+        id: `menu_category_${createId()}`,
+        restaurantId: restaurant.id,
+        name: `Cat ${s}`,
+        sortOrder: 0
+      })
+      .returning()
+    if (!category) throw new Error('Failed to create category')
+
+    const [menuItem] = await db
+      .insert(menuItemsTable)
+      .values({
+        id: `menu_item_${createId()}`,
+        restaurantId: restaurant.id,
+        categoryId: category.id,
+        name: options.itemName ?? `Item ${s}`,
+        status: 'active',
+        type: 'veg',
+        price,
+        isAvailable: true,
+        isTaxable: false,
+        sortOrder: 0
+      })
+      .returning()
+    if (!menuItem) throw new Error('Failed to create menu item')
+
+    return { table, session, category, menuItem }
+  }
+
+  /**
+   * Insert a sales order + one line item (order number filled by DB trigger).
+   * Defaults to completed so it is invoice-ready.
+   */
+  async seedOrder(
+    restaurant: Restaurant,
+    options: {
+      menuItem: { id: string; name: string; price: string }
+      tableId?: string | null
+      sessionId?: string | null
+      status?: 'pending' | 'preparing' | 'ready' | 'completed' | 'cancelled'
+      customerName?: string
+      customerPhone?: string | null
+      customerEmail?: string | null
+      total?: string
+      currencyCode?: string
+    }
+  ) {
+    const total = options.total ?? options.menuItem.price
+    const [order] = await db
+      .insert(salesOrdersTable)
+      .values({
+        restaurantId: restaurant.id,
+        tableId: options.tableId ?? null,
+        sessionId: options.sessionId ?? null,
+        status: options.status ?? 'completed',
+        customerName: options.customerName ?? 'Test Guest',
+        customerPhone: options.customerPhone ?? null,
+        customerEmail: options.customerEmail ?? null,
+        currencyCode: options.currencyCode ?? restaurant.currencyCode,
+        itemSubtotal: total,
+        itemTotalDiscount: '0',
+        itemTotalTax: '0',
+        subTotal: total,
+        totalDiscount: '0',
+        totalTax: '0',
+        total
+      })
+      .returning()
+    if (!order) throw new Error('Failed to create order')
+
+    await db.insert(salesOrderItemsTable).values({
+      salesOrderId: order.id,
+      menuItemId: options.menuItem.id,
+      itemName: options.menuItem.name,
+      quantity: 1,
+      unitPrice: options.menuItem.price,
+      isTaxable: false,
+      taxCalculationType: 'exclusive',
+      subtotal: total,
+      totalDiscount: '0',
+      totalTax: '0',
+      total
+    })
+
+    return order
+  }
+
   async cleanup() {
+    // Restaurant ON DELETE CASCADE removes sessions, menu, orders, invoices,
+    // payments, members, etc.
     if (this.restaurantIds.length) {
       await db
         .delete(restaurantsTable)

@@ -1,12 +1,13 @@
 import { expect } from 'bun:test'
 
-/** Assert next-safe-action results in tests. */
-
 type ActionResult = {
   data?: unknown
   serverError?: string
   validationErrors?: unknown
 }
+
+const MASKED =
+  'something went wrong while executing the operation.'
 
 export function expectData<T>(
   result: ActionResult | undefined
@@ -25,7 +26,36 @@ export function expectData<T>(
   }
 }
 
-/** Action failed without a client-visible error (returns null/undefined data). */
+/** Action returned null/undefined data (some actions swallow errors). */
 export function expectNoData(result: ActionResult | undefined) {
   expect(result?.data ?? null).toBeNull()
+}
+
+/**
+ * Action failed with a serverError.
+ * next-safe-action often masks thrown Error messages as a generic string —
+ * in that case we only assert a failure occurred.
+ */
+export function expectServerError(
+  result: ActionResult | undefined,
+  messageIncludes?: string | RegExp
+) {
+  if (!result?.serverError) {
+    throw new Error(
+      `Expected serverError, got: ${JSON.stringify(result ?? null)}`
+    )
+  }
+  if (
+    messageIncludes &&
+    result.serverError.toLowerCase() !== MASKED.toLowerCase()
+  ) {
+    if (typeof messageIncludes === 'string') {
+      expect(result.serverError.toLowerCase()).toContain(
+        messageIncludes.toLowerCase()
+      )
+    } else {
+      expect(result.serverError).toMatch(messageIncludes)
+    }
+  }
+  return result.serverError
 }
