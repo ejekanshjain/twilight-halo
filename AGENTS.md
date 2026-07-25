@@ -6,6 +6,19 @@ This file provides shared guidance for agentic coding tools working in this repo
 
 Twilight Halo is a multi-tenant SaaS platform for restaurant operations: QR-code table ordering, menu management, billing, invoicing, and payments. Users own restaurant workspaces; staff operate within them.
 
+## Coding preferences
+
+- Keep things simple. Channel "yagni" energy unless told otherwise.
+- Typesafety is useful, take advantage of it.
+- Write code that does not introduce security vulnerabilities, and include appropriate authorization checks, input validation and follow best security practices.
+- Don't be scared to propose bold ideas or breaking changes if they can meaningfully benefit our work.
+- Be careful with destructive actions that are not explicitly requested by the user.
+- Write performant, optimized code.
+- Tests are good! Endless smoke tests, "regression tests" for feature deletions, etc, much less good. Tests should be focused, not slop.
+- Comments are a great way to clarify functionality and how code is used. Don't comment every line, but feel free to describe (concisely) how functions are used above function definitions, classes, etc or only trickly lines of code.
+- If you need a paragraph-long comment to justify why the workaround is OK, the code is wrong - fix the code unless explicitly told otherwise.
+- When designing or building something new, ask me whenever you're unsure about a design or flow decision instead of assuming - unless the answer is obvious. I'd rather clarify upfront than redo work because of an assumption. When you ask, give your recommendation and suggested answers so I can just confirm or redirect or tell my decision.
+
 ## Commands
 
 ```bash
@@ -119,6 +132,8 @@ The `FileUpload` component ([src/app/(app)/app/components/file-upload.tsx](<src/
 Templates are React Email components in `src/emails/`. Send via helpers in [src/lib/email-service.ts](src/lib/email-service.ts), which uses Nodemailer under the hood.
 
 ### Tests
+
+**TDD:** For new features, bugs, or behavior changes, write tests (including edge cases) or update existing ones.
 
 Bun tests hit the local DB (`DATABASE_URL`), create throwaway fixtures, and call real server actions. Auth is **mocked** (`getAuthSession` via AsyncLocalStorage). Preload: [tests/setup/preload.ts](tests/setup/preload.ts). Helpers: [tests/helpers/fixtures.ts](tests/helpers/fixtures.ts).
 
