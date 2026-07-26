@@ -29,7 +29,7 @@ if (process.env.TEST_DATABASE === 'pglite') {
   const db = await initPgliteDatabase()
 
   const dbModule = {
-    db,
+    db
   }
 
   mock.module('~/db', () => dbModule)
