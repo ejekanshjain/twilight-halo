@@ -9,7 +9,7 @@ import { sql } from 'drizzle-orm'
 import { boolean, decimal, timestamp, varchar } from 'drizzle-orm/pg-core'
 
 export const commonFieldDefs = {
-  /** Generates a prefixed CUID2 primary key (e.g. `user_clx...`). */
+  /** Generates a prefixed CUID2 primary key, such as `user_clx1234567890`. */
   id: (prefix: string) =>
     varchar('id')
       .primaryKey()

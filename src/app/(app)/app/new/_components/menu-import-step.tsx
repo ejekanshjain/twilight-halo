@@ -181,7 +181,7 @@ export function MenuImportStep({
             {isExtracting ? (
               <>
                 <Loader2 className="animate-spin" />
-                Processing menu...
+                Processing menu…
               </>
             ) : (
               <>

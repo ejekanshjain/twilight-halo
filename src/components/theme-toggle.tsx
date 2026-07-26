@@ -5,7 +5,7 @@
  * Uses next-themes for theme state management.
  *
  * **Theme Cycle:**
- * light → dark → system → light ...
+ * light → dark → system → light…
  *
  * **Icons:**
  * - Sun: Light mode

@@ -557,7 +557,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
   )
 
   // The review dialog lives at the menu root so it can auto-open over any
-  // screen (not just the Orders tab). The prompted set keeps the dialog from
+  // screen, not only the Orders tab. The prompted set keeps the dialog from
   // reopening on every 10s poll for an order the guest already saw.
   const [reviewOrder, setReviewOrder] = useState<RecentGuestOrder | null>(null)
   const promptedReviewRef = useRef<Set<string>>(new Set())

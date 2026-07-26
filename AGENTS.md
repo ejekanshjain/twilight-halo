@@ -42,11 +42,11 @@ bun run email:dev    # React Email preview server (src/emails/)
 
 After editing code, run Prettier before finishing:
 
-- **Few files** — format only what you touched:
+- **Few files**: format only what you touched:
   ```bash
   bunx prettier --write path/to/file.ts path/to/other.tsx
   ```
-- **Many files / broad refactor** — format the whole codebase:
+- **Many files / broad refactor**: format the whole codebase:
   ```bash
   bun run format
   ```
@@ -55,15 +55,15 @@ After editing code, run Prettier before finishing:
 
 Defined and validated in [src/env.ts](src/env.ts) via `@t3-oss/env-nextjs`:
 
-- `APP_ENV` — `development | staging | production`
-- `DATABASE_URL` — PostgreSQL connection string
+- `APP_ENV`: `development | staging | production`
+- `DATABASE_URL`: PostgreSQL connection string
 - `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`
 - `BETTER_AUTH_GITHUB_ID`, `BETTER_AUTH_GITHUB_SECRET`
 - `BETTER_AUTH_GOOGLE_ID`, `BETTER_AUTH_GOOGLE_SECRET`
 - `EMAIL_SERVER_USER`, `EMAIL_SERVER_PASSWORD`, `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT`, `EMAIL_FROM`
 - `GOOGLE_GENERATIVE_AI_API_KEY`
 
-**R2 storage (optional — all five required to enable R2 mode, otherwise falls back to base64 dev mode):**
+**R2 storage** (optional): All five variables enable R2 mode. Otherwise, the app uses base64 development mode.
 
 - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL`
 
@@ -87,10 +87,10 @@ Defined and validated in [src/env.ts](src/env.ts) via `@t3-oss/env-nextjs`:
 
 All server actions use `next-safe-action` with layered clients defined in [src/lib/safe-action.ts](src/lib/safe-action.ts):
 
-- `actionClient` — injects auth session into ctx; no auth required
-- `authActionClient` — requires authenticated user
-- `adminActionClient` — requires `admin` or `superadmin` system role
-- `superAdminActionClient` — requires `superadmin` system role
+- `actionClient`: injects the auth session into `ctx`; no authentication required
+- `authActionClient`: requires an authenticated user
+- `adminActionClient`: requires the `admin` or `superadmin` system role
+- `superAdminActionClient`: requires the `superadmin` system role
 
 Actions live alongside routes in `actions/` directories. Zod validation schemas for actions are in co-located `.validation.ts` files.
 
@@ -98,21 +98,21 @@ Actions live alongside routes in `actions/` directories. Zod validation schemas 
 
 **System level** (Better Auth admin plugin, defined in [src/lib/auth-permissions.ts](src/lib/auth-permissions.ts)):
 
-- `user` — regular customer (no admin panel)
-- `admin` — can access `/admin`, customer data, support, and restaurant plan assignments; no user-management access
-- `superadmin` — full control, including user management and impersonation
+- `user`: regular customer with no admin-panel access
+- `admin`: can access `/admin`, customer data, support, and restaurant plan assignments; cannot manage users
+- `superadmin`: full control, including user management and impersonation
 
 **Restaurant level** (defined in [src/lib/rbac.ts](src/lib/rbac.ts)):
 
-- `owner` — full control including deletion and ownership transfer
-- `admin` — manager; same as owner except ownership operations
-- `staff` — operational only (orders, menu viewing, tables)
+- `owner`: full control, including deletion and ownership transfer
+- `admin`: manager with every owner permission except ownership operations
+- `staff`: operational access to orders, menu viewing, and tables
 
 Restaurant-level access is asserted via helpers in [src/lib/restaurant-access.ts](src/lib/restaurant-access.ts): `assertMember`, `assertRole`, `assertCanManageRestaurant`, `assertCanOperateRestaurant`.
 
 ### Plan/quota enforcement
 
-Plans gate features (ordering, invoicing, payments, email) and set numeric limits (tables, menu items, staff, monthly orders). Quota assertions live in [src/lib/plan-limits.ts](src/lib/plan-limits.ts) — call the relevant `assert*Quota` function before creating any resource.
+Plans gate ordering, invoicing, payments, and email, and set numeric limits for tables, menu items, staff, and monthly orders. Quota assertions live in [src/lib/plan-limits.ts](src/lib/plan-limits.ts): call the relevant `assert*Quota` function before creating a resource.
 
 Restaurant plan assignments are manual and date-based. Assignment history is stored in the `subscriptions` table using `startedAt` and `endsAt`; the currently effective row is the restaurant's active plan. Admin and superadmin users assign plans from `/admin/restaurants`. New restaurants receive the active trial plan automatically.
 
@@ -134,13 +134,13 @@ Templates are React Email components in `src/emails/`. Send via helpers in [src/
 
 ### Tests
 
-**TDD:** For new features, bugs, or behavior changes, write tests (including edge cases) or update existing ones.
+**Test-driven development (TDD):** For new features, bugs, or behavior changes, write tests, including edge cases, or update existing ones.
 
 Bun tests use **in-memory Postgres via Electric PGlite** (WASM) by default. Preload boots one PGlite instance per worker, applies the Drizzle schema + custom functions/triggers, and mocks `~/db`. Auth is **mocked** (`getAuthSession` via AsyncLocalStorage). Preload: [tests/setup/preload.ts](tests/setup/preload.ts). PGlite bootstrap: [tests/setup/pglite-db.ts](tests/setup/pglite-db.ts). Helpers: [tests/helpers/fixtures.ts](tests/helpers/fixtures.ts).
 
 Escape hatch for running tests against a real server: `bun run test:real` (sets `TEST_DATABASE=postgres`; requires `DATABASE_URL` + schema via `db:push`).
 
-**PGlite constraint:** single connection. Never call the outer `db` client (or helpers that use it) from inside `db.transaction(...)` - that deadlocks. Run plan/quota checks and other outer-db reads before opening the transaction, or pass `tx` into loaders.
+**PGlite constraint:** It has one connection. Never call the outer `db` client, or helpers that use it, inside `db.transaction(...)`. That deadlocks. Run plan and quota checks before opening the transaction, or pass `tx` into loaders.
 
 ```ts
 const fx = new Fixtures()
@@ -150,14 +150,14 @@ const ws = await fx.workspace({ plan: 'pro' }) // plan + restaurant + owner/admi
 await asUser(ws.owner, () => someAction(...))
 ```
 
-- `fx.workspace({ plan: 'essentials' | 'pro' | 'ultimate' })` — full workspace
-- `fx.ops(restaurant)` — table, open session, category, menu item for order/invoice tests
-- `fx.seedOrder(restaurant, { menuItem, status?, total? })` — insert a sales order (+ line)
-- `fx.updatePlan(planId, patch)` — tweak throwaway plan quotas/flags
-- `fx.addMember(restaurantId, 'admin' | 'staff')` — extra member on a restaurant
-- `fx.platformUser('admin' | 'superadmin')` — platform user for admin-panel tests
-- `asUser(user, fn)` / `asAnonymous(fn)` — actor for the action call (public menu uses `asAnonymous` + cookie jar)
-- `fx.cleanup()` — delete tracked restaurants (cascade), support tickets, users, plans
+- `fx.workspace({ plan: 'essentials' | 'pro' | 'ultimate' })`: full workspace
+- `fx.ops(restaurant)`: table, open session, category, and menu item for order and invoice tests
+- `fx.seedOrder(restaurant, { menuItem, status?, total? })`: inserts a sales order and line item
+- `fx.updatePlan(planId, patch)`: updates plan quotas or flags in the test fixture
+- `fx.addMember(restaurantId, 'admin' | 'staff')`: adds a restaurant member
+- `fx.platformUser('admin' | 'superadmin')`: creates a platform user for admin-panel tests
+- `asUser(user, fn)` / `asAnonymous(fn)`: sets the action actor; the public menu uses `asAnonymous` and a cookie jar
+- `fx.cleanup()`: deletes tracked restaurants (cascade), support tickets, users, and plans
 
 **Restaurant suite** (`tests/restaurants/`): lifecycle, settings/theme, menu, tables/sessions, orders, invoices, public guest cart/checkout/reviews, members, tax classes, plan gating, quotas, dashboard/feedback, support tickets.
 
