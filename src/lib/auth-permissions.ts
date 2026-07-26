@@ -3,13 +3,13 @@
  *
  * The platform has three roles:
  *
- * - `superadmin` — full control of the admin panel. Can list, view, create,
+ * - `superadmin`: full control of the admin panel. Can list, view, create,
  *   update, change the role of, ban and impersonate any user (including other
  *   admins and superadmins).
- * - `admin` — may open the admin panel and work with customer-facing data
+ * - `admin`: can open the admin panel and work with customer-facing data
  *   (restaurants, plan assignments, and support), but is intentionally granted
  *   no user-management or impersonation permissions.
- * - `user` — a regular customer with no admin-panel access.
+ * - `user`: a regular customer with no admin-panel access
  *
  * These statements/roles are shared by both the server (`auth.ts`) and the
  * client (`auth-client.ts`) so permission checks stay consistent everywhere.
@@ -30,18 +30,18 @@ export const statement = { ...defaultStatements } as const
 
 export const ac = createAccessControl(statement)
 
-/** Regular customer — no admin-panel privileges. */
+/** Regular customer with no admin-panel privileges. */
 export const user = ac.newRole({})
 
 /**
- * Operational admin — can open the admin panel, but is deliberately given no
+ * Operational admin who can open the admin panel but has no
  * `user` or `session` permissions. User management and impersonation are
  * therefore denied.
  */
 export const admin = ac.newRole({})
 
 /**
- * Full-control admin — receives every built-in user/session permission,
+ * Full-control admin who receives every built-in user/session permission,
  * including `impersonate-admins`.
  *
  * Each resource is granted explicitly rather than spreading

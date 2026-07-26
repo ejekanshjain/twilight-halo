@@ -1,7 +1,7 @@
 /**
  * @fileoverview Test Email Template
  *
- * A simple test email template used for development and debugging.
+ * Test email template for development and debugging.
  * Verifies that the email system is functioning correctly.
  *
  * **Usage:**

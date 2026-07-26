@@ -86,8 +86,8 @@ export function buildThemeCss(theme: RestaurantTheme): string {
   // Scope to the document root rather than a subtree. The menu page injects
   // this <style> on its own, so :root only ever overrides shadcn's defaults on
   // the customer menu. Crucially, this lets portaled UI (dialogs, sheets,
-  // dropdowns, toasts) — which Radix mounts on <body>, outside the menu's React
-  // tree — inherit the custom palette instead of falling back to black/white.
+  // dropdowns, and toasts. Radix mounts them on <body>, outside the menu's React
+  // tree, so they inherit the custom palette rather than the black and white fallback.
   const parts: string[] = []
   if (lightCss) parts.push(`:root {\n${lightCss}\n}`)
   if (darkCss) parts.push(`.dark {\n${darkCss}\n}`)

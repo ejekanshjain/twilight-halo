@@ -463,7 +463,7 @@ export function MembersContent({ restaurantId }: { restaurantId: string }) {
           totalCount={memberData?.[1]}
           enableSearch
           initialSearch={memberParams.search}
-          searchPlaceholder="Search members by name or email..."
+          searchPlaceholder="Search members by name or email…"
           manualPagination
           manualSorting
           pageIndex={memberParams.page - 1}
@@ -503,7 +503,7 @@ export function MembersContent({ restaurantId }: { restaurantId: string }) {
           totalCount={inviteData?.[1]}
           enableSearch
           initialSearch={inviteParams.search}
-          searchPlaceholder="Search invitations by email..."
+          searchPlaceholder="Search invitations by email…"
           manualPagination
           manualSorting
           pageIndex={inviteParams.page - 1}

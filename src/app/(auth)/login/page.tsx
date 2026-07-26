@@ -74,8 +74,7 @@ export default async function LoginPage({
           <div className="border-muted-foreground/50 bg-muted/50 rounded-lg border border-dashed p-4">
             <p className="text-muted-foreground text-sm">
               <strong>New to our site?</strong> No need to create a separate
-              account. Simply use one of the options below to both sign up and
-              log in.
+              account. Use either option below to sign up and log in.
             </p>
           </div>
 

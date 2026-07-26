@@ -86,7 +86,7 @@ export function FeedbackDialog() {
           <Textarea
             value={comment}
             onChange={event => setComment(event.target.value)}
-            placeholder="Write your feedback..."
+            placeholder="Write your feedback…"
             className="min-h-32"
           />
         </div>

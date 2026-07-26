@@ -15,7 +15,7 @@ export const PRESET_LABELS: Record<RangePreset, string> = {
   custom: 'Custom range'
 }
 
-/** Presets shown as quick-select buttons (custom is its own tab). */
+/** Presets shown as date-range buttons. The custom range has its own tab. */
 export const QUICK_PRESETS: RangePreset[] = ['1d', '7d', '30d', '90d']
 
 /**

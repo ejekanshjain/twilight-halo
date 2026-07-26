@@ -144,7 +144,7 @@ export async function generateUploadUrl(params: {
  * Call this inside the server action that saves the resource (e.g. restaurant
  * settings, menu item upsert) after the form data has been validated.
  *
- * Old-file deletion is best-effort — a failure there does not throw so it
+ * Old-file deletion is best-effort. A failure does not throw, so it
  * cannot block the save.
  *
  * @param newKey - R2 object key of the newly uploaded file (stored in the resource field).
@@ -167,7 +167,7 @@ export async function confirmUpload(
 }
 
 /**
- * Returns true when `value` is an R2 object key — i.e. not a base64 data URL,
+ * Returns true when `value` is an R2 object key: not a base64 data URL,
  * not an absolute https URL, and not null/undefined.
  */
 export function isR2Key(value: string | null | undefined): value is string {

@@ -10,7 +10,7 @@ import { recordWideEvent } from './otel'
  * - Server-side authentication injection
  *
  * All server actions using this client automatically receive the current auth session
- * in the context, making it easy to access user information in protected actions
+ * in the context, so protected actions can access user information.
  *
  * @example
  * export const myAction = actionClient
@@ -82,8 +82,8 @@ export const adminActionClient = authActionClient.use(async ({ ctx, next }) => {
 /**
  * Action client restricted to the `superadmin` role.
  *
- * Use for privileged operations — user management, role changes, and
- * impersonation — that `admin` users must not be able to perform.
+ * Use for privileged operations, such as user management, role changes, and
+ * impersonation, that `admin` users cannot perform.
  */
 export const superAdminActionClient = adminActionClient.use(
   async ({ ctx, next }) => {

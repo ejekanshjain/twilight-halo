@@ -171,7 +171,7 @@ export function InvoicesClient() {
       id: 'tableName',
       header: 'Table',
       enableSorting: false,
-      cell: ({ row }) => row.original.tableName || '—'
+      cell: ({ row }) => row.original.tableName || '-'
     },
     {
       accessorKey: 'status',
@@ -255,7 +255,7 @@ export function InvoicesClient() {
         totalCount={data?.[1]}
         enableSearch
         initialSearch={params.search}
-        searchPlaceholder="Search by invoice #, customer, or phone..."
+        searchPlaceholder="Search by invoice #, customer, or phone…"
         manualPagination
         manualSorting
         pageIndex={params.page - 1}

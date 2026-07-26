@@ -47,7 +47,7 @@ export function AcceptInvitation({ token }: { token: string }) {
         <CardContent className="flex flex-col items-center justify-center py-12">
           <Loader2 className="text-primary h-8 w-8 animate-spin" />
           <p className="text-muted-foreground mt-4 text-sm">
-            Loading invitation...
+            Loading invitation…
           </p>
         </CardContent>
       </Card>
@@ -218,7 +218,7 @@ export function AcceptInvitation({ token }: { token: string }) {
       </CardContent>
       <CardFooter className="flex flex-col gap-2">
         <Button className="w-full" onClick={handleAccept} disabled={accepting}>
-          {accepting ? 'Accepting...' : 'Accept Invitation'}
+          {accepting ? 'Accepting…' : 'Accept Invitation'}
         </Button>
         <Separator className="my-1" />
         <Button

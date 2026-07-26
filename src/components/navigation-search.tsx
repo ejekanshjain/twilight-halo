@@ -32,7 +32,7 @@ export function NavigationSearch({
   groups,
   dialogDescription,
   emptyMessage = 'No results found.',
-  buttonLabel = 'Search...',
+  buttonLabel = 'Search…',
   buttonClassName = 'text-muted-foreground relative h-9 w-36 justify-start rounded-md text-sm sm:w-64 sm:pr-12'
 }: NavigationSearchProps) {
   const router = useRouter()
@@ -111,7 +111,7 @@ export function NavigationSearch({
         description={dialogDescription}
       >
         <Command>
-          <CommandInput placeholder="Type to search..." />
+          <CommandInput placeholder="Type to search…" />
           <CommandList>
             <CommandEmpty>{emptyMessage}</CommandEmpty>
 

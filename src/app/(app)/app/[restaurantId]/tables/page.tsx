@@ -231,7 +231,7 @@ export default function TablesPage() {
         totalCount={data?.[1]}
         enableSearch
         initialSearch={params.search}
-        searchPlaceholder="Search tables by name or slug..."
+        searchPlaceholder="Search tables by name or slug…"
         manualPagination
         manualSorting
         pageIndex={params.page - 1}

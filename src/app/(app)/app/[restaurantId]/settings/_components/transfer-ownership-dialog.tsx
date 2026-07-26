@@ -147,7 +147,7 @@ export function TransferOwnershipDialog({
                   <SelectValue
                     placeholder={
                       isLoading
-                        ? 'Loading members...'
+                        ? 'Loading members…'
                         : candidates && candidates.length === 0
                           ? 'Invite a member first'
                           : 'Choose a member'

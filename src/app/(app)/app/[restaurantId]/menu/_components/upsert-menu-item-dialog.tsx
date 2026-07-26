@@ -226,7 +226,7 @@ export function UpsertMenuItemDialog({
                     Description
                   </FieldTitle>
                   <Textarea
-                    placeholder="Describe your dish..."
+                    placeholder="Describe your dish…"
                     className="resize-none"
                     {...register('description')}
                     aria-invalid={!!errors.description}
@@ -505,7 +505,7 @@ export function UpsertMenuItemDialog({
           <div className="shrink-0 pt-2">
             <DialogFooter>
               <Button type="submit" disabled={isSubmitting} className="w-full">
-                {isSubmitting ? 'Saving...' : 'Save Menu Item'}
+                {isSubmitting ? 'Saving…' : 'Save Menu Item'}
               </Button>
             </DialogFooter>
           </div>

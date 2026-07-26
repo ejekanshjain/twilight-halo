@@ -160,7 +160,7 @@ export function InviteMemberDialog({
               disabled={isSubmitting}
               className="w-full sm:w-auto"
             >
-              {isSubmitting ? 'Sending invite...' : 'Send Invitation'}
+              {isSubmitting ? 'Sending invitation…' : 'Send Invitation'}
             </Button>
           </DialogFooter>
         </form>

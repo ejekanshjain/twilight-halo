@@ -1121,7 +1121,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
 
       <ReviewDialog order={reviewOrder} onClose={() => setReviewOrder(null)} />
 
-      {/* Cart bottom bar (desktop only — mobile uses the Cart tab) */}
+      {/* Cart bottom bar. Mobile uses the Cart tab. */}
       {layoutHasCart ? (
         <div className="fixed inset-x-0 bottom-0 z-40 hidden md:block">
           <div className="mx-auto w-full max-w-6xl px-3 pb-3">
@@ -2407,7 +2407,7 @@ const CheckoutDialog: FC<{
 
           <DialogFooter className="pt-2">
             <Button type="submit" className="w-full" disabled={isPending}>
-              {isPending ? 'Placing Order...' : 'Confirm Order'}
+              {isPending ? 'Placing Order…' : 'Confirm Order'}
             </Button>
           </DialogFooter>
         </form>

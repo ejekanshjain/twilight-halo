@@ -194,7 +194,7 @@ export function OrdersClient() {
         totalCount={data?.[1]}
         enableSearch
         initialSearch={params.search}
-        searchPlaceholder="Search orders by number, customer, or phone..."
+        searchPlaceholder="Search orders by number, customer, or phone…"
         manualPagination
         manualSorting
         pageIndex={params.page - 1}

@@ -86,7 +86,7 @@ export const siteConfig = {
       {
         title: 'Build Menu',
         description:
-          'Add your dishes, categories, and set up your tax rates with easy-to-use tools.',
+          'Add dishes, categories, and tax rates from one workspace.',
         icon: 'Layout'
       },
       {
@@ -106,7 +106,7 @@ export const siteConfig = {
   teams: {
     title: 'Hospitality Teams',
     description:
-      'Whether you run a single cafe or a fast-growing chain, Grubbitt keeps every location consistent, compliant, and easy to operate.',
+      'Whether you run a cafe or a growing chain, Grubbitt keeps each location consistent and compliant.',
     cards: [
       {
         role: 'Owners & Operators',
@@ -181,12 +181,12 @@ export const siteConfig = {
   pricing: {
     hero: {
       title: [
-        { text: 'Simple.' },
+        { text: 'Clear.' },
         { text: 'Transparent.', type: 'accent', br: true },
         { text: 'Pricing.', type: 'default' }
       ],
       description:
-        'No hidden fees. No complex hardware. Just a straightforward platform to help your restaurant grow.',
+        'See every charge before you subscribe. Run the platform from the devices your team already uses.',
       illustration: '/pricing-light.png',
       illustrationDark: '/pricing-dark.png',
       badges: [
@@ -197,7 +197,7 @@ export const siteConfig = {
     },
     section: {
       title: [
-        { text: 'Simple.' },
+        { text: 'Clear.' },
         { text: 'Transparent.', type: 'accent', br: true },
         { text: 'Built for Growth.', type: 'muted' }
       ],

@@ -120,7 +120,7 @@ export default function PlansPage() {
         totalCount={data?.[1]}
         enableSearch
         initialSearch={params.search}
-        searchPlaceholder="Search plans by name or code..."
+        searchPlaceholder="Search plans by name or code…"
         manualPagination
         manualSorting
         pageIndex={params.page - 1}

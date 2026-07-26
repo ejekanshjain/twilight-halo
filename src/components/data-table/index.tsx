@@ -161,7 +161,7 @@ const StaticFilterSubContent = memo(function StaticFilterSubContent({
                 {isTruncated ? (
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <span>{option.label.slice(0, 18) + '...'}</span>
+                      <span>{option.label.slice(0, 18) + '…'}</span>
                     </TooltipTrigger>
                     <TooltipContent side="right">
                       <p className="max-w-75 break-all">{option.label}</p>
@@ -284,7 +284,7 @@ const AsyncFilterSubContent = memo(function AsyncFilterSubContent({
                 {isTruncated ? (
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <span>{label.slice(0, 18) + '...'}</span>
+                      <span>{label.slice(0, 18) + '…'}</span>
                     </TooltipTrigger>
                     <TooltipContent side="right">
                       <p className="max-w-75 break-all">{label}</p>
@@ -313,7 +313,7 @@ export function DataTable<TData, TValue>({
   data = [],
   isLoading = false,
   enableSearch = false,
-  searchPlaceholder = 'Search...',
+  searchPlaceholder = 'Search…',
   initialSearch = '',
   totalCount,
   onParamsChange,
@@ -681,7 +681,7 @@ export function DataTable<TData, TValue>({
                               variant="secondary"
                               className="px-1 font-normal"
                             >
-                              {displayLabel.slice(0, 18) + '...'}
+                              {displayLabel.slice(0, 18) + '…'}
                             </Badge>
                           </TooltipTrigger>
                           <TooltipContent>

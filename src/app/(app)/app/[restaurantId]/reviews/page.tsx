@@ -142,7 +142,7 @@ export default function ReviewsPage() {
         totalCount={data?.[1]}
         enableSearch
         initialSearch={params.search}
-        searchPlaceholder="Search by comment, order # or customer..."
+        searchPlaceholder="Search by comment, order #, or customer…"
         manualPagination
         manualSorting
         pageIndex={params.page - 1}

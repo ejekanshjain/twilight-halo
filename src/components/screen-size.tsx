@@ -12,7 +12,7 @@
  * - Fixed to bottom-right corner
  * - Always visible overlay
  *
- * **Note:** Should typically be conditionally rendered
+ * Render this component conditionally.
  * only in development environment.
  *
  * @module components/screen-size

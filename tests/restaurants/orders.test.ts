@@ -213,7 +213,7 @@ describe('orders', () => {
     })
 
     // complete status is already set; invoice it
-    // for cancel we need non-terminal — so create pending, invoice is only for completed
+    // Cancellation requires a non-terminal order. Invoices apply only to completed orders.
     // design: cannot cancel while invoiced applies when status is cancelled transition
     // For completed+invoiced: cannot cancel (already terminal) and cannot edit items
 

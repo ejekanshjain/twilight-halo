@@ -196,7 +196,7 @@ export function UpsertCategoryDialog({
 
           <DialogFooter>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Saving...' : 'Save Category'}
+              {isSubmitting ? 'Saving…' : 'Save Category'}
             </Button>
           </DialogFooter>
         </form>

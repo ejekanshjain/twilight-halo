@@ -32,7 +32,7 @@ async function bootstrap(): Promise<TestDatabase> {
   }
   if (hasDataLoss) {
     throw new Error(
-      '[pglite] schema push reported data loss on a fresh database — aborting'
+      '[pglite] schema push reported data loss on a fresh database. Aborting.'
     )
   }
   await apply()

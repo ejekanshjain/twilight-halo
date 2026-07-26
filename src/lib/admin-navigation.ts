@@ -2,7 +2,7 @@
  * @fileoverview Admin Panel Navigation Configuration
  *
  * Shared navigation structure used by the admin sidebar and command search.
- * Organized into logical groups for easy discovery.
+ * Groups navigation items by task.
  *
  * @module app/(admin)/admin/_lib/admin-navigation
  */

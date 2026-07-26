@@ -392,7 +392,7 @@ export const updateRestaurantSettingsAction = authActionClient
           // Confirm the new upload and delete the old R2 file if any
           await confirmUpload(newKey, oldIsR2Key ? oldKey : null)
         } else if (!newKey && oldIsR2Key) {
-          // Logo was cleared — delete the old R2 file
+          // The logo was cleared, so delete the old R2 file.
           await deleteFile(oldKey).catch(() => {})
         }
       }
@@ -463,13 +463,13 @@ Generate a complete, beautiful, and cohesive color theme for a restaurant menu.
 
 STRICT RULES:
 - ALL color values MUST be valid 6-digit hex codes starting with # (e.g., #1a2b3c, #ffffff)
-- Light mode: use very light backgrounds (#f5f5f5 to #ffffff) with very dark text - ensure high contrast
-- Dark mode: use very dark backgrounds (#0f0f0f to #1e1e1e) with very light text - ensure high contrast
+- Light mode: use backgrounds from #f5f5f5 to #ffffff with dark text and high contrast
+- Dark mode: use backgrounds from #0f0f0f to #1e1e1e with light text and high contrast
 - Minimum 4.5:1 contrast ratio between any background and its paired foreground color
 - "primary" should be the most distinctive brand color reflecting the restaurant personality
 - "secondary", "muted", "accent" should be harmonious, less prominent variants
 - "border", "input", "ring" should be subtle (near the background but distinguishable)
-- radius is a decimal number as a string (e.g. "0.5" for slightly rounded, "0" for sharp, "1.5" for very rounded)
+- radius is a decimal string, such as "0.5" for slight rounding, "0" for sharp corners, or "1.5" for pronounced rounding
 - Both light and dark palettes must look great and be faithful to the restaurant description`,
         messages: [
           {

@@ -266,7 +266,7 @@ export function PlaceSessionOrderDialog({
                   <Search className="size-4" />
                 </InputGroupAddon>
                 <InputGroupInput
-                  placeholder="Search menu items..."
+                  placeholder="Search menu items…"
                   value={search}
                   onChange={event => setSearch(event.target.value)}
                 />

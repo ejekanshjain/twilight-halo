@@ -34,8 +34,8 @@ import {
 
 /**
  * Remove file_uploads rows for the given filter, deleting R2 objects first when
- * storage is configured. Tests often only create the tracking row (presign) and
- * never PUT the object — R2 delete failures are ignored, DB rows are always removed.
+ * storage is configured. Tests can create only the tracking row (presign) and
+ * never PUT the object. R2 delete failures are ignored and database rows are always removed.
  */
 async function cleanupFileUploads(
   where: ReturnType<typeof inArray>
@@ -52,7 +52,7 @@ async function cleanupFileUploads(
       try {
         await deleteFile(row.key)
       } catch {
-        // Object may not exist (presign-only tests) — still drop the DB row.
+        // The object may not exist in presign-only tests. Still delete the database row.
         await db
           .delete(fileUploadsTable)
           .where(eq(fileUploadsTable.key, row.key))

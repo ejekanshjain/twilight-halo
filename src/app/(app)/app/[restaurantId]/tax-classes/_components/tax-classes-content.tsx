@@ -201,7 +201,7 @@ export function TaxClassesContent() {
         totalCount={data?.[1]}
         enableSearch
         initialSearch={params.search}
-        searchPlaceholder="Search tax classes by name or description..."
+        searchPlaceholder="Search tax classes by name or description…"
         manualPagination
         manualSorting
         pageIndex={params.page - 1}

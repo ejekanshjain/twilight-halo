@@ -80,7 +80,7 @@ describe('categories', () => {
         /item|cannot|in use|menu/
       )
     } else {
-      // if soft-allowed, category might still exist with items — either way assert items remain
+      // If deletion is soft-allowed, the category can retain its items. Assert that the items remain.
       const items = await asUser(ws.owner, () =>
         getMenuItemsAction({
           restaurantId: ws.restaurant.id,

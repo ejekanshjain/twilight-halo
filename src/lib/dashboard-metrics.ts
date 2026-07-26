@@ -37,7 +37,7 @@ export function getPreviousRange(from: Date, to: Date) {
  *
  * The granularity is inlined as a literal (not a bound parameter) so that the
  * identical expression in SELECT and GROUP BY is recognised as the same by
- * Postgres — bound parameters in different positions are treated as distinct
+ * Postgres treats bound parameters in different positions as distinct
  * expressions and would trigger a "must appear in the GROUP BY clause" error.
  */
 export function bucketExpr(column: AnyColumn, granularity: Granularity) {

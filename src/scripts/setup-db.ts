@@ -5,10 +5,10 @@
  * and triggers that cannot be managed by Drizzle ORM migrations.
  *
  * The script sets up auto-incrementing counters for:
- *   - Sales Order Numbers (ORD-YYYY-000001) — per restaurant + year
- *   - Invoice Numbers     (INV-000001)      — per restaurant
- *   - Payment Numbers     (PAY-000001)      — per restaurant
- *   - Support Tickets     (TICKET-000001)   — global
+ *   - Sales order numbers (`ORD-YYYY-000001`): per restaurant and year
+ *   - Invoice numbers (`INV-000001`): per restaurant
+ *   - Payment numbers (`PAY-000001`): per restaurant
+ *   - Support tickets (`TICKET-000001`): global
  *
  * Architecture:
  *   - Counter functions  → atomic upsert on counter tables, return formatted string
@@ -16,13 +16,13 @@
  *   - Triggers           → auto-fill number columns without any app-level raw SQL
  *
  * This means Drizzle `.insert()` calls never need to pass orderNumber /
- * invoiceNumber / paymentNumber / ticketNumber — the DB fills them automatically.
+ * The database assigns `invoiceNumber`, `paymentNumber`, and `ticketNumber`.
  *
  * All functions and triggers are idempotent (CREATE OR REPLACE).
  *
  * @example
  * ```bash
- * # Run via package.json script (typically before drizzle-kit push)
+ * # Run with the package.json script before drizzle-kit push.
  * bun db:push
  *
  * # Or run directly
@@ -54,7 +54,7 @@ export async function setupDatabase(db: SetupDbClient): Promise<void> {
    * Format: ORD-YYYY-NNNNNN (e.g. ORD-2026-000001)
    *
    * Counter resets to 1 at the start of each calendar year per restaurant,
-   * which makes numbers shorter and year-scoped for easy filtering.
+   * which shortens the number and scopes it to a year.
    *
    * Atomicity guarantee:
    *   INSERT ... ON CONFLICT ... DO UPDATE is a single atomic operation in

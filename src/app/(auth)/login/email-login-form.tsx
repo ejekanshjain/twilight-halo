@@ -119,7 +119,7 @@ export const EmailLoginForm = ({
         )}
       />
       <Button type="submit" className="w-full" disabled={isLoading}>
-        {isLoading ? 'Sending...' : 'Send Magic Link'}
+        {isLoading ? 'Sending…' : 'Send Magic Link'}
       </Button>
     </form>
   )

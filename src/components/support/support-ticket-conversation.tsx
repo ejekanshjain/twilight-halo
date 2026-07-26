@@ -175,7 +175,7 @@ export function SupportTicketConversation({
               placeholder={
                 customerReplyDisabled
                   ? 'This support case is resolved or closed.'
-                  : 'Write a reply...'
+                  : 'Write a reply…'
               }
               className="min-h-28"
             />

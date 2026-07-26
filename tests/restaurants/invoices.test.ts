@@ -1055,7 +1055,7 @@ describe('invoices', () => {
         closeTableSessionWithInvoiceAction({
           restaurantId: ws.restaurant.id,
           sessionId: ops.session.id
-          // no customer — should fail when details differ
+          // A missing customer should fail when the details differ.
         })
       ),
       'Customer details differ'

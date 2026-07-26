@@ -21,7 +21,7 @@ import {
 } from './use-dashboard-range'
 
 /**
- * Date range control for dashboards: a dropdown with two tabs — quick presets
+ * Date-range control for dashboards. It has two tabs: date presets
  * (Today / 7d / 30d / 90d) and a custom calendar range. Range state lives in
  * the URL via {@link useDashboardRange}.
  */

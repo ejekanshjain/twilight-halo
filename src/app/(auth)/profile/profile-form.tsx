@@ -183,7 +183,7 @@ function ProfileFormInner({
 
             <div className="flex justify-end">
               <Button type="submit" disabled={isSubmitting || !isDirty}>
-                {isSubmitting ? 'Saving...' : 'Save changes'}
+                {isSubmitting ? 'Saving…' : 'Save changes'}
               </Button>
             </div>
           </form>

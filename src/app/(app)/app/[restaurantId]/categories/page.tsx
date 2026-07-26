@@ -160,7 +160,7 @@ export default function CategoriesPage() {
         totalCount={data?.[1]}
         enableSearch
         initialSearch={params.search}
-        searchPlaceholder="Search categories by name or description..."
+        searchPlaceholder="Search categories by name or description…"
         manualPagination
         manualSorting
         pageIndex={params.page - 1}

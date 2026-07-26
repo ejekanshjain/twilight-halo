@@ -32,7 +32,7 @@ export function expectNoData(result: ActionResult | undefined) {
 
 /**
  * Action failed with a serverError.
- * next-safe-action often masks thrown Error messages as a generic string —
+ * next-safe-action can mask thrown Error messages as a generic string.
  * in that case we only assert a failure occurred.
  */
 export function expectServerError(

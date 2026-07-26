@@ -116,7 +116,7 @@ export function ChangeRoleDialog({
             Cancel
           </Button>
           <Button onClick={handleSubmit} disabled={isSubmitting}>
-            {isSubmitting ? 'Saving...' : 'Save'}
+            {isSubmitting ? 'Saving…' : 'Save'}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -40,7 +40,7 @@ import { stringValidation } from '~/lib/validations'
 type OrderStatus = (typeof salesOrderStatusEnum.enumValues)[number]
 
 /**
- * Terminal order statuses — once an order reaches one of these it can no
+ * Terminal order statuses. Once an order reaches one of these, it can no
  * longer be edited or transitioned to another status.
  */
 const TERMINAL_ORDER_STATUSES: ReadonlySet<OrderStatus> = new Set([

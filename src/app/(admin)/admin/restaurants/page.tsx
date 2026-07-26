@@ -203,7 +203,7 @@ export default function RestaurantsPage() {
         totalCount={data?.[1]}
         enableSearch
         initialSearch={params.search}
-        searchPlaceholder="Search restaurants by name, email, or slug..."
+        searchPlaceholder="Search restaurants by name, email, or slug…"
         manualPagination
         manualSorting
         pageIndex={params.page - 1}

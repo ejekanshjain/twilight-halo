@@ -322,7 +322,7 @@ export default function UsersPage() {
         totalCount={data?.[1]}
         enableSearch
         initialSearch={params.search}
-        searchPlaceholder="Search users..."
+        searchPlaceholder="Search users…"
         manualPagination
         manualSorting
         pageIndex={params.page - 1}

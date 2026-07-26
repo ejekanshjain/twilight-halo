@@ -8,7 +8,7 @@ import { PricingHero } from './pricing-hero'
 
 export const metadata: Metadata = {
   title: `Pricing | ${siteConfig.name}`,
-  description: `Simple and transparent pricing for restaurants of all sizes. Choose the plan that fits your business and start growing with Grubbitt today.`
+  description: `Compare Grubbitt plans, included features, and pricing for your restaurant.`
 }
 
 export default async function PricingPage() {

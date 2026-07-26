@@ -2,7 +2,7 @@
  * @fileoverview Theme provider for light/dark mode and theme hotkeys.
  *
  * Wraps the application with Next Themes provider and manages theme switching.
- * Includes a hotkey component (D key) for quick theme toggling.
+ * Includes a hotkey component (D key) to toggle the theme.
  *
  * **Features:**
  * - System-aware default theme preference

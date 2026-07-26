@@ -6,7 +6,7 @@ import { getAuthSession } from '~/lib/auth'
  *
  * The parent admin layout already restricts access to `admin` and
  * `superadmin`. This layout further narrows `/admin/settings/*` (user & role
- * management and impersonation) to `superadmin` only — `admin` users are
+ * management and impersonation) to `superadmin` only. `admin` users are
  * redirected back to the dashboard.
  */
 export default async function SettingsLayout({

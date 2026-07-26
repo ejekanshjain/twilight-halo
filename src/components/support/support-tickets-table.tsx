@@ -187,8 +187,8 @@ export function SupportTicketsTable({
         initialSearch={params.search}
         searchPlaceholder={
           mode === 'admin'
-            ? 'Search by ticket #, subject or user...'
-            : 'Search by ticket # or subject...'
+            ? 'Search by ticket #, subject, or user…'
+            : 'Search by ticket # or subject…'
         }
         manualPagination
         manualSorting

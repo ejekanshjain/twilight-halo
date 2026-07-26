@@ -45,13 +45,13 @@ type Props = {
    */
   onClientUploadFinish: (key: string | null) => void
   /**
-   * Pre-resolved URL for the current value — pass the output of
+   * Pre-resolved URL for the current value. Pass the output of
    * `resolveImageUrl` from the parent server component so the preview renders
    * correctly for existing R2 keys.
    */
   currentUrl?: string | null
   className?: string
-  /** Passed to next/image `sizes` — should match the rendered widget width. */
+  /** Passed to next/image `sizes`. It should match the rendered widget width. */
   sizes?: string
 }
 
@@ -77,7 +77,7 @@ export function FileUpload({
 
     setIsUploading(true)
 
-    // Set preview immediately based on file type — no network round-trip needed
+    // Set the preview from the file type without a network round trip.
     if (file.type.startsWith('image/')) {
       setPreview({ kind: 'image', url: URL.createObjectURL(file) })
     } else {
@@ -114,7 +114,7 @@ export function FileUpload({
         setPreview(getInitialPreview(currentUrl))
       }
     } else {
-      // Dev mode — no R2 credentials, encode as base64 and store directly
+      // Development mode has no R2 credentials, so store base64 data directly.
       const reader = new FileReader()
       reader.onload = e => {
         const base64 = e.target?.result as string
