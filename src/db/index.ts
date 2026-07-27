@@ -21,7 +21,7 @@ const client =
     // For neon.tech postgres db, as its serverless
     ...(env.DATABASE_URL.includes('neon.tech')
       ? {
-          max: 1,
+          max: 5,
           idle_timeout: 30, // seconds an idle connection is kept before closing
           max_lifetime: 60 * 5, // recycle a connection after 5 minutes
           connect_timeout: 60 // seconds to wait for a connection (Neon cold start)
