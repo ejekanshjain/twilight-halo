@@ -2,7 +2,15 @@
 
 import { zodResolver } from '@hookform/resolvers/zod'
 import { motion } from 'framer-motion'
-import { Loader2, Mail, MessageSquare, Phone, Send, User } from 'lucide-react'
+import {
+  Loader2,
+  Mail,
+  MessageSquare,
+  Phone,
+  Send,
+  Tag,
+  User
+} from 'lucide-react'
 import Image from 'next/image'
 import { Controller, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -188,6 +196,30 @@ export function ContactForm() {
                 )}
               />
             </div>
+
+            <Controller
+              control={form.control}
+              name="subject"
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid} className="space-y-1">
+                  <label className="text-[10px] font-bold tracking-widest text-[#0A0A0A] uppercase dark:text-white">
+                    {contact.form.subjectLabel}
+                  </label>
+                  <div className="group relative">
+                    <Tag className="absolute top-1/2 left-4 h-3.5 w-3.5 -translate-y-1/2 text-[#D1D5DB] transition-colors group-focus-within:text-[#FF5A26] dark:text-zinc-500" />
+                    <Input
+                      id={field.name}
+                      placeholder={contact.form.subjectPlaceholder}
+                      className="h-10 rounded-xl border-zinc-100 bg-[#FAFAFA] pl-10 text-[13px] font-medium transition-all focus:border-[#FF5A26] focus:bg-white focus:ring-0 dark:border-zinc-700/50 dark:bg-zinc-800/80 dark:text-white dark:placeholder:text-zinc-400"
+                      {...field}
+                    />
+                  </div>
+                  <FieldError
+                    errors={fieldState.error ? [fieldState.error] : undefined}
+                  />
+                </Field>
+              )}
+            />
 
             <Controller
               control={form.control}

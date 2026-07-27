@@ -171,6 +171,8 @@ export const siteConfig = {
       phoneLabel: 'Phone Number',
       phoneOptional: 'Optional',
       phoneMicrocopy: "We'll only use this to schedule your demo.",
+      subjectLabel: 'Subject',
+      subjectPlaceholder: 'What is this about?',
       messageLabel: 'Message',
       messagePlaceholder: 'How can we help?',
       submitLabel: 'Send message'
