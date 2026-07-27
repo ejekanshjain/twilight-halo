@@ -16,12 +16,12 @@ export default function DemoPage() {
             className="group inline-flex items-center gap-2 text-[11px] font-black tracking-widest text-[#71717A] uppercase transition-colors hover:text-[#0A0A0A] dark:hover:text-white"
           >
             <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
-            Return Home
+            Return home
           </Link>
 
           <div className="max-w-2xl">
             <h1 className="text-[28px] font-bold tracking-tight text-[#0A0A0A] md:text-[36px] dark:text-white">
-              See <span className="text-[#FF5A26]">Grubbitt</span> in Action.
+              See <span className="text-[#FF5A26]">Grubbitt</span> in Action
             </h1>
           </div>
         </div>
@@ -63,9 +63,7 @@ export default function DemoPage() {
             >
               <div className="space-y-8">
                 <p className="text-[15px] leading-relaxed font-medium text-[#71717A] dark:text-[#A1A1AA]">
-                  Discover how we help 500+ restaurants worldwide turn tables
-                  faster and increase average order values with smart QR
-                  ordering.
+                  {siteConfig.features.previewDescription}
                 </p>
 
                 <div className="space-y-6">
@@ -77,7 +75,7 @@ export default function DemoPage() {
                     {[
                       'Instant QR menu generation',
                       'Real-time order tracking',
-                      'Automated tax & billing'
+                      'Automated tax and billing'
                     ].map((item, idx) => (
                       <li key={idx} className="flex items-start gap-3">
                         <div className="mt-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#22C55E]/10 text-[#22C55E]">
@@ -97,7 +95,7 @@ export default function DemoPage() {
                     href="/login"
                     className="inline-flex items-center text-[12px] font-bold tracking-wider text-[#FF5A26] uppercase transition-colors hover:text-[#FF5A26]/80"
                   >
-                    Start Free Trial
+                    Start free trial
                     <span className="ml-2">→</span>
                   </Link>
                 </div>

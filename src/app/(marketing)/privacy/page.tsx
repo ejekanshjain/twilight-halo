@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { siteConfig } from '~/lib/siteConfig'
 
 export default function PrivacyPage() {
   return (
@@ -6,7 +7,7 @@ export default function PrivacyPage() {
       <h1 className="mb-8 text-4xl font-bold">Privacy Policy</h1>
       <div className="text-muted-foreground space-y-6 leading-relaxed">
         <p className="text-foreground font-medium">
-          Last updated: March 20, 2026
+          Last updated: {siteConfig.legal.lastUpdated}
         </p>
 
         <h2 className="text-foreground mt-8 text-2xl font-semibold">
@@ -24,7 +25,7 @@ export default function PrivacyPage() {
         </h2>
         <p>
           We use the information we collect to provide, maintain, and improve
-          our services, process your transactions, manage your customer's
+          our services, process your transactions, manage your customers'
           orders, and send you technical notices and support messages.
         </p>
 
@@ -41,9 +42,8 @@ export default function PrivacyPage() {
           4. Data Security
         </h2>
         <p>
-          We implement appropriate technical and organizational measures to
-          ensure a level of security appropriate to the risk of processing your
-          personal information and your diners' data.
+          We apply technical and organizational measures suited to the risk of
+          processing your data and your diners' data.
         </p>
 
         <h2 className="text-foreground mt-8 text-2xl font-semibold">
@@ -59,8 +59,8 @@ export default function PrivacyPage() {
           6. Changes to this Policy
         </h2>
         <p>
-          We may update this privacy policy from time to time. We will notify
-          you of any changes by posting the new privacy policy on this page.
+          We may update this privacy policy. We will post any changes on this
+          page.
         </p>
 
         <h2 className="text-foreground mt-8 text-2xl font-semibold">

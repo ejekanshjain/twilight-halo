@@ -223,7 +223,7 @@ export function ContactForm() {
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
                   <span className="flex items-center gap-2">
-                    {siteConfig.hero.cta.primary}
+                    {contact.form.submitLabel}
                     <Send className="h-4 w-4 transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" />
                   </span>
                 )}

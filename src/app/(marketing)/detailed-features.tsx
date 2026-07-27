@@ -50,21 +50,19 @@ export function DetailedFeatures() {
                 </div>
 
                 <h2 className="mb-6 text-[32px] leading-[1.1] font-bold tracking-tighter text-[#0A0A0A] md:text-[48px] dark:text-white">
-                  Experience the <br />
-                  <span className="text-[#FF5A26]">Future</span> of Dining.
+                  See the <br />
+                  <span className="text-[#FF5A26]">Guest</span> Ordering Flow
                 </h2>
 
                 <p className="mb-8 text-[15px] leading-relaxed font-medium text-[#71717A] dark:text-[#A1A1AA]">
-                  Discover how we help 500+ restaurants worldwide turn tables
-                  faster and increase average order values with smart QR
-                  ordering.
+                  {siteConfig.features.previewDescription}
                 </p>
 
                 <ul className="mb-10 space-y-4">
                   {[
                     'No apps or downloads required',
                     'Real-time kitchen synchronization',
-                    'Seamless digital payments'
+                    'Digital payments'
                   ].map((text, i) => (
                     <li
                       key={i}
@@ -80,7 +78,7 @@ export function DetailedFeatures() {
                   href="/m/ice-cream-parlor/table-1"
                   className="group inline-flex items-center gap-2 text-[12px] font-black tracking-widest text-[#FF5A26] uppercase transition-all hover:gap-3"
                 >
-                  Try Menu Ordering Experience
+                  Try menu ordering experience
                   <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                 </Link>
               </motion.div>
@@ -114,12 +112,9 @@ export function DetailedFeatures() {
                   <p className="mb-6 text-[13px] leading-relaxed font-medium text-[#71717A] dark:text-[#A1A1AA]">
                     {items[0].description}
                   </p>
-                  <Link
-                    href="#"
-                    className="inline-flex items-center gap-1 text-[10px] font-black tracking-widest text-[#FF5A26] uppercase transition-all hover:gap-2"
-                  >
-                    DISCOVER <ArrowRight className="h-3 w-3" />
-                  </Link>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-black tracking-widest text-[#FF5A26] uppercase">
+                    See multi-location management
+                  </span>
                 </motion.div>
               )}
 
@@ -147,12 +142,9 @@ export function DetailedFeatures() {
                   <p className="mb-6 text-[13px] leading-relaxed font-medium text-[#71717A] dark:text-[#A1A1AA]">
                     {items[1].description}
                   </p>
-                  <Link
-                    href="#"
-                    className="inline-flex items-center gap-1 text-[10px] font-black tracking-widest text-[#FF5A26] uppercase transition-all hover:gap-2"
-                  >
-                    EXPLORE <ArrowRight className="h-3 w-3" />
-                  </Link>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-black tracking-widest text-[#FF5A26] uppercase">
+                    See QR code ordering
+                  </span>
                 </motion.div>
               )}
             </div>
@@ -263,12 +255,9 @@ export function DetailedFeatures() {
                   <p className="mb-6 text-[13px] leading-relaxed font-medium text-[#71717A] dark:text-[#A1A1AA]">
                     {items[2].description}
                   </p>
-                  <Link
-                    href="#"
-                    className="inline-flex items-center gap-1 text-[10px] font-black tracking-widest text-[#FF5A26] uppercase transition-all hover:gap-2"
-                  >
-                    ACTIVATE <ArrowRight className="h-3 w-3" />
-                  </Link>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-black tracking-widest text-[#FF5A26] uppercase">
+                    See live order tracking
+                  </span>
                 </motion.div>
               )}
             </div>
@@ -296,12 +285,9 @@ export function DetailedFeatures() {
                   <p className="mb-6 text-[13px] leading-relaxed font-medium text-[#71717A] dark:text-[#A1A1AA]">
                     {items[3].description}
                   </p>
-                  <Link
-                    href="#"
-                    className="inline-flex items-center gap-1 text-[10px] font-black tracking-widest text-[#FF5A26] uppercase transition-all hover:gap-2"
-                  >
-                    MANAGE <ArrowRight className="h-3 w-3" />
-                  </Link>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-black tracking-widest text-[#FF5A26] uppercase">
+                    See tax configuration
+                  </span>
                 </motion.div>
               )}
 
@@ -330,12 +316,9 @@ export function DetailedFeatures() {
                   <p className="mb-6 text-[13px] leading-relaxed font-medium text-[#71717A] dark:text-[#A1A1AA]">
                     {items[4].description}
                   </p>
-                  <Link
-                    href="#"
-                    className="inline-flex items-center gap-1 text-[10px] font-black tracking-widest text-[#FF5A26] uppercase transition-all hover:gap-2"
-                  >
-                    VIEW LIVE <ArrowRight className="h-3 w-3" />
-                  </Link>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-black tracking-widest text-[#FF5A26] uppercase">
+                    See automated billing
+                  </span>
                 </motion.div>
               )}
             </div>

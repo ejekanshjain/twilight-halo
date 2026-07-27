@@ -15,24 +15,26 @@ export const siteConfig = {
   logo: '/logo-light.png',
   logoDark: '/logo-dark.png',
   tagline: 'Scan. Order. Pay!',
-  description: `Turn Tables Faster with Smart QR Ordering. Empower your staff and increase average order values with Grubbitt's zero-hardware digital menu. Guests order and pay from their phones-giving you smoother shifts and happier diners.`,
+  description: `Turn tables faster with QR ordering. Increase average order values with Grubbitt's zero-hardware digital menu. Guests order and pay from their phones, which means smoother shifts and happier diners.`,
   hero: {
-    title: 'Turn Tables Faster with Smart QR Ordering',
+    title: 'Turn Tables Faster with QR Ordering',
     heroPlatter: '/hero-platter.png',
     heroPlatterDark: '/hero-platter-dark.png',
     heroScreen: '/hero-screen.png',
     cta: {
-      primary: 'Get Started for Free',
-      secondary: 'Watch Demo'
+      primary: 'Get started for free',
+      secondary: 'Watch demo'
     },
     demoVideo: '/grubbit-demo.mp4',
     demoUrl: '/demo'
   },
   features: {
-    title: 'Everything you need to run your',
+    title: 'Everything You Need to Run Your',
     highlight: 'Restaurants',
     description:
-      'Grubbitt provides a complete suite of tools to modernize your operations, increase table turnover, and delight your customers from scan to pay.',
+      'Grubbitt covers menus, orders, tax, and billing from scan to payment.',
+    previewDescription:
+      'See how restaurants use QR ordering to turn tables faster and increase average order values.',
     features: [
       {
         title: 'Multi-Location Management',
@@ -49,33 +51,32 @@ export const siteConfig = {
       {
         title: 'Live Order Tracking',
         description:
-          'Real-time order statuses keep your kitchen and front-of-house perfectly synchronized at all times.',
+          'Order statuses update within seconds, so kitchen and front-of-house stay in sync.',
         illustration: '/feat-track-2d.png'
       },
       {
         title: 'Global Tax Configuration',
         description:
-          'Flexible taxation rules like India GST and standard sales taxes ensure you stay compliant effortlessly.',
+          'Configure India GST and US sales tax rules per restaurant.',
         illustration: '/feat-tax-2d.png'
       },
       {
         title: 'Automated Billing',
         description:
-          'Generate invoices instantly and send digital receipts via Email or WhatsApp right to your customers.',
+          'Generate invoices and email digital receipts to your customers.',
         illustration: '/feat-bill-2d.png'
       },
       {
         title: 'Custom Brand Themes',
-        description:
-          "Personalize the colors and vibe of your digital menus to perfectly match your restaurant's unique identity.",
+        description: 'Set the colors of your digital menu to match your brand.',
         illustration: '/feat-theme-2d.png'
       }
     ]
   },
   howItWorks: {
-    title: 'From zero to live in minutes',
+    title: 'From Zero to Live in Minutes',
     description:
-      'Set up your restaurant, generate codes, and start taking orders today without any complex hardware installations.',
+      'Set up your restaurant, generate codes, and take orders without new hardware.',
     steps: [
       {
         title: 'Create Account',
@@ -110,7 +111,7 @@ export const siteConfig = {
     cards: [
       {
         role: 'Owners & Operators',
-        title: 'Clarity across every outlet',
+        title: 'Clarity Across Every Outlet',
         description:
           'See performance, top dishes, and order volume in one place so you can make faster, data-backed decisions.',
         bullets: [
@@ -121,7 +122,7 @@ export const siteConfig = {
       },
       {
         role: 'Managers & Staff',
-        title: 'Less manual work, smoother shifts',
+        title: 'Less Manual Work, Smoother Shifts',
         description:
           'Reduce order errors, long queues, and back-and-forth with the kitchen using real-time order routing.',
         bullets: [
@@ -132,7 +133,7 @@ export const siteConfig = {
       },
       {
         role: 'Cloud Kitchens & Chains',
-        title: 'Scale without losing control',
+        title: 'Scale Without Losing Control',
         description:
           'Standardize menus, pricing, and tax rules across every brand while still configuring per-location specials.',
         bullets: [
@@ -148,24 +149,20 @@ export const siteConfig = {
     highlight: 'Partners',
     suffix: 'Are Saying',
     description:
-      'Join hundreds of forward-thinking restaurants that have upgraded their guest experience with Grubbitt.',
+      'Restaurants that upgraded their guest experience with Grubbitt.',
     featured: {
       quote:
-        'Grubbitt has completely changed how we handle our rush hours. Table turnover is up by 25%, and our staff can focus more on hospitality than taking orders.',
+        'Grubbitt has changed how we handle our rush hours. Our staff can focus more on hospitality than taking orders.',
       author: 'Restaurant Owner',
       role: 'Girnar Villa',
       image: ''
     }
   },
   contact: {
-    title: "Let's Talk!",
-    description: 'Ready to modernize your operations? Our team is standing by.',
-    address: '123 Halo Avenue, Tech Park',
+    description: 'Ready to modernize your operations? Send us a message.',
     location: 'Udaipur, RJ, India',
     email: 'hello@grubbitt.com',
-    phone: 'Coming Soon',
-    successMessage:
-      'Your message has been sent successfully. We will get back to you soon!',
+    successMessage: "Your message is on its way. We'll reply within 24 hours.",
     errorMessage: 'Something went wrong. Please try again.',
     expectationMessage: "We'll reach out within 24 hours.",
     form: {
@@ -175,7 +172,8 @@ export const siteConfig = {
       phoneOptional: 'Optional',
       phoneMicrocopy: "We'll only use this to schedule your demo.",
       messageLabel: 'Message',
-      messagePlaceholder: 'How can we help?'
+      messagePlaceholder: 'How can we help?',
+      submitLabel: 'Send message'
     }
   },
   pricing: {
@@ -209,5 +207,8 @@ export const siteConfig = {
         discount: '-17%'
       }
     }
+  },
+  legal: {
+    lastUpdated: 'March 20, 2026'
   }
 }

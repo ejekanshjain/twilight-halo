@@ -20,7 +20,8 @@ export const ContactCTA = () => {
           className="flex flex-col items-center"
         >
           <h2 className="mb-6 text-[2.5rem] leading-[1.1] font-bold tracking-tighter text-[#0A0A0A] md:text-[4rem] dark:text-white">
-            Ready to <span className="text-[#FF5A26]">{siteConfig.name}</span>{' '}
+            Ready to Grow With{' '}
+            <span className="text-[#FF5A26]">{siteConfig.name}</span>
             <span className="font-light text-[#A1A1AA]">?</span>
           </h2>
 

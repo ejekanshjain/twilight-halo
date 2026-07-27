@@ -61,7 +61,7 @@ export function PricingComparison({ plans }: { plans: PublicPlan[] }) {
     <section className="container mx-auto px-4 pb-24 md:px-0">
       <div className="mx-auto max-w-5xl text-center">
         <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
-          Plans and feature comparison
+          Plans and Feature Comparison
         </h2>
         <p className="text-muted-foreground mx-auto mt-4 max-w-3xl text-lg">
           Compare every plan side-by-side. Prices are shown above.

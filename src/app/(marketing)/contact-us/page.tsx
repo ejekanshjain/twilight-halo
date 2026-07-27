@@ -4,7 +4,7 @@ import { ContactForm } from './contact-form'
 
 export const metadata: Metadata = {
   title: `Contact Us | ${siteConfig.name}`,
-  description: `Get in touch with the ${siteConfig.name} team. We're here to help you modernize your restaurant operations with smart QR ordering.`
+  description: `Get in touch with the ${siteConfig.name} team. We're here to help you modernize your restaurant operations with QR ordering.`
 }
 
 export default function ContactUsPage() {

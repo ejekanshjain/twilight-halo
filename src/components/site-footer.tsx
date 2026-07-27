@@ -4,12 +4,6 @@
  * Global footer displayed on all pages.
  * Contains copyright notice and links to legal pages.
  *
- * **Features:**
- * - Dynamic year for copyright
- * - Company name from props
- * - Links to Terms and Privacy pages
- * - Responsive layout (stacked on mobile, row on desktop)
- *
  * @module components/site-footer
  */
 

@@ -160,7 +160,7 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
                       : 'border border-zinc-200 bg-zinc-50 text-[#0A0A0A] hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-white dark:hover:bg-zinc-800'
                   )}
                 >
-                  Get Started
+                  Get started
                 </Button>
 
                 <div className="flex-1 space-y-3">

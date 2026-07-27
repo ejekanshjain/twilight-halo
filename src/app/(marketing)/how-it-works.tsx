@@ -34,7 +34,7 @@ export function HowItWorks() {
               { text: 'Zero', type: 'highlight' },
               { text: 'to' },
               { text: 'Live', type: 'muted-italic', br: true },
-              { text: 'in minutes.' }
+              { text: 'in Minutes' }
             ]}
             description={howItWorks.description}
             accentColor="orange"
@@ -183,7 +183,7 @@ export function HowItWorks() {
                 title={[
                   { text: 'Built for', br: true },
                   { text: 'Hospitality', type: 'accent' },
-                  { text: 'Teams.', type: 'muted' }
+                  { text: 'Teams', type: 'muted' }
                 ]}
                 alignment="left"
                 accentColor="green"

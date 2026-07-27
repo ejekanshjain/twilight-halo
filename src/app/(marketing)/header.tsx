@@ -14,7 +14,7 @@ export function MarketingHeader() {
 
   const navLinks = [
     { name: 'Features', href: '/#features' },
-    { name: 'How it Works', href: '/#how-it-works' },
+    { name: 'How It Works', href: '/#how-it-works' },
     { name: 'Reviews', href: '/#testimonials' },
     { name: 'Pricing', href: '/pricing' },
     { name: 'Contact', href: '/contact-us' }
@@ -76,7 +76,7 @@ export function MarketingHeader() {
               href="/login"
               className="text-[14px] font-semibold tracking-tight text-zinc-700 transition-colors hover:text-[#0A0A0A] dark:text-zinc-300 dark:hover:text-white"
             >
-              Log In
+              Log in
             </Link>
           </div>
 
@@ -84,7 +84,7 @@ export function MarketingHeader() {
             asChild
             className="rounded-full bg-[#FF5A26] px-5 py-5 text-[12px] font-bold text-white shadow-xl shadow-[#FF5A26]/20 transition-all hover:-translate-y-1 hover:bg-[#FF5A26]/90 active:scale-95 md:px-8 md:py-6 md:text-[14px]"
           >
-            <Link href="/login">Start for Free</Link>
+            <Link href="/login">Start for free</Link>
           </Button>
 
           {/* Mobile Menu Toggle */}
@@ -137,7 +137,7 @@ export function MarketingHeader() {
                   onClick={() => setIsOpen(false)}
                   className="text-[20px] font-bold text-zinc-900 dark:text-white"
                 >
-                  Log In to Dashboard
+                  Log in to dashboard
                 </Link>
                 <div className="flex justify-center">
                   <ThemeToggle />

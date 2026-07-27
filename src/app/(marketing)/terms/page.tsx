@@ -7,7 +7,7 @@ export default function TermsPage() {
       <h1 className="mb-8 text-4xl font-bold">Terms of Service</h1>
       <div className="text-muted-foreground space-y-6 leading-relaxed">
         <p className="text-foreground font-medium">
-          Last updated: March 20, 2026
+          Last updated: {siteConfig.legal.lastUpdated}
         </p>
 
         <h2 className="text-foreground mt-8 text-2xl font-semibold">
@@ -16,16 +16,16 @@ export default function TermsPage() {
         <p>
           By accessing or using {siteConfig.name}, you agree to be bound by
           these Terms of Service. If you disagree with any part of the terms,
-          you may not access the service.
+          you may not access the Service.
         </p>
 
         <h2 className="text-foreground mt-8 text-2xl font-semibold">
           2. Description of Service
         </h2>
         <p>
-          {siteConfig.name} provides a comprehensive multi-tenant SaaS platform
-          for restaurant management, including table-side ordering, customized
-          menus via QR codes, order management, and invoicing functionality.
+          {siteConfig.name} is a multi-tenant SaaS platform for restaurant
+          management: table-side ordering, QR-code menus, order management, and
+          invoicing.
         </p>
 
         <h2 className="text-foreground mt-8 text-2xl font-semibold">
@@ -44,9 +44,8 @@ export default function TermsPage() {
         <p>
           Usage of the Service is billed on a subscription basis according to
           the billing cycle you choose (e.g., monthly). You will be billed in
-          advance on a recurring and periodic basis. Depending on your region,
-          you may be subject to additional local taxes which will be clearly
-          indicated during checkout.
+          advance on a recurring and periodic basis. We show any local taxes
+          during checkout.
         </p>
 
         <h2 className="text-foreground mt-8 text-2xl font-semibold">
