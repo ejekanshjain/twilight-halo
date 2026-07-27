@@ -7,6 +7,7 @@ import { cache } from 'react'
 import { z } from 'zod'
 import { db } from '~/db'
 import {
+  fileUploadsTable,
   menuCategoriesTable,
   menuItemsTable,
   restaurantsTable,
@@ -310,9 +311,19 @@ export const deleteRestaurantAction = authActionClient
         throw new Error('You do not have permission to delete this restaurant.')
       }
 
-      await db
-        .delete(restaurantsTable)
-        .where(eq(restaurantsTable.id, restaurantId))
+      await db.transaction(async tx => {
+        // Unlink and mark the restaurant's uploads as temp so the
+        // cleanup-temp-uploads job deletes them from R2; the restaurant row
+        // (and everything that cascades from it) is removed below.
+        await tx
+          .update(fileUploadsTable)
+          .set({ isTemp: true, restaurantId: null })
+          .where(eq(fileUploadsTable.restaurantId, restaurantId))
+
+        await tx
+          .delete(restaurantsTable)
+          .where(eq(restaurantsTable.id, restaurantId))
+      })
     } catch (err: any) {
       console.error('Actions Error: deleteRestaurantAction', err)
       throw new Error(err.message || 'Failed to delete restaurant.')

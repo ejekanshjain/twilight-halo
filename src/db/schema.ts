@@ -1053,10 +1053,6 @@ export const supportTicketsTable = pgTable(
     status: supportTicketStatusEnum('status').notNull().default('open'),
     priority: supportTicketPriorityEnum('priority'),
 
-    salesOrderId: varchar('sales_order_id').references(
-      () => salesOrdersTable.id
-    ),
-
     resolvedAt: commonFieldDefs.date('resolved_at'),
     ...commonFieldDefs.dates
   },

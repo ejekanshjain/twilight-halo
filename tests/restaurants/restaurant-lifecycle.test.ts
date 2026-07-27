@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test'
+import { eq } from 'drizzle-orm'
 import { getMenuItemsAction } from '~/app/(app)/actions/menu'
 import {
   createRestaurantAction,
@@ -7,12 +8,31 @@ import {
 } from '~/app/(app)/actions/restaurants'
 import { getTablesAction } from '~/app/(app)/actions/tables'
 import { getTaxClassOptionsAction } from '~/app/(app)/actions/tax-classes'
+import { db } from '~/db'
+import {
+  feedbacksTable,
+  fileUploadsTable,
+  invoicesTable,
+  menuCategoriesTable,
+  menuItemsTable,
+  orderReviewsTable,
+  paymentRefundsTable,
+  paymentsTable,
+  restaurantTableSessionsTable,
+  restaurantTablesTable,
+  restaurantUsersTable,
+  salesOrderItemsTable,
+  salesOrdersTable,
+  subscriptionsTable,
+  supportTicketsTable
+} from '~/db/schema'
 import {
   asAnonymous,
   asUser,
   expectData,
   expectServerError,
-  Fixtures
+  Fixtures,
+  getRestaurantById
 } from '../helpers'
 
 describe('restaurant lifecycle', () => {
@@ -202,6 +222,195 @@ describe('restaurant lifecycle', () => {
     )
     expectData(taxOptions)
     expect(taxOptions.data.length).toBeGreaterThan(0)
+  })
+
+  test('deleting a restaurant cascades every financial/operational record and unlinks its uploads', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+    const order = await fx.seedOrder(ws.restaurant, { menuItem: ops.menuItem })
+
+    const [fileUpload] = await db
+      .insert(fileUploadsTable)
+      .values({
+        key: `uploads/restaurants/${ws.restaurant.id}/logo.png`,
+        originalName: 'logo.png',
+        mimeType: 'image/png',
+        size: 1024,
+        isTemp: false,
+        uploadedBy: ws.owner.id,
+        restaurantId: ws.restaurant.id
+      })
+      .returning()
+    if (!fileUpload) throw new Error('Failed to seed file upload')
+
+    const [invoice] = await db
+      .insert(invoicesTable)
+      .values({
+        restaurantId: ws.restaurant.id,
+        sessionId: ops.session.id,
+        tableId: ops.table.id,
+        customerName: 'Test Guest',
+        restaurantName: ws.restaurant.name,
+        restaurantAddressLine1: ws.restaurant.addressLine1,
+        restaurantCity: ws.restaurant.city,
+        restaurantPostalCode: ws.restaurant.postalCode,
+        restaurantCountry: ws.restaurant.country,
+        currencyCode: ws.restaurant.currencyCode,
+        total: order.total,
+        amountPaid: order.total
+      })
+      .returning()
+    if (!invoice) throw new Error('Failed to seed invoice')
+
+    const [payment] = await db
+      .insert(paymentsTable)
+      .values({
+        restaurantId: ws.restaurant.id,
+        invoiceId: invoice.id,
+        method: 'cash',
+        currencyCode: ws.restaurant.currencyCode,
+        amount: order.total
+      })
+      .returning()
+    if (!payment) throw new Error('Failed to seed payment')
+
+    await db.insert(paymentRefundsTable).values({
+      paymentId: payment.id,
+      method: 'cash',
+      currencyCode: ws.restaurant.currencyCode,
+      amount: '10.00',
+      reason: 'Test refund'
+    })
+
+    await db.insert(feedbacksTable).values({
+      userId: ws.owner.id,
+      restaurantId: ws.restaurant.id,
+      rating: 5,
+      comment: 'Great!'
+    })
+
+    await db.insert(orderReviewsTable).values({
+      salesOrderId: order.id,
+      restaurantId: ws.restaurant.id,
+      rating: 5
+    })
+
+    const [ticket] = await db
+      .insert(supportTicketsTable)
+      .values({
+        userId: ws.owner.id,
+        subject: 'Unrelated support ticket'
+      })
+      .returning()
+    if (!ticket) throw new Error('Failed to seed support ticket')
+
+    const deleted = await asUser(ws.owner, () =>
+      deleteRestaurantAction(ws.restaurant.id)
+    )
+    expect(deleted?.serverError).toBeUndefined()
+    fx.untrackRestaurant(ws.restaurant.id)
+
+    expect(await getRestaurantById(ws.restaurant.id)).toBeUndefined()
+
+    expect(
+      await db
+        .select({ id: subscriptionsTable.id })
+        .from(subscriptionsTable)
+        .where(eq(subscriptionsTable.restaurantId, ws.restaurant.id))
+    ).toHaveLength(0)
+    expect(
+      await db
+        .select({ id: restaurantUsersTable.id })
+        .from(restaurantUsersTable)
+        .where(eq(restaurantUsersTable.restaurantId, ws.restaurant.id))
+    ).toHaveLength(0)
+    expect(
+      await db
+        .select({ id: restaurantTablesTable.id })
+        .from(restaurantTablesTable)
+        .where(eq(restaurantTablesTable.restaurantId, ws.restaurant.id))
+    ).toHaveLength(0)
+    expect(
+      await db
+        .select({ id: restaurantTableSessionsTable.id })
+        .from(restaurantTableSessionsTable)
+        .where(eq(restaurantTableSessionsTable.restaurantId, ws.restaurant.id))
+    ).toHaveLength(0)
+    expect(
+      await db
+        .select({ id: menuCategoriesTable.id })
+        .from(menuCategoriesTable)
+        .where(eq(menuCategoriesTable.restaurantId, ws.restaurant.id))
+    ).toHaveLength(0)
+    expect(
+      await db
+        .select({ id: menuItemsTable.id })
+        .from(menuItemsTable)
+        .where(eq(menuItemsTable.restaurantId, ws.restaurant.id))
+    ).toHaveLength(0)
+    expect(
+      await db
+        .select({ id: salesOrdersTable.id })
+        .from(salesOrdersTable)
+        .where(eq(salesOrdersTable.restaurantId, ws.restaurant.id))
+    ).toHaveLength(0)
+    expect(
+      await db
+        .select({ id: invoicesTable.id })
+        .from(invoicesTable)
+        .where(eq(invoicesTable.restaurantId, ws.restaurant.id))
+    ).toHaveLength(0)
+    expect(
+      await db
+        .select({ id: paymentsTable.id })
+        .from(paymentsTable)
+        .where(eq(paymentsTable.restaurantId, ws.restaurant.id))
+    ).toHaveLength(0)
+    expect(
+      await db
+        .select({ id: feedbacksTable.id })
+        .from(feedbacksTable)
+        .where(eq(feedbacksTable.restaurantId, ws.restaurant.id))
+    ).toHaveLength(0)
+    expect(
+      await db
+        .select({ id: orderReviewsTable.id })
+        .from(orderReviewsTable)
+        .where(eq(orderReviewsTable.restaurantId, ws.restaurant.id))
+    ).toHaveLength(0)
+
+    const orphanedOrderItems = await db
+      .select({ id: salesOrderItemsTable.id })
+      .from(salesOrderItemsTable)
+      .where(eq(salesOrderItemsTable.salesOrderId, order.id))
+    expect(orphanedOrderItems).toHaveLength(0)
+
+    const orphanedRefunds = await db
+      .select({ id: paymentRefundsTable.id })
+      .from(paymentRefundsTable)
+      .where(eq(paymentRefundsTable.paymentId, payment.id))
+    expect(orphanedRefunds).toHaveLength(0)
+
+    const [upload] = await db
+      .select()
+      .from(fileUploadsTable)
+      .where(eq(fileUploadsTable.id, fileUpload.id))
+    expect(upload).toBeDefined()
+    expect(upload!.isTemp).toBe(true)
+    expect(upload!.restaurantId).toBeNull()
+
+    const [survivingTicket] = await db
+      .select()
+      .from(supportTicketsTable)
+      .where(eq(supportTicketsTable.id, ticket.id))
+    expect(survivingTicket).toBeDefined()
+
+    await db
+      .delete(supportTicketsTable)
+      .where(eq(supportTicketsTable.id, ticket.id))
+    await db
+      .delete(fileUploadsTable)
+      .where(eq(fileUploadsTable.id, fileUpload.id))
   })
 })
 
