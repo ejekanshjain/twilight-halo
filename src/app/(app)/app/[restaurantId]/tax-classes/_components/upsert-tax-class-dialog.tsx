@@ -331,7 +331,7 @@ export function UpsertTaxClassDialog({
 
           <DialogFooter className="border-border bg-popover border-t px-6 py-4">
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Saving…' : 'Save Tax Class'}
+              {isSubmitting ? 'Saving…' : 'Save'}
             </Button>
           </DialogFooter>
         </form>

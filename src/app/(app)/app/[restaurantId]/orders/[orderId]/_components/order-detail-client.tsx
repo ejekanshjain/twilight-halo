@@ -164,7 +164,7 @@ export function OrderDetailClient({
         <Button variant="outline" size="sm" className="mt-4" asChild>
           <Link href={`/app/${restaurantId}/orders`}>
             <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Orders
+            Back to orders
           </Link>
         </Button>
       </div>
@@ -183,7 +183,7 @@ export function OrderDetailClient({
       <Button variant="ghost" size="sm" className="-ml-2" asChild>
         <Link href={`/app/${restaurantId}/orders`}>
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to Orders
+          Back to orders
         </Link>
       </Button>
 
@@ -240,7 +240,7 @@ export function OrderDetailClient({
                 {isUpdatingStatus && (
                   <Loader2 className="mr-1 h-4 w-4 animate-spin" />
                 )}
-                Start Preparing
+                Start preparing
               </Button>
             )}
             {order.status === 'preparing' && (
@@ -253,7 +253,7 @@ export function OrderDetailClient({
                 {isUpdatingStatus && (
                   <Loader2 className="mr-1 h-4 w-4 animate-spin" />
                 )}
-                Mark Ready
+                Mark ready
               </Button>
             )}
             {order.status === 'ready' && (
@@ -265,7 +265,7 @@ export function OrderDetailClient({
                 {isUpdatingStatus && (
                   <Loader2 className="mr-1 h-4 w-4 animate-spin" />
                 )}
-                Complete Order
+                Complete order
               </Button>
             )}
             {['pending', 'preparing'].includes(order.status) && (
@@ -276,7 +276,7 @@ export function OrderDetailClient({
                 onClick={() => handleStatusUpdate('cancelled')}
                 disabled={isUpdatingStatus}
               >
-                Cancel Order
+                Cancel order
               </Button>
             )}
           </div>
@@ -322,7 +322,7 @@ export function OrderDetailClient({
               {!isTerminal && !isEditing && (
                 <Button size="sm" variant="outline" onClick={startEditing}>
                   <Edit2 className="mr-2 h-4 w-4" />
-                  Edit Items
+                  Edit items
                 </Button>
               )}
               {isEditing && (

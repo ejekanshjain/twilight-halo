@@ -2,7 +2,7 @@
  * @fileoverview Drizzle ORM relationship definitions between database tables.
  *
  * Defines one-to-many and one-to-one relationships between entities.
- * These relations enable convenient loading of related data via joins.
+ * These relations let queries load related rows via joins.
  *
  * **Pattern:**
  * - Use `many()` for one-to-many relationships

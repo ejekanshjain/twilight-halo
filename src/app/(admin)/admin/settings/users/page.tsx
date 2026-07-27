@@ -310,7 +310,7 @@ export default function UsersPage() {
       >
         <Button size="lg" asChild>
           <Link href="/admin/settings/users/new">
-            <Plus /> New User
+            <Plus /> New user
           </Link>
         </Button>
       </PageHeading>

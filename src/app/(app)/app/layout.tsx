@@ -25,7 +25,7 @@ export default async function AppLayout({
   if (!restaurants.data) {
     return (
       <ErrorDisplay
-        title="Something went wrong"
+        title="Something Went Wrong"
         message="We couldn't load your restaurants. Please try again."
         link={{ href: '/app', text: 'Retry' }}
       />

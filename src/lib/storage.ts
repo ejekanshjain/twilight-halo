@@ -50,7 +50,7 @@ function getR2Client(): S3Client {
 
   const configured = isR2Configured()
   if (!configured) {
-    throw new Error('R2 storage is not configured')
+    throw new Error('R2 storage is not configured.')
   }
 
   _r2Client = new S3Client({

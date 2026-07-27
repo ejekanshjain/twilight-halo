@@ -176,7 +176,7 @@ export function ContactForm() {
                       <Phone className="absolute top-1/2 left-4 h-3.5 w-3.5 -translate-y-1/2 text-[#D1D5DB] transition-colors group-focus-within:text-[#FF5A26] dark:text-zinc-500" />
                       <Input
                         id={field.name}
-                        placeholder="+1 (555) 000"
+                        placeholder="+1 (555) 000-0000"
                         className="h-10 rounded-xl border-zinc-100 bg-[#FAFAFA] pl-10 text-[13px] font-medium transition-all focus:border-[#FF5A26] focus:bg-white focus:ring-0 dark:border-zinc-700/50 dark:bg-zinc-800/80 dark:text-white dark:placeholder:text-zinc-400"
                         {...field}
                       />

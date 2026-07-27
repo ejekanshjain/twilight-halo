@@ -35,7 +35,7 @@ export function DateRangePicker() {
 
   const label =
     preset === 'custom'
-      ? `${format(from, 'MMM d')} – ${format(to, 'MMM d, yyyy')}`
+      ? `${format(from, 'MMM d')} - ${format(to, 'MMM d, yyyy')}`
       : PRESET_LABELS[preset]
 
   return (
@@ -103,7 +103,7 @@ export function DateRangePicker() {
             <div className="flex items-center justify-between gap-2 border-t p-2">
               <span className="text-muted-foreground truncate px-1 text-xs">
                 {draft?.from && draft?.to
-                  ? `${format(draft.from, 'MMM d')} – ${format(draft.to, 'MMM d')}`
+                  ? `${format(draft.from, 'MMM d')} - ${format(draft.to, 'MMM d')}`
                   : 'Pick a start and end date'}
               </span>
               <Button

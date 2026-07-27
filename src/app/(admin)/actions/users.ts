@@ -133,7 +133,7 @@ export const updateUser = superAdminActionClient
       .returning()
 
     if (!updated) {
-      throw new Error('User not found')
+      throw new Error('User not found.')
     }
 
     return updated

@@ -98,7 +98,7 @@ export function FeedbackDialog() {
             }
             disabled={isExecuting || !comment.trim()}
           >
-            Submit Feedback
+            Submit feedback
           </Button>
         </DialogFooter>
       </DialogContent>

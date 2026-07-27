@@ -19,7 +19,7 @@
 import type { MetadataRoute } from 'next'
 import { env } from '~/env'
 
-/** Forces dynamic rendering - page will be re-rendered on each request */
+/** Forces dynamic rendering: Next.js re-renders this page on every request. */
 export const dynamic = 'force-dynamic'
 
 /**

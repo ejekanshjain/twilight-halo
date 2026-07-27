@@ -12,7 +12,7 @@
  * **Usage:**
  * ```typescript
  * const { html, text } = await renderEmailTemplate('magicLink', {
- *   magicLink: 'https://app.com/auth/magic?token=xxx',
+ *   magicLink: 'https://example.com/auth/magic?token=your_magic_link_token_here',
  *   companyName: 'My App'
  * })
  * ```
@@ -71,6 +71,6 @@ export default function MagicLinkEmail({
 }
 
 MagicLinkEmail.PreviewProps = {
-  magicLink: 'https://example.com/magic-link?token=abc123',
+  magicLink: 'https://example.com/magic-link?token=your_magic_link_token_here',
   companyName: 'Example Site'
 } satisfies MagicLinkEmailProps

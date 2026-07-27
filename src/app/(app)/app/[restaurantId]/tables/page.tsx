@@ -219,7 +219,7 @@ export default function TablesPage() {
         <UpsertTableDialog restaurantId={restaurantId}>
           <Button size="sm">
             <Plus className="mr-2 h-4 w-4" />
-            Add Table
+            Add table
           </Button>
         </UpsertTableDialog>
       </PageHeading>

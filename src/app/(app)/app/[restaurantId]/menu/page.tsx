@@ -295,7 +295,7 @@ export default function MenuPage() {
             disabled={isCategoriesLoading || isTaxClassesLoading}
           >
             <Plus className="mr-2 h-4 w-4" />
-            Add Item
+            Add item
           </Button>
         </UpsertMenuItemDialog>
       </PageHeading>

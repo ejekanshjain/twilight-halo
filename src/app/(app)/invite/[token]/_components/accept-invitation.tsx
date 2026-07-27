@@ -150,7 +150,7 @@ export function AcceptInvitation({ token }: { token: string }) {
   if (invitation.status === 'revoked') {
     return (
       <InvitationError
-        title="Invitation revoked"
+        title="Invitation Revoked"
         message="The owner has cancelled this invitation. Please contact them if you think this is a mistake."
       />
     )
@@ -159,7 +159,7 @@ export function AcceptInvitation({ token }: { token: string }) {
   if (invitation.status === 'expired') {
     return (
       <InvitationError
-        title="Invitation expired"
+        title="Invitation Expired"
         message="This invitation link has expired. Ask the restaurant owner to send you a new one."
       />
     )
@@ -218,7 +218,7 @@ export function AcceptInvitation({ token }: { token: string }) {
       </CardContent>
       <CardFooter className="flex flex-col gap-2">
         <Button className="w-full" onClick={handleAccept} disabled={accepting}>
-          {accepting ? 'Accepting…' : 'Accept Invitation'}
+          {accepting ? 'Accepting…' : 'Accept invitation'}
         </Button>
         <Separator className="my-1" />
         <Button

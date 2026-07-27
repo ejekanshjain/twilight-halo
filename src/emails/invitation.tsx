@@ -58,7 +58,7 @@ export default function InvitationEmail({
 }
 
 InvitationEmail.PreviewProps = {
-  inviteUrl: 'https://example.com/invite/abc123',
+  inviteUrl: 'https://example.com/invite/your_invite_token_here',
   restaurantName: 'The Hungry Halo',
   inviterName: 'Alex Chen',
   role: 'staff',

@@ -214,7 +214,7 @@ describe('orders', () => {
 
     // complete status is already set; invoice it
     // Cancellation requires a non-terminal order. Invoices apply only to completed orders.
-    // design: cannot cancel while invoiced applies when status is cancelled transition
+    // By design, the "cannot cancel while invoiced" rule also blocks the cancelled transition.
     // For completed+invoiced: cannot cancel (already terminal) and cannot edit items
 
     const inv = await asUser(ws.staff, () =>

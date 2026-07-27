@@ -379,7 +379,7 @@ export function LiveOrderBoard({
                                   ) : (
                                     <>
                                       <CheckCircle2 className="size-3" />
-                                      Mark Ready
+                                      Mark ready
                                     </>
                                   )}
                                 </Button>

@@ -112,7 +112,7 @@ export function AddOnDialog({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Customize item</DialogTitle>
+            <DialogTitle>Customize Item</DialogTitle>
             <DialogDescription>Item not found.</DialogDescription>
           </DialogHeader>
         </DialogContent>

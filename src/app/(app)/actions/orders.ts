@@ -278,7 +278,7 @@ export const getOrderByIdAction = authActionClient
       }
     })
 
-    if (!order) throw new Error('Order not found')
+    if (!order) throw new Error('Order not found.')
 
     const activeInvoice = order.invoiceOrders.find(io => io.releasedAt === null)
 
@@ -328,7 +328,7 @@ export const updateOrderItemsAction = authActionClient
         }
       })
 
-      if (!order) throw new Error('Order not found')
+      if (!order) throw new Error('Order not found.')
 
       if (TERMINAL_ORDER_STATUSES.has(order.status)) {
         throw new Error(
@@ -346,7 +346,7 @@ export const updateOrderItemsAction = authActionClient
       })
 
       if (wouldHaveNoItems) {
-        throw new Error('Cannot remove all items from an order')
+        throw new Error('Cannot remove all items from an order.')
       }
 
       const currencyCode = order.currencyCode

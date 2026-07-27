@@ -167,7 +167,7 @@ export function InvoiceDetailClient({
         <Button variant="outline" size="sm" className="mt-4" asChild>
           <Link href={`/app/${restaurantId}/invoices`}>
             <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Invoices
+            Back to invoices
           </Link>
         </Button>
       </div>
@@ -194,7 +194,7 @@ export function InvoiceDetailClient({
       <Button variant="ghost" size="sm" className="-ml-2" asChild>
         <Link href={`/app/${restaurantId}/invoices`}>
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to Invoices
+          Back to invoices
         </Link>
       </Button>
 
@@ -565,7 +565,7 @@ export function InvoiceDetailClient({
       <Dialog open={payOpen} onOpenChange={setPayOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Record payment</DialogTitle>
+            <DialogTitle>Record Payment</DialogTitle>
             <DialogDescription>
               Balance due: {formatCurrency(currency, invoice.balanceDue)}.
               Overpayment is not allowed.
@@ -658,7 +658,7 @@ export function InvoiceDetailClient({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Void payment entry</DialogTitle>
+            <DialogTitle>Void Payment Entry</DialogTitle>
             <DialogDescription>
               Use only when money was never actually received (duplicate or
               mistyped entry). No refund record is created.
@@ -716,7 +716,7 @@ export function InvoiceDetailClient({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Record refund</DialogTitle>
+            <DialogTitle>Record Refund</DialogTitle>
             <DialogDescription>
               {refundTarget
                 ? `Refundable remaining: ${formatCurrency(
@@ -808,7 +808,7 @@ export function InvoiceDetailClient({
       <Dialog open={voidInvoiceOpen} onOpenChange={setVoidInvoiceOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Void invoice</DialogTitle>
+            <DialogTitle>Void Invoice</DialogTitle>
             <DialogDescription>
               Orders on this invoice will be released so they can be re-invoiced
               or corrected. This cannot be undone.

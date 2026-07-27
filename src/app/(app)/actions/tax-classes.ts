@@ -64,7 +64,7 @@ export const upsertTaxClassAction = authActionClient
             .then(rows => rows[0])
 
       if (!taxClass) {
-        throw new Error('Failed to save tax class')
+        throw new Error('Failed to save tax class.')
       }
 
       await tx

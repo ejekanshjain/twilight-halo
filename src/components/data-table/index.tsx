@@ -1,5 +1,5 @@
 /**
- * @fileoverview Generic, feature-rich DataTable component built on TanStack Table.
+ * @fileoverview Generic DataTable built on TanStack Table.
  *
  * Supports:
  * - Server-side (manual) or client-side pagination & sorting
@@ -350,7 +350,7 @@ export function DataTable<TData, TValue>({
         prev.pageIndex !== controlledPageIndex ||
         prev.pageSize !== controlledPageSize
       ) {
-        // Flag so the debounced effect skips its next fire – the filter/clear
+        // Flag so the debounced effect skips its next fire: the filter/clear
         // handler that triggered this prop change already called onParamsChange.
         isExternalPaginationSync.current = true
         return {
@@ -446,7 +446,7 @@ export function DataTable<TData, TValue>({
   )
 
   // Debounce param changes (300ms) to batch rapid user interactions.
-  // Only watches pagination, sorting, and searchValue – NOT activeFilters,
+  // Only watches pagination, sorting, and searchValue, NOT activeFilters,
   // because filter handlers already call onParamsChange directly.
   useEffect(() => {
     if (isFirstRender.current) {

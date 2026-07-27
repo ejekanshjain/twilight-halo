@@ -70,7 +70,7 @@ export function CreateSupportTicketDialog({
         <DialogHeader>
           <DialogTitle>New Support Ticket</DialogTitle>
           <DialogDescription>
-            Send a clear description so the support team can respond quickly.
+            Describe the problem, including what you expected and what happened.
           </DialogDescription>
         </DialogHeader>
 
@@ -105,7 +105,7 @@ export function CreateSupportTicketDialog({
 
         <DialogFooter>
           <Button onClick={handleSubmit} disabled={isExecuting}>
-            Create Ticket
+            Create ticket
           </Button>
         </DialogFooter>
       </DialogContent>

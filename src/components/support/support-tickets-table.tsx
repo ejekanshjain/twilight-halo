@@ -172,7 +172,7 @@ export function SupportTicketsTable({
           <CreateSupportTicketDialog redirectBasePath={basePath}>
             <Button size="sm">
               <Plus className="mr-2 h-4 w-4" />
-              New Ticket
+              New ticket
             </Button>
           </CreateSupportTicketDialog>
         ) : null}

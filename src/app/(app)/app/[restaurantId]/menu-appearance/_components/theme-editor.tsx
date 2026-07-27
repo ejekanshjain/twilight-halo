@@ -77,7 +77,7 @@ const COLOR_GROUPS: ColorGroup[] = [
   {
     id: 'primary',
     title: 'Primary',
-    description: 'Main brand color - used on buttons and key actions',
+    description: 'Main brand color: used on buttons and key actions',
     icon: ({ className }) => (
       <svg
         className={className}
@@ -612,7 +612,7 @@ export function ThemeEditor({
       setDarkColors({})
     }
     toast.info(
-      `${activeTab === 'light' ? 'Light' : 'Dark'} mode reset to defaults - save to apply.`
+      `${activeTab === 'light' ? 'Light' : 'Dark'} mode reset to defaults. Save to apply.`
     )
   }
 

@@ -7,13 +7,13 @@ import { SortOrderEnum } from '~/components/data-table/enum'
 /**
  * Returns a reusable Zod schema fragment for cursor-less offset pagination.
  *
- * - `page`  – 1-based page number (defaults to 1)
- * - `limit` – Number of items per page; clamped between 10 and 100 (defaults to `defaultPageSize`)
+ * - `page`: 1-based page number (defaults to 1)
+ * - `limit`: Number of items per page; clamped between 10 and 100 (defaults to `defaultPageSize`)
  *
  * Spread the returned object into a `z.object({})` call to add pagination
  * to any query schema.
  *
- * @param defaultPageSize – Default number of items per page (defaults to 10)
+ * @param defaultPageSize - Default number of items per page (defaults to 10)
  *
  * @example
  * z.object({
@@ -36,7 +36,7 @@ export const getPaginationSchema = (defaultPageSize = 10) => ({
 /**
  * Generates a reusable Zod schema fragment for sort parameters.
  *
- * @param keys – A non-empty tuple of the allowed `sortBy` field names for
+ * @param keys - A non-empty tuple of the allowed `sortBy` field names for
  *               the resource (e.g. `['title', 'createdAt', 'updatedAt']`).
  * @returns An object with `sortOrder` and `sortBy` Zod validators that can
  *          be spread into a `z.object({})` query schema.

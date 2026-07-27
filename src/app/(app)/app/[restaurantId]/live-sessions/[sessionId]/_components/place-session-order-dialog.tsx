@@ -252,7 +252,7 @@ export function PlaceSessionOrderDialog({
       >
         <DialogContent className="sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Place order for {tableName}</DialogTitle>
+            <DialogTitle>Place Order for {tableName}</DialogTitle>
             <DialogDescription>
               Add items for guests from the staff side. The order will appear in
               this live session immediately.

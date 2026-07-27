@@ -82,7 +82,7 @@ export function AssignPlanDialog({
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Assign plan</DialogTitle>
+          <DialogTitle>Assign Plan</DialogTitle>
           <DialogDescription>
             Set the feature and quota plan for {restaurantName}. Changes take
             effect immediately.

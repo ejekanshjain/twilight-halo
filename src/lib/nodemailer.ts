@@ -56,6 +56,6 @@ export const sendEmail = async ({
     return info
   } catch (error) {
     console.error('Error sending email:', error)
-    throw new Error('Failed to send email')
+    throw new Error('Failed to send email.')
   }
 }

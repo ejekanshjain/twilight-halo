@@ -27,7 +27,7 @@ export default async function AdminUserEditPage({
   return (
     <div className="space-y-6">
       <PageHeading
-        title="Edit user"
+        title="Edit User"
         description="Update user details, role and status."
         icon={Users}
       />

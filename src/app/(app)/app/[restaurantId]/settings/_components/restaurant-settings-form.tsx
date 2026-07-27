@@ -52,6 +52,7 @@ import {
   SelectValue
 } from '~/components/ui/select'
 import { Switch } from '~/components/ui/switch'
+import { OWNERSHIP_DEMOTION_NOTICE } from '~/lib/rbac'
 import { FileUpload } from '../../../../../../components/file-upload'
 import { TransferOwnershipDialog } from './transfer-ownership-dialog'
 
@@ -498,8 +499,7 @@ export function RestaurantSettingsForm({
                   <div>
                     <p className="text-sm font-medium">Transfer ownership</p>
                     <p className="text-muted-foreground mt-1 text-sm">
-                      Make another member the owner. You will be demoted to
-                      admin and keep manager-level access.
+                      {OWNERSHIP_DEMOTION_NOTICE}
                     </p>
                   </div>
                   <TransferOwnershipDialog
@@ -566,11 +566,11 @@ export function RestaurantSettingsForm({
                     </DialogTrigger>
                     <DialogContent>
                       <DialogHeader>
-                        <DialogTitle>Delete restaurant?</DialogTitle>
+                        <DialogTitle>Delete Restaurant?</DialogTitle>
                         <DialogDescription>
                           This will permanently delete{' '}
                           <strong>{restaurant.name}</strong> and all associated
-                          data - menu items, tables, orders, and settings. This
+                          data: menu items, tables, orders, and settings. This
                           action cannot be undone.
                         </DialogDescription>
                       </DialogHeader>

@@ -148,7 +148,7 @@ export default function CategoriesPage() {
         <UpsertCategoryDialog restaurantId={restaurantId}>
           <Button size="sm">
             <Plus className="mr-2 h-4 w-4" />
-            Add Category
+            Add category
           </Button>
         </UpsertCategoryDialog>
       </PageHeading>

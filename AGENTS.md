@@ -16,8 +16,8 @@ Twilight Halo is a multi-tenant SaaS platform for restaurant operations: QR-code
 - Write performant, optimized code.
 - Tests are good! Endless smoke tests, "regression tests" for feature deletions, etc, much less good. Tests should be focused, not slop.
 - Comments are a great way to clarify functionality and how code is used. Don't comment every line, but feel free to describe (concisely) how functions are used above function definitions, classes, etc or only trickly lines of code.
-- If you need a paragraph-long comment to justify why the workaround is OK, the code is wrong - fix the code unless explicitly told otherwise.
-- When designing or building something new, ask me whenever you're unsure about a design or flow decision instead of assuming - unless the answer is obvious. I'd rather clarify upfront than redo work because of an assumption. When you ask, give your recommendation and suggested answers so I can just confirm or redirect or tell my decision.
+- If you need a paragraph-long comment to justify why the workaround is OK, the code is wrong, fix the code unless explicitly told otherwise.
+- When designing or building something new, ask when unsure about a design or flow decision instead of assuming, unless the answer is obvious. State your recommendation. Give suggested answers so I can confirm or redirect.
 
 ## Commands
 
@@ -46,7 +46,7 @@ After editing code, run Prettier before finishing:
   ```bash
   bunx prettier --write path/to/file.ts path/to/other.tsx
   ```
-- **Many files / broad refactor**: format the whole codebase:
+- **Many files or a broad refactor**: format the whole codebase:
   ```bash
   bun run format
   ```
@@ -114,7 +114,7 @@ Restaurant-level access is asserted via helpers in [src/lib/restaurant-access.ts
 
 Plans gate ordering, invoicing, payments, and email, and set numeric limits for tables, menu items, staff, and monthly orders. Quota assertions live in [src/lib/plan-limits.ts](src/lib/plan-limits.ts): call the relevant `assert*Quota` function before creating a resource.
 
-Restaurant plan assignments are manual and date-based. Assignment history is stored in the `subscriptions` table using `startedAt` and `endsAt`; the currently effective row is the restaurant's active plan. Admin and superadmin users assign plans from `/admin/restaurants`. New restaurants receive the active trial plan automatically.
+Restaurant plan assignments are manual and date-based. Assignment history is stored in the `subscriptions` table using `startedAt` and `endsAt`; the row whose `startedAt` is in the past and whose `endsAt` is null or in the future is the active plan. Admin and superadmin users assign plans from `/admin/restaurants`. New restaurants receive the active trial plan automatically.
 
 ### Database
 
@@ -140,7 +140,7 @@ Bun tests use **in-memory Postgres via Electric PGlite** (WASM) by default. Prel
 
 Escape hatch for running tests against a real server: `bun run test:real` (sets `TEST_DATABASE=postgres`; requires `DATABASE_URL` + schema via `db:push`).
 
-**PGlite constraint:** It has one connection. Never call the outer `db` client, or helpers that use it, inside `db.transaction(...)`. That deadlocks. Run plan and quota checks before opening the transaction, or pass `tx` into loaders.
+**PGlite constraint:** PGlite has a single connection, so calling the outer `db` client (or any helper that uses it) inside `db.transaction(...)` deadlocks. Run plan and quota checks before opening the transaction, or pass `tx` into loaders.
 
 ```ts
 const fx = new Fixtures()

@@ -17,8 +17,8 @@ export default async function OrderDetailPage({
   if (!settings.data.plan?.enableOrdering) {
     return (
       <ErrorDisplay
-        title="Online Ordering Not Available"
-        message="Your current plan does not include online ordering. Upgrade your plan to unlock this feature."
+        title="Online ordering is not in your plan"
+        message="Upgrade your plan to unlock this feature."
         icon={Lock}
       />
     )

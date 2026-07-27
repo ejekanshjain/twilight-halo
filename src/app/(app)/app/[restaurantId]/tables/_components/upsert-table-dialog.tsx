@@ -199,7 +199,7 @@ export function UpsertTableDialog({
               disabled={isSubmitting}
               className="w-full sm:w-auto"
             >
-              {isSubmitting ? 'Saving…' : 'Save Table Record'}
+              {isSubmitting ? 'Saving…' : 'Save'}
             </Button>
           </DialogFooter>
         </form>

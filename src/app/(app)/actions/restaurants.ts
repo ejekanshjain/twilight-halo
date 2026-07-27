@@ -69,7 +69,7 @@ export const createRestaurantAction = authActionClient
           })
           .returning()
 
-        if (!inserted) throw new Error('Failed to create restaurant record')
+        if (!inserted) throw new Error('Failed to create restaurant record.')
         restaurantId = inserted.id
         restaurantRecord = inserted
 

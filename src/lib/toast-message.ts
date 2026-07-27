@@ -19,7 +19,6 @@ export const toastSuccessMessage = (message: string) =>
 
 /**
  * Displays an error toast notification to the user
- * Uses Sonner toast library with rich colors and centered positioning
  * Shows a default error message if none is provided
  *
  * @param message - Error message to display. If not provided, shows default error message

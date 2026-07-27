@@ -111,8 +111,7 @@ export function AiThemeGenerator({
           />
           <div className="flex items-center justify-between">
             <p className="text-muted-foreground text-xs">
-              Mention ambiance, cuisine type, colors, or overall vibe for best
-              results
+              Mention ambiance, cuisine type, colors, or overall vibe.
             </p>
             <span className="text-muted-foreground shrink-0 font-mono text-xs">
               {prompt.length}/500
@@ -136,7 +135,7 @@ export function AiThemeGenerator({
             ) : (
               <>
                 <Wand2 className="h-4 w-4" />
-                Generate Theme
+                Generate theme
               </>
             )}
           </Button>
@@ -144,7 +143,7 @@ export function AiThemeGenerator({
           {justGenerated && !isExecuting && (
             <span className="animate-in fade-in text-muted-foreground flex items-center gap-1.5 text-sm duration-300">
               <span className="text-emerald-500">✓</span>
-              Applied to preview - scroll down to review
+              Applied to the preview. Scroll down to review.
             </span>
           )}
         </div>

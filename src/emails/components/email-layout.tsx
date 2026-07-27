@@ -1,7 +1,7 @@
 /**
  * @fileoverview Reusable email layout component with consistent styling.
  *
- * Provides a standardized email wrapper with header, content, and footer sections.
+ * Wraps email content with a shared header and footer.
  * Uses react-email for rendering reliable, accessible HTML emails.
  *
  * **Features:**

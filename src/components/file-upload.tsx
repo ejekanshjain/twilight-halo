@@ -71,7 +71,7 @@ export function FileUpload({
 
   const handleFile = async (file: File) => {
     if (file.size > MAX_FILE_SIZE_BYTES) {
-      toast.error('File must be under 5MB')
+      toast.error('File must be under 5 MB')
       return
     }
 

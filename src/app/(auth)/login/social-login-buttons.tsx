@@ -2,7 +2,6 @@
  * Social authentication button components
  *
  * Provides OAuth sign-in buttons for Google and GitHub.
- * Shows indicator of last-used login method for convenience.
  */
 
 'use client'

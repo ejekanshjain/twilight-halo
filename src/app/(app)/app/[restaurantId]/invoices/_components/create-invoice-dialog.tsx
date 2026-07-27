@@ -148,7 +148,7 @@ export function CreateInvoiceDialog({
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Create invoice</DialogTitle>
+          <DialogTitle>Create Invoice</DialogTitle>
           <DialogDescription>
             Select completed, uninvoiced orders and confirm customer details.
           </DialogDescription>

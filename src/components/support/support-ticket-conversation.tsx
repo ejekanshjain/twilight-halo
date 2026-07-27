@@ -185,7 +185,7 @@ export function SupportTicketConversation({
                 onClick={() => addMessage.mutate({ ticketId, message })}
               >
                 <Send className="mr-2 h-4 w-4" />
-                Send Message
+                Send message
               </Button>
             </div>
           </div>

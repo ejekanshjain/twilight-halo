@@ -6,7 +6,7 @@ export default function AdminUserCreatePage() {
   return (
     <div className="space-y-6">
       <PageHeading
-        title="Create user"
+        title="Create User"
         description="Create a new user and assign a role."
         icon={Users}
       />

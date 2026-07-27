@@ -96,15 +96,25 @@ export function planRequired(plan?: Plan): asserts plan is Plan {
   }
 }
 
+function quotaExceededMessage(plan: Plan, limit: number, unit: string) {
+  return `Your ${plan.name} plan allows up to ${limit} ${unit}. Upgrade your plan to add more.`
+}
+
+function featureNotIncludedMessage(
+  plan: Plan,
+  feature: string,
+  action: string
+) {
+  return `Your ${plan.name} plan does not include ${feature}. Upgrade your plan to ${action}.`
+}
+
 export async function assertTableQuota(restaurantId: string, adding = 1) {
   const plan = await getRestaurantPlanCached(restaurantId)
   planRequired(plan)
   if (plan.maxTables < 0) return
   const current = await getTableCount(restaurantId)
   if (current + adding > plan.maxTables) {
-    throw new Error(
-      `Your ${plan.name} plan allows up to ${plan.maxTables} tables. Upgrade your plan to add more.`
-    )
+    throw new Error(quotaExceededMessage(plan, plan.maxTables, 'tables'))
   }
 }
 
@@ -114,9 +124,7 @@ export async function assertMenuItemQuota(restaurantId: string, adding = 1) {
   if (plan.maxMenuItems < 0) return
   const current = await getMenuItemCount(restaurantId)
   if (current + adding > plan.maxMenuItems) {
-    throw new Error(
-      `Your ${plan.name} plan allows up to ${plan.maxMenuItems} menu items. Upgrade your plan to add more.`
-    )
+    throw new Error(quotaExceededMessage(plan, plan.maxMenuItems, 'menu items'))
   }
 }
 
@@ -131,7 +139,7 @@ export async function assertMenuCategoriesQuota(
   const categoryLimit = Math.ceil(plan.maxMenuItems / 4)
   if (current + adding > categoryLimit) {
     throw new Error(
-      `Your ${plan.name} plan allows up to ${categoryLimit} menu categories. Upgrade your plan to add more.`
+      quotaExceededMessage(plan, categoryLimit, 'menu categories')
     )
   }
 }
@@ -143,7 +151,7 @@ export async function assertStaffQuota(restaurantId: string, adding = 1) {
   const current = await getStaffCount(restaurantId)
   if (current + adding > plan.maxStaffUsers) {
     throw new Error(
-      `Your ${plan.name} plan allows up to ${plan.maxStaffUsers} staff users. Upgrade your plan to add more.`
+      quotaExceededMessage(plan, plan.maxStaffUsers, 'staff users')
     )
   }
 }
@@ -155,7 +163,7 @@ export async function assertOrderQuota(restaurantId: string, adding = 1) {
   const current = await getMonthlyOrderCount(restaurantId)
   if (current + adding > plan.maxOrdersPerMonth) {
     throw new Error(
-      `This restaurant has reached its monthly order limit of ${plan.maxOrdersPerMonth}. Please try again next month or upgrade your plan for a higher limit.`
+      `This restaurant hit its monthly limit of ${plan.maxOrdersPerMonth} orders. Upgrade your plan to raise it.`
     )
   }
 }
@@ -165,7 +173,11 @@ export async function assertInvoicingEnabled(restaurantId: string) {
   planRequired(plan)
   if (!plan.enableInvoicing) {
     throw new Error(
-      `Your ${plan.name} plan does not include invoicing. Upgrade your plan to generate invoices and record payments.`
+      featureNotIncludedMessage(
+        plan,
+        'invoicing',
+        'generate invoices and record payments'
+      )
     )
   }
   return plan

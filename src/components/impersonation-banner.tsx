@@ -49,7 +49,7 @@ export const ImpersonationBanner: FC = () => {
             onClick={handleStopImpersonation}
             disabled={isStopping}
           >
-            {isStopping ? 'Stopping…' : 'Stop Impersonation'}
+            {isStopping ? 'Stopping…' : 'Stop impersonation'}
           </Button>
         </div>
       </div>

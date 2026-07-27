@@ -20,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '~/components/ui/select'
+import { ROLE_DESCRIPTIONS } from '~/lib/rbac'
 import { changeMemberRoleAction } from '../../../../actions/members'
 
 type AssignableRole = 'admin' | 'staff'
@@ -82,7 +83,7 @@ export function ChangeRoleDialog({
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="sm:max-w-110">
         <DialogHeader>
-          <DialogTitle>Change role</DialogTitle>
+          <DialogTitle>Change Role</DialogTitle>
           <DialogDescription>
             Update <strong>{memberName}</strong>'s role in this restaurant.
           </DialogDescription>
@@ -97,12 +98,8 @@ export function ChangeRoleDialog({
               <SelectValue placeholder="Select role" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="admin">
-                Admin - manage settings, billing, members
-              </SelectItem>
-              <SelectItem value="staff">
-                Staff - manage menu, tables, orders
-              </SelectItem>
+              <SelectItem value="admin">{ROLE_DESCRIPTIONS.admin}</SelectItem>
+              <SelectItem value="staff">{ROLE_DESCRIPTIONS.staff}</SelectItem>
             </SelectContent>
           </Select>
         </div>

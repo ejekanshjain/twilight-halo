@@ -40,7 +40,7 @@ export default function NotFound() {
             The page you're looking for doesn't exist.
           </p>
           <Button asChild>
-            <Link href={homeRoute}>Return to Home</Link>
+            <Link href={homeRoute}>Return to home</Link>
           </Button>
         </div>
       </section>

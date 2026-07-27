@@ -20,8 +20,8 @@ export default async function MenuAppearancePage({
   if (!settings.data.plan?.enableTheme) {
     return (
       <ErrorDisplay
-        title="Theme Customization Not Available"
-        message="Your current plan does not include menu appearance customization. Upgrade your plan to unlock this feature."
+        title="Theme customization is not in your plan"
+        message="Upgrade your plan to unlock this feature."
         icon={Lock}
       />
     )

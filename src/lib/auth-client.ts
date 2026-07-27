@@ -2,10 +2,10 @@
 
 /**
  * Client-side authentication instance using Better Auth
- * Configured with multiple plugins for enhanced functionality:
+ * Plugins:
  * - inferAdditionalFields: Infers custom fields from the server auth config
  * - magicLinkClient: Enables magic link authentication
- * - adminClient: Provides admin functionality
+ * - adminClient: user management and impersonation calls
  * - lastLoginMethodClient: Tracks the last login method used
  */
 import {
@@ -19,11 +19,11 @@ import type { auth } from './auth'
 import { ac, roles } from './auth-permissions'
 
 /**
- * Destructured auth client exports for convenient access to:
- * - signIn: Function to sign in users
- * - signOut: Function to sign out users
- * - getLastUsedLoginMethod: Function to retrieve the last login method
- * - admin: Admin-related functions
+ * Re-exported auth client methods.
+ * - signIn: sign in users
+ * - signOut: sign out users
+ * - getLastUsedLoginMethod: retrieve the last login method
+ * - admin: admin-related functions
  */
 export const {
   signIn,

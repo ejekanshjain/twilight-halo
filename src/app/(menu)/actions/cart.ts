@@ -170,7 +170,9 @@ export const addToCart = actionClient
             })
 
           if (!newCartItem) {
-            throw new Error('Failed to add item to cart in db')
+            throw new Error(
+              'Could not add that item to your cart. Please try again.'
+            )
           }
 
           if (item.addOnGroups.length && addOnIds?.length) {

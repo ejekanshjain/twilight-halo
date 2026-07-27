@@ -33,6 +33,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '~/components/ui/select'
+import { OWNERSHIP_DEMOTION_NOTICE } from '~/lib/rbac'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 
 function getInitials(name: string, email: string) {
@@ -114,13 +115,11 @@ export function TransferOwnershipDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ShieldAlert className="text-destructive size-5" />
-            Transfer ownership
+            Transfer Ownership
           </DialogTitle>
           <DialogDescription>
             Transfer ownership of <strong>{restaurantName}</strong> to another
-            member. After the transfer you will be demoted to admin - you keep
-            manager-level access but can no longer transfer ownership again or
-            delete the restaurant.
+            member. {OWNERSHIP_DEMOTION_NOTICE}
           </DialogDescription>
         </DialogHeader>
 

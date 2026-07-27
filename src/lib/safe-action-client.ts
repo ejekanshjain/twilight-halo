@@ -64,7 +64,7 @@ export function useSafeActionQuery<TAction extends AnyAction>(
       }
 
       if (result?.validationErrors) {
-        throw new SafeActionError('Validation failed', result.validationErrors)
+        throw new SafeActionError('Validation failed.', result.validationErrors)
       }
 
       return result?.data
@@ -112,7 +112,7 @@ export function useSafeActionMutation<TAction extends AnyAction>(
       }
 
       if (result?.validationErrors) {
-        throw new SafeActionError('Validation failed', result.validationErrors)
+        throw new SafeActionError('Validation failed.', result.validationErrors)
       }
 
       return result?.data

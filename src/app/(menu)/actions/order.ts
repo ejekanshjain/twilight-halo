@@ -89,7 +89,7 @@ async function getOrCreateActiveTableSession(
     })
 
   if (!created) {
-    throw new Error('Failed to create table session')
+    throw new Error('Failed to create table session.')
   }
 
   return created.id
@@ -115,7 +115,7 @@ export const createOrderAction = actionClient
           tableId,
           guestSessionId
         )
-        if (!cartId) throw new Error('Cart session not found')
+        if (!cartId) throw new Error('Cart session not found.')
 
         const [restaurant, cartItems, tableExists] = await Promise.all([
           db.query.restaurantsTable.findFirst({
@@ -144,15 +144,15 @@ export const createOrderAction = actionClient
         ])
 
         if (!restaurant?.enableOrdering) {
-          throw new Error('Ordering is currently disabled for this restaurant')
+          throw new Error('Ordering is currently disabled for this restaurant.')
         }
 
         if (!tableExists) {
-          throw new Error('Table not found')
+          throw new Error('Table not found.')
         }
 
         if (!cartItems?.length) {
-          throw new Error('Your cart is empty')
+          throw new Error('Your cart is empty.')
         }
 
         if (cartItems.some(item => item.error)) {
@@ -257,7 +257,7 @@ export const createOrderAction = actionClient
             })
 
           if (!order) {
-            throw new Error('Failed to create order')
+            throw new Error('Failed to create order.')
           }
 
           for (let i = 0; i < cartItems.length; i++) {

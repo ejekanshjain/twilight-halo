@@ -186,7 +186,7 @@ export function LiveSessionsClient() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Start table session?</DialogTitle>
+            <DialogTitle>Start Table Session?</DialogTitle>
             <DialogDescription>
               This will open a live session for {selectedTable?.name}. New
               orders from this table will be grouped into that session.

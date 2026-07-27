@@ -10,14 +10,6 @@
  * - Loading debug utilities (screen size indicator in dev)
  * - Applying global CSS and font variables
  *
- * **Features:**
- * - Comprehensive provider setup for theme, queries, and notifications
- * - Global styles with Tailwind and custom globals.css
- * - Geist mono and sans font variable injection
- * - Dynamic rendering (re-renders on each request)
- * - Development-mode screen size indicator
- * - Hydration suppression for theme provider compatibility
- *
  * **Providers Configured:**
  * - ReactQueryProvider: TanStack Query for async state
  * - ThemeProvider: Dark mode toggle and theme persistence
@@ -95,5 +87,5 @@ export default function RootLayout({
   )
 }
 
-/** Forces dynamic rendering - page will be re-rendered on each request */
+/** Forces dynamic rendering: Next.js re-renders this page on every request. */
 export const dynamic = 'force-dynamic'

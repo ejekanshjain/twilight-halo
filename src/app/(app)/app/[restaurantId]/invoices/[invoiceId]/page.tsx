@@ -17,8 +17,8 @@ export default async function InvoiceDetailPage({
   if (!settings.data.plan?.enableInvoicing) {
     return (
       <ErrorDisplay
-        title="Invoicing Not Available"
-        message="Your current plan does not include invoicing. Upgrade your plan to generate invoices and record payments."
+        title="Invoicing is not in your plan"
+        message="Upgrade your plan to generate invoices and record payments."
         icon={Lock}
       />
     )

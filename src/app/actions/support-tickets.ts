@@ -99,7 +99,8 @@ export const getAdminSupportTicketsAction = authActionClient
       parsedInput: { page, limit, sortBy, sortOrder, search, filters },
       ctx
     }) => {
-      if (!ctx.isAdmin) throw new Error('Forbidden')
+      if (!ctx.isAdmin)
+        throw new Error('You do not have permission to do this.')
 
       const where = and(
         search
@@ -256,7 +257,7 @@ export const addSupportTicketMessageAction = authActionClient
 export const updateSupportTicketStatusAction = authActionClient
   .inputSchema(updateSupportTicketStatusSchema)
   .action(async ({ parsedInput, ctx }) => {
-    if (!ctx.isAdmin) throw new Error('Forbidden')
+    if (!ctx.isAdmin) throw new Error('You do not have permission to do this.')
 
     const [ticket] = await db
       .update(supportTicketsTable)

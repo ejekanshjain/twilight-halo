@@ -505,7 +505,7 @@ export function UpsertMenuItemDialog({
           <div className="shrink-0 pt-2">
             <DialogFooter>
               <Button type="submit" disabled={isSubmitting} className="w-full">
-                {isSubmitting ? 'Saving…' : 'Save Menu Item'}
+                {isSubmitting ? 'Saving…' : 'Save'}
               </Button>
             </DialogFooter>
           </div>

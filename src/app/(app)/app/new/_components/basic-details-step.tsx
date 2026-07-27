@@ -63,8 +63,7 @@ export function BasicDetailsStep({
           <div>
             <h2 className="text-base font-semibold">Basic Details</h2>
             <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
-              General information and identity of your outlet. This information
-              will be displayed to your customers.
+              Name your restaurant and add the contact details guests will see.
             </p>
           </div>
 
@@ -345,7 +344,7 @@ export function BasicDetailsStep({
           Cancel
         </Button>
         {!isInitial ? (
-          <Button type="submit">Update Details</Button>
+          <Button type="submit">Update details</Button>
         ) : (
           <Button type="button" onClick={handleContinue}>
             Continue

@@ -29,6 +29,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '~/components/ui/select'
+import { ROLE_DESCRIPTIONS } from '~/lib/rbac'
 import { inviteMemberAction } from '../../../../actions/members'
 import {
   inviteMemberSchema,
@@ -96,7 +97,7 @@ export function InviteMemberDialog({
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="sm:max-w-125">
         <DialogHeader>
-          <DialogTitle>Invite a teammate</DialogTitle>
+          <DialogTitle>Invite a Teammate</DialogTitle>
           <DialogDescription>
             Send an email invitation to join this restaurant. They'll need to
             sign in (or create an account) using this email to accept.
@@ -138,10 +139,10 @@ export function InviteMemberDialog({
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="admin">
-                        Admin - manage settings, billing, members
+                        {ROLE_DESCRIPTIONS.admin}
                       </SelectItem>
                       <SelectItem value="staff">
-                        Staff - manage menu, tables, orders
+                        {ROLE_DESCRIPTIONS.staff}
                       </SelectItem>
                     </SelectContent>
                   </Select>
@@ -160,7 +161,7 @@ export function InviteMemberDialog({
               disabled={isSubmitting}
               className="w-full sm:w-auto"
             >
-              {isSubmitting ? 'Sending invitation…' : 'Send Invitation'}
+              {isSubmitting ? 'Sending invitation…' : 'Send invitation'}
             </Button>
           </DialogFooter>
         </form>

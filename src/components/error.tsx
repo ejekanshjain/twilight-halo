@@ -64,7 +64,7 @@ export const ErrorDisplay: FC<{
       <h2 className="mt-4 text-xl font-semibold">{title}</h2>
       <p className="text-muted-foreground mt-2">{message}</p>
       <Button className="mt-4" asChild>
-        <Link href={link?.href || '/'}>{link?.text || 'Go Home'}</Link>
+        <Link href={link?.href || '/'}>{link?.text || 'Go home'}</Link>
       </Button>
     </div>
   )

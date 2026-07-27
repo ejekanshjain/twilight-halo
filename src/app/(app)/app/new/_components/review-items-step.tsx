@@ -73,7 +73,7 @@ export function ReviewItemsStep({
             })
           }
         >
-          <Plus /> Add Item
+          <Plus /> Add item
         </Button>
       </div>
 
@@ -207,7 +207,7 @@ export function ReviewItemsStep({
         <Button type="submit" disabled={isSaving}>
           {isSaving
             ? 'Creating restaurant and menu…'
-            : 'Create Restaurant & Menu'}
+            : 'Create restaurant & menu'}
         </Button>
       </div>
     </div>

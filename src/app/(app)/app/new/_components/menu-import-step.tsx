@@ -186,7 +186,7 @@ export function MenuImportStep({
             ) : (
               <>
                 <Wand2 />
-                Extract Items
+                Extract items
               </>
             )}
           </Button>

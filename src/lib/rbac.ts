@@ -16,7 +16,7 @@ export type RestaurantRole = 'owner' | 'admin' | 'staff'
 /** ownership is conferred only via creation or transfer). */
 export const ASSIGNABLE_ROLES = ['admin', 'staff'] as const
 
-/** True for owner and admin - i.e. "manager" tier roles. */
+/** True for the manager-tier roles: owner and admin. */
 export function isManagerRole(role: string | null | undefined): boolean {
   return role === 'owner' || role === 'admin'
 }
@@ -25,6 +25,16 @@ export function isManagerRole(role: string | null | undefined): boolean {
 export const canManageMembers = isManagerRole
 export const canManageBilling = isManagerRole
 export const canManageSettings = isManagerRole
+
+/** Human-readable role descriptions shown when assigning a restaurant role. */
+export const ROLE_DESCRIPTIONS: Record<'admin' | 'staff', string> = {
+  admin: 'Admin: manage settings, billing, and members',
+  staff: 'Staff: manage menu, tables, and orders'
+}
+
+/** Shown to an owner before they transfer ownership to another member. */
+export const OWNERSHIP_DEMOTION_NOTICE =
+  'After the transfer, your role becomes admin: you keep every permission except ownership transfer and restaurant deletion.'
 
 export function roleArticle(role: RestaurantRole | string): string {
   switch (role) {

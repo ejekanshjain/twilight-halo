@@ -221,7 +221,7 @@ export function LiveSessionClient({
       <Button variant="ghost" size="sm" className="-ml-2" asChild>
         <Link href={`/app/${restaurantId}/live-sessions`}>
           <ArrowLeft className="mr-2 size-4" />
-          Back to Live Sessions
+          Back to live sessions
         </Link>
       </Button>
 
@@ -245,7 +245,7 @@ export function LiveSessionClient({
             <>
               <Button size="sm" onClick={() => setPlaceOrderOpen(true)}>
                 <Plus className="mr-2 size-4" />
-                Place Order
+                Place order
               </Button>
               <Button
                 size="sm"
@@ -253,7 +253,7 @@ export function LiveSessionClient({
                 onClick={() => setCloseDialogOpen(true)}
               >
                 <Square className="mr-2 size-4" />
-                Close Session
+                Close session
               </Button>
             </>
           )}
@@ -296,7 +296,7 @@ export function LiveSessionClient({
       <Dialog open={closeDialogOpen} onOpenChange={setCloseDialogOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Close this session?</DialogTitle>
+            <DialogTitle>Close this Session?</DialogTitle>
             <DialogDescription>
               This will mark {session?.table?.name ?? 'this table'} as inactive.
               {billableCount > 0
@@ -434,7 +434,7 @@ export function LiveSessionClient({
               {isClosingSession && (
                 <Loader2 className="mr-2 size-4 animate-spin" />
               )}
-              {billableCount > 0 ? 'Close & invoice' : 'Close Session'}
+              {billableCount > 0 ? 'Close & invoice' : 'Close session'}
             </Button>
           </DialogFooter>
         </DialogContent>
