@@ -123,7 +123,7 @@ export const updateRestaurantThemeSchema = z.object({
   theme: z.object({
     light: themeColorsSchema,
     dark: themeColorsSchema,
-    radius: z.string().optional()
+    radius: z.number().min(0, 'Radius must be a positive number').optional()
   })
 })
 

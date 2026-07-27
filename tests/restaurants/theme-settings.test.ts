@@ -49,7 +49,7 @@ describe('theme & settings', () => {
         theme: {
           light: { primary: '#ff0000', background: '#ffffff' },
           dark: { primary: '#cc0000', background: '#111111' },
-          radius: '0.5'
+          radius: 0.5
         }
       })
     )

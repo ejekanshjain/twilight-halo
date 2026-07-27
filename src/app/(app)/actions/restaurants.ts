@@ -435,7 +435,7 @@ const generatedThemeOutputSchema = z.object({
   light: colorSetSchema,
   dark: colorSetSchema,
   radius: z
-    .string()
+    .number()
     .describe(
       'Border radius as a decimal rem string: "0"=sharp, "0.5"=slightly rounded, "0.625"=default, "1"=rounded, "1.5"=pill'
     )

@@ -23,7 +23,7 @@ export type ThemeColors = Partial<Record<ThemeColorKey, string>>
 export type RestaurantTheme = {
   light: ThemeColors
   dark: ThemeColors
-  radius?: string
+  radius?: number
 }
 
 /** Hex approximations of the default oklch values in globals.css */
@@ -67,18 +67,25 @@ export const DARK_DEFAULTS: Record<ThemeColorKey, string> = {
   ring: '#808080'
 }
 
-export const DEFAULT_RADIUS = '0.625'
+export const DEFAULT_RADIUS = 0.625
+
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/
 
 export function buildThemeCss(theme: RestaurantTheme): string {
   const toCss = (colors: ThemeColors, extraVars?: string) => {
     const colorLines = Object.entries(colors)
-      .filter(([, v]) => v)
+      .filter(
+        entry => typeof entry[1] === 'string' && HEX_COLOR_RE.test(entry[1])
+      )
       .map(([k, v]) => `  --${k}: ${v};`)
     if (extraVars) colorLines.unshift(extraVars)
     return colorLines.join('\n')
   }
 
-  const radiusLine = theme.radius ? `  --radius: ${theme.radius}rem;` : ''
+  const radiusLine =
+    typeof theme.radius === 'number' && Number.isFinite(theme.radius)
+      ? `  --radius: ${theme.radius}rem;`
+      : ''
 
   const lightCss = toCss(theme.light, radiusLine)
   const darkCss = toCss(theme.dark)

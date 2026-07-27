@@ -179,11 +179,11 @@ const COLOR_GROUPS: ColorGroup[] = [
 ]
 
 const RADIUS_PRESETS = [
-  { label: 'Sharp', value: '0' },
-  { label: 'Subtle', value: '0.3' },
+  { label: 'Sharp', value: 0 },
+  { label: 'Subtle', value: 0.3 },
   { label: 'Default', value: DEFAULT_RADIUS },
-  { label: 'Rounded', value: '1' },
-  { label: 'Pill', value: '1.5' }
+  { label: 'Rounded', value: 1 },
+  { label: 'Pill', value: 1.5 }
 ]
 
 function ColorInput({
@@ -296,11 +296,10 @@ function RadiusSection({
   value,
   onChange
 }: {
-  value: string
-  onChange: (v: string) => void
+  value: number
+  onChange: (v: number) => void
 }) {
-  const displayValue = value || DEFAULT_RADIUS
-  const numValue = parseFloat(displayValue)
+  const numValue = value || DEFAULT_RADIUS
 
   return (
     <section className="border-border bg-card rounded-lg border shadow-sm">
@@ -335,7 +334,7 @@ function RadiusSection({
                 Radius
               </p>
               <span className="bg-muted text-foreground rounded-md px-2 py-0.5 font-mono text-xs">
-                {displayValue}rem
+                {numValue}rem
               </span>
             </div>
             <input
@@ -344,7 +343,7 @@ function RadiusSection({
               max={2}
               step={0.125}
               value={numValue}
-              onChange={e => onChange(e.target.value)}
+              onChange={e => onChange(parseFloat(e.target.value))}
               className="accent-primary w-full cursor-pointer"
               aria-label="Border radius"
             />
@@ -367,7 +366,7 @@ function RadiusSection({
                   type="button"
                   onClick={() => onChange(preset.value)}
                   className={`border-border flex items-center gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${
-                    displayValue === preset.value
+                    numValue === preset.value
                       ? 'bg-primary text-primary-foreground border-primary'
                       : 'hover:bg-accent hover:text-accent-foreground'
                   }`}
@@ -376,7 +375,7 @@ function RadiusSection({
                   <span
                     className="h-4 w-4 border-2 border-current"
                     style={{
-                      borderRadius: `${parseFloat(preset.value) * 6}px`
+                      borderRadius: `${preset.value * 6}px`
                     }}
                   />
                   {preset.label}
@@ -394,7 +393,7 @@ function RadiusSection({
               >
                 <div
                   className="bg-primary/20 border-primary/40 h-8 w-8 border-2"
-                  style={{ borderRadius: `${parseFloat(preset.value) * 8}px` }}
+                  style={{ borderRadius: `${preset.value * 8}px` }}
                 />
                 <span className="text-muted-foreground text-[9px]">
                   {preset.label}
@@ -415,10 +414,10 @@ function LivePreview({
 }: {
   colors: ThemeColors
   defaults: Record<ThemeColorKey, string>
-  radius: string
+  radius: number
 }) {
   const get = (key: ThemeColorKey) => colors[key] || defaults[key]
-  const r = parseFloat(radius || DEFAULT_RADIUS)
+  const r = radius || DEFAULT_RADIUS
   const br = (factor = 1) => `${r * factor * 14}px`
 
   return (
@@ -576,7 +575,9 @@ export function ThemeEditor({
   const [darkColors, setDarkColors] = useState<ThemeColors>(
     initialTheme.dark ?? {}
   )
-  const [radius, setRadius] = useState<string>(initialTheme.radius ?? '')
+  const [radius, setRadius] = useState<number>(
+    initialTheme.radius ?? DEFAULT_RADIUS
+  )
   const [activeTab, setActiveTab] = useState<'light' | 'dark'>('light')
 
   const updateColor = (key: ThemeColorKey, value: string) => {
