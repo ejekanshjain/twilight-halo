@@ -52,3 +52,17 @@ export const MAX_FILE_SIZE_MB = 5
 
 /* Maximum file size in bytes */
 export const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024
+
+// ============================================
+// MENU IMPORT CONFIGURATION
+// ============================================
+
+/* Maximum number of images accepted per menu-digitization request */
+export const MAX_MENU_IMPORT_IMAGES = 10
+
+/* Accepted MIME types for menu-digitization images */
+export const MENU_IMPORT_IMAGE_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/jpg'
+] as const

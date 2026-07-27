@@ -7,6 +7,7 @@ import {
 } from '~/app/(app)/actions/categories'
 import {
   deleteMenuItemAction,
+  getItemsFromImages,
   getMenuItemImagesAction,
   getMenuItemsAction,
   upsertMenuItemAction
@@ -14,6 +15,7 @@ import {
 import { upsertTaxClassAction } from '~/app/(app)/actions/tax-classes'
 import { db } from '~/db'
 import { menuItemImagesTable } from '~/db/schema'
+import { MAX_FILE_SIZE_BYTES, MAX_MENU_IMPORT_IMAGES } from '~/lib/constants'
 import {
   asAnonymous,
   asUser,
@@ -21,6 +23,10 @@ import {
   expectServerError,
   Fixtures
 } from '../helpers'
+
+function fakeImage(name: string, type: string, sizeBytes: number) {
+  return new File([new Uint8Array(sizeBytes)], name, { type })
+}
 
 describe('categories', () => {
   const fx = new Fixtures()
@@ -471,5 +477,62 @@ describe('menu options and images', () => {
       ),
       'not found'
     )
+  })
+})
+
+describe('getItemsFromImages', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('anonymous callers are rejected before any image is processed', async () => {
+    const formData = new FormData()
+    formData.append('images', fakeImage('menu.png', 'image/png', 100))
+
+    expect(asAnonymous(() => getItemsFromImages(formData))).rejects.toThrow(
+      'Unauthorized'
+    )
+  })
+
+  test('rejects more than the maximum number of images', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const formData = new FormData()
+    for (let i = 0; i < MAX_MENU_IMPORT_IMAGES + 1; i++) {
+      formData.append('images', fakeImage(`menu-${i}.png`, 'image/png', 100))
+    }
+
+    expect(
+      asUser(ws.owner, () => getItemsFromImages(formData))
+    ).rejects.toThrow('at most')
+  })
+
+  test('rejects a disallowed MIME type', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const formData = new FormData()
+    formData.append('images', fakeImage('menu.svg', 'image/svg+xml', 100))
+
+    expect(
+      asUser(ws.owner, () => getItemsFromImages(formData))
+    ).rejects.toThrow('JPEG and PNG')
+  })
+
+  test('rejects an oversized image', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const formData = new FormData()
+    formData.append(
+      'images',
+      fakeImage('menu.png', 'image/png', MAX_FILE_SIZE_BYTES + 1)
+    )
+
+    expect(
+      asUser(ws.owner, () => getItemsFromImages(formData))
+    ).rejects.toThrow('under 5MB')
+  })
+
+  test('returns an empty list when no images are provided', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const formData = new FormData()
+
+    const result = await asUser(ws.owner, () => getItemsFromImages(formData))
+    expect(result).toEqual([])
   })
 })

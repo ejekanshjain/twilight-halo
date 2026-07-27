@@ -13,6 +13,13 @@ import {
   taxClassesTable
 } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
+import { getAuthSession } from '~/lib/auth'
+import {
+  MAX_FILE_SIZE_BYTES,
+  MAX_FILE_SIZE_MB,
+  MAX_MENU_IMPORT_IMAGES,
+  MENU_IMPORT_IMAGE_MIME_TYPES
+} from '~/lib/constants'
 import { assertMenuItemQuota } from '~/lib/plan-limits'
 import {
   assertCanManageRestaurant,
@@ -187,10 +194,36 @@ export const getMenuItemImagesAction = authActionClient
   )
 
 export async function getItemsFromImages(formData: FormData) {
-  try {
-    const images = formData.getAll('images') as File[]
-    if (!images.length) return []
+  const authSession = await getAuthSession()
+  if (!authSession?.user) {
+    throw new Error('Unauthorized')
+  }
 
+  const images = formData
+    .getAll('images')
+    .filter((v): v is File => v instanceof File)
+  if (!images.length) return []
+
+  if (images.length > MAX_MENU_IMPORT_IMAGES) {
+    throw new Error(
+      `You can upload at most ${MAX_MENU_IMPORT_IMAGES} images at a time.`
+    )
+  }
+
+  for (const image of images) {
+    if (
+      !MENU_IMPORT_IMAGE_MIME_TYPES.includes(
+        image.type as (typeof MENU_IMPORT_IMAGE_MIME_TYPES)[number]
+      )
+    ) {
+      throw new Error('Only JPEG and PNG images are supported.')
+    }
+    if (image.size > MAX_FILE_SIZE_BYTES) {
+      throw new Error(`Each image must be under ${MAX_FILE_SIZE_MB}MB.`)
+    }
+  }
+
+  try {
     const imageData = []
     for (const image of images) {
       imageData.push({
