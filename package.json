@@ -87,7 +87,7 @@
     "prettier-plugin-tailwindcss": "0.8.1",
     "react-email": "6.9.1",
     "tailwindcss": "4.3.3",
-    "typescript": "6.0.2"
+    "typescript": "6.0.3"
   },
   "trustedDependencies": [
     "@swc/core",
