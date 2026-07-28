@@ -143,7 +143,6 @@ export const plansTable = pgTable(
     uniqueIndex('plans_single_trial_plan_idx')
       .on(table.trial)
       .where(sql`${table.trial} = true`),
-    nonNegativeCheck('plans_sort_order_non_negative', [table.sortOrder]),
     // -1 is the "unlimited" sentinel the quota assertions in plan-limits.ts
     // check for, so these floor at -1 rather than 0.
     atLeastCheck(
@@ -413,10 +412,7 @@ export const menuCategoriesTable = pgTable(
     unique('menu_categories_restaurant_id_name_key').on(
       table.restaurantId,
       table.name
-    ),
-    nonNegativeCheck('menu_categories_sort_order_non_negative', [
-      table.sortOrder
-    ])
+    )
   ]
 )
 
@@ -458,8 +454,7 @@ export const menuItemsTable = pgTable(
     nonNegativeCheck('menu_items_prices_non_negative', [
       table.price,
       table.compareAtPrice
-    ]),
-    nonNegativeCheck('menu_items_sort_order_non_negative', [table.sortOrder])
+    ])
   ]
 )
 
@@ -475,12 +470,7 @@ export const menuItemImagesTable = pgTable(
     sortOrder: integer('sort_order').notNull().default(0),
     ...commonFieldDefs.dates
   },
-  table => [
-    index().on(table.menuItemId),
-    nonNegativeCheck('menu_item_images_sort_order_non_negative', [
-      table.sortOrder
-    ])
-  ]
+  table => [index().on(table.menuItemId)]
 )
 
 export const menuItemAddOnGroupsTable = pgTable(
@@ -501,8 +491,7 @@ export const menuItemAddOnGroupsTable = pgTable(
     index().on(table.menuItemId),
     nonNegativeCheck('menu_item_add_on_groups_selections_non_negative', [
       table.minSelections,
-      table.maxSelections,
-      table.sortOrder
+      table.maxSelections
     ])
   ]
 )
@@ -522,10 +511,7 @@ export const menuItemAddOnsTable = pgTable(
   },
   table => [
     index().on(table.groupId),
-    nonNegativeCheck('menu_item_add_ons_price_non_negative', [
-      table.price,
-      table.sortOrder
-    ])
+    nonNegativeCheck('menu_item_add_ons_price_non_negative', [table.price])
   ]
 )
 
@@ -812,8 +798,7 @@ export const salesOrderItemDiscountsTable = pgTable(
   table => [
     index().on(table.salesOrderItemId),
     nonNegativeCheck('sales_order_item_discounts_value_non_negative', [
-      table.value,
-      table.sortOrder
+      table.value
     ])
   ]
 )
@@ -836,8 +821,7 @@ export const salesOrderItemTaxRatesTable = pgTable(
     index().on(table.salesOrderItemId),
     nonNegativeCheck('sales_order_item_tax_rates_amounts_non_negative', [
       table.rate,
-      table.exemptionValue,
-      table.sortOrder
+      table.exemptionValue
     ])
   ]
 )
@@ -1074,10 +1058,7 @@ export const invoiceItemDiscountsTable = pgTable(
   },
   table => [
     index().on(table.invoiceItemId),
-    nonNegativeCheck('invoice_item_discounts_value_non_negative', [
-      table.value,
-      table.sortOrder
-    ])
+    nonNegativeCheck('invoice_item_discounts_value_non_negative', [table.value])
   ]
 )
 
@@ -1099,8 +1080,7 @@ export const invoiceItemTaxRatesTable = pgTable(
     index().on(table.invoiceItemId),
     nonNegativeCheck('invoice_item_tax_rates_amounts_non_negative', [
       table.rate,
-      table.exemptionValue,
-      table.sortOrder
+      table.exemptionValue
     ])
   ]
 )

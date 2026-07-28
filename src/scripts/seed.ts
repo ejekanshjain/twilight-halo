@@ -48,13 +48,13 @@ import {
  * 8. Menu item images
  * 9. Add-on groups and add-ons
  */
-async function main() {
+export async function seedDatabase(database: typeof db = db) {
   const today = new Date()
   const oneYearLater = new Date(today)
   oneYearLater.setUTCFullYear(oneYearLater.getUTCFullYear() + 1)
 
   // Wrap the entire seeding flow in one transaction (all-or-nothing behavior).
-  await db.transaction(async tx => {
+  await database.transaction(async tx => {
     // -------------------------------------------------------------------------
     // SECTION 1: Users
     // -------------------------------------------------------------------------
@@ -1050,4 +1050,4 @@ async function main() {
 }
 
 // Execute the main seeding function and exit the process on completion
-if (import.meta.main) main().then(() => process.exit())
+if (import.meta.main) seedDatabase().then(() => process.exit())

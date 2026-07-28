@@ -196,19 +196,6 @@ describe('database CHECK constraints', () => {
         .set({ maxTables: -2 })
         .where(eq(plansTable.id, ws.plan.id))
     )
-    await expectRejected(
-      db
-        .update(plansTable)
-        .set({ sortOrder: -5 })
-        .where(eq(plansTable.id, ws.plan.id))
-    )
-    await expectRejected(
-      db
-        .update(menuItemsTable)
-        .set({ sortOrder: -1 })
-        .where(eq(menuItemsTable.id, ops.menuItem.id))
-    )
-
     // capacity is nullable, so NULL passes while 0 does not.
     await expectRejected(
       db
