@@ -829,8 +829,20 @@ export const recordPaymentAction = authActionClient
     })
   })
 
-// Reversals (void payment, refund, void invoice) move money back out and are
-// restricted to owner and admin. Staff can take payments.
+/**
+ * Reversals: void payment, refund, void invoice.
+ *
+ * These move money back out, so they are restricted to owner and admin.
+ * Staff keep `recordPaymentAction` so the floor can take payments.
+ *
+ * The rows they write are the audit trail. A voided payment and a voided
+ * invoice are terminal: `voidedByUserId`, `voidedAt`, and `voidReason` are
+ * written once and never edited, and refunds are only inserted, never updated.
+ * That is why there is no separate audit log. Keep it that way: a code path
+ * that edits a voided payment, a voided invoice, or an existing refund breaks
+ * the trail. Correct a bad invoice by voiding it and issuing a new one, which
+ * is what `voidInvoiceAction` releases the orders for.
+ */
 
 export const voidPaymentAction = authActionClient
   .inputSchema(voidPaymentSchema)
