@@ -53,6 +53,16 @@ export const MAX_FILE_SIZE_MB = 5
 /* Maximum file size in bytes */
 export const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024
 
+/* MIME types the R2 presigned-upload flow accepts, mapped to the extension stored on the object key */
+export const R2_UPLOAD_EXTENSION_BY_MIME_TYPE = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif'
+} as const
+
+export type R2UploadMimeType = keyof typeof R2_UPLOAD_EXTENSION_BY_MIME_TYPE
+
 // ============================================
 // MENU IMPORT CONFIGURATION
 // ============================================

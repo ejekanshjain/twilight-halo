@@ -7,9 +7,17 @@ import { toast } from 'sonner'
 import { generateUploadUrlAction } from '~/app/actions/uploads'
 import { Button } from '~/components/ui/button'
 import { cn } from '~/lib/cn'
+import {
+  R2_UPLOAD_EXTENSION_BY_MIME_TYPE,
+  type R2UploadMimeType
+} from '~/lib/constants'
 
 const MAX_FILE_SIZE_MB = 5
 const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024
+
+function isAllowedMimeType(type: string): type is R2UploadMimeType {
+  return type in R2_UPLOAD_EXTENSION_BY_MIME_TYPE
+}
 
 // Discriminated union so the preview renderer knows exactly what to show
 // without guessing from a raw URL string.
@@ -72,6 +80,11 @@ export function FileUpload({
   const handleFile = async (file: File) => {
     if (file.size > MAX_FILE_SIZE_BYTES) {
       toast.error('File must be under 5 MB')
+      return
+    }
+
+    if (!isAllowedMimeType(file.type)) {
+      toast.error('Unsupported file type.')
       return
     }
 

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test'
+import { eq } from 'drizzle-orm'
 import {
   deleteCategoryAction,
   getCategoriesAction,
@@ -14,7 +15,7 @@ import {
 } from '~/app/(app)/actions/menu'
 import { upsertTaxClassAction } from '~/app/(app)/actions/tax-classes'
 import { db } from '~/db'
-import { menuItemImagesTable } from '~/db/schema'
+import { fileUploadsTable, menuItemImagesTable } from '~/db/schema'
 import { MAX_FILE_SIZE_BYTES, MAX_MENU_IMPORT_IMAGES } from '~/lib/constants'
 import {
   asAnonymous,
@@ -399,6 +400,134 @@ describe('menu security (IDOR, auth, scoping)', () => {
         })
       )
     )
+  })
+
+  test("category save rejects another restaurant's uploaded image key", async () => {
+    const victim = await fx.workspace({ plan: 'pro' })
+    const attacker = await fx.workspace({ plan: 'pro' })
+
+    const [victimUpload] = await db
+      .insert(fileUploadsTable)
+      .values({
+        key: `uploads/restaurants/${victim.restaurant.id}/logo.png`,
+        originalName: 'logo.png',
+        mimeType: 'image/png',
+        size: 1024,
+        isTemp: false,
+        uploadedBy: victim.owner.id,
+        restaurantId: victim.restaurant.id
+      })
+      .returning()
+    if (!victimUpload) throw new Error('Failed to seed file upload')
+
+    expectServerError(
+      await asUser(attacker.owner, () =>
+        upsertCategoryAction({
+          restaurantId: attacker.restaurant.id,
+          name: 'Stolen Image',
+          imageUrl: victimUpload.key,
+          sortOrder: 0
+        })
+      )
+    )
+
+    const categories = await asUser(attacker.owner, () =>
+      getCategoriesAction({
+        restaurantId: attacker.restaurant.id,
+        page: 1,
+        limit: 10
+      })
+    )
+    expectData(categories)
+    expect(categories.data[0]).toHaveLength(0)
+
+    const stillThere = await db.query.fileUploadsTable.findFirst({
+      where: eq(fileUploadsTable.key, victimUpload.key)
+    })
+    expect(stillThere).toBeTruthy()
+  })
+
+  test("menu item save rejects another restaurant's uploaded image key", async () => {
+    const victim = await fx.workspace({ plan: 'pro' })
+    const attacker = await fx.workspace({ plan: 'pro' })
+    const aOps = await fx.ops(attacker.restaurant)
+
+    const [victimUpload] = await db
+      .insert(fileUploadsTable)
+      .values({
+        key: `uploads/restaurants/${victim.restaurant.id}/dish.png`,
+        originalName: 'dish.png',
+        mimeType: 'image/png',
+        size: 1024,
+        isTemp: false,
+        uploadedBy: victim.owner.id,
+        restaurantId: victim.restaurant.id
+      })
+      .returning()
+    if (!victimUpload) throw new Error('Failed to seed file upload')
+
+    expectServerError(
+      await asUser(attacker.owner, () =>
+        upsertMenuItemAction({
+          id: aOps.menuItem.id,
+          restaurantId: attacker.restaurant.id,
+          name: aOps.menuItem.name,
+          status: 'active',
+          type: 'veg',
+          price: 1,
+          isAvailable: true,
+          isFeatured: false,
+          sortOrder: 0,
+          isTaxable: false,
+          imageUrls: [victimUpload.key]
+        })
+      )
+    )
+
+    const images = await db
+      .select()
+      .from(menuItemImagesTable)
+      .where(eq(menuItemImagesTable.menuItemId, aOps.menuItem.id))
+    expect(images).toHaveLength(0)
+
+    const stillThere = await db.query.fileUploadsTable.findFirst({
+      where: eq(fileUploadsTable.key, victimUpload.key)
+    })
+    expect(stillThere).toBeTruthy()
+  })
+
+  test('own uploaded image key is accepted and confirmed', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const [upload] = await db
+      .insert(fileUploadsTable)
+      .values({
+        key: `uploads/restaurants/${ws.restaurant.id}/logo.png`,
+        originalName: 'logo.png',
+        mimeType: 'image/png',
+        size: 1024,
+        isTemp: true,
+        uploadedBy: ws.owner.id,
+        restaurantId: ws.restaurant.id
+      })
+      .returning()
+    if (!upload) throw new Error('Failed to seed file upload')
+
+    const created = await asUser(ws.owner, () =>
+      upsertCategoryAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Own Image',
+        imageUrl: upload.key,
+        sortOrder: 0
+      })
+    )
+    expectData(created)
+    expect(created.data.imageUrl).toBe(upload.key)
+
+    const confirmed = await db.query.fileUploadsTable.findFirst({
+      where: eq(fileUploadsTable.key, upload.key)
+    })
+    expect(confirmed?.isTemp).toBe(false)
   })
 })
 

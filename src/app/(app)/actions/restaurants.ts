@@ -20,8 +20,9 @@ import { assertCanManageRestaurant } from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
 import { setupIndiaTaxConfig } from '~/lib/setup-india-tax-config'
 import {
+  assertOwnedR2Key,
   confirmUpload,
-  deleteFile,
+  deleteOwnedFile,
   isR2Configured,
   isR2Key,
   resolveImageUrl
@@ -368,6 +369,15 @@ export const updateRestaurantSettingsAction = authActionClient
         throw new Error(`Your ${plan.name} plan does not include payments.`)
       }
 
+      const newLogoKey = parsedInput.logoUrl || null
+      const oldLogoKey = restaurant.logoUrl || null
+      const newLogoIsR2Key = isR2Key(newLogoKey)
+      const oldLogoIsR2Key = isR2Key(oldLogoKey)
+
+      if (isR2Configured() && newLogoIsR2Key && newLogoKey !== oldLogoKey) {
+        await assertOwnedR2Key(newLogoKey, restaurant.id)
+      }
+
       const [updated] = await db
         .update(restaurantsTable)
         .set({
@@ -394,17 +404,16 @@ export const updateRestaurantSettingsAction = authActionClient
         .returning()
 
       if (isR2Configured()) {
-        const newKey = parsedInput.logoUrl || null
-        const oldKey = restaurant.logoUrl || null
-        const newIsR2Key = isR2Key(newKey)
-        const oldIsR2Key = isR2Key(oldKey)
-
-        if (newIsR2Key && newKey !== oldKey) {
+        if (newLogoIsR2Key && newLogoKey !== oldLogoKey) {
           // Confirm the new upload and delete the old R2 file if any
-          await confirmUpload(newKey, oldIsR2Key ? oldKey : null)
-        } else if (!newKey && oldIsR2Key) {
+          await confirmUpload(
+            newLogoKey,
+            restaurant.id,
+            oldLogoIsR2Key ? oldLogoKey : null
+          )
+        } else if (!newLogoKey && oldLogoIsR2Key) {
           // The logo was cleared, so delete the old R2 file.
-          await deleteFile(oldKey).catch(() => {})
+          await deleteOwnedFile(oldLogoKey, restaurant.id).catch(() => {})
         }
       }
 

@@ -63,10 +63,76 @@ describe('file uploads', () => {
         generateUploadUrlAction({
           filename: 'x.png',
           mimeType: 'image/png',
-          size: 100
+          size: 100,
+          restaurantId: 'restaurant_does_not_matter'
         })
       ),
       'Unauthorized'
     )
+  })
+
+  test('restaurantId is required, and membership is always checked', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const outsider = await fx.workspace({ plan: 'pro' })
+
+    const missingRestaurantId = await asUser(ws.staff, () =>
+      generateUploadUrlAction({
+        filename: 'x.png',
+        mimeType: 'image/png',
+        size: 100
+        // restaurantId omitted, simulating a client that skips the field
+      } as unknown as Parameters<typeof generateUploadUrlAction>[0])
+    )
+    expect(
+      missingRestaurantId?.validationErrors || missingRestaurantId?.serverError
+    ).toBeTruthy()
+
+    if (isR2Configured()) {
+      expectServerError(
+        await asUser(outsider.owner, () =>
+          generateUploadUrlAction({
+            filename: 'x.png',
+            mimeType: 'image/png',
+            size: 100,
+            restaurantId: ws.restaurant.id
+          })
+        ),
+        'access'
+      )
+    }
+  })
+
+  test('mimeType outside the image allowlist is rejected', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const result = await asUser(ws.staff, () =>
+      generateUploadUrlAction({
+        filename: 'x.html',
+        mimeType: 'text/html',
+        size: 100,
+        restaurantId: ws.restaurant.id
+      } as unknown as Parameters<typeof generateUploadUrlAction>[0])
+    )
+    expect(result?.validationErrors || result?.serverError).toBeTruthy()
+  })
+
+  test('object key extension is derived from the MIME type, not the filename', async () => {
+    if (!isR2Configured()) return
+
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const result = await asUser(ws.staff, () =>
+      generateUploadUrlAction({
+        filename: 'evil.html',
+        mimeType: 'image/png',
+        size: 100,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(result)
+    if (result.data!.mode === 'r2') {
+      expect(result.data!.key.endsWith('.png')).toBe(true)
+      expect(result.data!.key).not.toContain('.html')
+    }
   })
 })

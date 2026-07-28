@@ -12,9 +12,7 @@ export const generateUploadUrlAction = authActionClient
       return { mode: 'base64' as const }
     }
 
-    if (parsedInput.restaurantId) {
-      await assertMember(parsedInput.restaurantId, user.id)
-    }
+    await assertMember(parsedInput.restaurantId, user.id)
 
     const { uploadUrl, key } = await generateUploadUrl({
       filename: parsedInput.filename,

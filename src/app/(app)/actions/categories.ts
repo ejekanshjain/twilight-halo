@@ -13,8 +13,9 @@ import {
 } from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
 import {
+  assertOwnedR2Key,
   confirmUpload,
-  deleteFile,
+  deleteOwnedFile,
   isR2Configured,
   isR2Key,
   resolveImageUrl
@@ -39,6 +40,15 @@ export const upsertCategoryAction = authActionClient
           columns: { imageUrl: true }
         })
 
+        const newKey = data.imageUrl || null
+        const oldKey = existing?.imageUrl || null
+        const newIsR2Key = isR2Key(newKey)
+        const oldIsR2Key = isR2Key(oldKey)
+
+        if (isR2Configured() && newIsR2Key && newKey !== oldKey) {
+          await assertOwnedR2Key(newKey, data.restaurantId)
+        }
+
         const [updated] = await db
           .update(menuCategoriesTable)
           .set({
@@ -59,16 +69,16 @@ export const upsertCategoryAction = authActionClient
         }
 
         if (isR2Configured()) {
-          const newKey = data.imageUrl || null
-          const oldKey = existing?.imageUrl || null
-          const newIsR2Key = isR2Key(newKey)
-          const oldIsR2Key = isR2Key(oldKey)
           if (newIsR2Key && newKey !== oldKey) {
-            await confirmUpload(newKey, oldIsR2Key ? oldKey : null).catch(err =>
+            await confirmUpload(
+              newKey,
+              data.restaurantId,
+              oldIsR2Key ? oldKey : null
+            ).catch(err =>
               console.error('confirmUpload failed (non-fatal):', err)
             )
           } else if (!newKey && oldIsR2Key) {
-            await deleteFile(oldKey).catch(() => {})
+            await deleteOwnedFile(oldKey, data.restaurantId).catch(() => {})
           }
         }
 
@@ -76,6 +86,13 @@ export const upsertCategoryAction = authActionClient
       }
 
       await assertMenuCategoriesQuota(data.restaurantId)
+
+      const newKey = data.imageUrl || null
+      const newIsR2Key = isR2Key(newKey)
+
+      if (isR2Configured() && newIsR2Key) {
+        await assertOwnedR2Key(newKey, data.restaurantId)
+      }
 
       const [inserted] = await db
         .insert(menuCategoriesTable)
@@ -90,14 +107,10 @@ export const upsertCategoryAction = authActionClient
         throw new Error('Failed to create category record.')
       }
 
-      if (isR2Configured()) {
-        const newKey = data.imageUrl || null
-        const newIsR2Key = isR2Key(newKey)
-        if (newIsR2Key) {
-          await confirmUpload(newKey).catch(err =>
-            console.error('confirmUpload failed (non-fatal):', err)
-          )
-        }
+      if (isR2Configured() && newIsR2Key) {
+        await confirmUpload(newKey, data.restaurantId).catch(err =>
+          console.error('confirmUpload failed (non-fatal):', err)
+        )
       }
 
       return inserted

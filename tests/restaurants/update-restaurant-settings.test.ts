@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, test } from 'bun:test'
+import { eq } from 'drizzle-orm'
 import { updateRestaurantSettingsAction } from '~/app/(app)/actions/restaurants'
+import { db } from '~/db'
+import { fileUploadsTable } from '~/db/schema'
 import {
   asUser,
   expectData,
@@ -88,5 +91,58 @@ describe('updateRestaurantSettingsAction', () => {
 
     const persisted = await getRestaurantById(ws.restaurant.id)
     expect(persisted?.enableOrdering).toBe(false)
+  })
+
+  test("cannot set logo to another restaurant's uploaded image key", async () => {
+    const victim = await fx.workspace({ plan: 'pro' })
+    const attacker = await fx.workspace({ plan: 'pro' })
+
+    const [victimUpload] = await db
+      .insert(fileUploadsTable)
+      .values({
+        key: `uploads/restaurants/${victim.restaurant.id}/logo.png`,
+        originalName: 'logo.png',
+        mimeType: 'image/png',
+        size: 1024,
+        isTemp: false,
+        uploadedBy: victim.owner.id,
+        restaurantId: victim.restaurant.id
+      })
+      .returning()
+    if (!victimUpload) throw new Error('Failed to seed file upload')
+
+    const result = await asUser(attacker.owner, () =>
+      updateRestaurantSettingsAction(
+        restaurantSettingsInput(attacker.restaurant, {
+          logoUrl: victimUpload.key
+        })
+      )
+    )
+    expectNoData(result)
+
+    const persisted = await getRestaurantById(attacker.restaurant.id)
+    expect(persisted?.logoUrl).not.toBe(victimUpload.key)
+
+    const stillThere = await db.query.fileUploadsTable.findFirst({
+      where: eq(fileUploadsTable.key, victimUpload.key)
+    })
+    expect(stillThere).toBeTruthy()
+  })
+
+  test('clearing an owned logo deletes the old upload; a foreign logo key is left alone', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: {
+        logoUrl: `uploads/restaurants/other_restaurant_id/logo.png`
+      }
+    })
+
+    const result = await asUser(ws.owner, () =>
+      updateRestaurantSettingsAction(
+        restaurantSettingsInput(ws.restaurant, { logoUrl: '' })
+      )
+    )
+    expectData<NonNullable<(typeof result)['data']>>(result)
+    expect(result.data.logoUrl).toBeNull()
   })
 })

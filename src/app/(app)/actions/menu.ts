@@ -27,8 +27,9 @@ import {
 } from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
 import {
+  assertOwnedR2Key,
   confirmUpload,
-  deleteFile,
+  deleteOwnedFile,
   isR2Configured,
   isR2Key,
   resolveImageUrl
@@ -53,6 +54,14 @@ export const upsertMenuItemAction = authActionClient
           .from(menuItemImagesTable)
           .where(eq(menuItemImagesTable.menuItemId, id))
         oldImageKeys = existing.map(r => r.url).filter(Boolean)
+      }
+
+      if (isR2Configured()) {
+        for (const key of imageUrls.filter(isR2Key)) {
+          if (!oldImageKeys.includes(key)) {
+            await assertOwnedR2Key(key, data.restaurantId)
+          }
+        }
       }
 
       let taxClassId: string | null = data.taxClassId ? data.taxClassId : null
@@ -138,14 +147,14 @@ export const upsertMenuItemAction = authActionClient
 
         for (const key of newR2Keys) {
           if (!oldR2Keys.includes(key)) {
-            await confirmUpload(key).catch(err =>
+            await confirmUpload(key, data.restaurantId).catch(err =>
               console.error('confirmUpload failed (non-fatal):', err)
             )
           }
         }
         for (const key of oldR2Keys) {
           if (!newR2Keys.includes(key)) {
-            await deleteFile(key).catch(() => {})
+            await deleteOwnedFile(key, data.restaurantId).catch(() => {})
           }
         }
       }

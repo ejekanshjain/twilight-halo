@@ -11,7 +11,9 @@ import { fileUploadsTable } from '~/db/schema'
 import { env } from '~/env'
 import {
   PRESIGNED_URL_TTL_SECONDS,
-  TEMP_CLEANUP_THRESHOLD_MS
+  R2_UPLOAD_EXTENSION_BY_MIME_TYPE,
+  TEMP_CLEANUP_THRESHOLD_MS,
+  type R2UploadMimeType
 } from './constants'
 
 /*
@@ -66,9 +68,42 @@ function getR2Client(): S3Client {
 }
 
 /**
+ * Throws unless `key` is scoped to `restaurantId` (`uploads/restaurants/<restaurantId>/...`)
+ * and backed by a `file_uploads` row uploaded for that same restaurant.
+ *
+ * Call this on any R2 key sourced from user input (`logoUrl`, `imageUrl`,
+ * `imageUrls`) before it is persisted, confirmed, or deleted. A request can
+ * then never reference, or delete, another tenant's object.
+ */
+export async function assertOwnedR2Key(
+  key: string,
+  restaurantId: string
+): Promise<void> {
+  if (!key.startsWith(`uploads/restaurants/${restaurantId}/`)) {
+    throw new Error('You do not have permission to use this file.')
+  }
+
+  const exists = await db.query.fileUploadsTable.findFirst({
+    where: and(
+      eq(fileUploadsTable.key, key),
+      eq(fileUploadsTable.restaurantId, restaurantId)
+    ),
+    columns: { id: true }
+  })
+
+  if (!exists) {
+    throw new Error('You do not have permission to use this file.')
+  }
+}
+
+/**
  * Deletes a file from R2 and removes its tracking record from the DB.
  *
- * Used when replacing a file (via {@link confirmUpload}) or during cleanup.
+ * Trusted-caller primitive with no ownership check, used by
+ * {@link confirmUpload}'s old-key cleanup (which validates the key itself)
+ * and by the `cleanup-temp-uploads` script. Callers handling a key sourced
+ * from user input must validate it with {@link assertOwnedR2Key} first.
+ *
  * @throws If the R2 delete request fails.
  */
 export async function deleteFile(key: string): Promise<void> {
@@ -84,6 +119,20 @@ export async function deleteFile(key: string): Promise<void> {
 }
 
 /**
+ * Deletes a file a caller is clearing/replacing (e.g. removing a logo without
+ * uploading a new one), after verifying `key` is owned by `restaurantId`.
+ *
+ * @throws If `key` isn't owned by `restaurantId`, or if the R2 delete request fails.
+ */
+export async function deleteOwnedFile(
+  key: string,
+  restaurantId: string
+): Promise<void> {
+  await assertOwnedR2Key(key, restaurantId)
+  await deleteFile(key)
+}
+
+/**
  * Generates a presigned PUT URL for direct client-to-R2 upload and records
  * the upload as temporary in the DB.
  *
@@ -95,18 +144,16 @@ export async function deleteFile(key: string): Promise<void> {
  */
 export async function generateUploadUrl(params: {
   filename: string
-  mimeType: string
+  mimeType: R2UploadMimeType
   size: number
   uploadedBy: string
-  restaurantId?: string
+  restaurantId: string
 }): Promise<{
   uploadUrl: string
   key: string
 }> {
-  const ext = params.filename.split('.').pop()?.toLowerCase() ?? 'bin'
-  const folder = params.restaurantId
-    ? `uploads/restaurants/${params.restaurantId}`
-    : `uploads/misc`
+  const ext = R2_UPLOAD_EXTENSION_BY_MIME_TYPE[params.mimeType]
+  const folder = `uploads/restaurants/${params.restaurantId}`
 
   const fileId = createId()
   const key = `${folder}/${fileId}.${ext}`
@@ -131,7 +178,7 @@ export async function generateUploadUrl(params: {
     size: params.size,
     isTemp: true,
     uploadedBy: params.uploadedBy,
-    restaurantId: params.restaurantId ?? null
+    restaurantId: params.restaurantId
   })
 
   return { uploadUrl, key }
@@ -144,25 +191,39 @@ export async function generateUploadUrl(params: {
  * Call this inside the server action that saves the resource (e.g. restaurant
  * settings, menu item upsert) after the form data has been validated.
  *
- * Old-file deletion is best-effort. A failure does not throw, so it
- * cannot block the save.
+ * `newKey` must be owned by `restaurantId` ({@link assertOwnedR2Key}); this
+ * throws (and should not be swallowed) so a request can never mark another
+ * tenant's upload as confirmed. Old-file deletion is best-effort and skipped
+ * entirely if `oldKey` isn't owned by `restaurantId` (e.g. stale data from
+ * before this check existed). A failure here does not throw and cannot
+ * block the save.
  *
  * @param newKey - R2 object key of the newly uploaded file (stored in the resource field).
+ * @param restaurantId - Restaurant the caller is saving to; both keys must belong to it.
  * @param oldKey - R2 key of the file being replaced, if any.
  */
 export async function confirmUpload(
   newKey: string,
+  restaurantId: string,
   oldKey?: string | null
 ): Promise<void> {
+  await assertOwnedR2Key(newKey, restaurantId)
+
   await db
     .update(fileUploadsTable)
     .set({ isTemp: false })
     .where(eq(fileUploadsTable.key, newKey))
 
   if (oldKey && isR2Configured()) {
-    await deleteFile(oldKey).catch(() => {
-      // Non-fatal: old file cleanup failure should not block the save
-    })
+    const ownsOldKey = await assertOwnedR2Key(oldKey, restaurantId)
+      .then(() => true)
+      .catch(() => false)
+
+    if (ownsOldKey) {
+      await deleteFile(oldKey).catch(() => {
+        // Non-fatal: old file cleanup failure should not block the save
+      })
+    }
   }
 }
 
