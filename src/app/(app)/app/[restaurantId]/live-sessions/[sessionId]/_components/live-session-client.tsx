@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Loader2, Plus, Square, TableProperties } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import {
   closeTableSessionWithInvoiceAction,
@@ -113,8 +113,20 @@ export function LiveSessionClient({
       { enabled: closeDialogOpen }
     )
 
+  // The suggestion seeds the billing fields once per open. A refetch while the
+  // dialog is up must not overwrite the details the operator has typed, since
+  // these values go straight onto the invoice.
+  const hasSeededCustomer = useRef(false)
+
   useEffect(() => {
-    if (!closeDialogOpen || !closePreview?.suggestedCustomer) return
+    if (!closeDialogOpen) {
+      hasSeededCustomer.current = false
+      return
+    }
+
+    if (hasSeededCustomer.current || !closePreview?.suggestedCustomer) return
+    hasSeededCustomer.current = true
+
     const c = closePreview.suggestedCustomer
     setCustomerName(c.customerName)
     setCustomerPhone(c.customerPhone ?? '')

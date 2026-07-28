@@ -62,18 +62,22 @@ export function UpsertCategoryDialog({
     }
   })
 
+  // Seed the form once per open. `category` is a fresh identity on every
+  // background refetch, so depending on it would reset each field back to the
+  // stored values while the user is still typing.
   useEffect(() => {
-    if (open) {
-      reset({
-        id: category?.id,
-        restaurantId: restaurantId,
-        name: category?.name || '',
-        description: category?.description || '',
-        imageUrl: category?.imageUrl || '',
-        sortOrder: category?.sortOrder ?? 0
-      })
-    }
-  }, [open, category, restaurantId, reset])
+    if (!open) return
+
+    reset({
+      id: category?.id,
+      restaurantId: restaurantId,
+      name: category?.name || '',
+      description: category?.description || '',
+      imageUrl: category?.imageUrl || '',
+      sortOrder: category?.sortOrder ?? 0
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, category?.id, reset])
 
   async function onSubmit(values: UpsertCategoryForm) {
     try {

@@ -117,43 +117,47 @@ export function UpsertMenuItemDialog({
   const isAvailable = useWatch({ control, name: 'isAvailable' })
   const isFeatured = useWatch({ control, name: 'isFeatured' })
 
+  // Seed the form once per open. `item` and `taxClasses` are fresh identities
+  // on every background refetch, so depending on them would reset each field
+  // back to the stored values while the user is still typing.
   useEffect(() => {
-    if (open) {
-      reset({
-        id: item?.id,
-        restaurantId: restaurantId,
-        name: item?.name || '',
-        description: item?.description || '',
-        price: item?.price ? parseFloat(item.price) : 0,
-        type: (item?.type as any) || 'veg',
-        status: (item?.status as any) || 'draft',
-        categoryId: item?.categoryId || '',
-        isAvailable: item?.isAvailable ?? true,
-        isFeatured: item?.isFeatured ?? false,
-        sortOrder: item?.sortOrder ?? 0,
-        isTaxable: item?.isTaxable ?? true,
-        taxClassId:
-          item?.taxClassId || taxClasses.find(t => t.isDefault)?.id || ''
-      })
+    if (!open) return
 
-      if (item?.id) {
-        getMenuItemImagesAction({ menuItemId: item.id, restaurantId }).then(
-          result => {
-            const images = result?.data ?? []
-            setImageSlots(
-              images.map(img => ({
-                id: `existing-${slotCounter.current++}`,
-                key: img.key,
-                currentUrl: img.resolvedUrl
-              }))
-            )
-          }
-        )
-      } else {
-        setImageSlots([])
-      }
+    reset({
+      id: item?.id,
+      restaurantId: restaurantId,
+      name: item?.name || '',
+      description: item?.description || '',
+      price: item?.price ? parseFloat(item.price) : 0,
+      type: (item?.type as any) || 'veg',
+      status: (item?.status as any) || 'draft',
+      categoryId: item?.categoryId || '',
+      isAvailable: item?.isAvailable ?? true,
+      isFeatured: item?.isFeatured ?? false,
+      sortOrder: item?.sortOrder ?? 0,
+      isTaxable: item?.isTaxable ?? true,
+      taxClassId:
+        item?.taxClassId || taxClasses.find(t => t.isDefault)?.id || ''
+    })
+
+    if (item?.id) {
+      getMenuItemImagesAction({ menuItemId: item.id, restaurantId }).then(
+        result => {
+          const images = result?.data ?? []
+          setImageSlots(
+            images.map(img => ({
+              id: `existing-${slotCounter.current++}`,
+              key: img.key,
+              currentUrl: img.resolvedUrl
+            }))
+          )
+        }
+      )
+    } else {
+      setImageSlots([])
     }
-  }, [open, item, restaurantId, reset, taxClasses])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, item?.id, reset])
 
   async function onSubmit(values: UpsertMenuItemForm) {
     try {

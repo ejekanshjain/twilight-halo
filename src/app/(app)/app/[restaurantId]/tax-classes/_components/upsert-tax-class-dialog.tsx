@@ -106,11 +106,16 @@ export function UpsertTaxClassDialog({
   const includedInPrice = useWatch({ control, name: 'includedInPrice' })
   const isDefault = useWatch({ control, name: 'isDefault' })
 
+  // Seed the form once per open. `taxClass` is a fresh identity on every
+  // background refetch, which rebuilds `defaultValues`, so depending on it
+  // would reset each field back to the stored values while the user is still
+  // typing.
   useEffect(() => {
-    if (open) {
-      reset(defaultValues)
-    }
-  }, [open, reset, defaultValues])
+    if (!open) return
+
+    reset(defaultValues)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, taxClass?.id, reset])
 
   async function onSubmit(values: UpsertTaxClassForm) {
     try {

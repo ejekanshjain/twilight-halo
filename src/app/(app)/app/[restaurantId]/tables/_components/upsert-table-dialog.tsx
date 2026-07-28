@@ -68,18 +68,22 @@ export function UpsertTableDialog({
     defaultValue: table?.isActive ?? true
   })
 
+  // Seed the form once per open. `table` is a fresh identity on every
+  // background refetch, so depending on it would reset each field back to the
+  // stored values while the user is still typing.
   useEffect(() => {
-    if (open) {
-      reset({
-        id: table?.id,
-        restaurantId: restaurantId,
-        name: table?.name || '',
-        capacity: table?.capacity ?? 4,
-        slug: table?.slug || '',
-        isActive: table?.isActive ?? true
-      })
-    }
-  }, [open, table, restaurantId, reset])
+    if (!open) return
+
+    reset({
+      id: table?.id,
+      restaurantId: restaurantId,
+      name: table?.name || '',
+      capacity: table?.capacity ?? 4,
+      slug: table?.slug || '',
+      isActive: table?.isActive ?? true
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, table?.id, reset])
 
   async function onSubmit(values: UpsertTableForm) {
     try {
