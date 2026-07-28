@@ -11,7 +11,9 @@ import {
 } from 'nuqs'
 import {
   getAdminSupportTicketsAction,
-  getMySupportTicketsAction
+  getMyAccountSupportTicketsAction,
+  getRestaurantSupportTicketsAction,
+  getSupportTicketRestaurantsAction
 } from '~/app/actions/support-tickets'
 import { DataTable } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
@@ -39,9 +41,11 @@ type SupportTicket = {
   userId: string | null
   userName: string | null
   userEmail: string | null
+  restaurantId: string | null
+  restaurantName: string | null
 }
 
-const filters: DataTableFilter[] = [
+const baseFilters: DataTableFilter[] = [
   {
     id: 'status',
     label: 'Status',
@@ -60,13 +64,47 @@ const filters: DataTableFilter[] = [
   }
 ]
 
+// Only the platform view spans restaurants, so only it filters by one.
+const adminFilters: DataTableFilter[] = [
+  ...baseFilters,
+  {
+    id: 'restaurantId',
+    label: 'Restaurant',
+    action: getSupportTicketRestaurantsAction,
+    queryKey: 'support-ticket-restaurants'
+  }
+]
+
+type SupportTicketsTableProps =
+  | { mode: 'admin'; basePath: string; restaurantId?: undefined }
+  | { mode: 'account'; basePath: string; restaurantId?: undefined }
+  | { mode: 'app'; basePath: string; restaurantId: string }
+
+const COPY = {
+  admin: {
+    title: 'Support Cases',
+    description: 'View, respond to, and manage customer support conversations.',
+    searchPlaceholder: 'Search by ticket #, subject, user, or restaurant…'
+  },
+  app: {
+    title: 'Support Tickets',
+    description:
+      'Every ticket for this restaurant. Owners and admins can reply to all of them.',
+    searchPlaceholder: 'Search by ticket # or subject…'
+  },
+  account: {
+    title: 'Support',
+    description:
+      "Tickets about your account. To raise one about a restaurant, use that restaurant's support page.",
+    searchPlaceholder: 'Search by ticket # or subject…'
+  }
+} as const
+
 export function SupportTicketsTable({
   mode,
-  basePath
-}: {
-  mode: 'app' | 'admin'
-  basePath: string
-}) {
+  basePath,
+  restaurantId
+}: SupportTicketsTableProps) {
   const [queryState, setQueryState] = useQueryStates({
     page: parseAsInteger.withDefault(1),
     limit: parseAsInteger.withDefault(10),
@@ -92,11 +130,30 @@ export function SupportTicketsTable({
     filters: queryState.filters ?? undefined
   }
 
-  const { data, isLoading } = useSafeActionQuery(
-    `${mode}-support-tickets`,
-    mode === 'admin' ? getAdminSupportTicketsAction : getMySupportTicketsAction,
-    params
+  const adminQuery = useSafeActionQuery(
+    'admin-support-tickets',
+    getAdminSupportTicketsAction,
+    params,
+    { enabled: mode === 'admin' }
   )
+  const restaurantQuery = useSafeActionQuery(
+    `support-tickets-${restaurantId}`,
+    getRestaurantSupportTicketsAction,
+    { ...params, restaurantId: restaurantId! },
+    { enabled: mode === 'app' }
+  )
+  const accountQuery = useSafeActionQuery(
+    'account-support-tickets',
+    getMyAccountSupportTicketsAction,
+    params,
+    { enabled: mode === 'account' }
+  )
+  const { data, isLoading } =
+    mode === 'admin'
+      ? adminQuery
+      : mode === 'app'
+        ? restaurantQuery
+        : accountQuery
 
   const columns: ColumnDef<SupportTicket, any>[] = [
     {
@@ -109,21 +166,43 @@ export function SupportTicketsTable({
     },
     {
       accessorKey: 'subject',
-      header: mode === 'admin' ? 'Subject & User' : 'Subject',
+      header: mode === 'account' ? 'Subject' : 'Subject & Raised by',
       enableSorting: true,
       cell: ({ row }) => (
         <div className="flex flex-col">
           <span className="line-clamp-1 text-sm font-medium">
             {row.original.subject}
           </span>
-          {mode === 'admin' ? (
+          {mode === 'account' ? null : (
             <span className="text-muted-foreground text-xs">
-              {row.original.userName || row.original.userEmail || 'Anonymous'}
+              {row.original.userName ||
+                row.original.userEmail ||
+                'Removed user'}
             </span>
-          ) : null}
+          )}
         </div>
       )
     },
+    ...(mode === 'admin'
+      ? [
+          {
+            accessorKey: 'restaurantName',
+            header: 'Restaurant',
+            enableSorting: false,
+            cell: ({ row }: { row: { original: SupportTicket } }) =>
+              row.original.restaurantId ? (
+                <Link
+                  href={`/admin/restaurants/${row.original.restaurantId}`}
+                  className="text-primary line-clamp-1 text-sm hover:underline"
+                >
+                  {row.original.restaurantName || 'Unknown'}
+                </Link>
+              ) : (
+                <span className="text-muted-foreground text-sm">Account</span>
+              )
+          } satisfies ColumnDef<SupportTicket, any>
+        ]
+      : []),
     {
       accessorKey: 'status',
       header: 'Status',
@@ -160,22 +239,21 @@ export function SupportTicketsTable({
   return (
     <div className="space-y-6">
       <PageHeading
-        title={mode === 'admin' ? 'Support Cases' : 'Support Tickets'}
-        description={
-          mode === 'admin'
-            ? 'View, respond to, and manage customer support conversations.'
-            : 'Track your support requests and continue conversations with the team.'
-        }
+        title={COPY[mode].title}
+        description={COPY[mode].description}
         icon={Ticket}
       >
-        {mode === 'app' ? (
-          <CreateSupportTicketDialog redirectBasePath={basePath}>
+        {mode === 'admin' ? null : (
+          <CreateSupportTicketDialog
+            restaurantId={restaurantId}
+            redirectBasePath={basePath}
+          >
             <Button size="sm">
               <Plus className="mr-2 h-4 w-4" />
               New ticket
             </Button>
           </CreateSupportTicketDialog>
-        ) : null}
+        )}
       </PageHeading>
 
       <DataTable
@@ -185,16 +263,12 @@ export function SupportTicketsTable({
         totalCount={data?.[1]}
         enableSearch
         initialSearch={params.search}
-        searchPlaceholder={
-          mode === 'admin'
-            ? 'Search by ticket #, subject, or user…'
-            : 'Search by ticket # or subject…'
-        }
+        searchPlaceholder={COPY[mode].searchPlaceholder}
         manualPagination
         manualSorting
         pageIndex={params.page - 1}
         pageSize={params.limit}
-        filters={filters}
+        filters={mode === 'admin' ? adminFilters : baseFilters}
         activeFilters={params.filters ?? {}}
         onParamsChange={({ page, limit, sortBy, sortOrder, search, filters }) =>
           setQueryState({

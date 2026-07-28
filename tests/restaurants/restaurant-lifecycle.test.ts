@@ -298,8 +298,9 @@ describe('restaurant lifecycle', () => {
     const [ticket] = await db
       .insert(supportTicketsTable)
       .values({
+        restaurantId: ws.restaurant.id,
         userId: ws.owner.id,
-        subject: 'Unrelated support ticket'
+        subject: 'Support ticket for this restaurant'
       })
       .returning()
     if (!ticket) throw new Error('Failed to seed support ticket')
@@ -399,11 +400,15 @@ describe('restaurant lifecycle', () => {
     expect(upload!.isTemp).toBe(true)
     expect(upload!.restaurantId).toBeNull()
 
+    // Support history outlives the restaurant: the row survives with its
+    // restaurant unset, so ticket numbers stay gapless.
     const [survivingTicket] = await db
       .select()
       .from(supportTicketsTable)
       .where(eq(supportTicketsTable.id, ticket.id))
     expect(survivingTicket).toBeDefined()
+    expect(survivingTicket!.restaurantId).toBeNull()
+    expect(survivingTicket!.ticketNumber).toBe(ticket.ticketNumber)
 
     await db
       .delete(supportTicketsTable)

@@ -1,6 +1,6 @@
 'use client'
 
-import { LogOut, UserCog } from 'lucide-react'
+import { LogOut, Ticket, UserCog } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ThemeToggle } from '~/components/theme-toggle'
@@ -72,6 +72,12 @@ export function UserMenu({
             <Link href="/profile">
               <UserCog className="mr-2 size-4" />
               <span>Profile</span>
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href="/support">
+              <Ticket className="mr-2 size-4" />
+              <span>Support</span>
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem

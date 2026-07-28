@@ -31,9 +31,12 @@ import {
 
 export function CreateSupportTicketDialog({
   children,
+  restaurantId,
   redirectBasePath
 }: {
   children: React.ReactNode
+  /** Omit to raise an account ticket rather than a restaurant one. */
+  restaurantId?: string
   redirectBasePath: string
 }) {
   const router = useRouter()
@@ -60,7 +63,7 @@ export function CreateSupportTicketDialog({
   })
 
   const handleSubmit = () => {
-    execute({ subject, priority, message })
+    execute({ restaurantId: restaurantId ?? null, subject, priority, message })
   }
 
   return (

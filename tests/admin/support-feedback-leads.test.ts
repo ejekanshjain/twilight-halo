@@ -24,6 +24,7 @@ describe('admin support tickets, feedbacks, contact leads', () => {
 
     const ticket = await asUser(ws.owner, () =>
       createSupportTicketAction({
+        restaurantId: ws.restaurant.id,
         subject: 'Admin visibility check',
         priority: 'urgent',
         message: 'Customer opening message'
@@ -42,7 +43,7 @@ describe('admin support tickets, feedbacks, contact leads', () => {
     expect(list.data[0].some(t => t.id === ticket.data.id)).toBe(true)
 
     const details = await asUser(admin, () =>
-      getSupportTicketDetailsAction(ticket.data.id)
+      getSupportTicketDetailsAction({ ticketId: ticket.data.id })
     )
     expectData(details)
     expect(details.data.ticket.userId).toBe(ws.owner.id)
@@ -58,7 +59,7 @@ describe('admin support tickets, feedbacks, contact leads', () => {
 
     // Admin reply moves status to waiting_customer
     const after = await asUser(admin, () =>
-      getSupportTicketDetailsAction(ticket.data.id)
+      getSupportTicketDetailsAction({ ticketId: ticket.data.id })
     )
     expectData(after)
     expect(after.data.ticket.status).toBe('waiting_customer')

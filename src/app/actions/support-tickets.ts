@@ -1,40 +1,49 @@
 'use server'
 
-import { and, asc, count, desc, eq, ilike, inArray, or } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNull,
+  or
+} from 'drizzle-orm'
 import { z } from 'zod'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
 import {
+  restaurantsTable,
   supportTicketMessagesTable,
   supportTicketsTable,
   usersTable
 } from '~/db/schema'
-import { getPaginationSchema, getSortSchema } from '~/lib/actions'
+import { getPaginationSchema } from '~/lib/actions'
+import { assertCanManageRestaurant } from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
 import {
+  ACCOUNT_TICKET_FILTER_VALUE,
   addSupportTicketMessageSchema,
   createSupportTicketSchema,
+  listAccountSupportTicketsSchema,
+  listAdminSupportTicketsSchema,
+  listRestaurantSupportTicketsSchema,
+  supportTicketIdSchema,
   updateSupportTicketStatusSchema
 } from './support-tickets.validation'
 
-const listSupportTicketsSchema = z.object({
-  ...getPaginationSchema(),
-  ...getSortSchema([
-    'ticketNumber',
-    'subject',
-    'status',
-    'priority',
-    'createdAt',
-    'resolvedAt'
-  ]),
-  search: z.string().trim().optional(),
-  filters: z
-    .object({
-      status: z.array(z.string()).optional(),
-      priority: z.array(z.string()).optional()
-    })
-    .optional()
-})
+/**
+ * Tickets come in two shapes.
+ *
+ * A **restaurant ticket** has a `restaurantId`. Every owner and admin of that
+ * restaurant reads and answers it, whoever opened the thread; staff have no
+ * access. An **account ticket** has none, and belongs to the person who raised
+ * it alone, so any signed-in user can open one about their own account.
+ *
+ * Platform admins see both.
+ */
 
 const ticketSelect = {
   id: supportTicketsTable.id,
@@ -46,18 +55,85 @@ const ticketSelect = {
   resolvedAt: supportTicketsTable.resolvedAt,
   userId: supportTicketsTable.userId,
   userEmail: usersTable.email,
-  userName: usersTable.name
+  userName: usersTable.name,
+  restaurantId: supportTicketsTable.restaurantId,
+  restaurantName: restaurantsTable.name
 }
 
-export const getMySupportTicketsAction = authActionClient
-  .inputSchema(listSupportTicketsSchema)
+const orderBy = (sortBy: string | undefined, sortOrder: string | undefined) => {
+  const column = supportTicketsTable[(sortBy || 'createdAt') as 'createdAt']
+  return sortOrder === SortOrderEnum.ASC ? asc(column) : desc(column)
+}
+
+/**
+ * Build the admin list's restaurant filter. The sentinel selects account
+ * tickets, which `inArray` cannot express, so the two halves are OR'd.
+ */
+function restaurantFilter(selected: string[] | undefined) {
+  if (!selected?.length) return undefined
+
+  const restaurantIds = selected.filter(
+    value => value !== ACCOUNT_TICKET_FILTER_VALUE
+  )
+  const conditions = [
+    ...(selected.includes(ACCOUNT_TICKET_FILTER_VALUE)
+      ? [isNull(supportTicketsTable.restaurantId)]
+      : []),
+    ...(restaurantIds.length
+      ? [inArray(supportTicketsTable.restaurantId, restaurantIds)]
+      : [])
+  ]
+
+  return or(...conditions)
+}
+
+/**
+ * Load a ticket and assert the caller may read it: a platform admin, a manager
+ * of the restaurant it belongs to, or the author of an account ticket.
+ */
+async function assertTicketAccess(
+  ticketId: string,
+  ctx: { user: { id: string }; isAdmin?: boolean }
+) {
+  const ticket = await db.query.supportTicketsTable.findFirst({
+    where: eq(supportTicketsTable.id, ticketId),
+    columns: { id: true, userId: true, status: true, restaurantId: true }
+  })
+
+  if (!ticket) throw new Error('Support ticket not found.')
+
+  // Branch explicitly. A missing restaurantId means "author only", never
+  // "skip the check".
+  if (!ctx.isAdmin) {
+    if (ticket.restaurantId) {
+      await assertCanManageRestaurant(ticket.restaurantId, ctx.user.id)
+    } else if (ticket.userId !== ctx.user.id) {
+      throw new Error('You do not have permission to do this.')
+    }
+  }
+
+  return ticket
+}
+
+export const getRestaurantSupportTicketsAction = authActionClient
+  .inputSchema(listRestaurantSupportTicketsSchema)
   .action(
     async ({
-      parsedInput: { page, limit, sortBy, sortOrder, search, filters },
+      parsedInput: {
+        restaurantId,
+        page,
+        limit,
+        sortBy,
+        sortOrder,
+        search,
+        filters
+      },
       ctx
     }) => {
+      await assertCanManageRestaurant(restaurantId, ctx.user.id)
+
       const where = and(
-        eq(supportTicketsTable.userId, ctx.user.id),
+        eq(supportTicketsTable.restaurantId, restaurantId),
         search
           ? or(
               ilike(supportTicketsTable.ticketNumber, `%${search}%`),
@@ -65,10 +141,10 @@ export const getMySupportTicketsAction = authActionClient
             )
           : undefined,
         filters?.status?.length
-          ? inArray(supportTicketsTable.status, filters.status as any[])
+          ? inArray(supportTicketsTable.status, filters.status)
           : undefined,
         filters?.priority?.length
-          ? inArray(supportTicketsTable.priority, filters.priority as any[])
+          ? inArray(supportTicketsTable.priority, filters.priority)
           : undefined
       )
 
@@ -77,14 +153,63 @@ export const getMySupportTicketsAction = authActionClient
           .select(ticketSelect)
           .from(supportTicketsTable)
           .leftJoin(usersTable, eq(supportTicketsTable.userId, usersTable.id))
+          .leftJoin(
+            restaurantsTable,
+            eq(supportTicketsTable.restaurantId, restaurantsTable.id)
+          )
           .where(where)
           .limit(limit)
           .offset((page - 1) * limit)
-          .orderBy(
-            sortOrder === SortOrderEnum.ASC
-              ? asc(supportTicketsTable[sortBy || 'createdAt'])
-              : desc(supportTicketsTable[sortBy || 'createdAt'])
-          ),
+          .orderBy(orderBy(sortBy, sortOrder)),
+        db.select({ count: count() }).from(supportTicketsTable).where(where)
+      ])
+
+      return [results, total[0]?.count || 0] as const
+    }
+  )
+
+/**
+ * The caller's own account tickets. Restaurant tickets are deliberately absent:
+ * they live in their restaurant's shared queue, so each ticket appears in
+ * exactly one list.
+ */
+export const getMyAccountSupportTicketsAction = authActionClient
+  .inputSchema(listAccountSupportTicketsSchema)
+  .action(
+    async ({
+      parsedInput: { page, limit, sortBy, sortOrder, search, filters },
+      ctx
+    }) => {
+      const where = and(
+        eq(supportTicketsTable.userId, ctx.user.id),
+        isNull(supportTicketsTable.restaurantId),
+        search
+          ? or(
+              ilike(supportTicketsTable.ticketNumber, `%${search}%`),
+              ilike(supportTicketsTable.subject, `%${search}%`)
+            )
+          : undefined,
+        filters?.status?.length
+          ? inArray(supportTicketsTable.status, filters.status)
+          : undefined,
+        filters?.priority?.length
+          ? inArray(supportTicketsTable.priority, filters.priority)
+          : undefined
+      )
+
+      const [results, total] = await Promise.all([
+        db
+          .select(ticketSelect)
+          .from(supportTicketsTable)
+          .leftJoin(usersTable, eq(supportTicketsTable.userId, usersTable.id))
+          .leftJoin(
+            restaurantsTable,
+            eq(supportTicketsTable.restaurantId, restaurantsTable.id)
+          )
+          .where(where)
+          .limit(limit)
+          .offset((page - 1) * limit)
+          .orderBy(orderBy(sortBy, sortOrder)),
         db.select({ count: count() }).from(supportTicketsTable).where(where)
       ])
 
@@ -93,7 +218,7 @@ export const getMySupportTicketsAction = authActionClient
   )
 
 export const getAdminSupportTicketsAction = authActionClient
-  .inputSchema(listSupportTicketsSchema)
+  .inputSchema(listAdminSupportTicketsSchema)
   .action(
     async ({
       parsedInput: { page, limit, sortBy, sortOrder, search, filters },
@@ -108,15 +233,17 @@ export const getAdminSupportTicketsAction = authActionClient
               ilike(supportTicketsTable.ticketNumber, `%${search}%`),
               ilike(supportTicketsTable.subject, `%${search}%`),
               ilike(usersTable.email, `%${search}%`),
-              ilike(usersTable.name, `%${search}%`)
+              ilike(usersTable.name, `%${search}%`),
+              ilike(restaurantsTable.name, `%${search}%`)
             )
           : undefined,
         filters?.status?.length
-          ? inArray(supportTicketsTable.status, filters.status as any[])
+          ? inArray(supportTicketsTable.status, filters.status)
           : undefined,
         filters?.priority?.length
-          ? inArray(supportTicketsTable.priority, filters.priority as any[])
-          : undefined
+          ? inArray(supportTicketsTable.priority, filters.priority)
+          : undefined,
+        restaurantFilter(filters?.restaurantId)
       )
 
       const [results, total] = await Promise.all([
@@ -124,18 +251,22 @@ export const getAdminSupportTicketsAction = authActionClient
           .select(ticketSelect)
           .from(supportTicketsTable)
           .leftJoin(usersTable, eq(supportTicketsTable.userId, usersTable.id))
+          .leftJoin(
+            restaurantsTable,
+            eq(supportTicketsTable.restaurantId, restaurantsTable.id)
+          )
           .where(where)
           .limit(limit)
           .offset((page - 1) * limit)
-          .orderBy(
-            sortOrder === SortOrderEnum.ASC
-              ? asc(supportTicketsTable[sortBy || 'createdAt'])
-              : desc(supportTicketsTable[sortBy || 'createdAt'])
-          ),
+          .orderBy(orderBy(sortBy, sortOrder)),
         db
           .select({ count: count() })
           .from(supportTicketsTable)
           .leftJoin(usersTable, eq(supportTicketsTable.userId, usersTable.id))
+          .leftJoin(
+            restaurantsTable,
+            eq(supportTicketsTable.restaurantId, restaurantsTable.id)
+          )
           .where(where)
       ])
 
@@ -143,19 +274,64 @@ export const getAdminSupportTicketsAction = authActionClient
     }
   )
 
+/** Restaurants that have at least one ticket, for the admin list filter. */
+export const getSupportTicketRestaurantsAction = authActionClient
+  .inputSchema(
+    z.object({
+      search: z.string().trim().optional(),
+      ...getPaginationSchema(20)
+    })
+  )
+  .action(async ({ parsedInput: { search, limit }, ctx }) => {
+    if (!ctx.isAdmin) throw new Error('You do not have permission to do this.')
+
+    const rows = await db
+      .selectDistinct({
+        value: restaurantsTable.id,
+        label: restaurantsTable.name
+      })
+      .from(supportTicketsTable)
+      .innerJoin(
+        restaurantsTable,
+        eq(supportTicketsTable.restaurantId, restaurantsTable.id)
+      )
+      .where(search ? ilike(restaurantsTable.name, `%${search}%`) : undefined)
+      .orderBy(asc(restaurantsTable.name))
+      .limit(limit)
+
+    const [accountTicket] = await db
+      .select({ id: supportTicketsTable.id })
+      .from(supportTicketsTable)
+      .where(isNull(supportTicketsTable.restaurantId))
+      .limit(1)
+
+    return accountTicket
+      ? [
+          {
+            value: ACCOUNT_TICKET_FILTER_VALUE,
+            label: 'Account (no restaurant)'
+          },
+          ...rows
+        ]
+      : rows
+  })
+
 export const getSupportTicketDetailsAction = authActionClient
-  .inputSchema(z.string().trim().min(1))
-  .action(async ({ parsedInput: ticketId, ctx }) => {
+  .inputSchema(supportTicketIdSchema)
+  .action(async ({ parsedInput: { ticketId }, ctx }) => {
+    await assertTicketAccess(ticketId, ctx)
+
     const [ticket] = await db
       .select(ticketSelect)
       .from(supportTicketsTable)
       .leftJoin(usersTable, eq(supportTicketsTable.userId, usersTable.id))
+      .leftJoin(
+        restaurantsTable,
+        eq(supportTicketsTable.restaurantId, restaurantsTable.id)
+      )
       .where(eq(supportTicketsTable.id, ticketId))
 
     if (!ticket) throw new Error('Support ticket not found.')
-    if (!ctx.isAdmin && ticket.userId !== ctx.user.id) {
-      throw new Error('You do not have access to this support ticket.')
-    }
 
     const messages = await db
       .select({
@@ -182,9 +358,16 @@ export const getSupportTicketDetailsAction = authActionClient
 export const createSupportTicketAction = authActionClient
   .inputSchema(createSupportTicketSchema)
   .action(async ({ parsedInput, ctx }) => {
+    // Only a restaurant ticket needs a membership check. An account ticket is
+    // owned by whoever raises it, so any signed-in user may open one.
+    if (parsedInput.restaurantId) {
+      await assertCanManageRestaurant(parsedInput.restaurantId, ctx.user.id)
+    }
+
     const [ticket] = await db
       .insert(supportTicketsTable)
       .values({
+        restaurantId: parsedInput.restaurantId ?? null,
         userId: ctx.user.id,
         subject: parsedInput.subject,
         priority: parsedInput.priority,
@@ -207,15 +390,8 @@ export const createSupportTicketAction = authActionClient
 export const addSupportTicketMessageAction = authActionClient
   .inputSchema(addSupportTicketMessageSchema)
   .action(async ({ parsedInput, ctx }) => {
-    const ticket = await db.query.supportTicketsTable.findFirst({
-      where: eq(supportTicketsTable.id, parsedInput.ticketId),
-      columns: { id: true, userId: true, status: true }
-    })
+    const ticket = await assertTicketAccess(parsedInput.ticketId, ctx)
 
-    if (!ticket) throw new Error('Support ticket not found.')
-    if (!ctx.isAdmin && ticket.userId !== ctx.user.id) {
-      throw new Error('You do not have access to this support ticket.')
-    }
     if (!ctx.isAdmin && ['closed', 'resolved'].includes(ticket.status)) {
       throw new Error(
         'Resolved or closed support tickets cannot receive customer messages.'
@@ -228,6 +404,8 @@ export const addSupportTicketMessageAction = authActionClient
         ticketId: ticket.id,
         userId: ctx.user.id,
         message: parsedInput.message,
+        // A platform admin replying is the support team; a restaurant manager
+        // replying is the customer, even when one person is both.
         isAdmin: ctx.isAdmin
       })
       .returning()
@@ -270,6 +448,8 @@ export const updateSupportTicketStatusAction = authActionClient
       })
       .where(eq(supportTicketsTable.id, parsedInput.ticketId))
       .returning()
+
+    if (!ticket) throw new Error('Support ticket not found.')
 
     return ticket
   })

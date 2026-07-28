@@ -88,8 +88,11 @@ export function getAppNavigation(
             ]
           : [])
       ]
-    },
-    {
+    }
+  ]
+
+  if (canManage) {
+    groups.push({
       label: 'Help',
       items: [
         {
@@ -98,8 +101,8 @@ export function getAppNavigation(
           icon: Ticket
         }
       ]
-    }
-  ]
+    })
+  }
 
   if (canManage) {
     groups.push({

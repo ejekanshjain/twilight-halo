@@ -44,7 +44,7 @@ export function SupportTicketConversation({
   const { data, isLoading, refetch } = useSafeActionQuery(
     `support-ticket-${ticketId}`,
     getSupportTicketDetailsAction,
-    ticketId
+    { ticketId }
   )
 
   const addMessage = useSafeActionMutation(addSupportTicketMessageAction, {
@@ -203,7 +203,11 @@ export function SupportTicketConversation({
               <dd>{formatSupportLabel(data.ticket.priority)}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Customer</dt>
+              <dt className="text-muted-foreground">Restaurant</dt>
+              <dd>{data.ticket.restaurantName || '-'}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Raised by</dt>
               <dd>{data.ticket.userName || data.ticket.userEmail || '-'}</dd>
             </div>
             <div>

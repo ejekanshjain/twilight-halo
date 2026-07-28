@@ -208,6 +208,7 @@ describe('admin panel auth & RBAC', () => {
 
     const ticket = await asUser(ws.owner, () =>
       createSupportTicketAction({
+        restaurantId: ws.restaurant.id,
         subject: 'Need help',
         priority: 'high',
         message: 'Details'
