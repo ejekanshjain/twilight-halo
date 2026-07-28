@@ -8,6 +8,7 @@
 import { sql } from 'drizzle-orm'
 import {
   boolean,
+  check,
   decimal,
   index,
   integer,
@@ -20,7 +21,7 @@ import {
   varchar
 } from 'drizzle-orm/pg-core'
 import type { RestaurantTheme } from '~/lib/theme'
-import { commonFieldDefs } from './common'
+import { commonFieldDefs, nonNegativeCheck } from './common'
 import {
   billingCycleEnum,
   discountApplyEnum,
@@ -43,19 +44,23 @@ import {
 
 export * from './enums'
 
-export const usersTable = pgTable('users', {
-  id: commonFieldDefs.id('user'),
-  email: text('email').notNull().unique(),
-  name: text('name').notNull(),
-  emailVerified: boolean('email_verified').default(false).notNull(),
-  image: text('image'),
-  role: text('role'),
-  banned: boolean('banned').default(false),
-  banReason: text('ban_reason'),
-  banExpires: commonFieldDefs.date('ban_expires'),
-  phone: varchar('phone', { length: 20 }).unique(),
-  ...commonFieldDefs.dates
-})
+export const usersTable = pgTable(
+  'users',
+  {
+    id: commonFieldDefs.id('user'),
+    email: text('email').notNull().unique(),
+    name: text('name').notNull(),
+    emailVerified: boolean('email_verified').default(false).notNull(),
+    image: text('image'),
+    role: text('role'),
+    banned: boolean('banned').default(false),
+    banReason: text('ban_reason'),
+    banExpires: commonFieldDefs.date('ban_expires'),
+    phone: varchar('phone', { length: 20 }).unique(),
+    ...commonFieldDefs.dates
+  },
+  table => [index().on(table.createdAt), index().on(table.role)]
+)
 
 export const sessionsTable = pgTable(
   'sessions',
@@ -137,7 +142,14 @@ export const plansTable = pgTable(
   table => [
     uniqueIndex('plans_single_trial_plan_idx')
       .on(table.trial)
-      .where(sql`${table.trial} = true`)
+      .where(sql`${table.trial} = true`),
+    nonNegativeCheck('plans_limits_non_negative', [
+      table.sortOrder,
+      table.maxTables,
+      table.maxMenuItems,
+      table.maxStaffUsers,
+      table.maxOrdersPerMonth
+    ])
   ]
 )
 
@@ -158,7 +170,14 @@ export const planPricesTable = pgTable(
     effectiveFrom: commonFieldDefs.date('effective_from').notNull(),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.planId), index().on(table.effectiveFrom)]
+  table => [
+    index().on(table.planId),
+    index().on(table.effectiveFrom),
+    nonNegativeCheck('plan_prices_amounts_non_negative', [
+      table.amountInSmallestUnit,
+      table.displayAmount
+    ])
+  ]
 )
 
 export const restaurantsTable = pgTable(
@@ -190,7 +209,7 @@ export const restaurantsTable = pgTable(
 
     ownerId: varchar('owner_id')
       .notNull()
-      .references(() => usersTable.id),
+      .references(() => usersTable.id, { onDelete: 'restrict' }),
 
     billingEmail: varchar('billing_email'),
 
@@ -211,7 +230,7 @@ export const subscriptionsTable = pgTable(
       .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
     planId: varchar('plan_id')
       .notNull()
-      .references(() => plansTable.id),
+      .references(() => plansTable.id, { onDelete: 'restrict' }),
     startedAt: commonFieldDefs.date('trial_ends_at'),
     endsAt: commonFieldDefs.date('grace_ends_at'),
     ...commonFieldDefs.dates
@@ -305,6 +324,8 @@ export const restaurantInvitationsTable = pgTable(
   table => [
     index().on(table.restaurantId),
     index().on(table.email),
+    index().on(table.invitedById),
+    index().on(table.acceptedById),
     uniqueIndex('restaurant_invitations_pending_email_idx')
       .on(table.restaurantId, table.email)
       .where(sql`${table.status} = 'pending'`)
@@ -326,7 +347,8 @@ export const restaurantTablesTable = pgTable(
   },
   table => [
     index().on(table.restaurantId),
-    unique().on(table.restaurantId, table.slug)
+    unique().on(table.restaurantId, table.slug),
+    check('restaurant_tables_capacity_positive', sql`${table.capacity} > 0`)
   ]
 )
 
@@ -358,7 +380,13 @@ export const taxRatesTable = pgTable(
     priority: integer('priority').notNull().default(0),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.taxClassId)]
+  table => [
+    index().on(table.taxClassId),
+    nonNegativeCheck('tax_rates_rate_non_negative', [
+      table.rate,
+      table.priority
+    ])
+  ]
 )
 
 export const menuCategoriesTable = pgTable(
@@ -379,7 +407,10 @@ export const menuCategoriesTable = pgTable(
     unique('menu_categories_restaurant_id_name_key').on(
       table.restaurantId,
       table.name
-    )
+    ),
+    nonNegativeCheck('menu_categories_sort_order_non_negative', [
+      table.sortOrder
+    ])
   ]
 )
 
@@ -416,7 +447,13 @@ export const menuItemsTable = pgTable(
   table => [
     index().on(table.restaurantId),
     index().on(table.categoryId),
-    index().on(table.restaurantId, table.status)
+    index().on(table.taxClassId),
+    index().on(table.restaurantId, table.status),
+    nonNegativeCheck('menu_items_prices_non_negative', [
+      table.price,
+      table.compareAtPrice
+    ]),
+    nonNegativeCheck('menu_items_sort_order_non_negative', [table.sortOrder])
   ]
 )
 
@@ -432,7 +469,12 @@ export const menuItemImagesTable = pgTable(
     sortOrder: integer('sort_order').notNull().default(0),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.menuItemId)]
+  table => [
+    index().on(table.menuItemId),
+    nonNegativeCheck('menu_item_images_sort_order_non_negative', [
+      table.sortOrder
+    ])
+  ]
 )
 
 export const menuItemAddOnGroupsTable = pgTable(
@@ -449,7 +491,14 @@ export const menuItemAddOnGroupsTable = pgTable(
     sortOrder: integer('sort_order').notNull().default(0),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.menuItemId)]
+  table => [
+    index().on(table.menuItemId),
+    nonNegativeCheck('menu_item_add_on_groups_selections_non_negative', [
+      table.minSelections,
+      table.maxSelections,
+      table.sortOrder
+    ])
+  ]
 )
 
 export const menuItemAddOnsTable = pgTable(
@@ -465,7 +514,13 @@ export const menuItemAddOnsTable = pgTable(
     sortOrder: integer('sort_order').notNull().default(0),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.groupId)]
+  table => [
+    index().on(table.groupId),
+    nonNegativeCheck('menu_item_add_ons_price_non_negative', [
+      table.price,
+      table.sortOrder
+    ])
+  ]
 )
 
 export const guestSessionsTable = pgTable('guest_sessions', {
@@ -510,22 +565,30 @@ export const restaurantTableSessionsTable = pgTable(
   ]
 )
 
-export const cartsTable = pgTable('carts', {
-  id: commonFieldDefs.id('cart'),
-  restaurantId: varchar('restaurant_id')
-    .notNull()
-    .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
-  tableId: varchar('table_id').references(() => restaurantTablesTable.id, {
-    onDelete: 'set null'
-  }),
-  guestSessionId: varchar('guest_session_id').references(
-    () => guestSessionsTable.id,
-    {
+export const cartsTable = pgTable(
+  'carts',
+  {
+    id: commonFieldDefs.id('cart'),
+    restaurantId: varchar('restaurant_id')
+      .notNull()
+      .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
+    tableId: varchar('table_id').references(() => restaurantTablesTable.id, {
       onDelete: 'set null'
-    }
-  ),
-  ...commonFieldDefs.dates
-})
+    }),
+    guestSessionId: varchar('guest_session_id').references(
+      () => guestSessionsTable.id,
+      {
+        onDelete: 'set null'
+      }
+    ),
+    ...commonFieldDefs.dates
+  },
+  table => [
+    index().on(table.restaurantId),
+    index().on(table.tableId),
+    index().on(table.guestSessionId)
+  ]
+)
 
 export const cartItemsTable = pgTable(
   'cart_items',
@@ -540,7 +603,11 @@ export const cartItemsTable = pgTable(
     quantity: integer('quantity').notNull(),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.cartId)]
+  table => [
+    index().on(table.cartId),
+    index().on(table.menuItemId),
+    check('cart_items_quantity_positive', sql`${table.quantity} > 0`)
+  ]
 )
 
 export const cartItemAddOnsTable = pgTable(
@@ -555,7 +622,7 @@ export const cartItemAddOnsTable = pgTable(
       .references(() => menuItemAddOnsTable.id, { onDelete: 'cascade' }),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.cartItemId)]
+  table => [index().on(table.cartItemId), index().on(table.addOnId)]
 )
 
 export const salesOrderCounterTable = pgTable(
@@ -570,7 +637,11 @@ export const salesOrderCounterTable = pgTable(
   table => [
     primaryKey({
       columns: [table.restaurantId, table.year]
-    })
+    }),
+    check('sales_order_counter_year_positive', sql`${table.year} > 0`),
+    nonNegativeCheck('sales_order_counter_counter_non_negative', [
+      table.counter
+    ])
   ]
 )
 
@@ -637,7 +708,17 @@ export const salesOrdersTable = pgTable(
     index().on(table.sessionId),
     index().on(table.guestSessionId),
     index().on(table.tableId),
-    index().on(table.cartId)
+    index().on(table.cartId),
+    index().on(table.cancelledByUserId),
+    nonNegativeCheck('sales_orders_amounts_non_negative', [
+      table.itemSubtotal,
+      table.itemTotalDiscount,
+      table.itemTotalTax,
+      table.subTotal,
+      table.totalDiscount,
+      table.totalTax,
+      table.total
+    ])
   ]
 )
 
@@ -670,7 +751,19 @@ export const salesOrderItemsTable = pgTable(
 
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.salesOrderId)]
+  table => [
+    index().on(table.salesOrderId),
+    index().on(table.menuItemId),
+    index().on(table.taxClassId),
+    check('sales_order_items_quantity_positive', sql`${table.quantity} > 0`),
+    nonNegativeCheck('sales_order_items_amounts_non_negative', [
+      table.unitPrice,
+      table.subtotal,
+      table.totalDiscount,
+      table.totalTax,
+      table.total
+    ])
+  ]
 )
 
 export const salesOrderItemAddOnsTable = pgTable(
@@ -687,7 +780,13 @@ export const salesOrderItemAddOnsTable = pgTable(
     unitPrice: commonFieldDefs.priceRequired('unit_price'),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.salesOrderItemId)]
+  table => [
+    index().on(table.salesOrderItemId),
+    index().on(table.addOnId),
+    nonNegativeCheck('sales_order_item_add_ons_unit_price_non_negative', [
+      table.unitPrice
+    ])
+  ]
 )
 
 export const salesOrderItemDiscountsTable = pgTable(
@@ -704,7 +803,13 @@ export const salesOrderItemDiscountsTable = pgTable(
     apply: discountApplyEnum('apply').notNull(),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.salesOrderItemId)]
+  table => [
+    index().on(table.salesOrderItemId),
+    nonNegativeCheck('sales_order_item_discounts_value_non_negative', [
+      table.value,
+      table.sortOrder
+    ])
+  ]
 )
 
 export const salesOrderItemTaxRatesTable = pgTable(
@@ -721,15 +826,28 @@ export const salesOrderItemTaxRatesTable = pgTable(
     exemptionValue: commonFieldDefs.priceRequired('exemption_value'),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.salesOrderItemId)]
+  table => [
+    index().on(table.salesOrderItemId),
+    nonNegativeCheck('sales_order_item_tax_rates_amounts_non_negative', [
+      table.rate,
+      table.exemptionValue,
+      table.sortOrder
+    ])
+  ]
 )
 
-export const invoiceCounterTable = pgTable('invoice_counter', {
-  restaurantId: varchar('restaurant_id')
-    .primaryKey()
-    .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
-  counter: integer('counter').notNull().default(0)
-})
+export const invoiceCounterTable = pgTable(
+  'invoice_counter',
+  {
+    restaurantId: varchar('restaurant_id')
+      .primaryKey()
+      .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
+    counter: integer('counter').notNull().default(0)
+  },
+  table => [
+    nonNegativeCheck('invoice_counter_counter_non_negative', [table.counter])
+  ]
+)
 
 export const invoicesTable = pgTable(
   'invoices',
@@ -816,9 +934,24 @@ export const invoicesTable = pgTable(
     index().on(table.restaurantId, table.status, table.refundStatus),
     index().on(table.sessionId),
     index().on(table.tableId),
+    index().on(table.issuedByUserId),
+    index().on(table.voidedByUserId),
     uniqueIndex('invoices_one_issued_session_close_idx')
       .on(table.sessionId)
-      .where(sql`${table.sessionId} IS NOT NULL AND ${table.status} = 'issued'`)
+      .where(
+        sql`${table.sessionId} IS NOT NULL AND ${table.status} = 'issued'`
+      ),
+    nonNegativeCheck('invoices_amounts_non_negative', [
+      table.itemSubtotal,
+      table.itemTotalDiscount,
+      table.itemTotalTax,
+      table.subTotal,
+      table.totalDiscount,
+      table.totalTax,
+      table.total,
+      table.amountPaid,
+      table.amountRefunded
+    ])
   ]
 )
 
@@ -880,7 +1013,20 @@ export const invoiceItemsTable = pgTable(
 
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.invoiceId), index().on(table.salesOrderItemId)]
+  table => [
+    index().on(table.invoiceId),
+    index().on(table.salesOrderItemId),
+    index().on(table.menuItemId),
+    index().on(table.taxClassId),
+    check('invoice_items_quantity_positive', sql`${table.quantity} > 0`),
+    nonNegativeCheck('invoice_items_amounts_non_negative', [
+      table.unitPrice,
+      table.subtotal,
+      table.totalDiscount,
+      table.totalTax,
+      table.total
+    ])
+  ]
 )
 
 export const invoiceItemAddOnsTable = pgTable(
@@ -897,7 +1043,13 @@ export const invoiceItemAddOnsTable = pgTable(
     unitPrice: commonFieldDefs.priceRequired('unit_price'),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.invoiceItemId)]
+  table => [
+    index().on(table.invoiceItemId),
+    index().on(table.addOnId),
+    nonNegativeCheck('invoice_item_add_ons_unit_price_non_negative', [
+      table.unitPrice
+    ])
+  ]
 )
 
 export const invoiceItemDiscountsTable = pgTable(
@@ -914,7 +1066,13 @@ export const invoiceItemDiscountsTable = pgTable(
     apply: discountApplyEnum('apply').notNull(),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.invoiceItemId)]
+  table => [
+    index().on(table.invoiceItemId),
+    nonNegativeCheck('invoice_item_discounts_value_non_negative', [
+      table.value,
+      table.sortOrder
+    ])
+  ]
 )
 
 export const invoiceItemTaxRatesTable = pgTable(
@@ -931,15 +1089,28 @@ export const invoiceItemTaxRatesTable = pgTable(
     exemptionValue: commonFieldDefs.priceRequired('exemption_value'),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.invoiceItemId)]
+  table => [
+    index().on(table.invoiceItemId),
+    nonNegativeCheck('invoice_item_tax_rates_amounts_non_negative', [
+      table.rate,
+      table.exemptionValue,
+      table.sortOrder
+    ])
+  ]
 )
 
-export const paymentCounterTable = pgTable('payment_counter', {
-  restaurantId: varchar('restaurant_id')
-    .primaryKey()
-    .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
-  counter: integer('counter').notNull().default(0)
-})
+export const paymentCounterTable = pgTable(
+  'payment_counter',
+  {
+    restaurantId: varchar('restaurant_id')
+      .primaryKey()
+      .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
+    counter: integer('counter').notNull().default(0)
+  },
+  table => [
+    nonNegativeCheck('payment_counter_counter_non_negative', [table.counter])
+  ]
+)
 
 export const paymentsTable = pgTable(
   'payments',
@@ -981,7 +1152,13 @@ export const paymentsTable = pgTable(
     index().on(table.invoiceId, table.status),
     index().on(table.restaurantId, table.receivedAt),
     index().on(table.restaurantId, table.method, table.receivedAt),
-    index().on(table.restaurantId, table.status)
+    index().on(table.restaurantId, table.status),
+    index().on(table.recordedByUserId),
+    index().on(table.voidedByUserId),
+    nonNegativeCheck('payments_amounts_non_negative', [
+      table.amount,
+      table.refundedAmount
+    ])
   ]
 )
 
@@ -1004,7 +1181,12 @@ export const paymentRefundsTable = pgTable(
     ),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.paymentId), index().on(table.refundedAt)]
+  table => [
+    index().on(table.paymentId),
+    index().on(table.refundedAt),
+    index().on(table.recordedByUserId),
+    nonNegativeCheck('payment_refunds_amount_non_negative', [table.amount])
+  ]
 )
 
 export const orderReviewsTable = pgTable(
@@ -1030,14 +1212,24 @@ export const orderReviewsTable = pgTable(
       table.salesOrderId
     ),
     index().on(table.restaurantId, table.createdAt),
-    index().on(table.restaurantId, table.rating)
+    index().on(table.restaurantId, table.rating),
+    index().on(table.guestSessionId),
+    check('order_reviews_rating_range', sql`${table.rating} BETWEEN 1 AND 5`)
   ]
 )
 
-export const supportTicketCounterTable = pgTable('support_ticket_counter', {
-  id: integer('id').primaryKey().default(1),
-  counter: integer('counter').notNull().default(0)
-})
+export const supportTicketCounterTable = pgTable(
+  'support_ticket_counter',
+  {
+    id: integer('id').primaryKey().default(1),
+    counter: integer('counter').notNull().default(0)
+  },
+  table => [
+    nonNegativeCheck('support_ticket_counter_counter_non_negative', [
+      table.counter
+    ])
+  ]
+)
 
 export const supportTicketsTable = pgTable(
   'support_tickets',
@@ -1047,7 +1239,9 @@ export const supportTicketsTable = pgTable(
       .notNull()
       .unique()
       .$defaultFn(() => ''),
-    userId: varchar('user_id').references(() => usersTable.id),
+    userId: varchar('user_id').references(() => usersTable.id, {
+      onDelete: 'set null'
+    }),
     subject: varchar('subject').notNull(),
 
     status: supportTicketStatusEnum('status').notNull().default('open'),
@@ -1081,32 +1275,45 @@ export const supportTicketMessagesTable = pgTable(
   table => [index().on(table.ticketId), index().on(table.userId)]
 )
 
-export const feedbacksTable = pgTable('feedbacks', {
-  id: commonFieldDefs.id('feedback'),
-  userId: varchar('user_id')
-    .notNull()
-    .references(() => usersTable.id, {
-      onDelete: 'cascade'
-    }),
-  restaurantId: varchar('restaurant_id')
-    .notNull()
-    .references(() => restaurantsTable.id, {
-      onDelete: 'cascade'
-    }),
-  rating: integer('rating').notNull(),
-  comment: text('comment'),
-  ...commonFieldDefs.dates
-})
+export const feedbacksTable = pgTable(
+  'feedbacks',
+  {
+    id: commonFieldDefs.id('feedback'),
+    userId: varchar('user_id')
+      .notNull()
+      .references(() => usersTable.id, {
+        onDelete: 'cascade'
+      }),
+    restaurantId: varchar('restaurant_id')
+      .notNull()
+      .references(() => restaurantsTable.id, {
+        onDelete: 'cascade'
+      }),
+    rating: integer('rating').notNull(),
+    comment: text('comment'),
+    ...commonFieldDefs.dates
+  },
+  table => [
+    index().on(table.userId),
+    index().on(table.restaurantId),
+    index().on(table.restaurantId, table.createdAt),
+    check('feedbacks_rating_range', sql`${table.rating} BETWEEN 1 AND 5`)
+  ]
+)
 
-export const contactLeadsTable = pgTable('contact_leads', {
-  id: commonFieldDefs.id('contact_lead'),
-  name: varchar('name').notNull(),
-  email: varchar('email').notNull(),
-  phone: varchar('phone'),
-  subject: varchar('subject').notNull(),
-  message: text('message').notNull(),
-  ...commonFieldDefs.dates
-})
+export const contactLeadsTable = pgTable(
+  'contact_leads',
+  {
+    id: commonFieldDefs.id('contact_lead'),
+    name: varchar('name').notNull(),
+    email: varchar('email').notNull(),
+    phone: varchar('phone'),
+    subject: varchar('subject').notNull(),
+    message: text('message').notNull(),
+    ...commonFieldDefs.dates
+  },
+  table => [index().on(table.createdAt)]
+)
 
 export const fileUploadsTable = pgTable(
   'file_uploads',
@@ -1121,16 +1328,20 @@ export const fileUploadsTable = pgTable(
     isTemp: boolean('is_temp').notNull().default(true),
     uploadedBy: varchar('uploaded_by')
       .notNull()
-      .references(() => usersTable.id),
-    // Nullable: scopes upload to a restaurant for cleanup purposes
+      .references(() => usersTable.id, { onDelete: 'restrict' }),
+    // Nullable: scopes upload to a restaurant for cleanup purposes.
+    // `restrict` is what forces deleteRestaurantAction to unlink uploads (and
+    // delete the objects) before the restaurant row goes.
     restaurantId: varchar('restaurant_id').references(
-      () => restaurantsTable.id
+      () => restaurantsTable.id,
+      { onDelete: 'restrict' }
     ),
     ...commonFieldDefs.dates
   },
   table => [
     index().on(table.uploadedBy),
     index().on(table.restaurantId),
-    index().on(table.isTemp, table.createdAt)
+    index().on(table.isTemp, table.createdAt),
+    nonNegativeCheck('file_uploads_size_non_negative', [table.size])
   ]
 )

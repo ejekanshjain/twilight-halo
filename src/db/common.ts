@@ -6,7 +6,14 @@
  */
 import { createId } from '@paralleldrive/cuid2'
 import { sql } from 'drizzle-orm'
-import { boolean, decimal, timestamp, varchar } from 'drizzle-orm/pg-core'
+import {
+  boolean,
+  check,
+  decimal,
+  timestamp,
+  varchar,
+  type AnyPgColumn
+} from 'drizzle-orm/pg-core'
 
 export const commonFieldDefs = {
   /** Generates a prefixed CUID2 primary key, such as `user_clx1234567890`. */
@@ -44,3 +51,20 @@ export const commonFieldDefs = {
   /** Optional decimal(18,8) price column (nullable). */
   priceOptional: (name: string) => decimal(name, { precision: 18, scale: 8 })
 }
+
+/**
+ * CHECK constraint holding every listed column at zero or above.
+ *
+ * Money and quantity invariants belong in the database, not only in the Zod
+ * schemas: the seed script, a `psql` session, and Drizzle Studio all write
+ * around Zod. Nullable columns still pass, since a CHECK rejects only a
+ * definitively false result.
+ */
+export const nonNegativeCheck = (name: string, columns: AnyPgColumn[]) =>
+  check(
+    name,
+    sql.join(
+      columns.map(column => sql`${column} >= 0`),
+      sql` AND `
+    )
+  )

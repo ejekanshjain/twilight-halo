@@ -1,0 +1,218 @@
+import { afterEach, describe, expect, test } from 'bun:test'
+import { eq } from 'drizzle-orm'
+import {
+  createInvoiceFromOrdersAction,
+  recordPaymentAction
+} from '~/app/(app)/actions/invoices'
+import { db } from '~/db'
+import {
+  cartItemsTable,
+  cartsTable,
+  feedbacksTable,
+  invoicesTable,
+  menuItemsTable,
+  orderReviewsTable,
+  paymentsTable,
+  plansTable,
+  restaurantTablesTable,
+  salesOrderItemsTable,
+  salesOrdersTable
+} from '~/db/schema'
+import { asUser, expectData, Fixtures } from '../helpers'
+
+/**
+ * Run a Drizzle query and assert the database refused it.
+ *
+ * Query builders are thenables rather than real promises, so `.rejects` does
+ * not accept them directly.
+ */
+const expectRejected = async (query: { execute: () => Promise<unknown> }) => {
+  let rejected = false
+  try {
+    await query.execute()
+  } catch {
+    rejected = true
+  }
+  expect(rejected).toBe(true)
+}
+
+// These invariants live in CHECK constraints rather than Zod, so every write
+// here goes straight to the database and bypasses the action layer.
+describe('database CHECK constraints', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('rejects a rating outside 1-5 on reviews and feedback', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00'
+      }
+    })
+
+    const review = (rating: number) =>
+      db.insert(orderReviewsTable).values({
+        salesOrderId: order.id,
+        restaurantId: ws.restaurant.id,
+        rating
+      })
+
+    await expectRejected(review(99))
+    await expectRejected(review(0))
+    await expectRejected(review(-1))
+
+    await expectRejected(
+      db.insert(feedbacksTable).values({
+        userId: ws.owner.id,
+        restaurantId: ws.restaurant.id,
+        rating: 6
+      })
+    )
+
+    // The boundary values stay valid.
+    await review(5)
+    await db.insert(feedbacksTable).values({
+      userId: ws.owner.id,
+      restaurantId: ws.restaurant.id,
+      rating: 1
+    })
+  })
+
+  test('rejects a non-positive quantity on cart and order lines', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00'
+      }
+    })
+
+    const [cart] = await db
+      .insert(cartsTable)
+      .values({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id
+      })
+      .returning()
+
+    const cartItem = (quantity: number) =>
+      db.insert(cartItemsTable).values({
+        cartId: cart!.id,
+        menuItemId: ops.menuItem.id,
+        quantity
+      })
+
+    await expectRejected(cartItem(0))
+    await expectRejected(cartItem(-3))
+    await cartItem(2)
+
+    await expectRejected(
+      db
+        .update(salesOrderItemsTable)
+        .set({ quantity: 0 })
+        .where(eq(salesOrderItemsTable.salesOrderId, order.id))
+    )
+  })
+
+  test('rejects negative money on orders, menu items, invoices, and payments', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00'
+      },
+      total: '100.00'
+    })
+
+    // A negative total is what makes deriveSettlementStatus report 'paid'.
+    await expectRejected(
+      db
+        .update(salesOrdersTable)
+        .set({ total: '-500' })
+        .where(eq(salesOrdersTable.id, order.id))
+    )
+
+    await expectRejected(
+      db
+        .update(menuItemsTable)
+        .set({ price: '-1' })
+        .where(eq(menuItemsTable.id, ops.menuItem.id))
+    )
+
+    const inv = await asUser(ws.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [order.id],
+        customer: { customerName: 'Checks' }
+      })
+    )
+    expectData(inv)
+
+    const pay = await asUser(ws.staff, () =>
+      recordPaymentAction({
+        restaurantId: ws.restaurant.id,
+        invoiceId: inv.data.id,
+        method: 'cash',
+        amount: '100.00'
+      })
+    )
+    expectData(pay)
+
+    await expectRejected(
+      db
+        .update(invoicesTable)
+        .set({ amountPaid: '-100' })
+        .where(eq(invoicesTable.id, inv.data.id))
+    )
+
+    await expectRejected(
+      db
+        .update(paymentsTable)
+        .set({ amount: '-100' })
+        .where(eq(paymentsTable.id, pay.data.payment.id))
+    )
+  })
+
+  test('rejects negative counts and a non-positive table capacity', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+
+    await expectRejected(
+      db
+        .update(plansTable)
+        .set({ maxTables: -1 })
+        .where(eq(plansTable.id, ws.plan.id))
+    )
+    await expectRejected(
+      db
+        .update(plansTable)
+        .set({ sortOrder: -5 })
+        .where(eq(plansTable.id, ws.plan.id))
+    )
+    await expectRejected(
+      db
+        .update(menuItemsTable)
+        .set({ sortOrder: -1 })
+        .where(eq(menuItemsTable.id, ops.menuItem.id))
+    )
+
+    // capacity is nullable, so NULL passes while 0 does not.
+    await expectRejected(
+      db
+        .update(restaurantTablesTable)
+        .set({ capacity: 0 })
+        .where(eq(restaurantTablesTable.id, ops.table.id))
+    )
+    await db
+      .update(restaurantTablesTable)
+      .set({ capacity: null })
+      .where(eq(restaurantTablesTable.id, ops.table.id))
+  })
+})
