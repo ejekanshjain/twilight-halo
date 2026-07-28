@@ -24,6 +24,12 @@ import {
 import { activePlanAssignmentWhere } from '~/lib/plan-assignments'
 import { adminActionClient } from '~/lib/safe-action'
 
+/**
+ * The admin dashboard spans every restaurant, so no single local timezone
+ * applies. Bucket it in UTC and keep both sides of the join explicit.
+ */
+const PLATFORM_TIME_ZONE = 'UTC'
+
 const OPEN_TICKET_STATUSES = [
   'open',
   'in_progress',
@@ -52,7 +58,7 @@ export const getAdminDashboard = adminActionClient
   )
   .action(async ({ parsedInput: { from, to } }) => {
     const granularity = getGranularity(from, to)
-    const keys = buildBucketKeys(from, to, granularity)
+    const keys = buildBucketKeys(from, to, granularity, PLATFORM_TIME_ZONE)
     const prev = getPreviousRange(from, to)
 
     const [
@@ -98,17 +104,27 @@ export const getAdminDashboard = adminActionClient
     const [signupRows, restaurantRows, orderRows] = await Promise.all([
       db
         .select({
-          bucket: bucketExpr(usersTable.createdAt, granularity),
+          bucket: bucketExpr(
+            usersTable.createdAt,
+            granularity,
+            PLATFORM_TIME_ZONE
+          ),
           value: count()
         })
         .from(usersTable)
         .where(
           and(gte(usersTable.createdAt, from), lt(usersTable.createdAt, to))
         )
-        .groupBy(bucketExpr(usersTable.createdAt, granularity)),
+        .groupBy(
+          bucketExpr(usersTable.createdAt, granularity, PLATFORM_TIME_ZONE)
+        ),
       db
         .select({
-          bucket: bucketExpr(restaurantsTable.createdAt, granularity),
+          bucket: bucketExpr(
+            restaurantsTable.createdAt,
+            granularity,
+            PLATFORM_TIME_ZONE
+          ),
           value: count()
         })
         .from(restaurantsTable)
@@ -118,10 +134,20 @@ export const getAdminDashboard = adminActionClient
             lt(restaurantsTable.createdAt, to)
           )
         )
-        .groupBy(bucketExpr(restaurantsTable.createdAt, granularity)),
+        .groupBy(
+          bucketExpr(
+            restaurantsTable.createdAt,
+            granularity,
+            PLATFORM_TIME_ZONE
+          )
+        ),
       db
         .select({
-          bucket: bucketExpr(salesOrdersTable.createdAt, granularity),
+          bucket: bucketExpr(
+            salesOrdersTable.createdAt,
+            granularity,
+            PLATFORM_TIME_ZONE
+          ),
           value: count()
         })
         .from(salesOrdersTable)
@@ -131,7 +157,13 @@ export const getAdminDashboard = adminActionClient
             lt(salesOrdersTable.createdAt, to)
           )
         )
-        .groupBy(bucketExpr(salesOrdersTable.createdAt, granularity))
+        .groupBy(
+          bucketExpr(
+            salesOrdersTable.createdAt,
+            granularity,
+            PLATFORM_TIME_ZONE
+          )
+        )
     ])
 
     const [restaurantsByPlanRows, ticketStatusRows, topRestaurantRows] =

@@ -1,6 +1,5 @@
 'use server'
 
-import { startOfDay } from 'date-fns'
 import {
   and,
   count,
@@ -20,6 +19,7 @@ import {
   menuItemsTable,
   orderReviewsTable,
   paymentsTable,
+  restaurantsTable,
   restaurantTableSessionsTable,
   restaurantTablesTable,
   salesOrderItemsTable,
@@ -30,7 +30,9 @@ import {
   buildBucketKeys,
   getGranularity,
   getPreviousRange,
+  hourExpr,
   pctDelta,
+  startOfDayInTimeZone,
   toNumber,
   zeroFill
 } from '~/lib/dashboard-metrics'
@@ -52,10 +54,19 @@ export const getRestaurantDashboard = authActionClient
     const membership = await assertMember(restaurantId, ctx.user.id)
     const canSeeFinancials = isManagerRole(membership.role)
 
+    // Every date boundary below is the restaurant's local one, not the
+    // server's: buckets, their generated keys, peak hours, and today's rollover
+    // all have to agree or the chart series silently comes back empty.
+    const restaurant = await db.query.restaurantsTable.findFirst({
+      where: eq(restaurantsTable.id, restaurantId),
+      columns: { timezone: true }
+    })
+    const timeZone = restaurant?.timezone ?? 'UTC'
+
     const granularity = getGranularity(from, to)
-    const keys = buildBucketKeys(from, to, granularity)
+    const keys = buildBucketKeys(from, to, granularity, timeZone)
     const prev = getPreviousRange(from, to)
-    const todayStart = startOfDay(new Date())
+    const todayStart = startOfDayInTimeZone(new Date(), timeZone)
 
     const inRestaurant = eq(salesOrdersTable.restaurantId, restaurantId)
     const inRange = and(
@@ -109,20 +120,20 @@ export const getRestaurantDashboard = authActionClient
         ),
       db
         .select({
-          bucket: bucketExpr(salesOrdersTable.createdAt, granularity),
+          bucket: bucketExpr(salesOrdersTable.createdAt, granularity, timeZone),
           value: count()
         })
         .from(salesOrdersTable)
         .where(inRange)
-        .groupBy(bucketExpr(salesOrdersTable.createdAt, granularity)),
+        .groupBy(bucketExpr(salesOrdersTable.createdAt, granularity, timeZone)),
       db
         .select({
-          hour: sql<number>`extract(hour from ${salesOrdersTable.createdAt})`,
+          hour: hourExpr(salesOrdersTable.createdAt, timeZone),
           value: count()
         })
         .from(salesOrdersTable)
         .where(inRange)
-        .groupBy(sql`extract(hour from ${salesOrdersTable.createdAt})`),
+        .groupBy(hourExpr(salesOrdersTable.createdAt, timeZone)),
       db
         .select({
           id: salesOrdersTable.id,
@@ -252,12 +263,12 @@ export const getRestaurantDashboard = authActionClient
         ),
       db
         .select({
-          bucket: bucketExpr(salesOrdersTable.createdAt, granularity),
+          bucket: bucketExpr(salesOrdersTable.createdAt, granularity, timeZone),
           value: sql<string>`coalesce(sum(${salesOrdersTable.total}), 0)`
         })
         .from(salesOrdersTable)
         .where(and(inRange, completed))
-        .groupBy(bucketExpr(salesOrdersTable.createdAt, granularity)),
+        .groupBy(bucketExpr(salesOrdersTable.createdAt, granularity, timeZone)),
       db
         .select({
           name: salesOrderItemsTable.itemName,

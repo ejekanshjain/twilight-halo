@@ -3,7 +3,8 @@ import { THEME_COLOR_KEYS } from '~/lib/theme'
 import {
   emailValidation,
   phoneValidation,
-  stringValidation
+  stringValidation,
+  timezoneValidation
 } from '~/lib/validations'
 
 export const countrySchema = z.enum(['India', 'USA'])
@@ -25,7 +26,7 @@ export const createRestaurantSchema = z
     postalCode: stringValidation,
     country: countrySchema,
     currencyCode: currencyCodeSchema,
-    timezone: stringValidation,
+    timezone: timezoneValidation,
     gstin: z.string().trim().optional().or(z.literal('')),
     pan: z.string().trim().optional().or(z.literal('')),
     billingEmail: z.email().optional().or(z.literal(''))

@@ -25,3 +25,24 @@ export const emailValidation = z.email().trim().toLowerCase()
  * Accepts non-empty strings with a maximum length of 255 characters
  */
 export const stringValidation = z.string().trim().min(1).max(255)
+
+/**
+ * IANA time zone identifier, for example `Asia/Kolkata`.
+ *
+ * Validated against the runtime's zone database rather than a regex, because
+ * the stored value drives date bucketing in SQL. An unknown zone would silently
+ * fall back to UTC and misreport every daily total.
+ */
+export const timezoneValidation = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .refine(value => {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: value })
+      return true
+    } catch {
+      return false
+    }
+  }, 'Must be a valid time zone, for example Asia/Kolkata')

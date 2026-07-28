@@ -1,0 +1,160 @@
+import { describe, expect, test } from 'bun:test'
+import type { SQL } from 'drizzle-orm'
+import { db } from '~/db'
+import { salesOrdersTable } from '~/db/schema'
+import {
+  bucketExpr,
+  buildBucketKeys,
+  formatDateKey,
+  hourExpr,
+  resolveTimeZone,
+  startOfDayInTimeZone
+} from '~/lib/dashboard-metrics'
+
+// 01:30 on 11 January in Kolkata, 20:00 on 10 January in UTC. Every case below
+// uses an instant whose local and UTC calendar dates disagree, since that is
+// the only situation in which a timezone bug is visible.
+const LATE_DINNER = new Date('2026-01-10T20:00:00.000Z')
+
+describe('resolveTimeZone', () => {
+  test('accepts IANA zones and falls back to UTC otherwise', () => {
+    expect(resolveTimeZone('Asia/Kolkata')).toBe('Asia/Kolkata')
+    expect(resolveTimeZone('America/Los_Angeles')).toBe('America/Los_Angeles')
+    expect(resolveTimeZone('UTC')).toBe('UTC')
+
+    expect(resolveTimeZone(null)).toBe('UTC')
+    expect(resolveTimeZone('')).toBe('UTC')
+    expect(resolveTimeZone('Not/AZone')).toBe('UTC')
+  })
+
+  test('rejects anything that could break out of an inlined SQL literal', () => {
+    for (const hostile of [
+      "UTC'; drop table sales_orders; --",
+      "Asia/Kolkata') , (select 1",
+      'UTC\\',
+      'Asia/Kolkata; select 1'
+    ]) {
+      expect(resolveTimeZone(hostile)).toBe('UTC')
+    }
+  })
+})
+
+describe('formatDateKey', () => {
+  test('reports the local calendar date, not the UTC one', () => {
+    expect(formatDateKey(LATE_DINNER, 'UTC')).toBe('2026-01-10')
+    expect(formatDateKey(LATE_DINNER, 'Asia/Kolkata')).toBe('2026-01-11')
+    expect(formatDateKey(LATE_DINNER, 'America/Los_Angeles')).toBe('2026-01-10')
+  })
+
+  test('handles midnight, where a wrong hour-cycle would shift the day', () => {
+    expect(
+      formatDateKey(new Date('2026-01-10T18:30:00.000Z'), 'Asia/Kolkata')
+    ).toBe('2026-01-11')
+  })
+})
+
+describe('startOfDayInTimeZone', () => {
+  test('returns the local midnight as an instant', () => {
+    expect(
+      startOfDayInTimeZone(LATE_DINNER, 'Asia/Kolkata').toISOString()
+    ).toBe('2026-01-10T18:30:00.000Z')
+    expect(startOfDayInTimeZone(LATE_DINNER, 'UTC').toISOString()).toBe(
+      '2026-01-10T00:00:00.000Z'
+    )
+  })
+
+  test('uses the offset in force at midnight, not at the instant', () => {
+    // 06:00 EDT on the morning clocks moved forward. Midnight that day was
+    // still EST, so a single-pass offset conversion would land an hour late.
+    const afterSpringForward = new Date('2026-03-08T10:00:00.000Z')
+    expect(
+      startOfDayInTimeZone(afterSpringForward, 'America/New_York').toISOString()
+    ).toBe('2026-03-08T05:00:00.000Z')
+  })
+
+  test('falls back to UTC for an unusable zone rather than throwing', () => {
+    expect(startOfDayInTimeZone(LATE_DINNER, 'Not/AZone').toISOString()).toBe(
+      '2026-01-10T00:00:00.000Z'
+    )
+  })
+})
+
+describe('buildBucketKeys', () => {
+  const to = new Date('2026-01-11T20:00:00.000Z')
+
+  test('generates day keys in the given zone', () => {
+    expect(buildBucketKeys(LATE_DINNER, to, 'day', 'UTC')).toEqual([
+      '2026-01-10',
+      '2026-01-11'
+    ])
+    expect(buildBucketKeys(LATE_DINNER, to, 'day', 'Asia/Kolkata')).toEqual([
+      '2026-01-11',
+      '2026-01-12'
+    ])
+  })
+
+  test('week keys are Mondays, matching date_trunc', () => {
+    const keys = buildBucketKeys(
+      new Date('2026-01-07T12:00:00.000Z'),
+      new Date('2026-03-04T12:00:00.000Z'),
+      'week',
+      'UTC'
+    )
+
+    expect(keys[0]).toBe('2026-01-05')
+    expect(keys.at(-1)).toBe('2026-03-02')
+    for (const key of keys) {
+      expect(new Date(`${key}T00:00:00Z`).getUTCDay()).toBe(1)
+    }
+  })
+
+  test('spans a DST change without dropping or duplicating a day', () => {
+    const keys = buildBucketKeys(
+      new Date('2026-03-06T12:00:00.000Z'),
+      new Date('2026-03-10T12:00:00.000Z'),
+      'day',
+      'America/New_York'
+    )
+
+    expect(keys).toEqual([
+      '2026-03-06',
+      '2026-03-07',
+      '2026-03-08',
+      '2026-03-09',
+      '2026-03-10'
+    ])
+  })
+})
+
+describe('SQL expressions', () => {
+  const compile = (expression: SQL<string> | SQL<number>) =>
+    db.select({ value: expression }).from(salesOrdersTable).toSQL().sql
+
+  test('bucketExpr shifts the column into the restaurant zone', () => {
+    const query = compile(
+      bucketExpr(salesOrdersTable.createdAt, 'day', 'Asia/Kolkata')
+    )
+    expect(query).toContain("AT TIME ZONE 'Asia/Kolkata'")
+    expect(query).toContain("date_trunc('day'")
+  })
+
+  test('hourExpr shifts the column into the restaurant zone', () => {
+    expect(
+      compile(hourExpr(salesOrdersTable.createdAt, 'America/Los_Angeles'))
+    ).toContain(
+      `extract(hour from "created_at" AT TIME ZONE 'America/Los_Angeles')`
+    )
+  })
+
+  test('an unusable zone degrades to UTC instead of reaching the query', () => {
+    expect(
+      compile(
+        bucketExpr(
+          salesOrdersTable.createdAt,
+          'day',
+          "UTC'; drop table sales_orders; --"
+        )
+      )
+    ).toContain("AT TIME ZONE 'UTC'")
+  })
+})

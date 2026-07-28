@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test'
+import { eq } from 'drizzle-orm'
 import { getRestaurantDashboard } from '~/app/(app)/actions/dashboard'
 import { createFeedbackAction } from '~/app/(app)/actions/feedbacks'
 import { updateOrderStatusAction } from '~/app/(app)/actions/orders'
@@ -7,7 +8,12 @@ import { addToCart } from '~/app/(menu)/actions/cart'
 import { createOrderAction } from '~/app/(menu)/actions/order'
 import { submitOrderReviewAction } from '~/app/(menu)/actions/review'
 import { db } from '~/db'
-import { orderReviewsTable } from '~/db/schema'
+import {
+  orderReviewsTable,
+  restaurantsTable,
+  salesOrdersTable
+} from '~/db/schema'
+import { startOfDayInTimeZone } from '~/lib/dashboard-metrics'
 import {
   asAnonymous,
   asUser,
@@ -290,5 +296,215 @@ describe('reviews security (auth, RBAC, outsider)', () => {
       ),
       'Unauthorized'
     )
+  })
+})
+
+describe('dashboard timezone', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  /** Seeds one completed order and back-dates it to `createdAt`. */
+  const seedOrderAt = async (
+    restaurant: Awaited<ReturnType<Fixtures['workspace']>>['restaurant'],
+    menuItem: { id: string; name: string; price: string },
+    createdAt: Date
+  ) => {
+    const order = await fx.seedOrder(restaurant, {
+      menuItem,
+      total: menuItem.price,
+      status: 'completed'
+    })
+    await db
+      .update(salesOrdersTable)
+      .set({ createdAt })
+      .where(eq(salesOrdersTable.id, order.id))
+  }
+
+  // 20:00 UTC on 10 January is 01:30 on 11 January in Kolkata. A restaurant in
+  // IST must see this order on the 11th; bucketing it in UTC puts a late dinner
+  // on the wrong day.
+  const LATE_DINNER = new Date('2026-01-10T20:00:00.000Z')
+  const FROM = new Date('2026-01-05T00:00:00.000Z')
+  const TO = new Date('2026-01-20T00:00:00.000Z')
+
+  const seriesValue = (
+    series: Array<{ date: string; value: number }>,
+    date: string
+  ) => series.find(point => point.date === date)?.value ?? null
+
+  test('orders bucket on the restaurant local day', async () => {
+    const ist = await fx.workspace({
+      plan: 'pro',
+      restaurant: { timezone: 'Asia/Kolkata' }
+    })
+    const istOps = await fx.ops(ist.restaurant, { menuPrice: '100.00' })
+    await seedOrderAt(
+      ist.restaurant,
+      { id: istOps.menuItem.id, name: istOps.menuItem.name, price: '100.00' },
+      LATE_DINNER
+    )
+
+    const utc = await fx.workspace({
+      plan: 'pro',
+      restaurant: { timezone: 'UTC' }
+    })
+    const utcOps = await fx.ops(utc.restaurant, { menuPrice: '100.00' })
+    await seedOrderAt(
+      utc.restaurant,
+      { id: utcOps.menuItem.id, name: utcOps.menuItem.name, price: '100.00' },
+      LATE_DINNER
+    )
+
+    const istDash = await asUser(ist.owner, () =>
+      getRestaurantDashboard({
+        restaurantId: ist.restaurant.id,
+        from: FROM,
+        to: TO
+      })
+    )
+    expectData(istDash)
+    expect(
+      seriesValue(istDash.data.operational.ordersOverTime, '2026-01-11')
+    ).toBe(1)
+    expect(
+      seriesValue(istDash.data.operational.ordersOverTime, '2026-01-10')
+    ).toBe(0)
+
+    const utcDash = await asUser(utc.owner, () =>
+      getRestaurantDashboard({
+        restaurantId: utc.restaurant.id,
+        from: FROM,
+        to: TO
+      })
+    )
+    expectData(utcDash)
+    expect(
+      seriesValue(utcDash.data.operational.ordersOverTime, '2026-01-10')
+    ).toBe(1)
+    expect(
+      seriesValue(utcDash.data.operational.ordersOverTime, '2026-01-11')
+    ).toBe(0)
+  })
+
+  test('the series is never silently all zero', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { timezone: 'Asia/Kolkata' }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+
+    // 00:30 on 12 January in Kolkata: the last local day of the window, and one
+    // the UTC calendar does not contain at all. Generating the keys in the
+    // wrong zone leaves this row without a matching bucket.
+    await seedOrderAt(
+      ws.restaurant,
+      { id: ops.menuItem.id, name: ops.menuItem.name, price: '100.00' },
+      new Date('2026-01-11T19:00:00.000Z')
+    )
+
+    const dash = await asUser(ws.owner, () =>
+      getRestaurantDashboard({
+        restaurantId: ws.restaurant.id,
+        from: new Date('2026-01-10T20:00:00.000Z'),
+        to: new Date('2026-01-11T20:00:00.000Z')
+      })
+    )
+    expectData(dash)
+
+    // Generated keys and SQL bucket labels come from two different code paths.
+    // If they ever stop agreeing, zeroFill drops every row on the floor and the
+    // chart renders flat with no error, so assert the totals match.
+    const charted = dash.data.operational.ordersOverTime.reduce(
+      (sum, point) => sum + point.value,
+      0
+    )
+    expect(charted).toBe(1)
+    expect(
+      dash.data.financial?.revenueOverTime.reduce((s, p) => s + p.value, 0)
+    ).toBe(100)
+  })
+
+  test('peak hours use the restaurant local clock', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { timezone: 'Asia/Kolkata' }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+    await seedOrderAt(
+      ws.restaurant,
+      { id: ops.menuItem.id, name: ops.menuItem.name, price: '100.00' },
+      LATE_DINNER
+    )
+
+    const dash = await asUser(ws.owner, () =>
+      getRestaurantDashboard({
+        restaurantId: ws.restaurant.id,
+        from: FROM,
+        to: TO
+      })
+    )
+    expectData(dash)
+
+    const busiest = dash.data.operational.peakHours.filter(h => h.orders > 0)
+    expect(busiest).toEqual([{ hour: 1, orders: 1 }])
+  })
+
+  test('today rolls over at the restaurant local midnight', async () => {
+    // Two zones 26 hours apart, so at least one of them disagrees with the
+    // server clock whatever timezone the tests happen to run in.
+    for (const timezone of ['Pacific/Kiritimati', 'Etc/GMT+12']) {
+      const ws = await fx.workspace({ plan: 'pro', restaurant: { timezone } })
+      const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+      const menuItem = {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00'
+      }
+
+      const localMidnight = startOfDayInTimeZone(new Date(), timezone)
+      await seedOrderAt(ws.restaurant, menuItem, localMidnight)
+      await seedOrderAt(
+        ws.restaurant,
+        menuItem,
+        new Date(localMidnight.getTime() - 1)
+      )
+
+      const dash = await asUser(ws.owner, () =>
+        getRestaurantDashboard({
+          restaurantId: ws.restaurant.id,
+          from: new Date(Date.now() - 7 * 86400000),
+          to: new Date(Date.now() + 86400000)
+        })
+      )
+      expectData(dash)
+      expect(dash.data.operational.todayOrders).toBe(1)
+    }
+  })
+
+  test('an unusable stored timezone falls back to UTC instead of failing', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    await db
+      .update(restaurantsTable)
+      .set({ timezone: "UTC'; drop table sales_orders; --" })
+      .where(eq(restaurantsTable.id, ws.restaurant.id))
+
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+    await seedOrderAt(
+      ws.restaurant,
+      { id: ops.menuItem.id, name: ops.menuItem.name, price: '100.00' },
+      LATE_DINNER
+    )
+
+    const dash = await asUser(ws.owner, () =>
+      getRestaurantDashboard({
+        restaurantId: ws.restaurant.id,
+        from: FROM,
+        to: TO
+      })
+    )
+    expectData(dash)
+    expect(
+      seriesValue(dash.data.operational.ordersOverTime, '2026-01-10')
+    ).toBe(1)
   })
 })
