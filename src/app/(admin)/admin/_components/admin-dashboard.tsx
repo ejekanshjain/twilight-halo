@@ -25,8 +25,12 @@ import { useDashboardRange } from '~/components/dashboard/use-dashboard-range'
 import { Badge } from '~/components/ui/badge'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 
+// The platform dashboard aggregates in UTC, since it spans every restaurant
+// and no single local zone applies. The range picker matches it.
+const PLATFORM_TIME_ZONE = 'UTC'
+
 export function AdminDashboard() {
-  const { fromISO, toISO } = useDashboardRange()
+  const { fromISO, toISO } = useDashboardRange(PLATFORM_TIME_ZONE)
   const { data, isLoading } = useSafeActionQuery(
     'admin-dashboard',
     getAdminDashboard,
@@ -47,7 +51,7 @@ export function AdminDashboard() {
             Platform-wide metrics across all restaurants and customers.
           </p>
         </div>
-        <DateRangePicker />
+        <DateRangePicker timeZone={PLATFORM_TIME_ZONE} />
       </div>
 
       {/* KPI cards */}

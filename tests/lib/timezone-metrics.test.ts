@@ -2,14 +2,12 @@ import { describe, expect, test } from 'bun:test'
 import type { SQL } from 'drizzle-orm'
 import { db } from '~/db'
 import { salesOrdersTable } from '~/db/schema'
+import { bucketExpr, buildBucketKeys, hourExpr } from '~/lib/dashboard-metrics'
 import {
-  bucketExpr,
-  buildBucketKeys,
   formatDateKey,
-  hourExpr,
   resolveTimeZone,
   startOfDayInTimeZone
-} from '~/lib/dashboard-metrics'
+} from '~/lib/timezone'
 
 // 01:30 on 11 January in Kolkata, 20:00 on 10 January in UTC. Every case below
 // uses an instant whose local and UTC calendar dates disagree, since that is
@@ -93,6 +91,20 @@ describe('buildBucketKeys', () => {
     ])
   })
 
+  test('the exclusive end bound does not add a phantom day', () => {
+    // A custom range of 1-3 March resolves to a `to` of midnight on the 4th,
+    // which the query never includes. Keying off `to` would chart an empty
+    // fourth day.
+    const keys = buildBucketKeys(
+      new Date('2026-02-28T18:30:00.000Z'),
+      new Date('2026-03-03T18:30:00.000Z'),
+      'day',
+      'Asia/Kolkata'
+    )
+
+    expect(keys).toEqual(['2026-03-01', '2026-03-02', '2026-03-03'])
+  })
+
   test('week keys are Mondays, matching date_trunc', () => {
     const keys = buildBucketKeys(
       new Date('2026-01-07T12:00:00.000Z'),
@@ -106,6 +118,44 @@ describe('buildBucketKeys', () => {
     for (const key of keys) {
       expect(new Date(`${key}T00:00:00Z`).getUTCDay()).toBe(1)
     }
+  })
+
+  test('spans a fall-back change without duplicating a day', () => {
+    // Clocks go back on 1 November in New York, making that day 25 hours.
+    // Walking the range in fixed 24-hour steps would emit it twice.
+    const keys = buildBucketKeys(
+      new Date('2026-10-30T12:00:00.000Z'),
+      new Date('2026-11-03T12:00:00.000Z'),
+      'day',
+      'America/New_York'
+    )
+
+    expect(keys).toEqual([
+      '2026-10-30',
+      '2026-10-31',
+      '2026-11-01',
+      '2026-11-02',
+      '2026-11-03'
+    ])
+  })
+
+  test('spans a zone that shifts at midnight without losing a day', () => {
+    // Havana skips the hour 00:00 on 8 March, so that local day begins at
+    // 01:00. The key for it still has to appear exactly once.
+    const keys = buildBucketKeys(
+      new Date('2026-03-06T12:00:00.000Z'),
+      new Date('2026-03-10T12:00:00.000Z'),
+      'day',
+      'America/Havana'
+    )
+
+    expect(keys).toEqual([
+      '2026-03-06',
+      '2026-03-07',
+      '2026-03-08',
+      '2026-03-09',
+      '2026-03-10'
+    ])
   })
 
   test('spans a DST change without dropping or duplicating a day', () => {

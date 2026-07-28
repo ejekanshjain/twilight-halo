@@ -57,7 +57,7 @@ const statusColor = (isActive: boolean) =>
   isActive ? 'bg-success/15 text-success' : 'bg-destructive/15 text-destructive'
 
 export default function TablesPage() {
-  const { id: restaurantId } = useRestaurantContext()
+  const { id: restaurantId, timezone } = useRestaurantContext()
 
   const [queryState, setQueryState] = useQueryStates({
     page: parseAsInteger.withDefault(1),
@@ -168,7 +168,8 @@ export default function TablesPage() {
       accessorKey: 'createdAt',
       header: 'Added',
       enableSorting: true,
-      cell: ({ row }) => formatDate(row.original.createdAt, { short: true })
+      cell: ({ row }) =>
+        formatDate(row.original.createdAt, { short: true, timeZone: timezone })
     },
     {
       id: 'actions',

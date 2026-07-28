@@ -6,6 +6,7 @@ export type MenuData = {
     id: string
     name: string
     currencyCode: string
+    timezone: string
     enableOrdering: boolean
     enablePayment: boolean
     theme?: RestaurantTheme | null

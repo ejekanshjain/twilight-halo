@@ -1,6 +1,5 @@
 'use client'
 
-import { format } from 'date-fns'
 import {
   ArmchairIcon,
   BanknoteIcon,
@@ -34,13 +33,19 @@ import {
 import { StatCard } from '~/components/dashboard/stat-card'
 import { useDashboardRange } from '~/components/dashboard/use-dashboard-range'
 import { Badge } from '~/components/ui/badge'
+import { formatDate } from '~/lib/format-date'
 import { isManagerRole } from '~/lib/rbac'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { useRestaurantContext } from '../../../_components/restaurant-context'
 
 export function RestaurantDashboard() {
-  const { id: restaurantId, currencyCode, role } = useRestaurantContext()
-  const { fromISO, toISO } = useDashboardRange()
+  const {
+    id: restaurantId,
+    currencyCode,
+    role,
+    timezone
+  } = useRestaurantContext()
+  const { fromISO, toISO } = useDashboardRange(timezone)
 
   const { data, isLoading } = useSafeActionQuery(
     `restaurant-dashboard-${restaurantId}`,
@@ -67,7 +72,7 @@ export function RestaurantDashboard() {
               : 'Live operations and order activity.'}
           </p>
         </div>
-        <DateRangePicker />
+        <DateRangePicker timeZone={timezone} />
       </div>
 
       {/* Financial KPIs (owner/admin only) */}
@@ -340,7 +345,12 @@ export function RestaurantDashboard() {
                 {prettyLabel(o.status)}
               </Badge>,
               ...(canSeeFinancials ? [money(o.total ?? 0)] : []),
-              format(new Date(o.createdAt), 'MMM d, HH:mm')
+              formatDate(o.createdAt, {
+                short: true,
+                noYear: true,
+                time: true,
+                timeZone: timezone
+              })
             ]
             return cells
           })}

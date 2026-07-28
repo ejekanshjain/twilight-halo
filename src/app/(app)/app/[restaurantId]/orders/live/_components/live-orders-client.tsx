@@ -9,6 +9,7 @@ import {
 } from '~/app/(app)/actions/orders'
 import { useRestaurantContext } from '~/app/(app)/app/_components/restaurant-context'
 import { SortOrderEnum } from '~/components/data-table/enum'
+import { formatTime } from '~/lib/format-date'
 import {
   useSafeActionMutation,
   useSafeActionQuery
@@ -16,7 +17,7 @@ import {
 import { LiveOrderBoard } from '../../_components/live-order-board'
 
 export function LiveOrdersClient() {
-  const { id: restaurantId, currencyCode } = useRestaurantContext()
+  const { id: restaurantId, currencyCode, timezone } = useRestaurantContext()
   const queryClient = useQueryClient()
   const [pendingOrderId, setPendingOrderId] = useState<string | null>(null)
 
@@ -65,11 +66,7 @@ export function LiveOrdersClient() {
 
   const orders = useMemo(() => data?.[0] ?? [], [data])
   const lastUpdated = dataUpdatedAt
-    ? new Date(dataUpdatedAt).toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit'
-      })
+    ? formatTime(dataUpdatedAt, { timeZone: timezone, seconds: true })
     : null
 
   return (

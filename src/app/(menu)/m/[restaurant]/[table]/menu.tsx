@@ -81,6 +81,7 @@ import { Textarea } from '~/components/ui/textarea'
 import { cn } from '~/lib/cn'
 import { MAX_CART_ITEM_QUANTITY } from '~/lib/constants'
 import { formatCurrency } from '~/lib/format-currency'
+import { formatDate } from '~/lib/format-date'
 import {
   useSafeActionMutation,
   useSafeActionQuery
@@ -1114,6 +1115,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         <OrdersScreen
           orders={typedRecentOrders}
           currencyCode={data.restaurant.currencyCode}
+          timeZone={data.restaurant.timezone}
           hasCart={layoutHasCart}
           onReview={setReviewOrder}
         />
@@ -1534,11 +1536,14 @@ function ReviewDialog({
 function OrdersScreen({
   orders,
   currencyCode,
+  timeZone,
   hasCart,
   onReview
 }: {
   orders: RecentGuestOrder[]
   currencyCode: string
+  /** The restaurant's zone: a guest reads order times as the kitchen sees them. */
+  timeZone: string
   hasCart: boolean
   onReview: (order: RecentGuestOrder) => void
 }) {
@@ -1584,11 +1589,11 @@ function OrdersScreen({
                       Order #{order.orderNumber}
                     </p>
                     <p className="text-muted-foreground text-xs">
-                      {placedAt.toLocaleString([], {
-                        day: 'numeric',
-                        month: 'short',
-                        hour: 'numeric',
-                        minute: '2-digit'
+                      {formatDate(placedAt, {
+                        short: true,
+                        noYear: true,
+                        time: true,
+                        timeZone
                       })}
                     </p>
                   </div>

@@ -39,7 +39,7 @@ type Category = {
 }
 
 export default function CategoriesPage() {
-  const { id: restaurantId } = useRestaurantContext()
+  const { id: restaurantId, timezone } = useRestaurantContext()
 
   const [queryState, setQueryState] = useQueryStates({
     page: parseAsInteger.withDefault(1),
@@ -103,7 +103,8 @@ export default function CategoriesPage() {
       accessorKey: 'createdAt',
       header: 'Added',
       enableSorting: true,
-      cell: ({ row }) => formatDate(row.original.createdAt, { short: true })
+      cell: ({ row }) =>
+        formatDate(row.original.createdAt, { short: true, timeZone: timezone })
     },
     {
       id: 'actions',

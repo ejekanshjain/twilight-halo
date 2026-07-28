@@ -13,7 +13,7 @@ import {
   restaurantsTable,
   salesOrdersTable
 } from '~/db/schema'
-import { startOfDayInTimeZone } from '~/lib/dashboard-metrics'
+import { startOfDayInTimeZone } from '~/lib/timezone'
 import {
   asAnonymous,
   asUser,
@@ -506,5 +506,126 @@ describe('dashboard timezone', () => {
     expect(
       seriesValue(dash.data.operational.ordersOverTime, '2026-01-10')
     ).toBe(1)
+  })
+
+  test('the ambiguous hour of a fall-back day buckets on that day', async () => {
+    // New York rewinds 02:00 to 01:00 on 1 November, so 01:30 happens twice.
+    // Both occurrences belong to the 1st, as does the late evening.
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { timezone: 'America/New_York' }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+    const menuItem = {
+      id: ops.menuItem.id,
+      name: ops.menuItem.name,
+      price: '100.00'
+    }
+
+    for (const instant of [
+      '2026-11-01T05:30:00.000Z', // 01:30 EDT, the first pass
+      '2026-11-01T06:30:00.000Z', // 01:30 EST, the repeat
+      '2026-11-02T04:30:00.000Z' // 23:30 EST, still the 1st
+    ]) {
+      await seedOrderAt(ws.restaurant, menuItem, new Date(instant))
+    }
+    // 00:00 on the 2nd, the first order of the next local day.
+    await seedOrderAt(
+      ws.restaurant,
+      menuItem,
+      new Date('2026-11-02T05:00:00.000Z')
+    )
+
+    const dash = await asUser(ws.owner, () =>
+      getRestaurantDashboard({
+        restaurantId: ws.restaurant.id,
+        from: new Date('2026-10-30T00:00:00.000Z'),
+        to: new Date('2026-11-04T00:00:00.000Z')
+      })
+    )
+    expectData(dash)
+
+    const series = dash.data.operational.ordersOverTime
+    expect(seriesValue(series, '2026-11-01')).toBe(3)
+    expect(seriesValue(series, '2026-11-02')).toBe(1)
+    // Nothing was stranded: the generated keys and the SQL labels agree.
+    expect(series.reduce((sum, point) => sum + point.value, 0)).toBe(4)
+  })
+
+  test('a day whose midnight never happens still bounds its orders', async () => {
+    // Havana jumps 00:00 to 01:00 on 8 March, so that day begins at 01:00.
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { timezone: 'America/Havana' }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+    const menuItem = {
+      id: ops.menuItem.id,
+      name: ops.menuItem.name,
+      price: '100.00'
+    }
+
+    // 23:30 on 7 March, the last half hour before the clocks jump.
+    await seedOrderAt(
+      ws.restaurant,
+      menuItem,
+      new Date('2026-03-08T04:30:00.000Z')
+    )
+    // 01:30 on 8 March, the first half hour that exists on that day.
+    await seedOrderAt(
+      ws.restaurant,
+      menuItem,
+      new Date('2026-03-08T05:30:00.000Z')
+    )
+
+    const dash = await asUser(ws.owner, () =>
+      getRestaurantDashboard({
+        restaurantId: ws.restaurant.id,
+        from: new Date('2026-03-06T00:00:00.000Z'),
+        to: new Date('2026-03-10T00:00:00.000Z')
+      })
+    )
+    expectData(dash)
+
+    const series = dash.data.operational.ordersOverTime
+    expect(seriesValue(series, '2026-03-07')).toBe(1)
+    expect(seriesValue(series, '2026-03-08')).toBe(1)
+  })
+
+  test('peak hours read the local clock across a transition', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { timezone: 'America/New_York' }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+    const menuItem = {
+      id: ops.menuItem.id,
+      name: ops.menuItem.name,
+      price: '100.00'
+    }
+
+    // 20:00 local either side of the spring-forward, an hour apart in UTC.
+    await seedOrderAt(
+      ws.restaurant,
+      menuItem,
+      new Date('2026-03-07T01:00:00.000Z')
+    )
+    await seedOrderAt(
+      ws.restaurant,
+      menuItem,
+      new Date('2026-03-09T00:00:00.000Z')
+    )
+
+    const dash = await asUser(ws.owner, () =>
+      getRestaurantDashboard({
+        restaurantId: ws.restaurant.id,
+        from: new Date('2026-03-05T00:00:00.000Z'),
+        to: new Date('2026-03-10T00:00:00.000Z')
+      })
+    )
+    expectData(dash)
+
+    const busiest = dash.data.operational.peakHours.filter(h => h.orders > 0)
+    expect(busiest).toEqual([{ hour: 20, orders: 2 }])
   })
 })

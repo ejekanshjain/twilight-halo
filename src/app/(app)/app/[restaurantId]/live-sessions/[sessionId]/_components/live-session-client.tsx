@@ -32,6 +32,7 @@ import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { Textarea } from '~/components/ui/textarea'
 import { formatCurrency } from '~/lib/format-currency'
+import { formatTime } from '~/lib/format-date'
 import {
   useSafeActionMutation,
   useSafeActionQuery
@@ -63,7 +64,7 @@ export function LiveSessionClient({
   restaurantId: string
   sessionId: string
 }) {
-  const { currencyCode } = useRestaurantContext()
+  const { currencyCode, timezone } = useRestaurantContext()
   const queryClient = useQueryClient()
   const router = useRouter()
   const [pendingOrderId, setPendingOrderId] = useState<string | null>(null)
@@ -187,11 +188,7 @@ export function LiveSessionClient({
 
   const orders = useMemo(() => data?.[0] ?? [], [data])
   const lastUpdated = dataUpdatedAt
-    ? new Date(dataUpdatedAt).toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit'
-      })
+    ? formatTime(dataUpdatedAt, { timeZone: timezone, seconds: true })
     : null
   const isSessionClosed = !!session?.endedAt
   const activeOrderCount =

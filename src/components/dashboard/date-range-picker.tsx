@@ -1,8 +1,7 @@
 'use client'
 
-import { format } from 'date-fns'
 import { CalendarIcon, CheckIcon, ChevronDownIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { DateRange } from 'react-day-picker'
 import { Button } from '~/components/ui/button'
 import { Calendar } from '~/components/ui/calendar'
@@ -13,6 +12,8 @@ import {
 } from '~/components/ui/popover'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
 import { cn } from '~/lib/cn'
+import { formatDate } from '~/lib/format-date'
+import { formatDateKey } from '~/lib/timezone'
 import {
   PRESET_LABELS,
   QUICK_PRESETS,
@@ -24,18 +25,39 @@ import {
  * Date-range control for dashboards. It has two tabs: date presets
  * (Today / 7d / 30d / 90d) and a custom calendar range. Range state lives in
  * the URL via {@link useDashboardRange}.
+ *
+ * Pass the restaurant's `timeZone` so the range and its label describe the
+ * restaurant's calendar days rather than the viewer's.
  */
-export function DateRangePicker() {
-  const { preset, from, to, customFrom, customTo, setPreset, setCustom } =
-    useDashboardRange()
+export function DateRangePicker({ timeZone }: { timeZone?: string }) {
+  const {
+    preset,
+    from,
+    to,
+    customFrom,
+    customTo,
+    setPreset,
+    setCustom,
+    timeZone: zone
+  } = useDashboardRange(timeZone)
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<DateRange | undefined>(
     customFrom && customTo ? { from: customFrom, to: customTo } : undefined
   )
 
+  // The calendar deals in naive dates, so the restaurant's today has to be
+  // expressed as one: a viewer behind the restaurant would otherwise be unable
+  // to select the day it is already trading in.
+  const localToday = useMemo(() => {
+    const [year = 1970, month = 1, day = 1] = formatDateKey(new Date(), zone)
+      .split('-')
+      .map(Number)
+    return new Date(year, month - 1, day)
+  }, [zone])
+
   const label =
     preset === 'custom'
-      ? `${format(from, 'MMM d')} - ${format(to, 'MMM d, yyyy')}`
+      ? `${formatDate(from, { short: true, noYear: true, timeZone: zone })} - ${formatDate(to, { short: true, timeZone: zone })}`
       : PRESET_LABELS[preset]
 
   return (
@@ -97,13 +119,13 @@ export function DateRangePicker() {
               defaultMonth={draft?.from ?? from}
               selected={draft}
               onSelect={setDraft}
-              disabled={{ after: new Date() }}
+              disabled={{ after: localToday }}
               className={cn('p-3')}
             />
             <div className="flex items-center justify-between gap-2 border-t p-2">
               <span className="text-muted-foreground truncate px-1 text-xs">
                 {draft?.from && draft?.to
-                  ? `${format(draft.from, 'MMM d')} - ${format(draft.to, 'MMM d')}`
+                  ? `${formatDate(draft.from, { short: true, noYear: true })} - ${formatDate(draft.to, { short: true, noYear: true })}`
                   : 'Pick a start and end date'}
               </span>
               <Button

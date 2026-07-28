@@ -40,6 +40,7 @@ import {
   removeMemberAction,
   resendInvitationAction
 } from '../../../../actions/members'
+import { useRestaurantContext } from '../../../_components/restaurant-context'
 import { ChangeRoleDialog } from './change-role-dialog'
 import { InviteMemberDialog } from './invite-member-dialog'
 
@@ -100,6 +101,7 @@ function getInitials(name: string, email: string) {
 }
 
 export function MembersContent({ restaurantId }: { restaurantId: string }) {
+  const { timezone } = useRestaurantContext()
   const queryClient = useQueryClient()
 
   // Members query state
@@ -294,7 +296,8 @@ export function MembersContent({ restaurantId }: { restaurantId: string }) {
       accessorKey: 'createdAt',
       header: 'Joined',
       enableSorting: true,
-      cell: ({ row }) => formatDate(row.original.createdAt, { short: true })
+      cell: ({ row }) =>
+        formatDate(row.original.createdAt, { short: true, timeZone: timezone })
     },
     {
       id: 'actions',
@@ -393,13 +396,15 @@ export function MembersContent({ restaurantId }: { restaurantId: string }) {
       accessorKey: 'createdAt',
       header: 'Sent',
       enableSorting: true,
-      cell: ({ row }) => formatDate(row.original.createdAt, { short: true })
+      cell: ({ row }) =>
+        formatDate(row.original.createdAt, { short: true, timeZone: timezone })
     },
     {
       accessorKey: 'expiresAt',
       header: 'Expires',
       enableSorting: false,
-      cell: ({ row }) => formatDate(row.original.expiresAt, { short: true })
+      cell: ({ row }) =>
+        formatDate(row.original.expiresAt, { short: true, timeZone: timezone })
     },
     {
       id: 'actions',

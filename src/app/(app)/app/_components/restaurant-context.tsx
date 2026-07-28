@@ -10,11 +10,14 @@ type RestaurantContextType = {
   role: string
 }
 
+// Only reachable from a component rendered outside the provider, which is a bug
+// in itself. UTC keeps that obvious rather than passing a plausible-looking
+// local time off as the restaurant's.
 const RestaurantContext = createContext({
   id: '',
   name: '',
   currencyCode: 'INR',
-  timezone: 'Asia/Kolkata',
+  timezone: 'UTC',
   role: 'member'
 })
 

@@ -61,10 +61,25 @@ export const commonFieldDefs = {
  * definitively false result.
  */
 export const nonNegativeCheck = (name: string, columns: AnyPgColumn[]) =>
+  atLeastCheck(name, columns, 0)
+
+/**
+ * As {@link nonNegativeCheck}, for columns with a sentinel below zero.
+ *
+ * The bound is inlined rather than parameterised, since DDL cannot carry bound
+ * parameters. It comes from call sites in this file's own schema, never input.
+ */
+export const atLeastCheck = (
+  name: string,
+  columns: AnyPgColumn[],
+  minimum: number
+) =>
   check(
     name,
     sql.join(
-      columns.map(column => sql`${column} >= 0`),
+      columns.map(
+        column => sql`${column} >= ${sql.raw(String(Math.trunc(minimum)))}`
+      ),
       sql` AND `
     )
   )

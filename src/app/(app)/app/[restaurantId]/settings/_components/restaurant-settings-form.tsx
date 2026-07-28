@@ -25,6 +25,7 @@ import {
   updateRestaurantSettingsSchema,
   type UpdateRestaurantSettingsForm
 } from '~/app/(app)/actions/restaurants.validation'
+import { TimezonePicker } from '~/components/timezone-picker'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import {
@@ -382,11 +383,24 @@ export function RestaurantSettingsForm({
             />
           )}
         />
-        <TextField
-          label="Timezone"
-          placeholder="Asia/Kolkata"
-          error={errors.timezone}
-          {...register('timezone')}
+        <Controller
+          control={control}
+          name="timezone"
+          render={({ field }) => (
+            <Field orientation="vertical" data-invalid={!!errors.timezone}>
+              <FieldContent>
+                <FieldTitle className="mb-1.5 text-[13px] font-semibold">
+                  Timezone
+                </FieldTitle>
+                <TimezonePicker
+                  value={field.value}
+                  onChange={field.onChange}
+                  invalid={!!errors.timezone}
+                />
+                <FieldError errors={[errors.timezone]} />
+              </FieldContent>
+            </Field>
+          )}
         />
       </Section>
 

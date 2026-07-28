@@ -1,7 +1,6 @@
 'use client'
 
 import { useQueryClient } from '@tanstack/react-query'
-import { format } from 'date-fns'
 import {
   ArrowLeft,
   Ban,
@@ -44,6 +43,7 @@ import {
 import { Separator } from '~/components/ui/separator'
 import { Textarea } from '~/components/ui/textarea'
 import { formatCurrency } from '~/lib/format-currency'
+import { formatDate, formatDateTime } from '~/lib/format-date'
 import { PAYMENT_METHOD_LABELS, type PaymentMethod } from '~/lib/invoices'
 import { canManageBilling } from '~/lib/rbac'
 import {
@@ -75,7 +75,8 @@ export function InvoiceDetailClient({
   const queryClient = useQueryClient()
   const queryKey = `invoice-${invoiceId}`
   // Voids and refunds are owner/admin only; staff can record payments.
-  const canReverse = canManageBilling(useRestaurantContext().role)
+  const { role, timezone } = useRestaurantContext()
+  const canReverse = canManageBilling(role)
 
   const { data: invoice, isLoading } = useSafeActionQuery(
     queryKey,
@@ -205,7 +206,7 @@ export function InvoiceDetailClient({
 
       <PageHeading
         title={`Invoice ${invoice.invoiceNumber}`}
-        description={`Issued ${format(new Date(invoice.issuedAt), 'PPPp')}${
+        description={`Issued ${formatDateTime(invoice.issuedAt, { timeZone: timezone })}${
           invoice.issuedBy?.name ? ` by ${invoice.issuedBy.name}` : ''
         }`}
         icon={FileText}
@@ -466,10 +467,12 @@ export function InvoiceDetailClient({
                           </Badge>
                         </div>
                         <p className="text-muted-foreground mt-1 text-xs">
-                          {format(
-                            new Date(payment.receivedAt),
-                            'MMM d, h:mm a'
-                          )}
+                          {formatDate(payment.receivedAt, {
+                            short: true,
+                            noYear: true,
+                            time: true,
+                            timeZone: timezone
+                          })}
                           {payment.recordedBy?.name
                             ? ` · ${payment.recordedBy.name}`
                             : ''}
@@ -560,7 +563,7 @@ export function InvoiceDetailClient({
           <CardContent className="text-destructive py-4 text-sm">
             Voided
             {invoice.voidedAt
-              ? ` on ${format(new Date(invoice.voidedAt), 'PPPp')}`
+              ? ` on ${formatDateTime(invoice.voidedAt, { timeZone: timezone })}`
               : ''}
             {invoice.voidedBy?.name ? ` by ${invoice.voidedBy.name}` : ''}
             {invoice.voidReason ? `: ${invoice.voidReason}` : ''}

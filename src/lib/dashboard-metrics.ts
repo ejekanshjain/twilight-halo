@@ -5,105 +5,30 @@
  * actions to bucket time-series data, compute period-over-period deltas, and
  * zero-fill gaps so charts render a continuous axis.
  */
-import { differenceInCalendarDays } from 'date-fns'
 import { type AnyColumn, sql } from 'drizzle-orm'
-
-export type Granularity = 'day' | 'week'
+import { formatDateKey, resolveTimeZone, utcMidnight } from '~/lib/timezone'
 
 const DAY_MS = 86_400_000
 
+export type Granularity = 'day' | 'week'
+
 /**
- * Narrow an arbitrary string to an IANA time zone, falling back to UTC.
+ * Bucket by day for short windows, by week for longer ones.
  *
- * Every caller passes a value that originates from `restaurants.timezone`, and
- * the result is inlined into SQL, so this is the boundary that keeps an
- * unusable or hostile value out of the query.
+ * The span is counted in the restaurant's calendar days, the same ones the
+ * buckets use, so a range does not switch granularity purely because the server
+ * happens to be a few hours either side of the viewer.
  */
-export function resolveTimeZone(timeZone: string | null | undefined): string {
-  if (!timeZone || !/^[A-Za-z0-9+_\-/]{1,64}$/.test(timeZone)) return 'UTC'
-
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone })
-    return timeZone
-  } catch {
-    return 'UTC'
-  }
-}
-
-const partsCache = new Map<string, Intl.DateTimeFormat>()
-
-function partsFormatter(timeZone: string) {
-  let formatter = partsCache.get(timeZone)
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      hour12: false,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit'
-    })
-    partsCache.set(timeZone, formatter)
-  }
-  return formatter
-}
-
-/** Wall-clock fields of `instant` in `timeZone`. */
-function wallClock(instant: Date, timeZone: string) {
-  const parts = partsFormatter(timeZone).formatToParts(instant)
-  const read = (type: Intl.DateTimeFormatPartTypes) =>
-    Number(parts.find(p => p.type === type)?.value ?? 0)
-
-  return {
-    year: read('year'),
-    month: read('month'),
-    day: read('day'),
-    // Intl renders midnight as hour 24 in some locales' hour-cycle handling.
-    hour: read('hour') % 24,
-    minute: read('minute'),
-    second: read('second')
-  }
-}
-
-/** Offset of `timeZone` from UTC at `instant`, in milliseconds. */
-function offsetMs(instant: Date, timeZone: string): number {
-  const w = wallClock(instant, timeZone)
-  const asUtc = Date.UTC(w.year, w.month - 1, w.day, w.hour, w.minute, w.second)
-  return asUtc - Math.floor(instant.getTime() / 1000) * 1000
-}
-
-/** Calendar date of `instant` in `timeZone`, as `YYYY-MM-DD`. */
-export function formatDateKey(instant: Date, timeZone: string): string {
-  const w = wallClock(instant, resolveTimeZone(timeZone))
-  return `${w.year}-${String(w.month).padStart(2, '0')}-${String(w.day).padStart(2, '0')}`
-}
-
-/**
- * The instant at which the calendar day containing `instant` began in
- * `timeZone`. Used for "today" counters, which must roll over at the
- * restaurant's local midnight rather than the server's.
- */
-export function startOfDayInTimeZone(instant: Date, timeZone: string): Date {
-  const tz = resolveTimeZone(timeZone)
-  const localMidnight = utcMidnight(formatDateKey(instant, tz))
-
-  // Subtract the offset twice: the first pass lands near the right instant, the
-  // second corrects for a DST transition between midnight and `instant`.
-  const approximate = localMidnight - offsetMs(instant, tz)
-  return new Date(localMidnight - offsetMs(new Date(approximate), tz))
-}
-
-/** Parse a `YYYY-MM-DD` key into the matching UTC midnight, in milliseconds. */
-function utcMidnight(key: string): number {
-  const [year = 1970, month = 1, day = 1] = key.split('-').map(Number)
-  return Date.UTC(year, month - 1, day)
-}
-
-/** Bucket by day for short windows, by week for longer ones. */
-export function getGranularity(from: Date, to: Date): Granularity {
-  return differenceInCalendarDays(to, from) <= 31 ? 'day' : 'week'
+export function getGranularity(
+  from: Date,
+  to: Date,
+  timeZone: string
+): Granularity {
+  const days =
+    (utcMidnight(formatDateKey(to, timeZone)) -
+      utcMidnight(formatDateKey(from, timeZone))) /
+    DAY_MS
+  return days <= 31 ? 'day' : 'week'
 }
 
 /**
@@ -143,8 +68,14 @@ export function hourExpr(column: AnyColumn, timeZone: string) {
 }
 
 /**
- * Ordered list of every bucket key in [from, to] for the given granularity,
- * expressed in `timeZone` so the keys line up with {@link bucketExpr}.
+ * Ordered list of every bucket key in the half-open range [from, to) for the
+ * given granularity, expressed in `timeZone` so the keys line up with
+ * {@link bucketExpr}.
+ *
+ * The last key comes from the final instant the range includes, not from `to`
+ * itself. `to` is exclusive, so a range ending exactly at midnight would
+ * otherwise emit a trailing bucket the query can never put a row in, and the
+ * chart would end on a phantom empty day.
  *
  * Keys are pure calendar dates, so the walk happens on UTC-anchored midnights
  * where every step is exactly 24 hours and DST cannot skew it.
@@ -157,7 +88,7 @@ export function buildBucketKeys(
 ): string[] {
   const tz = resolveTimeZone(timeZone)
   const start = utcMidnight(formatDateKey(from, tz))
-  const end = utcMidnight(formatDateKey(to, tz))
+  const end = utcMidnight(formatDateKey(new Date(to.getTime() - 1), tz))
   const step = granularity === 'week' ? 7 * DAY_MS : DAY_MS
 
   const keys: string[] = []

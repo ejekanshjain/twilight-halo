@@ -57,7 +57,7 @@ export const getAdminDashboard = adminActionClient
     })
   )
   .action(async ({ parsedInput: { from, to } }) => {
-    const granularity = getGranularity(from, to)
+    const granularity = getGranularity(from, to, PLATFORM_TIME_ZONE)
     const keys = buildBucketKeys(from, to, granularity, PLATFORM_TIME_ZONE)
     const prev = getPreviousRange(from, to)
 

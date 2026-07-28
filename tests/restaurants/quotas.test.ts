@@ -1,8 +1,12 @@
-import { afterEach, describe, test } from 'bun:test'
+import { afterEach, describe, expect, setSystemTime, test } from 'bun:test'
+import { eq } from 'drizzle-orm'
 import { upsertCategoryAction } from '~/app/(app)/actions/categories'
 import { inviteMemberAction } from '~/app/(app)/actions/members'
 import { upsertMenuItemAction } from '~/app/(app)/actions/menu'
 import { upsertTableAction } from '~/app/(app)/actions/tables'
+import { db } from '~/db'
+import { salesOrdersTable } from '~/db/schema'
+import { assertOrderQuota } from '~/lib/plan-limits'
 import { asUser, expectData, expectServerError, Fixtures } from '../helpers'
 
 describe('plan quotas', () => {
@@ -120,5 +124,165 @@ describe('plan quotas', () => {
       })
     )
     expectData(invite)
+  })
+})
+
+describe('monthly order quota boundary', () => {
+  const fx = new Fixtures()
+
+  afterEach(() => {
+    setSystemTime()
+    return fx.cleanup()
+  })
+
+  /**
+   * The quota resets on the restaurant's calendar. These cases sit in the gap
+   * between the UTC month and the local one, where the two disagree about which
+   * month an order belongs to.
+   */
+  /** Seeds one order for the restaurant and back-dates it. */
+  const seedOrderAt = async (
+    ws: Awaited<ReturnType<Fixtures['workspace']>>,
+    createdAt: string
+  ) => {
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00'
+      }
+    })
+    await db
+      .update(salesOrdersTable)
+      .set({ createdAt: new Date(createdAt) })
+      .where(eq(salesOrdersTable.id, order.id))
+  }
+
+  test('an order the UTC month has already left still counts locally', async () => {
+    // 18:00 on 31 January where the restaurant is, so its month is January.
+    // UTC has already turned over to February.
+    setSystemTime(new Date('2026-02-01T06:00:00.000Z'))
+
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { timezone: 'Etc/GMT+12' }
+    })
+    await fx.updatePlan(ws.plan.id, { maxOrdersPerMonth: 1 })
+
+    // Mid-January locally, which a UTC-month count would place in a month that
+    // is already over and so would not count at all.
+    await seedOrderAt(ws, '2026-01-15T00:00:00.000Z')
+
+    expect(assertOrderQuota(ws.restaurant.id)).rejects.toThrow('monthly limit')
+  })
+
+  test('an order in the previous local month does not count', async () => {
+    setSystemTime(new Date('2026-02-01T06:00:00.000Z'))
+
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { timezone: 'Etc/GMT+12' }
+    })
+    await fx.updatePlan(ws.plan.id, { maxOrdersPerMonth: 1 })
+
+    // December locally, so the January allowance is untouched.
+    await seedOrderAt(ws, '2025-12-20T00:00:00.000Z')
+
+    await assertOrderQuota(ws.restaurant.id)
+  })
+
+  test('the month boundary itself falls on the local midnight', async () => {
+    setSystemTime(new Date('2026-02-01T06:00:00.000Z'))
+
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { timezone: 'Etc/GMT+12' }
+    })
+    await fx.updatePlan(ws.plan.id, { maxOrdersPerMonth: 1 })
+
+    // Midnight on 1 January where the restaurant is, to the millisecond. One
+    // tick earlier is December and must not count.
+    await seedOrderAt(ws, '2026-01-01T11:59:59.999Z')
+    await assertOrderQuota(ws.restaurant.id)
+
+    await seedOrderAt(ws, '2026-01-01T12:00:00.000Z')
+    expect(assertOrderQuota(ws.restaurant.id)).rejects.toThrow('monthly limit')
+  })
+
+  test('an order the UTC month has not started yet still counts locally', async () => {
+    // The mirror image: a restaurant ahead of UTC, whose local month began
+    // while UTC was still in the previous one.
+    setSystemTime(new Date('2026-02-01T00:00:00.000Z'))
+
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { timezone: 'Pacific/Kiritimati' }
+    })
+    await fx.updatePlan(ws.plan.id, { maxOrdersPerMonth: 1 })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00'
+      }
+    })
+    // 02:00 on 1 February where the restaurant is, 12:00 on 31 January in UTC.
+    await db
+      .update(salesOrdersTable)
+      .set({ createdAt: new Date('2026-01-31T12:00:00.000Z') })
+      .where(eq(salesOrdersTable.id, order.id))
+
+    expect(assertOrderQuota(ws.restaurant.id)).rejects.toThrow('monthly limit')
+  })
+
+  test('the count is scoped to one restaurant', async () => {
+    setSystemTime(new Date('2026-02-15T12:00:00.000Z'))
+
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { timezone: 'Asia/Kolkata' }
+    })
+    const neighbour = await fx.workspace({
+      plan: 'pro',
+      restaurant: { timezone: 'Asia/Kolkata' }
+    })
+    await fx.updatePlan(ws.plan.id, { maxOrdersPerMonth: 1 })
+
+    const neighbourOps = await fx.ops(neighbour.restaurant, {
+      menuPrice: '100.00'
+    })
+    await fx.seedOrder(neighbour.restaurant, {
+      menuItem: {
+        id: neighbourOps.menuItem.id,
+        name: neighbourOps.menuItem.name,
+        price: '100.00'
+      }
+    })
+
+    // The neighbour's order must not consume this restaurant's allowance.
+    await assertOrderQuota(ws.restaurant.id)
+  })
+
+  test('an unlimited plan skips the count entirely', async () => {
+    setSystemTime(new Date('2026-02-15T12:00:00.000Z'))
+
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { timezone: 'Asia/Kolkata' }
+    })
+    await fx.updatePlan(ws.plan.id, { maxOrdersPerMonth: -1 })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+    await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00'
+      }
+    })
+
+    await assertOrderQuota(ws.restaurant.id, 500)
   })
 })

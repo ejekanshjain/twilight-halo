@@ -76,9 +76,19 @@ const adminFilters: DataTableFilter[] = [
 ]
 
 type SupportTicketsTableProps =
-  | { mode: 'admin'; basePath: string; restaurantId?: undefined }
-  | { mode: 'account'; basePath: string; restaurantId?: undefined }
-  | { mode: 'app'; basePath: string; restaurantId: string }
+  | {
+      mode: 'admin'
+      basePath: string
+      restaurantId?: undefined
+      timeZone?: undefined
+    }
+  | {
+      mode: 'account'
+      basePath: string
+      restaurantId?: undefined
+      timeZone?: undefined
+    }
+  | { mode: 'app'; basePath: string; restaurantId: string; timeZone: string }
 
 const COPY = {
   admin: {
@@ -103,7 +113,8 @@ const COPY = {
 export function SupportTicketsTable({
   mode,
   basePath,
-  restaurantId
+  restaurantId,
+  timeZone
 }: SupportTicketsTableProps) {
   const [queryState, setQueryState] = useQueryStates({
     page: parseAsInteger.withDefault(1),
@@ -221,7 +232,8 @@ export function SupportTicketsTable({
       accessorKey: 'createdAt',
       header: 'Created',
       enableSorting: true,
-      cell: ({ row }) => formatDate(row.original.createdAt, { short: true })
+      cell: ({ row }) =>
+        formatDate(row.original.createdAt, { short: true, timeZone })
     },
     {
       id: 'actions',

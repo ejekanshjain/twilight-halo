@@ -21,7 +21,7 @@ import {
   varchar
 } from 'drizzle-orm/pg-core'
 import type { RestaurantTheme } from '~/lib/theme'
-import { commonFieldDefs, nonNegativeCheck } from './common'
+import { atLeastCheck, commonFieldDefs, nonNegativeCheck } from './common'
 import {
   billingCycleEnum,
   discountApplyEnum,
@@ -143,13 +143,19 @@ export const plansTable = pgTable(
     uniqueIndex('plans_single_trial_plan_idx')
       .on(table.trial)
       .where(sql`${table.trial} = true`),
-    nonNegativeCheck('plans_limits_non_negative', [
-      table.sortOrder,
-      table.maxTables,
-      table.maxMenuItems,
-      table.maxStaffUsers,
-      table.maxOrdersPerMonth
-    ])
+    nonNegativeCheck('plans_sort_order_non_negative', [table.sortOrder]),
+    // -1 is the "unlimited" sentinel the quota assertions in plan-limits.ts
+    // check for, so these floor at -1 rather than 0.
+    atLeastCheck(
+      'plans_limits_at_least_unlimited',
+      [
+        table.maxTables,
+        table.maxMenuItems,
+        table.maxStaffUsers,
+        table.maxOrdersPerMonth
+      ],
+      -1
+    )
   ]
 )
 

@@ -184,10 +184,16 @@ describe('database CHECK constraints', () => {
     const ws = await fx.workspace({ plan: 'pro' })
     const ops = await fx.ops(ws.restaurant)
 
+    // -1 is the "unlimited" sentinel the quota assertions read, so it has to
+    // survive. Anything below it is a mistake.
+    await db
+      .update(plansTable)
+      .set({ maxTables: -1 })
+      .where(eq(plansTable.id, ws.plan.id))
     await expectRejected(
       db
         .update(plansTable)
-        .set({ maxTables: -1 })
+        .set({ maxTables: -2 })
         .where(eq(plansTable.id, ws.plan.id))
     )
     await expectRejected(

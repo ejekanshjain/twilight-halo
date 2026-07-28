@@ -34,11 +34,14 @@ import {
 export function SupportTicketConversation({
   ticketId,
   backHref,
-  mode
+  mode,
+  timeZone
 }: {
   ticketId: string
   backHref: string
   mode: 'app' | 'admin'
+  /** Restaurant zone, when the ticket is being read inside a restaurant. */
+  timeZone?: string
 }) {
   const [message, setMessage] = useState('')
   const { data, isLoading, refetch } = useSafeActionQuery(
@@ -100,7 +103,8 @@ export function SupportTicketConversation({
               <SupportStatusBadge status={data.ticket.status} />
               <SupportPriorityBadge priority={data.ticket.priority} />
               <span className="text-muted-foreground text-sm">
-                Created {formatDate(data.ticket.createdAt, { short: true })}
+                Created{' '}
+                {formatDate(data.ticket.createdAt, { short: true, timeZone })}
               </span>
             </div>
           </div>
@@ -157,7 +161,12 @@ export function SupportTicketConversation({
                       {item.isAdmin
                         ? 'Support Team'
                         : item.userName || item.userEmail || 'Customer'}{' '}
-                      · {formatDate(item.createdAt, { short: true })}
+                      ·{' '}
+                      {formatDate(item.createdAt, {
+                        short: true,
+                        time: true,
+                        timeZone
+                      })}
                     </div>
                     <p className="text-sm leading-relaxed whitespace-pre-wrap">
                       {item.message}
@@ -214,7 +223,10 @@ export function SupportTicketConversation({
               <dt className="text-muted-foreground">Resolved</dt>
               <dd>
                 {data.ticket.resolvedAt
-                  ? formatDate(data.ticket.resolvedAt, { short: true })
+                  ? formatDate(data.ticket.resolvedAt, {
+                      short: true,
+                      timeZone
+                    })
                   : '-'}
               </dd>
             </div>

@@ -1,7 +1,6 @@
 'use client'
 
 import { ColumnDef } from '@tanstack/react-table'
-import { format } from 'date-fns'
 import { FileText, Plus } from 'lucide-react'
 import Link from 'next/link'
 import {
@@ -17,6 +16,7 @@ import { PageHeading } from '~/components/page-heading'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { formatCurrency } from '~/lib/format-currency'
+import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { getInvoicesAction } from '../../../../actions/invoices'
 import { useRestaurantContext } from '../../../_components/restaurant-context'
@@ -72,7 +72,7 @@ function formatStatusLabel(value: string) {
 }
 
 export function InvoicesClient() {
-  const { id: restaurantId, currencyCode } = useRestaurantContext()
+  const { id: restaurantId, currencyCode, timezone } = useRestaurantContext()
 
   const [queryState, setQueryState] = useQueryStates({
     page: parseAsInteger.withDefault(1),
@@ -226,7 +226,12 @@ export function InvoicesClient() {
       header: 'Issued',
       enableSorting: true,
       cell: ({ row }) =>
-        format(new Date(row.original.issuedAt), 'MMM d, h:mm a')
+        formatDate(row.original.issuedAt, {
+          short: true,
+          noYear: true,
+          time: true,
+          timeZone: timezone
+        })
     }
   ]
 

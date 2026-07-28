@@ -54,7 +54,7 @@ function formatRateSummary(rates: TaxRate[]) {
 }
 
 export function TaxClassesContent() {
-  const { id: restaurantId } = useRestaurantContext()
+  const { id: restaurantId, timezone } = useRestaurantContext()
 
   const [queryState, setQueryState] = useQueryStates({
     page: parseAsInteger.withDefault(1),
@@ -144,7 +144,8 @@ export function TaxClassesContent() {
       accessorKey: 'createdAt',
       header: 'Added',
       enableSorting: true,
-      cell: ({ row }) => formatDate(row.original.createdAt, { short: true })
+      cell: ({ row }) =>
+        formatDate(row.original.createdAt, { short: true, timeZone: timezone })
     },
     {
       id: 'actions',

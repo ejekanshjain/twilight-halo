@@ -5,12 +5,14 @@ import {
   menuCategoriesTable,
   menuItemsTable,
   plansTable,
+  restaurantsTable,
   restaurantTablesTable,
   restaurantUsersTable,
   salesOrdersTable,
   subscriptionsTable
 } from '~/db/schema'
 import { activePlanAssignmentWhere } from '~/lib/plan-assignments'
+import { startOfMonthInTimeZone } from '~/lib/timezone'
 
 type Plan = typeof plansTable.$inferSelect
 
@@ -67,13 +69,25 @@ const getStaffCount = async (restaurantId: string) => {
   return row?.count || 0
 }
 
+/**
+ * Orders placed so far in the restaurant's current calendar month.
+ *
+ * The month turns over at the restaurant's local midnight, so a quota does not
+ * reset mid-service for anyone whose zone differs from the server's.
+ */
 const getMonthlyOrderCount = async (restaurantId: string) => {
-  const now = new Date()
-  const monthStart = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
-  )
-  const monthEnd = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)
+  const restaurant = await db.query.restaurantsTable.findFirst({
+    where: eq(restaurantsTable.id, restaurantId),
+    columns: { timezone: true }
+  })
+  const timeZone = restaurant?.timezone ?? 'UTC'
+
+  const monthStart = startOfMonthInTimeZone(new Date(), timeZone)
+  const monthEnd = startOfMonthInTimeZone(
+    // 46 days clears the longest month and never reaches the one after, so
+    // this always lands inside the following month.
+    new Date(monthStart.getTime() + 46 * 86_400_000),
+    timeZone
   )
   const [row] = await db
     .select({ count: count() })

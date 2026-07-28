@@ -1,7 +1,6 @@
 'use client'
 
 import { useQueryClient } from '@tanstack/react-query'
-import { format } from 'date-fns'
 import {
   ArrowLeft,
   Check,
@@ -31,6 +30,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
 import { Separator } from '~/components/ui/separator'
 import { salesOrderStatusEnum } from '~/db/schema'
 import { formatCurrency } from '~/lib/format-currency'
+import { formatDateTime } from '~/lib/format-date'
 import {
   useSafeActionMutation,
   useSafeActionQuery
@@ -62,7 +62,7 @@ export function OrderDetailClient({
   restaurantId,
   orderId
 }: OrderDetailClientProps) {
-  const { currencyCode } = useRestaurantContext()
+  const { currencyCode, timezone } = useRestaurantContext()
   const queryClient = useQueryClient()
 
   const [isEditing, setIsEditing] = useState(false)
@@ -190,7 +190,7 @@ export function OrderDetailClient({
       {/* Page heading */}
       <PageHeading
         title={`Order #${order.orderNumber}`}
-        description={`Placed on ${format(new Date(order.createdAt), 'PPPp')}`}
+        description={`Placed on ${formatDateTime(order.createdAt, { timeZone: timezone })}`}
         icon={ShoppingBag}
       >
         <div className="flex items-center gap-2">
@@ -562,7 +562,10 @@ export function OrderDetailClient({
                   )}
                   <p className="text-muted-foreground text-xs">
                     Reviewed on{' '}
-                    {format(new Date(order.review.createdAt), 'PPp')}
+                    {formatDateTime(order.review.createdAt, {
+                      timeZone: timezone,
+                      short: true
+                    })}
                   </p>
                 </div>
               ) : (

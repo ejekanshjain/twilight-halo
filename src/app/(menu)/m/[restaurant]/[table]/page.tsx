@@ -68,6 +68,7 @@ export default async function MenuPage({
       id: restaurant.data.id,
       name: restaurant.data.name,
       currencyCode: restaurant.data.currencyCode,
+      timezone: restaurant.data.timezone,
       enableOrdering: plan.enableOrdering && restaurant.data.enableOrdering,
       enablePayment: plan.enablePayments && restaurant.data.enablePayment,
       theme: plan.enableTheme ? restaurantTheme : null,

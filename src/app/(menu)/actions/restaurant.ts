@@ -27,6 +27,7 @@ const getRestaurantBySlug = actionClient
           enableOrdering: true,
           enablePayment: true,
           currencyCode: true,
+          timezone: true,
           theme: true,
           logoUrl: true
         }

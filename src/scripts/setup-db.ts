@@ -56,20 +56,44 @@ export async function setupDatabase(db: SetupDbClient): Promise<void> {
    * Counter resets to 1 at the start of each calendar year per restaurant,
    * which shortens the number and scopes it to a year.
    *
+   * The year is the restaurant's, taken from `restaurants.timezone`, so a
+   * restaurant whose local year has already turned over does not keep issuing
+   * numbers stamped with the previous one. An unusable stored zone falls back
+   * to UTC rather than raising, since this runs inside the insert path and must
+   * never be the reason an order cannot be placed.
+   *
    * Atomicity guarantee:
    *   INSERT ... ON CONFLICT ... DO UPDATE is a single atomic operation in
    *   Postgres - no two concurrent calls can receive the same counter value.
    *
    * @param {TEXT} p_restaurant_id - The restaurant's ID (CUID)
+   * @param {TIMESTAMPTZ} p_at - The instant to take the year from. Defaults to
+   *   now(); the trigger never passes it, and tests use it to pin a date.
    * @returns {TEXT} e.g. "ORD-2026-000001"
    */
   await db.execute(sql`
-    CREATE OR REPLACE FUNCTION get_next_sales_order_number(p_restaurant_id TEXT)
+    CREATE OR REPLACE FUNCTION get_next_sales_order_number(
+        p_restaurant_id TEXT,
+        p_at TIMESTAMPTZ DEFAULT now()
+    )
     RETURNS TEXT AS $$
     DECLARE
-        current_year INTEGER := EXTRACT(YEAR FROM CURRENT_DATE);
-        new_number   INTEGER;
+        restaurant_tz TEXT;
+        current_year  INTEGER;
+        new_number    INTEGER;
     BEGIN
+        SELECT timezone INTO restaurant_tz
+        FROM restaurants
+        WHERE id = p_restaurant_id;
+
+        BEGIN
+            current_year := EXTRACT(
+                YEAR FROM (p_at AT TIME ZONE COALESCE(restaurant_tz, 'UTC'))
+            );
+        EXCEPTION WHEN OTHERS THEN
+            current_year := EXTRACT(YEAR FROM (p_at AT TIME ZONE 'UTC'));
+        END;
+
         INSERT INTO sales_order_counter (restaurant_id, year, counter)
         VALUES (p_restaurant_id, current_year, 1)
         ON CONFLICT (restaurant_id, year)

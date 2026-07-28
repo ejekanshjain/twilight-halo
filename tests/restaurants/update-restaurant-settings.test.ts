@@ -145,4 +145,35 @@ describe('updateRestaurantSettingsAction', () => {
     expectData<NonNullable<(typeof result)['data']>>(result)
     expect(result.data.logoUrl).toBeNull()
   })
+
+  test('rejects a timezone the runtime does not recognise', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    // The stored zone drives SQL bucketing, order numbering, and quota resets,
+    // so a value no zone database knows has to be refused at the point of write.
+    for (const timezone of [
+      'Not/AZone',
+      'IST',
+      "UTC'; drop table sales_orders; --"
+    ]) {
+      const result = await asUser(ws.owner, () =>
+        updateRestaurantSettingsAction(
+          restaurantSettingsInput(ws.restaurant, { timezone })
+        )
+      )
+      expect(result.validationErrors).toBeTruthy()
+    }
+
+    const accepted = await asUser(ws.owner, () =>
+      updateRestaurantSettingsAction(
+        restaurantSettingsInput(ws.restaurant, {
+          timezone: 'America/Los_Angeles'
+        })
+      )
+    )
+    expectData<NonNullable<(typeof accepted)['data']>>(accepted)
+    expect((await getRestaurantById(ws.restaurant.id))?.timezone).toBe(
+      'America/Los_Angeles'
+    )
+  })
 })

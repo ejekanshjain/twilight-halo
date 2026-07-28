@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { Controller, useFormContext, useWatch } from 'react-hook-form'
+import { TimezonePicker } from '~/components/timezone-picker'
 import { Button } from '~/components/ui/button'
 import {
   Field,
@@ -275,10 +276,16 @@ export function BasicDetailsStep({
             <Field orientation="vertical" data-invalid={!!errors.timezone}>
               <FieldContent>
                 <FieldTitle>Timezone</FieldTitle>
-                <Input
-                  placeholder="Asia/Kolkata"
-                  {...register('timezone')}
-                  aria-invalid={!!errors.timezone}
+                <Controller
+                  control={control}
+                  name="timezone"
+                  render={({ field }) => (
+                    <TimezonePicker
+                      value={field.value}
+                      onChange={field.onChange}
+                      invalid={!!errors.timezone}
+                    />
+                  )}
                 />
                 <FieldError errors={[errors.timezone]} />
               </FieldContent>

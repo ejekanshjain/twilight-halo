@@ -32,13 +32,13 @@ import {
   getPreviousRange,
   hourExpr,
   pctDelta,
-  startOfDayInTimeZone,
   toNumber,
   zeroFill
 } from '~/lib/dashboard-metrics'
 import { isManagerRole } from '~/lib/rbac'
 import { assertMember } from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
+import { startOfDayInTimeZone } from '~/lib/timezone'
 
 const ACTIVE_ORDER_STATUSES = ['pending', 'preparing', 'ready'] as const
 
@@ -63,7 +63,7 @@ export const getRestaurantDashboard = authActionClient
     })
     const timeZone = restaurant?.timezone ?? 'UTC'
 
-    const granularity = getGranularity(from, to)
+    const granularity = getGranularity(from, to, timeZone)
     const keys = buildBucketKeys(from, to, granularity, timeZone)
     const prev = getPreviousRange(from, to)
     const todayStart = startOfDayInTimeZone(new Date(), timeZone)

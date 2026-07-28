@@ -1,7 +1,6 @@
 'use client'
 
 import { ColumnDef } from '@tanstack/react-table'
-import { format } from 'date-fns'
 import { ShoppingBag } from 'lucide-react'
 import Link from 'next/link'
 import {
@@ -16,6 +15,7 @@ import { DataTableFilter } from '~/components/data-table/types'
 import { PageHeading } from '~/components/page-heading'
 import { Badge } from '~/components/ui/badge'
 import { formatCurrency } from '~/lib/format-currency'
+import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { getOrdersAction } from '../../../../actions/orders'
 import { useRestaurantContext } from '../../../_components/restaurant-context'
@@ -65,7 +65,7 @@ const statusColor = (status: OrderStatus) => {
 }
 
 export function OrdersClient() {
-  const { id: restaurantId, currencyCode } = useRestaurantContext()
+  const { id: restaurantId, currencyCode, timezone } = useRestaurantContext()
 
   const [queryState, setQueryState] = useQueryStates({
     page: parseAsInteger.withDefault(1),
@@ -175,7 +175,12 @@ export function OrdersClient() {
       header: 'Placed At',
       enableSorting: true,
       cell: ({ row }) =>
-        format(new Date(row.original.createdAt), 'MMM d, h:mm a')
+        formatDate(row.original.createdAt, {
+          short: true,
+          noYear: true,
+          time: true,
+          timeZone: timezone
+        })
     }
   ]
 

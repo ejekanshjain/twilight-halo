@@ -78,7 +78,7 @@ const typeColor = (type: MenuItem['type']) => {
 }
 
 export default function MenuPage() {
-  const { id: restaurantId, currencyCode } = useRestaurantContext()
+  const { id: restaurantId, currencyCode, timezone } = useRestaurantContext()
 
   const [queryState, setQueryState] = useQueryStates({
     page: parseAsInteger.withDefault(1),
@@ -241,7 +241,8 @@ export default function MenuPage() {
       accessorKey: 'createdAt',
       header: 'Added',
       enableSorting: true,
-      cell: ({ row }) => formatDate(row.original.createdAt, { short: true })
+      cell: ({ row }) =>
+        formatDate(row.original.createdAt, { short: true, timeZone: timezone })
     },
     {
       id: 'actions',

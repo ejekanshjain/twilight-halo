@@ -43,7 +43,7 @@ const filters: DataTableFilter[] = [
 ]
 
 export default function ReviewsPage() {
-  const { id: restaurantId } = useRestaurantContext()
+  const { id: restaurantId, timezone } = useRestaurantContext()
 
   const columns: ColumnDef<Review, any>[] = [
     {
@@ -97,7 +97,8 @@ export default function ReviewsPage() {
       accessorKey: 'createdAt',
       header: 'Reviewed On',
       enableSorting: true,
-      cell: ({ row }) => formatDate(row.original.createdAt, { short: true })
+      cell: ({ row }) =>
+        formatDate(row.original.createdAt, { short: true, timeZone: timezone })
     }
   ]
 

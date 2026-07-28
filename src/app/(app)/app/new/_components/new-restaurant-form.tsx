@@ -5,6 +5,7 @@ import { useAction } from 'next-safe-action/hooks'
 import { useEffect, useState, useTransition } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
+import { browserTimeZone } from '~/components/timezone-picker'
 import { Badge } from '~/components/ui/badge'
 
 import { createRestaurantAction } from '../../../actions/restaurants'
@@ -51,8 +52,7 @@ export function NewRestaurantForm({
       postalCode: '',
       country: 'India',
       currencyCode: 'INR',
-      timezone:
-        Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata',
+      timezone: browserTimeZone(),
       gstin: '',
       pan: '',
       billingEmail: '',

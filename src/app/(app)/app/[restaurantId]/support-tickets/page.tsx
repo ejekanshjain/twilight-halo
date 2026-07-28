@@ -20,6 +20,7 @@ export default async function AppSupportTicketsPage({
       mode="app"
       restaurantId={restaurantId}
       basePath={`/app/${restaurantId}/support-tickets`}
+      timeZone={restaurant.data.timezone}
     />
   )
 }
