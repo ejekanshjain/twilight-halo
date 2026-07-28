@@ -8,16 +8,17 @@ Twilight Halo is a multi-tenant SaaS platform for restaurant operations: QR-code
 
 ## Coding preferences
 
-- Keep things simple. Channel "yagni" energy unless told otherwise.
-- Typesafety is useful, take advantage of it.
-- Write code that does not introduce security vulnerabilities, and include appropriate authorization checks, input validation and follow best security practices.
+- Keep things simple. Channel “yagni” energy unless told otherwise.
+- Type safety is useful; take advantage of it.
+- Don't write code that introduces security vulnerabilities. Include authorization checks and input validation, and follow security best practices.
 - Don't be scared to propose bold ideas or breaking changes if they can meaningfully benefit our work.
-- Be careful with destructive actions that are not explicitly requested by the user.
+- Be careful with destructive actions I haven't explicitly requested.
 - Write performant, optimized code.
-- Tests are good! Endless smoke tests, "regression tests" for feature deletions, etc, much less good. Tests should be focused, not slop.
-- Comments are a great way to clarify functionality and how code is used. Don't comment every line, but feel free to describe (concisely) how functions are used above function definitions, classes, etc or only trickly lines of code.
-- If you need a paragraph-long comment to justify why the workaround is OK, the code is wrong, fix the code unless explicitly told otherwise.
-- When designing or building something new, ask when unsure about a design or flow decision instead of assuming, unless the answer is obvious. State your recommendation. Give suggested answers so I can confirm or redirect.
+- Tests are good! Endless smoke tests and “regression tests” for feature deletions are much less good. Tests should be focused, not slop.
+- Comments are a great way to clarify functionality and how code is used. Don't comment every line. Concisely describe how functions and classes are used above their definitions, and explain only the tricky lines.
+- If you need a paragraph-long comment to justify why a workaround is OK, the code is wrong. Fix the code unless I tell you otherwise.
+- When designing or building something new, ask me about any design or flow decision you're unsure about, unless the answer is obvious. I'd rather clarify upfront than redo work built on an assumption. When you ask, give your recommendation and suggested answers so I can confirm, redirect, or decide.
+- Report any bug, problem, or security issue you notice anywhere in the codebase, even if it's unrelated to the current work. Don't silently fix or ignore it.
 
 ## Commands
 
