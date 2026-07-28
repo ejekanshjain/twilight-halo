@@ -26,14 +26,9 @@ import {
 } from '~/components/ui/card'
 import { Separator } from '~/components/ui/separator'
 import { getAuthSession } from '~/lib/auth'
+import { sanitizeCallbackUrl } from '~/lib/callback-url'
 import { EmailLoginForm } from './email-login-form'
 import { SocialLoginButtons } from './social-login-buttons'
-
-function sanitizeCallback(value: string | string[] | undefined) {
-  if (typeof value !== 'string') return null
-  if (!value.startsWith('/') || value.startsWith('//')) return null
-  return value
-}
 
 /**
  * Login Page Component
@@ -50,7 +45,7 @@ export default async function LoginPage({
 }) {
   const authSession = await getAuthSession()
   const resolvedParams = (await searchParams) ?? {}
-  const callbackUrl = sanitizeCallback(resolvedParams.callbackUrl)
+  const callbackUrl = sanitizeCallbackUrl(resolvedParams.callbackUrl)
 
   if (authSession?.isAdmin) {
     return redirect(callbackUrl ?? '/admin')
