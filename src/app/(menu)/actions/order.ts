@@ -126,7 +126,7 @@ export const createOrderAction = actionClient
               currencyCode: true
             }
           }),
-          getCartItemsHelper(cartId),
+          getCartItemsHelper(cartId, restaurantId),
           db
             .update(guestSessionsTable)
             .set({

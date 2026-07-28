@@ -1,5 +1,5 @@
 import { createId } from '@paralleldrive/cuid2'
-import { asc, desc, eq } from 'drizzle-orm'
+import { and, asc, desc, eq } from 'drizzle-orm'
 import { cookies } from 'next/headers'
 import { db } from '~/db'
 import {
@@ -75,6 +75,27 @@ export async function handleCartSession(
 
   let cartSessionId = cookieStore.get(cookieName)?.value
 
+  if (cartSessionId) {
+    // A cookie value that doesn't resolve to a cart owned by this
+    // restaurant/table (forged, stale, or cross-tenant) is discarded rather
+    // than trusted, and a fresh cart is minted below.
+
+    const existingCart = await db.query.cartsTable.findFirst({
+      where: and(
+        eq(cartsTable.id, cartSessionId),
+        eq(cartsTable.restaurantId, restaurantId),
+        eq(cartsTable.tableId, tableId)
+      ),
+      columns: {
+        id: true
+      }
+    })
+
+    if (!existingCart) {
+      cartSessionId = undefined
+    }
+  }
+
   if (!cartSessionId) {
     cartSessionId = cartsTable.id.defaultFn
       ? (cartsTable.id.defaultFn() as string)
@@ -135,7 +156,10 @@ export type CartItem = {
   error: boolean
 }
 
-export const getCartItemsHelper = async (cartId: string) => {
+export const getCartItemsHelper = async (
+  cartId: string,
+  restaurantId: string
+) => {
   const items = await db.query.cartItemsTable.findMany({
     where: eq(cartItemsTable.cartId, cartId),
     columns: {
@@ -158,7 +182,8 @@ export const getCartItemsHelper = async (cartId: string) => {
           compareAtPrice: true,
           isAvailable: true,
           isTaxable: true,
-          taxClassId: true
+          taxClassId: true,
+          restaurantId: true
         },
         with: {
           images: {
@@ -200,6 +225,11 @@ export const getCartItemsHelper = async (cartId: string) => {
 
   const cartItems: CartItem[] = []
   for (const item of items) {
+    if (item.menuItem.restaurantId !== restaurantId) {
+      await db.delete(cartItemsTable).where(eq(cartItemsTable.id, item.id))
+      continue
+    }
+
     let error = false
 
     if (item.menuItem.status !== 'active' || !item.menuItem.isAvailable) {

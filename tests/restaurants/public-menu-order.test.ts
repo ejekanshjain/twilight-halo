@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { eq } from 'drizzle-orm'
+import { cookies } from 'next/headers'
 import { getOrderByIdAction } from '~/app/(app)/actions/orders'
 import { upsertTaxClassAction } from '~/app/(app)/actions/tax-classes'
 import {
@@ -8,12 +9,17 @@ import {
   removeCartItem,
   updateCartItemQuantity
 } from '~/app/(menu)/actions/cart'
+import { getCartItemsHelper, handleCartSession } from '~/app/(menu)/actions/lib'
 import {
   createOrderAction,
   getRecentGuestOrdersAction
 } from '~/app/(menu)/actions/order'
 import { db } from '~/db'
-import { menuItemsTable, restaurantTableSessionsTable } from '~/db/schema'
+import {
+  cartItemsTable,
+  menuItemsTable,
+  restaurantTableSessionsTable
+} from '~/db/schema'
 import {
   asAnonymous,
   asUser,
@@ -491,5 +497,103 @@ describe('public menu ordering (guest checkout)', () => {
       })
     )
     expect(result?.data ?? null).toBeNull()
+  })
+
+  test('forged cart cookie for another restaurant is rejected, not reused', async () => {
+    const a = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const b = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const opsA = await fx.ops(a.restaurant, { menuPrice: '999.00' })
+    const opsB = await fx.ops(b.restaurant, { menuPrice: '10.00' })
+
+    // Guest fills a cart at restaurant A and we capture the raw cart cookie
+    // value an attacker could copy onto a request for restaurant B.
+    const stolenCartId = await asAnonymous(async () => {
+      await addToCart({
+        restaurantId: a.restaurant.id,
+        tableId: opsA.table.id,
+        itemId: opsA.menuItem.id,
+        quantity: 1
+      })
+      const jar = await cookies()
+      return jar.get(`cart_session_id_${a.restaurant.id}_${opsA.table.id}`)!
+        .value
+    })
+
+    await asAnonymous(async () => {
+      const jar = await cookies()
+      jar.set(
+        `cart_session_id_${b.restaurant.id}_${opsB.table.id}`,
+        stolenCartId
+      )
+
+      // The forged cookie must not resolve to restaurant A's cart/items.
+      const cart = await getCartItems({
+        restaurantId: b.restaurant.id,
+        tableId: opsB.table.id
+      })
+      expectData(cart)
+      expect(cart.data).toEqual([])
+
+      // Checking out from B must only ever charge for B's own items.
+      await addToCart({
+        restaurantId: b.restaurant.id,
+        tableId: opsB.table.id,
+        itemId: opsB.menuItem.id,
+        quantity: 1
+      })
+      const order = await createOrderAction({
+        restaurantId: b.restaurant.id,
+        tableId: opsB.table.id,
+        customerName: 'Forged Cookie',
+        customerPhone: '9876543210'
+      })
+      expectData(order)
+
+      const detail = await asUser(b.staff, () =>
+        getOrderByIdAction({
+          orderId: order.data.id,
+          restaurantId: b.restaurant.id
+        })
+      )
+      expectData(detail)
+      expect(Number(detail.data.total)).toBe(10)
+      expect(detail.data.items).toHaveLength(1)
+      expect(detail.data.items[0]!.menuItemId).toBe(opsB.menuItem.id)
+    })
+  })
+
+  test('getCartItemsHelper drops cart items whose menu item belongs to another restaurant', async () => {
+    const a = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const b = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const opsA = await fx.ops(a.restaurant)
+    const opsB = await fx.ops(b.restaurant)
+
+    const cartId = await asAnonymous(() =>
+      handleCartSession(b.restaurant.id, opsB.table.id)
+    )
+    expect(cartId).toBeTruthy()
+
+    // Simulate a corrupted/legacy row: a cart owned by restaurant B holding
+    // a line item for restaurant A's menu item.
+    await db.insert(cartItemsTable).values({
+      cartId: cartId!,
+      menuItemId: opsA.menuItem.id,
+      quantity: 1
+    })
+
+    const items = await getCartItemsHelper(cartId!, b.restaurant.id)
+    expect(items).toEqual([])
   })
 })

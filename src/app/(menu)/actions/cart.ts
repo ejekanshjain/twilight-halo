@@ -27,7 +27,7 @@ export const getCartItems = actionClient
       const cartSessionId = await handleCartSession(restaurantId, tableId)
       if (!cartSessionId) return null
 
-      return await getCartItemsHelper(cartSessionId)
+      return await getCartItemsHelper(cartSessionId, restaurantId)
     } catch (err) {
       console.error('Actions Error: getCartItems', err)
       return null
