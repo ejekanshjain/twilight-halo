@@ -45,10 +45,12 @@ import { Separator } from '~/components/ui/separator'
 import { Textarea } from '~/components/ui/textarea'
 import { formatCurrency } from '~/lib/format-currency'
 import { PAYMENT_METHOD_LABELS, type PaymentMethod } from '~/lib/invoices'
+import { canManageBilling } from '~/lib/rbac'
 import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
+import { useRestaurantContext } from '../../../../_components/restaurant-context'
 
 const METHODS = Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]
 
@@ -72,6 +74,8 @@ export function InvoiceDetailClient({
 }) {
   const queryClient = useQueryClient()
   const queryKey = `invoice-${invoiceId}`
+  // Voids and refunds are owner/admin only; staff can record payments.
+  const canReverse = canManageBilling(useRestaurantContext().role)
 
   const { data: invoice, isLoading } = useSafeActionQuery(
     queryKey,
@@ -181,6 +185,7 @@ export function InvoiceDetailClient({
     (invoice.settlementStatus === 'unpaid' ||
       invoice.settlementStatus === 'partially_paid')
   const canVoidInvoice =
+    canReverse &&
     isIssued &&
     Number(invoice.amountPaid) === 0 &&
     invoice.payments.every(
@@ -423,10 +428,12 @@ export function InvoiceDetailClient({
                 const remaining =
                   Number(payment.amount) - Number(payment.refundedAmount)
                 const canVoidPayment =
+                  canReverse &&
                   isIssued &&
                   payment.status === 'completed' &&
                   Number(payment.refundedAmount) === 0
                 const canRefund =
+                  canReverse &&
                   isIssued &&
                   payment.status !== 'voided' &&
                   payment.status !== 'refunded' &&

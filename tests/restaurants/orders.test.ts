@@ -236,7 +236,7 @@ describe('orders', () => {
     expect(detail.data.activeInvoice?.id).toBe(inv.data.id)
 
     // edit blocked by terminal completed first; after void should still be completed
-    await asUser(ws.staff, () =>
+    await asUser(ws.owner, () =>
       voidInvoiceAction({
         restaurantId: ws.restaurant.id,
         invoiceId: inv.data.id,

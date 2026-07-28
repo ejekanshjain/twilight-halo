@@ -44,6 +44,7 @@ import {
 } from '~/lib/invoices'
 import { assertInvoicingEnabled } from '~/lib/plan-limits'
 import {
+  assertCanManageRestaurant,
   assertCanOperateRestaurant,
   assertMember
 } from '~/lib/restaurant-access'
@@ -828,12 +829,15 @@ export const recordPaymentAction = authActionClient
     })
   })
 
+// Reversals (void payment, refund, void invoice) move money back out and are
+// restricted to owner and admin. Staff can take payments.
+
 export const voidPaymentAction = authActionClient
   .inputSchema(voidPaymentSchema)
   .action(async ({ parsedInput, ctx: { user } }) => {
     const { restaurantId, paymentId, voidReason } = parsedInput
 
-    await assertCanOperateRestaurant(restaurantId, user.id)
+    await assertCanManageRestaurant(restaurantId, user.id)
     await assertInvoicingEnabled(restaurantId)
 
     return db.transaction(async tx => {
@@ -901,7 +905,7 @@ export const refundPaymentAction = authActionClient
       paymentReference
     } = parsedInput
 
-    await assertCanOperateRestaurant(restaurantId, user.id)
+    await assertCanManageRestaurant(restaurantId, user.id)
     await assertInvoicingEnabled(restaurantId)
 
     return db.transaction(async tx => {
@@ -986,7 +990,7 @@ export const voidInvoiceAction = authActionClient
   .action(async ({ parsedInput, ctx: { user } }) => {
     const { restaurantId, invoiceId, voidReason } = parsedInput
 
-    await assertCanOperateRestaurant(restaurantId, user.id)
+    await assertCanManageRestaurant(restaurantId, user.id)
     await assertInvoicingEnabled(restaurantId)
 
     return db.transaction(async tx => {

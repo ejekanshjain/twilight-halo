@@ -135,7 +135,7 @@ describe('plan gating & restaurant feature flags', () => {
 
     await fx.updatePlan(ws.plan.id, { enableInvoicing: false })
     expectServerError(
-      await asUser(ws.staff, () =>
+      await asUser(ws.owner, () =>
         refundPaymentAction({
           restaurantId: ws.restaurant.id,
           paymentId: pay.data.payment.id,
@@ -219,7 +219,7 @@ describe('feature gating: void payment and void invoice', () => {
     await fx.updatePlan(ws.plan.id, { enableInvoicing: false })
 
     expectServerError(
-      await asUser(ws.staff, () =>
+      await asUser(ws.owner, () =>
         voidPaymentAction({
           restaurantId: ws.restaurant.id,
           paymentId: pay.data.payment.id,
@@ -229,7 +229,7 @@ describe('feature gating: void payment and void invoice', () => {
       'invoicing'
     )
     expectServerError(
-      await asUser(ws.staff, () =>
+      await asUser(ws.owner, () =>
         voidInvoiceAction({
           restaurantId: ws.restaurant.id,
           invoiceId: inv.data.id,

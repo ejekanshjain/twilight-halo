@@ -330,7 +330,7 @@ describe('invoices', () => {
       'balance due'
     )
 
-    await asUser(ws.staff, () =>
+    await asUser(ws.owner, () =>
       voidInvoiceAction({
         restaurantId: ws.restaurant.id,
         invoiceId: inv.data.id,
@@ -381,7 +381,7 @@ describe('invoices', () => {
     )
     expectData(pay)
 
-    const voided = await asUser(ws.staff, () =>
+    const voided = await asUser(ws.owner, () =>
       voidPaymentAction({
         restaurantId: ws.restaurant.id,
         paymentId: pay.data.payment.id,
@@ -432,7 +432,7 @@ describe('invoices', () => {
     )
     expectData(pay)
 
-    const partialRefund = await asUser(ws.staff, () =>
+    const partialRefund = await asUser(ws.owner, () =>
       refundPaymentAction({
         restaurantId: ws.restaurant.id,
         paymentId: pay.data.payment.id,
@@ -458,7 +458,7 @@ describe('invoices', () => {
 
     // cannot void payment once refunded
     expectServerError(
-      await asUser(ws.staff, () =>
+      await asUser(ws.owner, () =>
         voidPaymentAction({
           restaurantId: ws.restaurant.id,
           paymentId: pay.data.payment.id,
@@ -470,7 +470,7 @@ describe('invoices', () => {
 
     // over-refund blocked
     expectServerError(
-      await asUser(ws.staff, () =>
+      await asUser(ws.owner, () =>
         refundPaymentAction({
           restaurantId: ws.restaurant.id,
           paymentId: pay.data.payment.id,
@@ -482,7 +482,7 @@ describe('invoices', () => {
       'refundable'
     )
 
-    const fullRefund = await asUser(ws.staff, () =>
+    const fullRefund = await asUser(ws.owner, () =>
       refundPaymentAction({
         restaurantId: ws.restaurant.id,
         paymentId: pay.data.payment.id,
@@ -538,7 +538,7 @@ describe('invoices', () => {
     expectData(pay)
 
     expectServerError(
-      await asUser(ws.staff, () =>
+      await asUser(ws.owner, () =>
         voidInvoiceAction({
           restaurantId: ws.restaurant.id,
           invoiceId: inv.data.id,
@@ -548,7 +548,7 @@ describe('invoices', () => {
       'Resolve all payments'
     )
 
-    await asUser(ws.staff, () =>
+    await asUser(ws.owner, () =>
       refundPaymentAction({
         restaurantId: ws.restaurant.id,
         paymentId: pay.data.payment.id,
@@ -558,7 +558,7 @@ describe('invoices', () => {
       })
     )
 
-    const voided = await asUser(ws.staff, () =>
+    const voided = await asUser(ws.owner, () =>
       voidInvoiceAction({
         restaurantId: ws.restaurant.id,
         invoiceId: inv.data.id,
@@ -918,7 +918,7 @@ describe('invoices', () => {
     )
     expectData(inv)
 
-    await asUser(ws.staff, () =>
+    await asUser(ws.owner, () =>
       voidInvoiceAction({
         restaurantId: ws.restaurant.id,
         invoiceId: inv.data.id,
@@ -927,7 +927,7 @@ describe('invoices', () => {
     )
 
     expectServerError(
-      await asUser(ws.staff, () =>
+      await asUser(ws.owner, () =>
         voidInvoiceAction({
           restaurantId: ws.restaurant.id,
           invoiceId: inv.data.id,
@@ -968,7 +968,7 @@ describe('invoices', () => {
     )
     expectData(pay)
 
-    await asUser(ws.staff, () =>
+    await asUser(ws.owner, () =>
       voidPaymentAction({
         restaurantId: ws.restaurant.id,
         paymentId: pay.data.payment.id,
@@ -977,7 +977,7 @@ describe('invoices', () => {
     )
 
     expectServerError(
-      await asUser(ws.staff, () =>
+      await asUser(ws.owner, () =>
         refundPaymentAction({
           restaurantId: ws.restaurant.id,
           paymentId: pay.data.payment.id,
@@ -1094,7 +1094,7 @@ describe('invoices', () => {
     )
     expectData(first)
 
-    await asUser(ws.staff, () =>
+    await asUser(ws.owner, () =>
       voidInvoiceAction({
         restaurantId: ws.restaurant.id,
         invoiceId: first.data.id,
@@ -1159,7 +1159,7 @@ describe('invoices security (IDOR, auth, scoping)', () => {
       'not found'
     )
     expectServerError(
-      await asUser(attacker.staff, () =>
+      await asUser(attacker.owner, () =>
         voidInvoiceAction({
           restaurantId: attacker.restaurant.id,
           invoiceId: inv.data.id,
@@ -1169,7 +1169,7 @@ describe('invoices security (IDOR, auth, scoping)', () => {
       'not found'
     )
     expectServerError(
-      await asUser(attacker.staff, () =>
+      await asUser(attacker.owner, () =>
         voidPaymentAction({
           restaurantId: attacker.restaurant.id,
           paymentId: pay.data.payment.id,
@@ -1179,7 +1179,7 @@ describe('invoices security (IDOR, auth, scoping)', () => {
       'not found'
     )
     expectServerError(
-      await asUser(attacker.staff, () =>
+      await asUser(attacker.owner, () =>
         refundPaymentAction({
           restaurantId: attacker.restaurant.id,
           paymentId: pay.data.payment.id,
@@ -1199,6 +1199,132 @@ describe('invoices security (IDOR, auth, scoping)', () => {
     )
     expectData(detail)
     expect(detail.data.settlementStatus).toBe('paid')
+  })
+
+  test('staff can record payments but cannot void or refund them', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '500.00' })
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '500.00'
+      },
+      total: '500.00'
+    })
+    const inv = await asUser(ws.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [order.id],
+        customer: { customerName: 'X' }
+      })
+    )
+    expectData(inv)
+
+    const pay = await asUser(ws.staff, () =>
+      recordPaymentAction({
+        restaurantId: ws.restaurant.id,
+        invoiceId: inv.data.id,
+        method: 'card',
+        amount: '500.00'
+      })
+    )
+    expectData(pay)
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        refundPaymentAction({
+          restaurantId: ws.restaurant.id,
+          paymentId: pay.data.payment.id,
+          method: 'cash',
+          amount: '500.00',
+          reason: 'skimming'
+        })
+      ),
+      'permission'
+    )
+    expectServerError(
+      await asUser(ws.staff, () =>
+        voidPaymentAction({
+          restaurantId: ws.restaurant.id,
+          paymentId: pay.data.payment.id,
+          voidReason: 'hide it'
+        })
+      ),
+      'permission'
+    )
+    expectServerError(
+      await asUser(ws.staff, () =>
+        voidInvoiceAction({
+          restaurantId: ws.restaurant.id,
+          invoiceId: inv.data.id,
+          voidReason: 'hide it'
+        })
+      ),
+      'permission'
+    )
+
+    // The payment stands: nothing the staff member tried took effect.
+    const detail = await asUser(ws.staff, () =>
+      getInvoiceByIdAction({
+        restaurantId: ws.restaurant.id,
+        invoiceId: inv.data.id
+      })
+    )
+    expectData(detail)
+    expect(detail.data.settlementStatus).toBe('paid')
+    expect(detail.data.payments[0]?.status).toBe('completed')
+  })
+
+  test('restaurant admin can void and refund payments', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '200.00' })
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '200.00'
+      },
+      total: '200.00'
+    })
+    const inv = await asUser(ws.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [order.id],
+        customer: { customerName: 'X' }
+      })
+    )
+    expectData(inv)
+
+    const pay = await asUser(ws.staff, () =>
+      recordPaymentAction({
+        restaurantId: ws.restaurant.id,
+        invoiceId: inv.data.id,
+        method: 'card',
+        amount: '200.00'
+      })
+    )
+    expectData(pay)
+
+    const refund = await asUser(ws.admin, () =>
+      refundPaymentAction({
+        restaurantId: ws.restaurant.id,
+        paymentId: pay.data.payment.id,
+        method: 'cash',
+        amount: '200.00',
+        reason: 'order cancelled'
+      })
+    )
+    expectData(refund)
+
+    const voided = await asUser(ws.admin, () =>
+      voidInvoiceAction({
+        restaurantId: ws.restaurant.id,
+        invoiceId: inv.data.id,
+        voidReason: 'order cancelled'
+      })
+    )
+    expectData(voided)
   })
 
   test('cannot invoice foreign orders under own restaurantId', async () => {
