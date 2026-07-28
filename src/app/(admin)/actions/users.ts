@@ -17,6 +17,7 @@ import { db } from '~/db'
 import { usersTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { superAdminActionClient } from '~/lib/safe-action'
+import { stringValidation } from '~/lib/validations'
 import {
   createUserSchema,
   updateUserSchema
@@ -100,6 +101,27 @@ export const getDistinctRoles = superAdminActionClient
         value: r.role!,
         label: r.role!.charAt(0).toUpperCase() + r.role!.slice(1)
       }))
+  })
+
+export const getUserById = superAdminActionClient
+  .inputSchema(z.object({ userId: stringValidation }))
+  .action(async ({ parsedInput: { userId } }) => {
+    const user = await db.query.usersTable.findFirst({
+      where: eq(usersTable.id, userId),
+      columns: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        phone: true
+      }
+    })
+
+    if (!user) {
+      throw new Error('User not found.')
+    }
+
+    return user
   })
 
 export const createUser = superAdminActionClient

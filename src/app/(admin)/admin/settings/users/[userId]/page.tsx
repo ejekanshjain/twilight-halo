@@ -1,9 +1,7 @@
-import { eq } from 'drizzle-orm'
 import { Users } from 'lucide-react'
 import { notFound } from 'next/navigation'
+import { getUserById } from '~/app/(admin)/actions/users'
 import { PageHeading } from '~/components/page-heading'
-import { db } from '~/db'
-import { usersTable } from '~/db/schema'
 import { UserForm } from '../user-form'
 
 interface PageProps {
@@ -16,13 +14,13 @@ export default async function AdminUserEditPage({
   params: nextParams
 }: PageProps) {
   const params = await nextParams
-  const user = await db.query.usersTable.findFirst({
-    where: eq(usersTable.id, params.userId)
-  })
+  const result = await getUserById({ userId: params.userId })
 
-  if (!user) {
+  if (!result?.data) {
     return notFound()
   }
+
+  const user = result.data
 
   return (
     <div className="space-y-6">

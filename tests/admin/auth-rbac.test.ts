@@ -11,6 +11,7 @@ import {
 import {
   createUser,
   getDistinctRoles,
+  getUserById,
   getUsers,
   updateUser
 } from '~/app/(admin)/actions/users'
@@ -42,6 +43,7 @@ describe('admin panel auth & RBAC', () => {
       () => getContactLeads({ page: 1, limit: 10 }),
       () => getAssignablePlans(),
       () => getUsers({ page: 1, limit: 10 }),
+      () => getUserById({ userId: 'user_whatever' }),
       () => getAdminSupportTicketsAction({ page: 1, limit: 10 })
     ]
 
@@ -120,6 +122,37 @@ describe('admin panel auth & RBAC', () => {
         })
       ),
       'Forbidden'
+    )
+    // The user detail page reads through this action, so a platform admin
+    // cannot reach another user's row by visiting /admin/settings/users/<id>.
+    expectServerError(
+      await asUser(admin, () => getUserById({ userId: admin.id })),
+      'Forbidden'
+    )
+  })
+
+  test('getUserById returns form fields to a superadmin and rejects unknown ids', async () => {
+    const superadmin = await fx.platformUser('superadmin')
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const found = await asUser(superadmin, () =>
+      getUserById({ userId: ws.owner.id })
+    )
+    expectData(found)
+    expect(found.data.id).toBe(ws.owner.id)
+    expect(found.data.email).toBe(ws.owner.email)
+    // Only the columns the edit form binds are returned.
+    expect(Object.keys(found.data).sort()).toEqual([
+      'email',
+      'id',
+      'name',
+      'phone',
+      'role'
+    ])
+
+    expectServerError(
+      await asUser(superadmin, () => getUserById({ userId: 'user_missing' })),
+      'not found'
     )
   })
 
