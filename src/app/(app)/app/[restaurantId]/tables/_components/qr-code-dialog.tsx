@@ -15,6 +15,18 @@ import {
 } from '~/components/ui/dialog'
 import { Input } from '~/components/ui/input'
 
+const PRINT_STYLES = `
+  body {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; height: 100vh; margin: 0; font-family: sans-serif;
+  }
+  .container { text-align: center; border: 2px solid currentColor; padding: 40px; border-radius: 20px; }
+  h1 { margin-bottom: 5px; font-size: 24px; }
+  p { margin-top: 0; opacity: 0.7; font-size: 14px; }
+  .qr-wrapper { margin: 20px 0; }
+  .qr-wrapper svg { width: 400px; height: 400px; }
+`
+
 interface QRCodeDialogProps {
   restaurant: { slug: string; name: string } | undefined
   table: { slug: string; name: string }
@@ -63,13 +75,13 @@ export function QRCodeDialog({
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgData)}`
   }
 
+  // The print document is built with DOM APIs and textContent. Restaurant and
+  // table names are staff-editable, so interpolating them into HTML would run
+  // their markup in the dashboard origin.
   const printQRCode = () => {
     const svg = qrRef.current
     if (!svg) return
 
-    const svgData = new XMLSerializer().serializeToString(svg)
-
-    // 1. Create a hidden iframe instead of opening a new window
     const iframe = document.createElement('iframe')
     iframe.style.display = 'none'
     document.body.appendChild(iframe)
@@ -82,29 +94,31 @@ export function QRCodeDialog({
       return
     }
 
-    iframeDoc.head.innerHTML = `
-      <title>Print QR Code - ${table.name}</title>
-      <style>
-        body { 
-          display: flex; flex-direction: column; align-items: center; 
-          justify-content: center; height: 100vh; margin: 0; font-family: sans-serif;
-        }
-        .container { text-align: center; border: 2px solid currentColor; padding: 40px; border-radius: 20px; }
-        h1 { margin-bottom: 5px; font-size: 24px; }
-        p { margin-top: 0; opacity: 0.7; font-size: 14px; }
-        .qr-wrapper { margin: 20px 0; }
-        .qr-wrapper svg { width: 400px; height: 400px; }
-      </style>
-    `
+    iframeDoc.title = `Print QR Code - ${table.name}`
 
-    iframeDoc.body.innerHTML = `
-      <div class="container">
-        <h1>${restaurant.name}</h1>
-        <p>${table.name}</p>
-        <div class="qr-wrapper">${svgData}</div>
-        <p>Scan to view Menu & Order</p>
-      </div>
-    `
+    const style = iframeDoc.createElement('style')
+    style.textContent = PRINT_STYLES
+    iframeDoc.head.appendChild(style)
+
+    const container = iframeDoc.createElement('div')
+    container.className = 'container'
+
+    const restaurantName = iframeDoc.createElement('h1')
+    restaurantName.textContent = restaurant.name
+
+    const tableName = iframeDoc.createElement('p')
+    tableName.textContent = table.name
+
+    const qrWrapper = iframeDoc.createElement('div')
+    qrWrapper.className = 'qr-wrapper'
+    // Import the rendered node itself rather than re-parsing serialized markup.
+    qrWrapper.appendChild(iframeDoc.importNode(svg, true))
+
+    const hint = iframeDoc.createElement('p')
+    hint.textContent = 'Scan to view Menu & Order'
+
+    container.append(restaurantName, tableName, qrWrapper, hint)
+    iframeDoc.body.appendChild(container)
 
     setTimeout(() => {
       iframeWindow.focus()
