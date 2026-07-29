@@ -23,6 +23,7 @@ import {
   calculate,
   toDecimal
 } from '~/lib/calculation'
+import { MAX_LINE_ITEM_ADD_ONS, MAX_ORDER_ITEMS } from '~/lib/constants'
 import { assertOrderQuota } from '~/lib/plan-limits'
 import {
   assertCanOperateRestaurant,
@@ -236,10 +237,14 @@ export const createSessionOrderAction = authActionClient
           z.object({
             menuItemId: stringValidation,
             quantity: z.number().int().min(1).max(99),
-            addOnIds: z.array(stringValidation).nullish()
+            addOnIds: z
+              .array(stringValidation)
+              .max(MAX_LINE_ITEM_ADD_ONS)
+              .nullish()
           })
         )
         .min(1)
+        .max(MAX_ORDER_ITEMS)
     })
   )
   .action(async ({ parsedInput, ctx: { user } }) => {

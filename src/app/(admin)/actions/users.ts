@@ -16,6 +16,7 @@ import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
 import { usersTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
+import { MAX_FILTER_VALUES } from '~/lib/constants'
 import { superAdminActionClient } from '~/lib/safe-action'
 import { stringValidation } from '~/lib/validations'
 import {
@@ -31,8 +32,8 @@ export const getUsers = superAdminActionClient
       search: z.string().trim().optional(),
       filters: z
         .object({
-          role: z.array(z.string()).optional(),
-          banned: z.array(z.boolean()).optional()
+          role: z.array(z.string()).max(MAX_FILTER_VALUES).optional(),
+          banned: z.array(z.boolean()).max(MAX_FILTER_VALUES).optional()
         })
         .optional()
     })

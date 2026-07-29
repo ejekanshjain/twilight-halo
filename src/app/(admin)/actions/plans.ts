@@ -6,6 +6,7 @@ import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
 import { plansTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
+import { MAX_FILTER_VALUES } from '~/lib/constants'
 import { adminActionClient } from '~/lib/safe-action'
 
 export const getPlans = adminActionClient
@@ -16,7 +17,7 @@ export const getPlans = adminActionClient
       search: z.string().trim().optional(),
       filters: z
         .object({
-          isActive: z.array(z.boolean()).optional()
+          isActive: z.array(z.boolean()).max(MAX_FILTER_VALUES).optional()
         })
         .optional()
     })

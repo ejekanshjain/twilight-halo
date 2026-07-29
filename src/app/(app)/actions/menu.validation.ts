@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { MAX_MENU_ITEM_IMAGES } from '~/lib/constants'
 import { stringValidation } from '~/lib/validations'
 
 /**
@@ -22,7 +23,11 @@ export const upsertMenuItemSchema = z.object({
   sortOrder: z.number().int().default(0),
   isTaxable: z.boolean().default(true),
   taxClassId: z.string().trim().optional().or(z.literal('')),
-  imageUrls: z.array(z.string().trim()).optional().default([])
+  imageUrls: z
+    .array(z.string().trim())
+    .max(MAX_MENU_ITEM_IMAGES)
+    .optional()
+    .default([])
 })
 
 export type UpsertMenuItemForm = z.infer<typeof upsertMenuItemSchema>

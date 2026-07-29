@@ -17,6 +17,7 @@ import { getAuthSession } from '~/lib/auth'
 import {
   MAX_FILE_SIZE_BYTES,
   MAX_FILE_SIZE_MB,
+  MAX_FILTER_VALUES,
   MAX_MENU_IMPORT_IMAGES,
   MENU_IMPORT_IMAGE_MIME_TYPES
 } from '~/lib/constants'
@@ -312,10 +313,16 @@ export const getMenuItemsAction = authActionClient
       search: z.string().trim().optional(),
       filters: z
         .object({
-          categoryId: z.array(z.string()).optional(),
-          type: z.array(z.enum(['veg', 'non_veg', 'egg', 'vegan'])).optional(),
-          status: z.array(z.enum(['draft', 'active', 'archived'])).optional(),
-          isAvailable: z.array(z.boolean()).optional()
+          categoryId: z.array(z.string()).max(MAX_FILTER_VALUES).optional(),
+          type: z
+            .array(z.enum(['veg', 'non_veg', 'egg', 'vegan']))
+            .max(MAX_FILTER_VALUES)
+            .optional(),
+          status: z
+            .array(z.enum(['draft', 'active', 'archived']))
+            .max(MAX_FILTER_VALUES)
+            .optional(),
+          isAvailable: z.array(z.boolean()).max(MAX_FILTER_VALUES).optional()
         })
         .optional()
     })

@@ -30,6 +30,7 @@ import {
   calculate,
   toDecimal
 } from '~/lib/calculation'
+import { MAX_FILTER_VALUES } from '~/lib/constants'
 import {
   assertCanOperateRestaurant,
   assertMember
@@ -92,7 +93,10 @@ export const getOrdersAction = authActionClient
       search: z.string().trim().optional(),
       filters: z
         .object({
-          status: z.array(z.enum(salesOrderStatusEnum.enumValues)).optional()
+          status: z
+            .array(z.enum(salesOrderStatusEnum.enumValues))
+            .max(MAX_FILTER_VALUES)
+            .optional()
         })
         .optional()
     })

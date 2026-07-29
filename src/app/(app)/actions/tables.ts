@@ -6,6 +6,7 @@ import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
 import { restaurantTablesTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
+import { MAX_FILTER_VALUES } from '~/lib/constants'
 import { assertTableQuota } from '~/lib/plan-limits'
 import {
   assertCanManageRestaurant,
@@ -115,7 +116,7 @@ export const getTablesAction = authActionClient
       search: z.string().trim().optional(),
       filters: z
         .object({
-          isActive: z.array(z.boolean()).optional()
+          isActive: z.array(z.boolean()).max(MAX_FILTER_VALUES).optional()
         })
         .optional()
     })

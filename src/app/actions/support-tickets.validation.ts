@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
+import { MAX_FILTER_VALUES } from '~/lib/constants'
 import { stringValidation } from '~/lib/validations'
 
 export const supportTicketStatusSchema = z.enum([
@@ -60,8 +61,14 @@ const baseListSchema = {
   search: z.string().trim().optional(),
   filters: z
     .object({
-      status: z.array(supportTicketStatusSchema).optional(),
-      priority: z.array(supportTicketPrioritySchema).optional()
+      status: z
+        .array(supportTicketStatusSchema)
+        .max(MAX_FILTER_VALUES)
+        .optional(),
+      priority: z
+        .array(supportTicketPrioritySchema)
+        .max(MAX_FILTER_VALUES)
+        .optional()
     })
     .optional()
 }
@@ -83,9 +90,15 @@ export const listAdminSupportTicketsSchema = z.object({
   ...baseListSchema,
   filters: z
     .object({
-      status: z.array(supportTicketStatusSchema).optional(),
-      priority: z.array(supportTicketPrioritySchema).optional(),
-      restaurantId: z.array(z.string()).optional()
+      status: z
+        .array(supportTicketStatusSchema)
+        .max(MAX_FILTER_VALUES)
+        .optional(),
+      priority: z
+        .array(supportTicketPrioritySchema)
+        .max(MAX_FILTER_VALUES)
+        .optional(),
+      restaurantId: z.array(z.string()).max(MAX_FILTER_VALUES).optional()
     })
     .optional()
 })

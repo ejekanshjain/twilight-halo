@@ -14,6 +14,7 @@ import {
 } from '~/db/schema'
 import { env } from '~/env'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
+import { MAX_FILTER_VALUES } from '~/lib/constants'
 import { sendInvitationEmail } from '~/lib/email-service'
 import { assertStaffQuota } from '~/lib/plan-limits'
 import {
@@ -56,7 +57,7 @@ export const getMembersAction = authActionClient
       search: z.string().trim().optional(),
       filters: z
         .object({
-          role: z.array(z.string()).optional()
+          role: z.array(z.string()).max(MAX_FILTER_VALUES).optional()
         })
         .optional()
     })
@@ -145,7 +146,7 @@ export const getInvitationsAction = authActionClient
       search: z.string().trim().optional(),
       filters: z
         .object({
-          status: z.array(z.string()).optional()
+          status: z.array(z.string()).max(MAX_FILTER_VALUES).optional()
         })
         .optional()
     })

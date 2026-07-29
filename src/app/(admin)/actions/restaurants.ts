@@ -16,6 +16,7 @@ import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
 import { plansTable, restaurantsTable, subscriptionsTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
+import { MAX_FILTER_VALUES } from '~/lib/constants'
 import { activePlanAssignmentWhere } from '~/lib/plan-assignments'
 import { adminActionClient } from '~/lib/safe-action'
 
@@ -27,10 +28,13 @@ export const getRestaurants = adminActionClient
       search: z.string().trim().optional(),
       filters: z
         .object({
-          city: z.array(z.string()).optional(),
-          country: z.array(z.string()).optional(),
-          enableOrdering: z.array(z.boolean()).optional(),
-          enablePayment: z.array(z.boolean()).optional()
+          city: z.array(z.string()).max(MAX_FILTER_VALUES).optional(),
+          country: z.array(z.string()).max(MAX_FILTER_VALUES).optional(),
+          enableOrdering: z
+            .array(z.boolean())
+            .max(MAX_FILTER_VALUES)
+            .optional(),
+          enablePayment: z.array(z.boolean()).max(MAX_FILTER_VALUES).optional()
         })
         .optional()
     })

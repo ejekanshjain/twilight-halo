@@ -6,6 +6,7 @@ import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
 import { feedbacksTable, restaurantsTable, usersTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
+import { MAX_FILTER_VALUES } from '~/lib/constants'
 import { adminActionClient } from '~/lib/safe-action'
 
 export const getFeedbacks = adminActionClient
@@ -16,7 +17,7 @@ export const getFeedbacks = adminActionClient
       search: z.string().trim().optional(),
       filters: z
         .object({
-          rating: z.array(z.string()).optional()
+          rating: z.array(z.string()).max(MAX_FILTER_VALUES).optional()
         })
         .optional()
     })

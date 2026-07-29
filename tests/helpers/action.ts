@@ -30,6 +30,16 @@ export function expectNoData(result: ActionResult | undefined) {
   expect(result?.data ?? null).toBeNull()
 }
 
+/** Action was rejected by its input schema, before any handler ran. */
+export function expectValidationError(result: ActionResult | undefined) {
+  if (!result?.validationErrors) {
+    throw new Error(
+      `Expected validationErrors, got: ${JSON.stringify(result ?? null)}`
+    )
+  }
+  return result.validationErrors
+}
+
 /**
  * Action failed with a serverError.
  * next-safe-action can mask thrown Error messages as a generic string.

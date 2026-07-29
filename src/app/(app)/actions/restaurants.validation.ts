@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { MAX_INITIAL_MENU_ITEMS, MAX_INITIAL_TABLES } from '~/lib/constants'
 import { THEME_COLOR_KEYS } from '~/lib/theme'
 import {
   emailValidation,
@@ -92,11 +93,15 @@ export const menuItemSchema = z.object({
 
 export const createRestaurantWithMenuSchema = createRestaurantSchema.safeExtend(
   {
-    menuItems: z.array(menuItemSchema).optional(),
+    menuItems: z.array(menuItemSchema).max(MAX_INITIAL_MENU_ITEMS).optional(),
     numberOfTables: z
       .number()
       .int()
       .min(1, 'At least 1 table is required')
+      .max(
+        MAX_INITIAL_TABLES,
+        `You can start with at most ${MAX_INITIAL_TABLES} tables. Add the rest from the Tables page.`
+      )
       .default(10)
   }
 )

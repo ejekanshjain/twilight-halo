@@ -76,3 +76,33 @@ export const MENU_IMPORT_IMAGE_MIME_TYPES = [
   'image/png',
   'image/jpg'
 ] as const
+
+// ============================================
+// REQUEST ARRAY BOUNDS
+// ============================================
+
+/*
+ * Ceilings for arrays that reach SQL, either as an `IN (…)` list or as the rows
+ * of a multi-row `INSERT`. Postgres encodes a statement's bind-parameter count
+ * as an int16, so anything past 65535 parameters fails outright, and the query
+ * plan degrades long before that. An unbounded array also builds in memory on
+ * the server first, which is the cheaper thing to break.
+ */
+
+/* Values accepted in one list-filter array, e.g. status or city facets */
+export const MAX_FILTER_VALUES = 100
+
+/* Line items accepted on a single staff-created order */
+export const MAX_ORDER_ITEMS = 100
+
+/* Add-ons accepted on a single order or cart line item */
+export const MAX_LINE_ITEM_ADD_ONS = 50
+
+/* Images accepted on a single menu item */
+export const MAX_MENU_ITEM_IMAGES = 10
+
+/* Tables created with a new restaurant in one request */
+export const MAX_INITIAL_TABLES = 200
+
+/* Menu items seeded with a new restaurant in one request */
+export const MAX_INITIAL_MENU_ITEMS = 500

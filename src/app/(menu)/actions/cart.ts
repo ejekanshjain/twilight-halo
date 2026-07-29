@@ -10,7 +10,11 @@ import {
   menuItemsTable
 } from '~/db/schema'
 import { resolveAddOnSelection } from '~/lib/add-ons'
-import { MAX_CART_ITEM_QUANTITY, MAX_CART_TOTAL_ITEMS } from '~/lib/constants'
+import {
+  MAX_CART_ITEM_QUANTITY,
+  MAX_CART_TOTAL_ITEMS,
+  MAX_LINE_ITEM_ADD_ONS
+} from '~/lib/constants'
 import { actionClient } from '~/lib/safe-action'
 import { stringValidation } from '~/lib/validations'
 import { getCartItemsHelper, handleCartSession } from './lib'
@@ -41,7 +45,7 @@ export const addToCart = actionClient
       tableId: stringValidation,
       itemId: stringValidation,
       quantity: z.int().positive().min(1).max(MAX_CART_ITEM_QUANTITY),
-      addOnIds: z.array(stringValidation).nullish()
+      addOnIds: z.array(stringValidation).max(MAX_LINE_ITEM_ADD_ONS).nullish()
     })
   )
   .action(
