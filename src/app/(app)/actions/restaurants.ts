@@ -430,6 +430,14 @@ export const updateRestaurantThemeAction = authActionClient
     try {
       await assertCanManageRestaurant(parsedInput.restaurantId, user.id)
 
+      const plan = await getRestaurantPlanCached(parsedInput.restaurantId)
+      planRequired(plan)
+      if (!plan.enableTheme) {
+        throw new Error(
+          `Your ${plan.name} plan does not include theme customization.`
+        )
+      }
+
       const [updated] = await db
         .update(restaurantsTable)
         .set({ theme: parsedInput.theme, updatedAt: new Date() })

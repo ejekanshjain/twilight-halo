@@ -8,7 +8,7 @@ import { type PublicPlan } from '~/lib/public-pricing'
 import { getFeatureLabel } from '~/lib/public-pricing-client'
 
 function renderFeatureValue(value: boolean | number | undefined) {
-  if (value === true || value === undefined) {
+  if (value === true) {
     return (
       <span className="inline-flex items-center justify-center">
         <Check className="text-success h-5 w-5" aria-hidden="true" />
@@ -17,7 +17,7 @@ function renderFeatureValue(value: boolean | number | undefined) {
     )
   }
 
-  if (value === false) {
+  if (value === false || value === undefined) {
     return (
       <span className="inline-flex items-center justify-center">
         <X className="text-muted-foreground/50 h-5 w-5" aria-hidden="true" />

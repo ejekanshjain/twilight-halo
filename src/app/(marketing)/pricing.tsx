@@ -169,7 +169,7 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
                   </p>
                   <ul className="space-y-1.5">
                     {features.map(f => {
-                      const hasFeature = plan.features[f.key] ?? true
+                      const hasFeature = plan.features[f.key] ?? false
                       let displayValue = hasFeature?.toString()
                       let isCheck = hasFeature === true
 

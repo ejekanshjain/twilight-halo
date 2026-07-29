@@ -57,7 +57,9 @@ export default async function MenuPage({
     })
   })
 
-  const restaurantTheme = restaurant.data.theme ?? null
+  const restaurantTheme = plan.enableTheme
+    ? (restaurant.data.theme ?? null)
+    : null
   const themeCss =
     restaurantTheme && hasThemeColors(restaurantTheme)
       ? buildThemeCss(restaurantTheme)
@@ -71,7 +73,7 @@ export default async function MenuPage({
       timezone: restaurant.data.timezone,
       enableOrdering: plan.enableOrdering && restaurant.data.enableOrdering,
       enablePayment: plan.enablePayments && restaurant.data.enablePayment,
-      theme: plan.enableTheme ? restaurantTheme : null,
+      theme: restaurantTheme,
       logoUrl: restaurant.data.logoUrl ?? null
     },
     table: {

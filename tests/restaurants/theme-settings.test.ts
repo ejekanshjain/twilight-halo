@@ -73,6 +73,41 @@ describe('theme & settings', () => {
     )
   })
 
+  test('saving a theme requires the enableTheme plan flag', async () => {
+    const ws = await fx.workspace({ plan: 'essentials' })
+    // essentials has enableTheme: false
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        updateRestaurantThemeAction({
+          restaurantId: ws.restaurant.id,
+          theme: {
+            light: { primary: '#ff0000' },
+            dark: { primary: '#cc0000' }
+          }
+        })
+      )
+    )
+  })
+
+  test('a downgrade blocks further theme saves', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    await fx.updatePlan(ws.plan.id, { enableTheme: false })
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        updateRestaurantThemeAction({
+          restaurantId: ws.restaurant.id,
+          theme: {
+            light: { primary: '#00ff00' },
+            dark: { primary: '#00aa00' }
+          }
+        })
+      )
+    )
+  })
+
   test('AI theme generation requires enableTheme plan flag', async () => {
     const ws = await fx.workspace({ plan: 'essentials' })
     // essentials has enableTheme: false
