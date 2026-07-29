@@ -54,10 +54,5 @@ export const features: {
     key: 'enable_payments',
     description:
       'Enables the integration of payment gateways, allowing customers to make secure payments directly through the platform.'
-  },
-  {
-    key: 'enable_email_integration',
-    description:
-      'Allows restaurants for sending communications to customers via email.'
   }
 ]

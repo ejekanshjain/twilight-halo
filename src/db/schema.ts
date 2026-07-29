@@ -134,9 +134,6 @@ export const plansTable = pgTable(
     enableOrdering: boolean('enable_ordering').notNull().default(false),
     enableInvoicing: boolean('enable_invoicing').notNull().default(false),
     enablePayments: boolean('enable_payments').notNull().default(false),
-    enableEmailIntegration: boolean('enable_email_integration')
-      .notNull()
-      .default(false),
     ...commonFieldDefs.dates
   },
   table => [

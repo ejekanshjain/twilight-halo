@@ -115,8 +115,7 @@ export async function seedDatabase(database: typeof db = db) {
         enableTheme: false,
         enableOrdering: false,
         enableInvoicing: false,
-        enablePayments: false,
-        enableEmailIntegration: false
+        enablePayments: false
       },
       {
         id: plan2Id,
@@ -132,8 +131,7 @@ export async function seedDatabase(database: typeof db = db) {
         enableTheme: true,
         enableOrdering: true,
         enableInvoicing: true,
-        enablePayments: true,
-        enableEmailIntegration: false
+        enablePayments: true
       },
       {
         id: plan3Id,
@@ -148,8 +146,7 @@ export async function seedDatabase(database: typeof db = db) {
         enableTheme: true,
         enableOrdering: true,
         enableInvoicing: true,
-        enablePayments: true,
-        enableEmailIntegration: true
+        enablePayments: true
       },
       {
         id: plan4Id,
@@ -166,8 +163,7 @@ export async function seedDatabase(database: typeof db = db) {
         enableTheme: true,
         enableOrdering: true,
         enableInvoicing: true,
-        enablePayments: true,
-        enableEmailIntegration: true
+        enablePayments: true
       }
     ])
 
