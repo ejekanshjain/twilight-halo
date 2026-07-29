@@ -9,9 +9,10 @@ import {
   ilike,
   inArray,
   isNull,
-  notInArray,
+  notExists,
   or,
-  sql
+  sql,
+  type SQLWrapper
 } from 'drizzle-orm'
 import { z } from 'zod'
 import { SortOrderEnum } from '~/components/data-table/enum'
@@ -59,6 +60,35 @@ import {
   voidInvoiceSchema,
   voidPaymentSchema
 } from './invoices.validation'
+
+/**
+ * Predicate excluding sales orders that already sit on an unreleased invoice.
+ *
+ * Correlated on purpose. Materialising the active links into a `NOT IN` list
+ * costs one bind parameter per link, and Postgres caps a statement at 65535
+ * parameters, so a busy restaurant would eventually fail the query outright.
+ * This form carries no parameters and probes
+ * `invoice_orders_one_active_invoice_per_order_idx` once per candidate row.
+ *
+ * Pass the aliased table from a relational-query `where` callback. Drizzle
+ * aliases the root table there, so the module-level column would correlate
+ * against a name that is not in scope.
+ */
+function notActivelyInvoiced(salesOrderId: SQLWrapper) {
+  // Built with `db`, never executed: `notExists` only compiles it into the
+  // outer statement, so this is safe inside a transaction.
+  return notExists(
+    db
+      .select({ one: sql`1` })
+      .from(invoiceOrdersTable)
+      .where(
+        and(
+          eq(invoiceOrdersTable.salesOrderId, salesOrderId),
+          isNull(invoiceOrdersTable.releasedAt)
+        )
+      )
+  )
+}
 
 // ─── Shared loaders ──────────────────────────────────────────────────────────
 
@@ -297,37 +327,21 @@ export const getUninvoicedOrdersAction = authActionClient
 
     await assertMember(restaurantId, user.id)
 
-    const activelyInvoiced = await db
-      .select({ salesOrderId: invoiceOrdersTable.salesOrderId })
-      .from(invoiceOrdersTable)
-      .innerJoin(
-        salesOrdersTable,
-        eq(invoiceOrdersTable.salesOrderId, salesOrdersTable.id)
-      )
-      .where(
-        and(
-          eq(salesOrdersTable.restaurantId, restaurantId),
-          isNull(invoiceOrdersTable.releasedAt)
-        )
-      )
-    const activelyInvoicedIds = activelyInvoiced.map(r => r.salesOrderId)
-
     const orders = await db.query.salesOrdersTable.findMany({
-      where: and(
-        eq(salesOrdersTable.restaurantId, restaurantId),
-        eq(salesOrdersTable.status, 'completed'),
-        sessionId ? eq(salesOrdersTable.sessionId, sessionId) : undefined,
-        activelyInvoicedIds.length > 0
-          ? notInArray(salesOrdersTable.id, activelyInvoicedIds)
-          : undefined,
-        search
-          ? or(
-              ilike(salesOrdersTable.orderNumber, `%${search}%`),
-              ilike(salesOrdersTable.customerName, `%${search}%`),
-              ilike(salesOrdersTable.customerPhone, `%${search}%`)
-            )
-          : undefined
-      ),
+      where: table =>
+        and(
+          eq(table.restaurantId, restaurantId),
+          eq(table.status, 'completed'),
+          sessionId ? eq(table.sessionId, sessionId) : undefined,
+          notActivelyInvoiced(table.id),
+          search
+            ? or(
+                ilike(table.orderNumber, `%${search}%`),
+                ilike(table.customerName, `%${search}%`),
+                ilike(table.customerPhone, `%${search}%`)
+              )
+            : undefined
+        ),
       columns: {
         id: true,
         orderNumber: true,
@@ -390,30 +404,14 @@ export const previewSessionCloseAction = authActionClient
           )
         )
 
-      const activelyInvoiced = await db
-        .select({ salesOrderId: invoiceOrdersTable.salesOrderId })
-        .from(invoiceOrdersTable)
-        .innerJoin(
-          salesOrdersTable,
-          eq(invoiceOrdersTable.salesOrderId, salesOrdersTable.id)
-        )
-        .where(
-          and(
-            eq(salesOrdersTable.restaurantId, restaurantId),
-            isNull(invoiceOrdersTable.releasedAt)
-          )
-        )
-      const activelyInvoicedIds = activelyInvoiced.map(r => r.salesOrderId)
-
       const billableOrders = await db.query.salesOrdersTable.findMany({
-        where: and(
-          eq(salesOrdersTable.sessionId, sessionId),
-          eq(salesOrdersTable.restaurantId, restaurantId),
-          eq(salesOrdersTable.status, 'completed'),
-          activelyInvoicedIds.length > 0
-            ? notInArray(salesOrdersTable.id, activelyInvoicedIds)
-            : undefined
-        ),
+        where: table =>
+          and(
+            eq(table.sessionId, sessionId),
+            eq(table.restaurantId, restaurantId),
+            eq(table.status, 'completed'),
+            notActivelyInvoiced(table.id)
+          ),
         columns: {
           id: true,
           orderNumber: true,
@@ -618,13 +616,6 @@ export const closeTableSessionWithInvoiceAction = authActionClient
       } | null = null
 
       if (planAllowsInvoicing) {
-        const activelyInvoicedIds = (
-          await tx
-            .select({ salesOrderId: invoiceOrdersTable.salesOrderId })
-            .from(invoiceOrdersTable)
-            .where(isNull(invoiceOrdersTable.releasedAt))
-        ).map(r => r.salesOrderId)
-
         const billableOrderRows = await tx
           .select({ id: salesOrdersTable.id })
           .from(salesOrdersTable)
@@ -633,12 +624,7 @@ export const closeTableSessionWithInvoiceAction = authActionClient
               eq(salesOrdersTable.sessionId, sessionId),
               eq(salesOrdersTable.restaurantId, restaurantId),
               eq(salesOrdersTable.status, 'completed'),
-              activelyInvoicedIds.length
-                ? sql`${salesOrdersTable.id} NOT IN (${sql.join(
-                    activelyInvoicedIds.map(id => sql`${id}`),
-                    sql`, `
-                  )})`
-                : undefined
+              notActivelyInvoiced(salesOrdersTable.id)
             )
           )
           .for('update')
