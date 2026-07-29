@@ -32,17 +32,14 @@
  * @see {@link ../db/schema.ts} Counter table definitions
  */
 
-import { sql, type SQL } from 'drizzle-orm'
-
-type SetupDbClient = {
-  execute: (query: SQL) => Promise<unknown>
-}
+import { sql } from 'drizzle-orm'
+import { db } from '~/db'
 
 /**
  * Installs all custom DB functions and triggers on the given client.
  * Safe to re-run at any time - everything is CREATE OR REPLACE.
  */
-export async function setupDatabase(db: SetupDbClient): Promise<void> {
+export async function setupDatabase(database: typeof db = db): Promise<void> {
   // ===========================================================================
   // SECTION 1: Sales Order Counter
   // ===========================================================================
@@ -71,7 +68,7 @@ export async function setupDatabase(db: SetupDbClient): Promise<void> {
    *   now(); the trigger never passes it, and tests use it to pin a date.
    * @returns {TEXT} e.g. "ORD-2026-000001"
    */
-  await db.execute(sql`
+  await database.execute(sql`
     CREATE OR REPLACE FUNCTION get_next_sales_order_number(
         p_restaurant_id TEXT,
         p_at TIMESTAMPTZ DEFAULT now()
@@ -114,7 +111,7 @@ export async function setupDatabase(db: SetupDbClient): Promise<void> {
    * The NULL/empty guard lets you bypass the trigger by supplying your own
    * order_number value (e.g. when seeding or migrating historical data).
    */
-  await db.execute(sql`
+  await database.execute(sql`
     CREATE OR REPLACE FUNCTION trg_set_sales_order_number()
     RETURNS TRIGGER AS $$
     BEGIN
@@ -126,13 +123,13 @@ export async function setupDatabase(db: SetupDbClient): Promise<void> {
     $$ LANGUAGE plpgsql;
   `)
 
-  await db.execute(sql`
+  await database.execute(sql`
     CREATE TABLE IF NOT EXISTS sales_orders (
       id TEXT PRIMARY KEY
     );
   `)
 
-  await db.execute(sql`
+  await database.execute(sql`
     CREATE OR REPLACE TRIGGER set_sales_order_number
     BEFORE INSERT ON sales_orders
     FOR EACH ROW EXECUTE FUNCTION trg_set_sales_order_number();
@@ -154,7 +151,7 @@ export async function setupDatabase(db: SetupDbClient): Promise<void> {
    * @param {TEXT} p_restaurant_id - The restaurant's ID (CUID)
    * @returns {TEXT} e.g. "INV-000001"
    */
-  await db.execute(sql`
+  await database.execute(sql`
     CREATE OR REPLACE FUNCTION get_next_invoice_number(p_restaurant_id TEXT)
     RETURNS TEXT AS $$
     DECLARE
@@ -175,7 +172,7 @@ export async function setupDatabase(db: SetupDbClient): Promise<void> {
    * BEFORE INSERT trigger function for the invoices table.
    * Auto-fills invoice_number from get_next_invoice_number(NEW.restaurant_id).
    */
-  await db.execute(sql`
+  await database.execute(sql`
     CREATE OR REPLACE FUNCTION trg_set_invoice_number()
     RETURNS TRIGGER AS $$
     BEGIN
@@ -187,13 +184,13 @@ export async function setupDatabase(db: SetupDbClient): Promise<void> {
     $$ LANGUAGE plpgsql;
   `)
 
-  await db.execute(sql`
+  await database.execute(sql`
     CREATE TABLE IF NOT EXISTS invoices (
       id TEXT PRIMARY KEY
     );
   `)
 
-  await db.execute(sql`
+  await database.execute(sql`
     CREATE OR REPLACE TRIGGER set_invoice_number
     BEFORE INSERT ON invoices
     FOR EACH ROW EXECUTE FUNCTION trg_set_invoice_number();
@@ -215,7 +212,7 @@ export async function setupDatabase(db: SetupDbClient): Promise<void> {
    * @param {TEXT} p_restaurant_id - The restaurant's ID (CUID)
    * @returns {TEXT} e.g. "PAY-000001"
    */
-  await db.execute(sql`
+  await database.execute(sql`
     CREATE OR REPLACE FUNCTION get_next_payment_number(p_restaurant_id TEXT)
     RETURNS TEXT AS $$
     DECLARE
@@ -236,7 +233,7 @@ export async function setupDatabase(db: SetupDbClient): Promise<void> {
    * BEFORE INSERT trigger function for the payments table.
    * Auto-fills payment_number from get_next_payment_number(NEW.restaurant_id).
    */
-  await db.execute(sql`
+  await database.execute(sql`
     CREATE OR REPLACE FUNCTION trg_set_payment_number()
     RETURNS TRIGGER AS $$
     BEGIN
@@ -248,13 +245,13 @@ export async function setupDatabase(db: SetupDbClient): Promise<void> {
     $$ LANGUAGE plpgsql;
   `)
 
-  await db.execute(sql`
+  await database.execute(sql`
     CREATE TABLE IF NOT EXISTS payments (
       id TEXT PRIMARY KEY
     );
   `)
 
-  await db.execute(sql`
+  await database.execute(sql`
     CREATE OR REPLACE TRIGGER set_payment_number
     BEFORE INSERT ON payments
     FOR EACH ROW EXECUTE FUNCTION trg_set_payment_number();
@@ -275,7 +272,7 @@ export async function setupDatabase(db: SetupDbClient): Promise<void> {
    *
    * @returns {TEXT} e.g. "TICKET-000001"
    */
-  await db.execute(sql`
+  await database.execute(sql`
     CREATE OR REPLACE FUNCTION get_next_support_ticket_number()
     RETURNS TEXT AS $$
     DECLARE
@@ -298,7 +295,7 @@ export async function setupDatabase(db: SetupDbClient): Promise<void> {
    * Auto-fills ticket_number from get_next_support_ticket_number().
    * The NULL/empty guard allows seeding with an explicit ticket_number.
    */
-  await db.execute(sql`
+  await database.execute(sql`
     CREATE OR REPLACE FUNCTION trg_set_support_ticket_number()
     RETURNS TRIGGER AS $$
     BEGIN
@@ -310,23 +307,17 @@ export async function setupDatabase(db: SetupDbClient): Promise<void> {
     $$ LANGUAGE plpgsql;
   `)
 
-  await db.execute(sql`
+  await database.execute(sql`
     CREATE TABLE IF NOT EXISTS support_tickets (
       id TEXT PRIMARY KEY
     );
   `)
-  await db.execute(sql`
+  await database.execute(sql`
     CREATE OR REPLACE TRIGGER set_support_ticket_number
     BEFORE INSERT ON support_tickets
     FOR EACH ROW EXECUTE FUNCTION trg_set_support_ticket_number();
   `)
 }
 
-async function main() {
-  const { db } = await import('~/db')
-  await setupDatabase(db)
-  console.info('✅ DB setup complete')
-}
-
-// Execute the main function and exit the process when complete
-if (import.meta.main) main().then(() => process.exit())
+// Execute the setup function and exit the process when complete
+if (import.meta.main) setupDatabase(db).then(() => process.exit())

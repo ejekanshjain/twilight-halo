@@ -1045,5 +1045,5 @@ export async function seedDatabase(database: typeof db = db) {
   })
 }
 
-// Execute the main seeding function and exit the process on completion
+// Execute the seeding function and exit the process on completion
 if (import.meta.main) seedDatabase().then(() => process.exit())
