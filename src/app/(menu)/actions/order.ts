@@ -22,7 +22,7 @@ import {
   Calc_TransactionItem,
   calculate
 } from '~/lib/calculation'
-import { assertOrderQuota } from '~/lib/plan-limits'
+import { assertOrderQuota, getRestaurantPlanCached } from '~/lib/plan-limits'
 import { actionClient } from '~/lib/safe-action'
 import { stringValidation } from '~/lib/validations'
 import {
@@ -117,7 +117,7 @@ export const createOrderAction = actionClient
         )
         if (!cartId) throw new Error('Cart session not found.')
 
-        const [restaurant, cartItems, tableExists] = await Promise.all([
+        const [restaurant, plan, cartItems, tableExists] = await Promise.all([
           db.query.restaurantsTable.findFirst({
             where: eq(restaurantsTable.id, restaurantId),
             columns: {
@@ -126,6 +126,7 @@ export const createOrderAction = actionClient
               currencyCode: true
             }
           }),
+          getRestaurantPlanCached(restaurantId),
           getCartItemsHelper(cartId, restaurantId),
           db
             .update(guestSessionsTable)
@@ -143,7 +144,7 @@ export const createOrderAction = actionClient
           })
         ])
 
-        if (!restaurant?.enableOrdering) {
+        if (!plan?.enableOrdering || !restaurant?.enableOrdering) {
           throw new Error('Ordering is currently disabled for this restaurant.')
         }
 
