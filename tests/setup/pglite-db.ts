@@ -37,7 +37,7 @@ async function bootstrap(): Promise<TestDatabase> {
   }
   await apply()
 
-  await setupDatabase(db)
+  await setupDatabase(db as unknown as Parameters<typeof setupDatabase>[0])
 
   return db
 }

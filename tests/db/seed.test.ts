@@ -28,7 +28,7 @@ describe('seed script', () => {
     )
     expect(hasDataLoss).toBe(false)
     await apply()
-    await setupDatabase(db)
+    await setupDatabase(db as unknown as Parameters<typeof setupDatabase>[0])
 
     await seedDatabase(db as unknown as Parameters<typeof seedDatabase>[0])
 
