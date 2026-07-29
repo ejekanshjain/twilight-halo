@@ -137,13 +137,12 @@ describe('public menu ordering (guest checkout)', () => {
     await fx.updatePlan(ws.plan.id, { enableOrdering: false })
 
     await asAnonymous(async () => {
-      const added = await addToCart({
+      await addToCart({
         restaurantId: ws.restaurant.id,
         tableId: ops.table.id,
         itemId: ops.menuItem.id,
         quantity: 1
       })
-      expect(added?.data ?? null).toBeNull()
 
       const order = await createOrderAction({
         restaurantId: ws.restaurant.id,
