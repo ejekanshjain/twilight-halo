@@ -85,6 +85,26 @@ describe('plan gating & restaurant feature flags', () => {
     expectServerError(second, 'monthly order')
   })
 
+  test('staff session order works on a plan without enableOrdering', async () => {
+    // Ordering from /app is part of every plan: enableOrdering only gates the
+    // public menu.
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: false }
+    })
+    await fx.updatePlan(ws.plan.id, { enableOrdering: false })
+    const ops = await fx.ops(ws.restaurant)
+
+    const order = await asUser(ws.staff, () =>
+      createSessionOrderAction({
+        restaurantId: ws.restaurant.id,
+        sessionId: ops.session.id,
+        items: [{ menuItemId: ops.menuItem.id, quantity: 1 }]
+      })
+    )
+    expectData(order)
+  })
+
   test('manual payment and refund require enableInvoicing plan flag', async () => {
     // Create invoice-ready data on pro, then strip invoicing from plan
     const ws = await fx.workspace({ plan: 'pro' })

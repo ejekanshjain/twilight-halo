@@ -127,6 +127,34 @@ describe('public menu ordering (guest checkout)', () => {
     })
   })
 
+  test('guest cannot place order when the plan drops ordering', async () => {
+    // Downgrade leaves the restaurant flag on, so the plan flag is the only gate.
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant)
+    await fx.updatePlan(ws.plan.id, { enableOrdering: false })
+
+    await asAnonymous(async () => {
+      const added = await addToCart({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        itemId: ops.menuItem.id,
+        quantity: 1
+      })
+      expect(added?.data ?? null).toBeNull()
+
+      const order = await createOrderAction({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        customerName: 'Guest',
+        customerPhone: '9876543210'
+      })
+      expectServerError(order, 'disabled')
+    })
+  })
+
   test('guest cannot add unavailable menu item to cart', async () => {
     const ws = await fx.workspace({
       plan: 'pro',
