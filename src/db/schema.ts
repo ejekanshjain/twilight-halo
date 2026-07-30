@@ -233,8 +233,8 @@ export const subscriptionsTable = pgTable(
     planId: varchar('plan_id')
       .notNull()
       .references(() => plansTable.id, { onDelete: 'restrict' }),
-    startedAt: commonFieldDefs.date('trial_ends_at'),
-    endsAt: commonFieldDefs.date('grace_ends_at'),
+    startedAt: commonFieldDefs.date('started_at'),
+    endsAt: commonFieldDefs.date('ends_at'),
     ...commonFieldDefs.dates
   },
   table => [
