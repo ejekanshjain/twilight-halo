@@ -362,6 +362,7 @@ export const taxClassesTable = pgTable(
     description: text('description'),
     isDefault: boolean('is_default').notNull().default(false),
     includedInPrice: boolean('included_in_price').notNull().default(false),
+    isActive: commonFieldDefs.isActive,
     restaurantId: varchar('restaurant_id')
       .notNull()
       .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
@@ -438,7 +439,7 @@ export const menuItemsTable = pgTable(
 
     isTaxable: boolean('is_taxable').notNull().default(true),
     taxClassId: varchar('tax_class_id').references(() => taxClassesTable.id, {
-      onDelete: 'set null'
+      onDelete: 'restrict'
     }),
 
     ...commonFieldDefs.dates
@@ -529,7 +530,7 @@ export const restaurantTableSessionsTable = pgTable(
       .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
     tableId: varchar('table_id')
       .notNull()
-      .references(() => restaurantTablesTable.id, { onDelete: 'cascade' }),
+      .references(() => restaurantTablesTable.id, { onDelete: 'restrict' }),
     guestSessionId: varchar('guest_session_id').references(
       () => guestSessionsTable.id,
       {
@@ -561,9 +562,9 @@ export const cartsTable = pgTable(
     restaurantId: varchar('restaurant_id')
       .notNull()
       .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
-    tableId: varchar('table_id').references(() => restaurantTablesTable.id, {
-      onDelete: 'set null'
-    }),
+    tableId: varchar('table_id')
+      .notNull()
+      .references(() => restaurantTablesTable.id, { onDelete: 'cascade' }),
     guestSessionId: varchar('guest_session_id').references(
       () => guestSessionsTable.id,
       {
@@ -644,15 +645,14 @@ export const salesOrdersTable = pgTable(
     restaurantId: varchar('restaurant_id')
       .notNull()
       .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
-    tableId: varchar('table_id').references(() => restaurantTablesTable.id, {
-      onDelete: 'set null'
-    }),
-    sessionId: varchar('session_id').references(
-      () => restaurantTableSessionsTable.id,
-      {
-        onDelete: 'set null'
-      }
-    ),
+    tableId: varchar('table_id')
+      .notNull()
+      .references(() => restaurantTablesTable.id, { onDelete: 'restrict' }),
+    sessionId: varchar('session_id')
+      .notNull()
+      .references(() => restaurantTableSessionsTable.id, {
+        onDelete: 'restrict'
+      }),
     cartId: varchar('cart_id').references(() => cartsTable.id, {
       onDelete: 'set null'
     }),
@@ -723,11 +723,12 @@ export const salesOrderItemsTable = pgTable(
     }),
 
     itemName: varchar('item_name').notNull(),
+    categoryName: varchar('category_name'),
     quantity: integer('quantity').notNull(),
     unitPrice: commonFieldDefs.priceRequired('unit_price'),
     isTaxable: boolean('is_taxable').notNull().default(false),
     taxClassId: varchar('tax_class_id').references(() => taxClassesTable.id, {
-      onDelete: 'set null'
+      onDelete: 'restrict'
     }),
     taxCalculationType: taxCalculationTypeEnum(
       'tax_calculation_type'
@@ -860,7 +861,7 @@ export const invoicesTable = pgTable(
       }
     ),
     tableId: varchar('table_id').references(() => restaurantTablesTable.id, {
-      onDelete: 'set null'
+      onDelete: 'restrict'
     }),
     tableName: varchar('table_name'),
 
@@ -983,11 +984,12 @@ export const invoiceItemsTable = pgTable(
     }),
 
     itemName: varchar('item_name').notNull(),
+    categoryName: varchar('category_name'),
     quantity: integer('quantity').notNull(),
     unitPrice: commonFieldDefs.priceRequired('unit_price'),
     isTaxable: boolean('is_taxable').notNull().default(false),
     taxClassId: varchar('tax_class_id').references(() => taxClassesTable.id, {
-      onDelete: 'set null'
+      onDelete: 'restrict'
     }),
     taxCalculationType: taxCalculationTypeEnum(
       'tax_calculation_type'
