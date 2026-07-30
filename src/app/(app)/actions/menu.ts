@@ -65,11 +65,34 @@ export const upsertMenuItemAction = authActionClient
         }
       }
 
+      const categoryId = data.categoryId || null
+      if (categoryId) {
+        const category = await db.query.menuCategoriesTable.findFirst({
+          where: and(
+            eq(menuCategoriesTable.id, categoryId),
+            eq(menuCategoriesTable.restaurantId, data.restaurantId)
+          ),
+          columns: { id: true }
+        })
+
+        if (!category) throw new Error('Menu category not found.')
+      }
+
       let taxClassId: string | null = data.taxClassId ? data.taxClassId : null
 
       if (!data.isTaxable) {
         taxClassId = null
-      } else if (!taxClassId) {
+      } else if (taxClassId) {
+        const taxClass = await db.query.taxClassesTable.findFirst({
+          where: and(
+            eq(taxClassesTable.id, taxClassId),
+            eq(taxClassesTable.restaurantId, data.restaurantId)
+          ),
+          columns: { id: true }
+        })
+
+        if (!taxClass) throw new Error('Tax class not found.')
+      } else {
         const defaultTaxClass = await db.query.taxClassesTable.findFirst({
           where: and(
             eq(taxClassesTable.restaurantId, data.restaurantId),
@@ -88,7 +111,7 @@ export const upsertMenuItemAction = authActionClient
           data.compareAtPrice !== undefined
             ? data.compareAtPrice.toString()
             : null,
-        categoryId: data.categoryId || null,
+        categoryId,
         description: data.description || null,
         taxClassId
       }

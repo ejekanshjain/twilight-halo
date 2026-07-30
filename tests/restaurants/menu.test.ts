@@ -529,6 +529,67 @@ describe('menu security (IDOR, auth, scoping)', () => {
     })
     expect(confirmed?.isTemp).toBe(false)
   })
+
+  test("menu item save rejects another restaurant's category and tax class", async () => {
+    const victim = await fx.workspace({ plan: 'pro' })
+    const attacker = await fx.workspace({ plan: 'pro' })
+    const vOps = await fx.ops(victim.restaurant)
+
+    const victimTaxClass = await asUser(victim.owner, () =>
+      upsertTaxClassAction({
+        restaurantId: victim.restaurant.id,
+        name: 'Victim Tax',
+        isDefault: false,
+        includedInPrice: false,
+        rates: [{ name: 'GST', rate: 18 }]
+      })
+    )
+    expectData(victimTaxClass)
+
+    const base = {
+      restaurantId: attacker.restaurant.id,
+      name: 'Cross-tenant dish',
+      status: 'active' as const,
+      type: 'veg' as const,
+      price: 100,
+      isAvailable: true,
+      isFeatured: false,
+      sortOrder: 0,
+      imageUrls: []
+    }
+
+    expectServerError(
+      await asUser(attacker.owner, () =>
+        upsertMenuItemAction({
+          ...base,
+          isTaxable: false,
+          categoryId: vOps.category.id
+        })
+      ),
+      'category not found'
+    )
+
+    expectServerError(
+      await asUser(attacker.owner, () =>
+        upsertMenuItemAction({
+          ...base,
+          isTaxable: true,
+          taxClassId: victimTaxClass.data.id
+        })
+      ),
+      'tax class not found'
+    )
+
+    const items = await asUser(attacker.owner, () =>
+      getMenuItemsAction({
+        restaurantId: attacker.restaurant.id,
+        page: 1,
+        limit: 10
+      })
+    )
+    expectData(items)
+    expect(items.data[0]).toHaveLength(0)
+  })
 })
 
 describe('menu options and images', () => {

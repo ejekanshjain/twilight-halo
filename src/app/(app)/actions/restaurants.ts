@@ -136,14 +136,10 @@ export const createRestaurantAction = authActionClient
           )
         }
 
+        await grantTrial(restaurantId, tx)
+
         return restaurantRecord
       })
-
-      try {
-        await grantTrial(result.id)
-      } catch (err) {
-        console.error('[createRestaurantAction] grantTrial failed:', err)
-      }
 
       return result
     } catch (err) {

@@ -84,6 +84,40 @@ describe('restaurant lifecycle', () => {
     expect(settings.data.restaurant.isOwner).toBe(true)
   })
 
+  test('creation commits the trial plan together with the restaurant', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    await fx.updatePlan(ws.plan.id, { trial: true })
+    const slug = `trial-rest-${Date.now().toString(36)}`
+
+    const created = await asUser(ws.owner, () =>
+      createRestaurantAction({
+        name: 'Trial Cafe',
+        slug,
+        phone: '9876543210',
+        email: 'trial@example.com',
+        addressLine1: '1 Main St',
+        city: 'Mumbai',
+        state: 'MH',
+        postalCode: '400001',
+        country: 'India',
+        currencyCode: 'INR',
+        timezone: 'Asia/Kolkata',
+        gstin: '27AABCU9603R1ZM',
+        pan: 'AABCU9603R',
+        numberOfTables: 1
+      })
+    )
+    expectData<NonNullable<(typeof created)['data']>>(created)
+    fx.trackRestaurant(created.data.id)
+
+    const subscriptions = await db
+      .select({ planId: subscriptionsTable.planId })
+      .from(subscriptionsTable)
+      .where(eq(subscriptionsTable.restaurantId, created.data.id))
+    expect(subscriptions).toHaveLength(1)
+    expect(subscriptions[0]?.planId).toBe(ws.plan.id)
+  })
+
   test('duplicate slug is rejected', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
 

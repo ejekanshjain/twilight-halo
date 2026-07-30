@@ -1,5 +1,5 @@
 import { and, asc, eq, gt, isNull, lte, or } from 'drizzle-orm'
-import { db } from '~/db'
+import { db, type DbTx } from '~/db'
 import { plansTable, subscriptionsTable } from '~/db/schema'
 
 const TRIAL_DAYS = 14
@@ -12,9 +12,14 @@ export function activePlanAssignmentWhere(at = new Date()) {
   )
 }
 
-/** Grants the configured trial plan as part of restaurant creation. */
-export async function grantTrial(restaurantId: string): Promise<void> {
-  const existing = await db.query.subscriptionsTable.findFirst({
+/**
+ * Grants the configured trial plan as part of restaurant creation.
+ */
+export async function grantTrial(
+  restaurantId: string,
+  client: DbTx | typeof db = db
+): Promise<void> {
+  const existing = await client.query.subscriptionsTable.findFirst({
     where: and(
       eq(subscriptionsTable.restaurantId, restaurantId),
       activePlanAssignmentWhere()
@@ -24,7 +29,7 @@ export async function grantTrial(restaurantId: string): Promise<void> {
 
   if (existing) return
 
-  const trialPlan = await db.query.plansTable.findFirst({
+  const trialPlan = await client.query.plansTable.findFirst({
     where: and(eq(plansTable.trial, true), eq(plansTable.isActive, true)),
     columns: { id: true },
     orderBy: [asc(plansTable.sortOrder), asc(plansTable.name)]
@@ -39,7 +44,7 @@ export async function grantTrial(restaurantId: string): Promise<void> {
     startedAt.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000
   )
 
-  await db.insert(subscriptionsTable).values({
+  await client.insert(subscriptionsTable).values({
     restaurantId,
     planId: trialPlan.id,
     startedAt,
