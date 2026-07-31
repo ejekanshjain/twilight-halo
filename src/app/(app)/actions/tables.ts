@@ -4,7 +4,12 @@ import { and, asc, count, desc, eq, ilike, inArray, or } from 'drizzle-orm'
 import { z } from 'zod'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
-import { restaurantTablesTable } from '~/db/schema'
+import {
+  invoicesTable,
+  restaurantTableSessionsTable,
+  restaurantTablesTable,
+  salesOrdersTable
+} from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { MAX_FILTER_VALUES } from '~/lib/constants'
 import { assertTableQuota } from '~/lib/plan-limits'
@@ -83,6 +88,32 @@ export const deleteTableAction = authActionClient
   .action(async ({ parsedInput: { id, restaurantId }, ctx: { user } }) => {
     try {
       await assertCanManageRestaurant(restaurantId, user.id)
+
+      const [sessions, orders, invoices] = await Promise.all([
+        db
+          .select({ count: count() })
+          .from(restaurantTableSessionsTable)
+          .where(eq(restaurantTableSessionsTable.tableId, id)),
+        db
+          .select({ count: count() })
+          .from(salesOrdersTable)
+          .where(eq(salesOrdersTable.tableId, id)),
+        db
+          .select({ count: count() })
+          .from(invoicesTable)
+          .where(eq(invoicesTable.tableId, id))
+      ])
+
+      const linked =
+        (sessions[0]?.count ?? 0) +
+        (orders[0]?.count ?? 0) +
+        (invoices[0]?.count ?? 0)
+
+      if (linked > 0) {
+        throw new Error(
+          'This table has service history and cannot be deleted. Set it to inactive instead to take it out of use.'
+        )
+      }
 
       const [deleted] = await db
         .delete(restaurantTablesTable)
