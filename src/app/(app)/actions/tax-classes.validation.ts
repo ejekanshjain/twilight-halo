@@ -13,6 +13,7 @@ export const upsertTaxClassSchema = z.object({
   description: z.string().trim().optional().or(z.literal('')),
   isDefault: z.boolean().default(false),
   includedInPrice: z.boolean().default(false),
+  isActive: z.boolean().default(true),
   rates: z
     .array(upsertTaxRateSchema)
     .min(1, 'Add at least one tax rate to this class')
