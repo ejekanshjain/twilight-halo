@@ -22,7 +22,11 @@ export type PublicPlan = {
 
 export async function getPublicPlans(): Promise<PublicPlan[]> {
   const plansData = await db.query.plansTable.findMany({
-    where: and(eq(plansTable.isActive, true), eq(plansTable.hidden, false)),
+    where: and(
+      eq(plansTable.isActive, true),
+      eq(plansTable.hidden, false),
+      eq(plansTable.trial, false)
+    ),
     orderBy: [asc(plansTable.sortOrder)],
     with: {
       prices: true

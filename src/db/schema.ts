@@ -373,7 +373,12 @@ export const taxClassesTable = pgTable(
       .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.restaurantId)]
+  table => [
+    index().on(table.restaurantId),
+    uniqueIndex('tax_classes_one_default_per_restaurant_idx')
+      .on(table.restaurantId, table.isDefault)
+      .where(sql`${table.isActive} = true`)
+  ]
 )
 
 export const taxRatesTable = pgTable(
