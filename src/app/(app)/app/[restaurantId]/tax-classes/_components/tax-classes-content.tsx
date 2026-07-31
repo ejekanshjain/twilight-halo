@@ -38,6 +38,7 @@ type TaxClass = {
   description: string | null
   isDefault: boolean
   includedInPrice: boolean
+  isActive: boolean
   createdAt: Date
   rates: TaxRate[]
 }
@@ -128,6 +129,23 @@ export function TaxClassesContent() {
             {row.original.rates.length} total
           </span>
         </div>
+      )
+    },
+    {
+      accessorKey: 'isActive',
+      header: 'Status',
+      enableSorting: false,
+      cell: ({ row }) => (
+        <Badge
+          variant="secondary"
+          className={`border-0 font-normal ${
+            row.original.isActive
+              ? 'bg-success/15 text-success'
+              : 'bg-destructive/15 text-destructive'
+          }`}
+        >
+          {row.original.isActive ? 'Active' : 'Inactive'}
+        </Badge>
       )
     },
     {

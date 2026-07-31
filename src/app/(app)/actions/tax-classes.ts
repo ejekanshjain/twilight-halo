@@ -4,7 +4,13 @@ import { and, asc, count, desc, eq, ilike, or } from 'drizzle-orm'
 import { z } from 'zod'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
-import { taxClassesTable, taxRatesTable } from '~/db/schema'
+import {
+  invoiceItemsTable,
+  menuItemsTable,
+  salesOrderItemsTable,
+  taxClassesTable,
+  taxRatesTable
+} from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import {
   assertCanManageRestaurant,
@@ -24,10 +30,17 @@ export const upsertTaxClassAction = authActionClient
       description,
       isDefault,
       includedInPrice,
+      isActive,
       rates
     } = parsedInput
 
     await assertCanManageRestaurant(restaurantId, user.id)
+
+    if (isDefault && !isActive) {
+      throw new Error(
+        'An inactive tax class cannot be the default. Pick another default first.'
+      )
+    }
 
     return await db.transaction(async tx => {
       if (isDefault) {
@@ -42,7 +55,8 @@ export const upsertTaxClassAction = authActionClient
         name,
         description: description || null,
         isDefault,
-        includedInPrice
+        includedInPrice,
+        isActive
       }
 
       const taxClass = id
@@ -90,6 +104,33 @@ export const deleteTaxClassAction = authActionClient
   )
   .action(async ({ parsedInput: { id, restaurantId }, ctx: { user } }) => {
     await assertCanManageRestaurant(restaurantId, user.id)
+
+    const [menuItems, orderItems, invoiceItems] = await Promise.all([
+      db
+        .select({ count: count() })
+        .from(menuItemsTable)
+        .where(eq(menuItemsTable.taxClassId, id)),
+      db
+        .select({ count: count() })
+        .from(salesOrderItemsTable)
+        .where(eq(salesOrderItemsTable.taxClassId, id)),
+      db
+        .select({ count: count() })
+        .from(invoiceItemsTable)
+        .where(eq(invoiceItemsTable.taxClassId, id))
+    ])
+
+    if (menuItems[0]?.count) {
+      throw new Error(
+        `${menuItems[0].count} menu ${menuItems[0].count === 1 ? 'item uses' : 'items use'} this tax class. Move them to another class, or set this one to inactive to stop offering it.`
+      )
+    }
+
+    if ((orderItems[0]?.count ?? 0) + (invoiceItems[0]?.count ?? 0) > 0) {
+      throw new Error(
+        'Orders or invoices were taxed with this class, so it cannot be deleted. Set it to inactive instead.'
+      )
+    }
 
     return await db.transaction(async tx => {
       const [deleted] = await tx
@@ -171,11 +212,16 @@ export const getTaxClassOptionsAction = authActionClient
       .select({
         id: taxClassesTable.id,
         name: taxClassesTable.name,
-        isDefault: taxClassesTable.isDefault
+        isDefault: taxClassesTable.isDefault,
+        isActive: taxClassesTable.isActive
       })
       .from(taxClassesTable)
       .where(eq(taxClassesTable.restaurantId, restaurantId))
-      .orderBy(desc(taxClassesTable.isDefault), asc(taxClassesTable.name))
+      .orderBy(
+        desc(taxClassesTable.isActive),
+        desc(taxClassesTable.isDefault),
+        asc(taxClassesTable.name)
+      )
 
     return options
   })

@@ -47,7 +47,12 @@ import { useRestaurantContext } from '../../../_components/restaurant-context'
 interface UpsertMenuItemDialogProps {
   restaurantId: string
   categories: any[]
-  taxClasses: Array<{ id: string; name: string; isDefault?: boolean }>
+  taxClasses: Array<{
+    id: string
+    name: string
+    isDefault?: boolean
+    isActive: boolean
+  }>
   item?: any
   children: React.ReactNode
 }
@@ -105,7 +110,9 @@ export function UpsertMenuItemDialog({
       sortOrder: item?.sortOrder ?? 0,
       isTaxable: item?.isTaxable ?? true,
       taxClassId:
-        item?.taxClassId || taxClasses.find(t => t.isDefault)?.id || ''
+        item?.taxClassId ||
+        taxClasses.find(t => t.isDefault && t.isActive)?.id ||
+        ''
     }
   })
 
@@ -137,7 +144,9 @@ export function UpsertMenuItemDialog({
       sortOrder: item?.sortOrder ?? 0,
       isTaxable: item?.isTaxable ?? true,
       taxClassId:
-        item?.taxClassId || taxClasses.find(t => t.isDefault)?.id || ''
+        item?.taxClassId ||
+        taxClasses.find(t => t.isDefault && t.isActive)?.id ||
+        ''
     })
 
     if (item?.id) {
@@ -449,7 +458,9 @@ export function UpsertMenuItemDialog({
                       if (!next) {
                         setValue('taxClassId', '', { shouldValidate: true })
                       } else if (!taxClassId) {
-                        const defaultId = taxClasses.find(t => t.isDefault)?.id
+                        const defaultId = taxClasses.find(
+                          t => t.isDefault && t.isActive
+                        )?.id
                         if (defaultId) {
                           setValue('taxClassId', defaultId, {
                             shouldValidate: true
@@ -490,11 +501,14 @@ export function UpsertMenuItemDialog({
                       />
                     </SelectTrigger>
                     <SelectContent>
-                      {taxClasses.map(tc => (
-                        <SelectItem key={tc.id} value={tc.id}>
-                          {tc.name}
-                        </SelectItem>
-                      ))}
+                      {taxClasses
+                        .filter(tc => tc.isActive || tc.id === taxClassId)
+                        .map(tc => (
+                          <SelectItem key={tc.id} value={tc.id}>
+                            {tc.name}
+                            {!tc.isActive ? ' (inactive)' : ''}
+                          </SelectItem>
+                        ))}
                     </SelectContent>
                   </Select>
                   <FieldError

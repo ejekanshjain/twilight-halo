@@ -38,6 +38,7 @@ type TaxClassForEdit = {
   description: string | null
   isDefault: boolean
   includedInPrice: boolean
+  isActive: boolean
   rates: Array<{
     id: string
     name: string
@@ -59,6 +60,7 @@ function toFormDefaults(restaurantId: string, taxClass?: TaxClassForEdit) {
     description: taxClass?.description ?? '',
     isDefault: taxClass?.isDefault ?? false,
     includedInPrice: taxClass?.includedInPrice ?? false,
+    isActive: taxClass?.isActive ?? true,
     rates: taxClass?.rates?.length
       ? taxClass.rates.map(r => ({
           name: r.name,
@@ -105,6 +107,7 @@ export function UpsertTaxClassDialog({
 
   const includedInPrice = useWatch({ control, name: 'includedInPrice' })
   const isDefault = useWatch({ control, name: 'isDefault' })
+  const isActive = useWatch({ control, name: 'isActive' })
 
   // Seed the form once per open. `taxClass` is a fresh identity on every
   // background refetch, which rebuilds `defaultValues`, so depending on it
@@ -224,13 +227,29 @@ export function UpsertTaxClassDialog({
                   <div className="flex items-center gap-2">
                     <Checkbox
                       checked={!!isDefault}
-                      onCheckedChange={checked =>
-                        setValue('isDefault', !!checked, {
-                          shouldValidate: true
-                        })
-                      }
+                      onCheckedChange={checked => {
+                        const next = !!checked
+                        setValue('isDefault', next, { shouldValidate: true })
+                        // The default has to be one the picker offers.
+                        if (next) {
+                          setValue('isActive', true, { shouldValidate: true })
+                        }
+                      }}
                     />
                     <Label className="text-sm">Default class</Label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      checked={!!isActive}
+                      onCheckedChange={checked => {
+                        const next = !!checked
+                        setValue('isActive', next, { shouldValidate: true })
+                        if (!next) {
+                          setValue('isDefault', false, { shouldValidate: true })
+                        }
+                      }}
+                    />
+                    <Label className="text-sm">Active</Label>
                   </div>
                 </div>
               </div>
