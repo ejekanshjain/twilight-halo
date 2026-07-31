@@ -10,7 +10,35 @@ import { formatDateKey, resolveTimeZone, utcMidnight } from '~/lib/timezone'
 
 const DAY_MS = 86_400_000
 
+/**
+ * Hard cap on dashboard `from`/`to` spans. Longer windows allocate one bucket
+ * key per day (or week) and can OOM the process for every tenant on the server.
+ * 366 covers a full leap year.
+ */
+export const MAX_DASHBOARD_RANGE_DAYS = 366
+export const MAX_DASHBOARD_RANGE_MS = MAX_DASHBOARD_RANGE_DAYS * DAY_MS
+
 export type Granularity = 'day' | 'week'
+
+/**
+ * Reject inverted or unbounded ranges before bucket generation.
+ * Action schemas enforce this at the boundary; this is the last line of defence.
+ */
+export function assertDashboardDateRange(from: Date, to: Date): void {
+  const fromMs = from.getTime()
+  const toMs = to.getTime()
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs)) {
+    throw new RangeError('Dashboard range dates must be valid')
+  }
+  if (fromMs > toMs) {
+    throw new RangeError('Dashboard range start must be on or before end')
+  }
+  if (toMs - fromMs > MAX_DASHBOARD_RANGE_MS) {
+    throw new RangeError(
+      `Dashboard range cannot exceed ${MAX_DASHBOARD_RANGE_DAYS} days`
+    )
+  }
+}
 
 /**
  * Bucket by day for short windows, by week for longer ones.
@@ -86,6 +114,8 @@ export function buildBucketKeys(
   granularity: Granularity,
   timeZone: string
 ): string[] {
+  assertDashboardDateRange(from, to)
+
   const tz = resolveTimeZone(timeZone)
   const start = utcMidnight(formatDateKey(from, tz))
   const end = utcMidnight(formatDateKey(new Date(to.getTime() - 1), tz))

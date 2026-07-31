@@ -2,7 +2,14 @@ import { describe, expect, test } from 'bun:test'
 import type { SQL } from 'drizzle-orm'
 import { db } from '~/db'
 import { salesOrdersTable } from '~/db/schema'
-import { bucketExpr, buildBucketKeys, hourExpr } from '~/lib/dashboard-metrics'
+import {
+  assertDashboardDateRange,
+  bucketExpr,
+  buildBucketKeys,
+  hourExpr,
+  MAX_DASHBOARD_RANGE_DAYS,
+  MAX_DASHBOARD_RANGE_MS
+} from '~/lib/dashboard-metrics'
 import {
   formatDateKey,
   resolveTimeZone,
@@ -77,8 +84,54 @@ describe('startOfDayInTimeZone', () => {
   })
 })
 
+describe('assertDashboardDateRange', () => {
+  test('accepts ordered ranges up to 366 days', () => {
+    const from = new Date('2026-01-01T00:00:00.000Z')
+    expect(() =>
+      assertDashboardDateRange(
+        from,
+        new Date(from.getTime() + MAX_DASHBOARD_RANGE_MS)
+      )
+    ).not.toThrow()
+  })
+
+  test('rejects inverted ranges and spans over 366 days', () => {
+    const from = new Date('2026-01-10T00:00:00.000Z')
+    const to = new Date('2026-01-01T00:00:00.000Z')
+    expect(() => assertDashboardDateRange(from, to)).toThrow(RangeError)
+
+    expect(() =>
+      assertDashboardDateRange(
+        from,
+        new Date(from.getTime() + MAX_DASHBOARD_RANGE_MS + 1)
+      )
+    ).toThrow(new RegExp(`cannot exceed ${MAX_DASHBOARD_RANGE_DAYS} days`))
+  })
+})
+
 describe('buildBucketKeys', () => {
   const to = new Date('2026-01-11T20:00:00.000Z')
+
+  test('refuses inverted or unbounded ranges before allocating keys', () => {
+    expect(() =>
+      buildBucketKeys(
+        new Date('2026-01-10T00:00:00.000Z'),
+        new Date('2026-01-01T00:00:00.000Z'),
+        'day',
+        'UTC'
+      )
+    ).toThrow(RangeError)
+
+    const from = new Date('2000-01-01T00:00:00.000Z')
+    expect(() =>
+      buildBucketKeys(
+        from,
+        new Date(from.getTime() + MAX_DASHBOARD_RANGE_MS + 1),
+        'day',
+        'UTC'
+      )
+    ).toThrow(RangeError)
+  })
 
   test('generates day keys in the given zone', () => {
     expect(buildBucketKeys(LATE_DINNER, to, 'day', 'UTC')).toEqual([

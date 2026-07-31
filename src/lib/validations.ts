@@ -1,4 +1,8 @@
 import z from 'zod'
+import {
+  MAX_DASHBOARD_RANGE_DAYS,
+  MAX_DASHBOARD_RANGE_MS
+} from '~/lib/dashboard-metrics'
 
 /**
  * Phone number validation schema
@@ -46,3 +50,24 @@ export const timezoneValidation = z
       return false
     }
   }, 'Must be a valid time zone, for example Asia/Kolkata')
+
+/**
+ * Attach ordered + max-span checks to any schema that includes `from` and `to`.
+ * Caps dashboard queries at 366 days so bucket generation cannot OOM the process.
+ */
+export function withDashboardDateRange<
+  T extends z.ZodType<{ from: Date; to: Date }>
+>(schema: T) {
+  return schema
+    .refine(data => data.from.getTime() <= data.to.getTime(), {
+      message: 'Start date must be on or before end date',
+      path: ['from']
+    })
+    .refine(
+      data => data.to.getTime() - data.from.getTime() <= MAX_DASHBOARD_RANGE_MS,
+      {
+        message: `Date range cannot exceed ${MAX_DASHBOARD_RANGE_DAYS} days`,
+        path: ['to']
+      }
+    )
+}

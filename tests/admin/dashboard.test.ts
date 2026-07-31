@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { getAdminDashboard } from '~/app/(admin)/actions/dashboard'
-import { asUser, expectData, expectServerError, Fixtures } from '../helpers'
+import { MAX_DASHBOARD_RANGE_MS } from '~/lib/dashboard-metrics'
+import {
+  asUser,
+  expectData,
+  expectServerError,
+  expectValidationError,
+  Fixtures
+} from '../helpers'
 
 describe('admin dashboard', () => {
   const fx = new Fixtures()
@@ -22,6 +29,25 @@ describe('admin dashboard', () => {
     expect(dash.data.kpis.totalRestaurants).toBeGreaterThanOrEqual(1)
     expect(Array.isArray(dash.data.charts.signups)).toBe(true)
     expect(Array.isArray(dash.data.lists.recentSignups)).toBe(true)
+  })
+
+  test('rejects inverted and unbounded date ranges', async () => {
+    const admin = await fx.platformUser('admin')
+    const from = new Date('2026-01-10T00:00:00.000Z')
+    const to = new Date('2026-01-01T00:00:00.000Z')
+
+    expectValidationError(
+      await asUser(admin, () => getAdminDashboard({ from, to }))
+    )
+
+    expectValidationError(
+      await asUser(admin, () =>
+        getAdminDashboard({
+          from,
+          to: new Date(from.getTime() + MAX_DASHBOARD_RANGE_MS + 1)
+        })
+      )
+    )
   })
 
   test('regular user cannot load admin dashboard', async () => {

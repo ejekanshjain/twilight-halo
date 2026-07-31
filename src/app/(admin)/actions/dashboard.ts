@@ -23,6 +23,7 @@ import {
 } from '~/lib/dashboard-metrics'
 import { activePlanAssignmentWhere } from '~/lib/plan-assignments'
 import { adminActionClient } from '~/lib/safe-action'
+import { withDashboardDateRange } from '~/lib/validations'
 
 /**
  * The admin dashboard spans every restaurant, so no single local timezone
@@ -51,10 +52,12 @@ async function rangeCount(
 
 export const getAdminDashboard = adminActionClient
   .inputSchema(
-    z.object({
-      from: z.coerce.date(),
-      to: z.coerce.date()
-    })
+    withDashboardDateRange(
+      z.object({
+        from: z.coerce.date(),
+        to: z.coerce.date()
+      })
+    )
   )
   .action(async ({ parsedInput: { from, to } }) => {
     const granularity = getGranularity(from, to, PLATFORM_TIME_ZONE)

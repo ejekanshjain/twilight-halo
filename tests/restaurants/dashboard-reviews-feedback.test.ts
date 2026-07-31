@@ -15,12 +15,14 @@ import {
   restaurantsTable,
   salesOrdersTable
 } from '~/db/schema'
+import { MAX_DASHBOARD_RANGE_MS } from '~/lib/dashboard-metrics'
 import { startOfDayInTimeZone } from '~/lib/timezone'
 import {
   asAnonymous,
   asUser,
   expectData,
   expectServerError,
+  expectValidationError,
   Fixtures
 } from '../helpers'
 
@@ -115,6 +117,32 @@ describe('dashboard', () => {
           restaurantId: ws.restaurant.id,
           from,
           to
+        })
+      )
+    )
+  })
+
+  test('rejects inverted and unbounded date ranges', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const from = new Date('2026-01-10T00:00:00.000Z')
+    const to = new Date('2026-01-01T00:00:00.000Z')
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        getRestaurantDashboard({
+          restaurantId: ws.restaurant.id,
+          from,
+          to
+        })
+      )
+    )
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        getRestaurantDashboard({
+          restaurantId: ws.restaurant.id,
+          from,
+          to: new Date(from.getTime() + MAX_DASHBOARD_RANGE_MS + 1)
         })
       )
     )

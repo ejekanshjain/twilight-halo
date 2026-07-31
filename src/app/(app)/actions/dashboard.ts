@@ -37,16 +37,19 @@ import { isManagerRole } from '~/lib/rbac'
 import { assertMember } from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
 import { startOfDayInTimeZone } from '~/lib/timezone'
+import { withDashboardDateRange } from '~/lib/validations'
 
 const ACTIVE_ORDER_STATUSES = ['pending', 'preparing', 'ready'] as const
 
 export const getRestaurantDashboard = authActionClient
   .inputSchema(
-    z.object({
-      restaurantId: z.string(),
-      from: z.coerce.date(),
-      to: z.coerce.date()
-    })
+    withDashboardDateRange(
+      z.object({
+        restaurantId: z.string(),
+        from: z.coerce.date(),
+        to: z.coerce.date()
+      })
+    )
   )
   .action(async ({ parsedInput: { restaurantId, from, to }, ctx }) => {
     const membership = await assertMember(restaurantId, ctx.user.id)
