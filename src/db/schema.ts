@@ -376,8 +376,8 @@ export const taxClassesTable = pgTable(
   table => [
     index().on(table.restaurantId),
     uniqueIndex('tax_classes_one_default_per_restaurant_idx')
-      .on(table.restaurantId, table.isDefault)
-      .where(sql`${table.isActive} = true`)
+      .on(table.restaurantId)
+      .where(sql`${table.isDefault} = true`)
   ]
 )
 
