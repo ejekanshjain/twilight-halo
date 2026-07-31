@@ -9,6 +9,8 @@ import { createOrderAction } from '~/app/(menu)/actions/order'
 import { submitOrderReviewAction } from '~/app/(menu)/actions/review'
 import { db } from '~/db'
 import {
+  menuCategoriesTable,
+  menuItemsTable,
   orderReviewsTable,
   restaurantsTable,
   salesOrdersTable
@@ -60,6 +62,45 @@ describe('dashboard', () => {
       })
     )
     expectData(ownerDash)
+  })
+
+  test('revenue by category reads the order snapshot, not live menu data', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+    await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00',
+        categoryName: 'Starters'
+      },
+      total: '100.00',
+      status: 'completed'
+    })
+
+    const from = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+    const to = new Date(Date.now() + 24 * 60 * 60 * 1000)
+    const range = { restaurantId: ws.restaurant.id, from, to }
+
+    const before = await asUser(ws.owner, () => getRestaurantDashboard(range))
+    expectData(before)
+    expect(before.data.financial?.revenueByCategory).toEqual([
+      { category: 'Starters', revenue: 100 }
+    ])
+
+    await db
+      .update(menuCategoriesTable)
+      .set({ name: 'Small Plates' })
+      .where(eq(menuCategoriesTable.id, ops.category.id))
+    await db
+      .delete(menuItemsTable)
+      .where(eq(menuItemsTable.id, ops.menuItem.id))
+
+    const after = await asUser(ws.owner, () => getRestaurantDashboard(range))
+    expectData(after)
+    expect(after.data.financial?.revenueByCategory).toEqual([
+      { category: 'Starters', revenue: 100 }
+    ])
   })
 
   test('outsider cannot load dashboard', async () => {

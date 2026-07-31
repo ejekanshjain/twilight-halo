@@ -7,7 +7,7 @@
  *   await asUser(ws.owner, () => someAction(...))
  */
 import { createId } from '@paralleldrive/cuid2'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { db } from '~/db'
 import {
   fileUploadsTable,
@@ -314,15 +314,62 @@ export class Fixtures {
   }
 
   /**
+   * Table and session to hang a seeded order off. Every order is placed at a
+   * table inside a session, so reuse the restaurant's open session when one
+   * exists (`fx.ops` leaves one) and mint a table plus session otherwise.
+   */
+  private async orderPlacement(restaurant: Restaurant) {
+    const open = await db.query.restaurantTableSessionsTable.findFirst({
+      where: and(
+        eq(restaurantTableSessionsTable.restaurantId, restaurant.id),
+        isNull(restaurantTableSessionsTable.endedAt)
+      ),
+      columns: { id: true, tableId: true }
+    })
+    if (open) return { tableId: open.tableId, sessionId: open.id }
+
+    const s = uid()
+    const [table] = await db
+      .insert(restaurantTablesTable)
+      .values({
+        id: `restaurant_table_${createId()}`,
+        restaurantId: restaurant.id,
+        name: `T-${s.slice(-4)}`,
+        capacity: 4,
+        slug: `t-${s}`
+      })
+      .returning({ id: restaurantTablesTable.id })
+    if (!table) throw new Error('Failed to create table')
+
+    const [session] = await db
+      .insert(restaurantTableSessionsTable)
+      .values({
+        id: `restaurant_table_session_${createId()}`,
+        restaurantId: restaurant.id,
+        tableId: table.id,
+        customerName: ''
+      })
+      .returning({ id: restaurantTableSessionsTable.id })
+    if (!session) throw new Error('Failed to create session')
+
+    return { tableId: table.id, sessionId: session.id }
+  }
+
+  /**
    * Insert a sales order + one line item (order number filled by DB trigger).
    * Defaults to completed so it is invoice-ready.
    */
   async seedOrder(
     restaurant: Restaurant,
     options: {
-      menuItem: { id: string; name: string; price: string }
-      tableId?: string | null
-      sessionId?: string | null
+      menuItem: {
+        id: string
+        name: string
+        price: string
+        categoryName?: string | null
+      }
+      tableId?: string
+      sessionId?: string
       status?: 'pending' | 'preparing' | 'ready' | 'completed' | 'cancelled'
       customerName?: string
       customerPhone?: string | null
@@ -332,12 +379,17 @@ export class Fixtures {
     }
   ) {
     const total = options.total ?? options.menuItem.price
+    const placement =
+      options.tableId && options.sessionId
+        ? { tableId: options.tableId, sessionId: options.sessionId }
+        : await this.orderPlacement(restaurant)
+
     const [order] = await db
       .insert(salesOrdersTable)
       .values({
         restaurantId: restaurant.id,
-        tableId: options.tableId ?? null,
-        sessionId: options.sessionId ?? null,
+        tableId: placement.tableId,
+        sessionId: placement.sessionId,
         status: options.status ?? 'completed',
         customerName: options.customerName ?? 'Test Guest',
         customerPhone: options.customerPhone ?? null,
@@ -358,6 +410,7 @@ export class Fixtures {
       salesOrderId: order.id,
       menuItemId: options.menuItem.id,
       itemName: options.menuItem.name,
+      categoryName: options.menuItem.categoryName ?? null,
       quantity: 1,
       unitPrice: options.menuItem.price,
       isTaxable: false,

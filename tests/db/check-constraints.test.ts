@@ -16,7 +16,8 @@ import {
   plansTable,
   restaurantTablesTable,
   salesOrderItemsTable,
-  salesOrdersTable
+  salesOrdersTable,
+  taxClassesTable
 } from '~/db/schema'
 import { asUser, expectData, Fixtures } from '../helpers'
 
@@ -207,5 +208,51 @@ describe('database CHECK constraints', () => {
       .update(restaurantTablesTable)
       .set({ capacity: null })
       .where(eq(restaurantTablesTable.id, ops.table.id))
+  })
+
+  test('rejects a taxable row with no tax class, and an untaxed row with one', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00'
+      }
+    })
+
+    const [taxClass] = await db
+      .insert(taxClassesTable)
+      .values({ restaurantId: ws.restaurant.id, name: 'GST 5%' })
+      .returning({ id: taxClassesTable.id })
+    if (!taxClass) throw new Error('Failed to create tax class')
+
+    await expectRejected(
+      db
+        .update(menuItemsTable)
+        .set({ isTaxable: true, taxClassId: null })
+        .where(eq(menuItemsTable.id, ops.menuItem.id))
+    )
+    await expectRejected(
+      db
+        .update(menuItemsTable)
+        .set({ isTaxable: false, taxClassId: taxClass.id })
+        .where(eq(menuItemsTable.id, ops.menuItem.id))
+    )
+    await db
+      .update(menuItemsTable)
+      .set({ isTaxable: true, taxClassId: taxClass.id })
+      .where(eq(menuItemsTable.id, ops.menuItem.id))
+
+    await expectRejected(
+      db
+        .update(salesOrderItemsTable)
+        .set({ isTaxable: true, taxClassId: null })
+        .where(eq(salesOrderItemsTable.salesOrderId, order.id))
+    )
+    await db
+      .update(salesOrderItemsTable)
+      .set({ isTaxable: true, taxClassId: taxClass.id })
+      .where(eq(salesOrderItemsTable.salesOrderId, order.id))
   })
 })

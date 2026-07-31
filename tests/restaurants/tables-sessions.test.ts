@@ -81,7 +81,7 @@ describe('tables', () => {
     expectServerError(result, 'permission')
   })
 
-  test('owner can delete a table', async () => {
+  test('owner can delete a table nothing has traded at', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
     const created = await asUser(ws.owner, () =>
       upsertTableAction({
@@ -100,6 +100,55 @@ describe('tables', () => {
       })
     )
     expectData(deleted)
+  })
+
+  test('a table with service history cannot be deleted, only deactivated', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: ops.menuItem,
+      status: 'pending'
+    })
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        deleteTableAction({
+          id: ops.table.id,
+          restaurantId: ws.restaurant.id
+        })
+      ),
+      'cannot be deleted'
+    )
+
+    const tables = await asUser(ws.owner, () =>
+      getTablesAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 50
+      })
+    )
+    expectData(tables)
+    expect(tables.data[0].some(t => t.id === ops.table.id)).toBe(true)
+
+    const stillThere = await asUser(ws.owner, () =>
+      getOrderByIdAction({ orderId: order.id, restaurantId: ws.restaurant.id })
+    )
+    expectData(stillThere)
+    expect(stillThere.data.tableId).toBe(ops.table.id)
+    expect(stillThere.data.sessionId).toBe(ops.session.id)
+
+    // Deactivating is the supported way to take it out of use.
+    const deactivated = await asUser(ws.owner, () =>
+      upsertTableAction({
+        id: ops.table.id,
+        restaurantId: ws.restaurant.id,
+        name: ops.table.name,
+        capacity: 4,
+        isActive: false
+      })
+    )
+    expectData(deactivated)
+    expect(deactivated.data.isActive).toBe(false)
   })
 })
 

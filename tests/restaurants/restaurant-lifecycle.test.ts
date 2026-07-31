@@ -10,6 +10,7 @@ import { getTablesAction } from '~/app/(app)/actions/tables'
 import { getTaxClassOptionsAction } from '~/app/(app)/actions/tax-classes'
 import { db } from '~/db'
 import {
+  cartsTable,
   feedbacksTable,
   fileUploadsTable,
   invoicesTable,
@@ -24,7 +25,8 @@ import {
   salesOrderItemsTable,
   salesOrdersTable,
   subscriptionsTable,
-  supportTicketsTable
+  supportTicketsTable,
+  taxClassesTable
 } from '~/db/schema'
 import {
   asAnonymous,
@@ -329,6 +331,27 @@ describe('restaurant lifecycle', () => {
       rating: 5
     })
 
+    const [taxClass] = await db
+      .insert(taxClassesTable)
+      .values({ restaurantId: ws.restaurant.id, name: 'GST 5%' })
+      .returning()
+    if (!taxClass) throw new Error('Failed to seed tax class')
+
+    await db
+      .update(menuItemsTable)
+      .set({ isTaxable: true, taxClassId: taxClass.id })
+      .where(eq(menuItemsTable.id, ops.menuItem.id))
+    await db
+      .update(salesOrderItemsTable)
+      .set({ isTaxable: true, taxClassId: taxClass.id })
+      .where(eq(salesOrderItemsTable.salesOrderId, order.id))
+
+    const [cart] = await db
+      .insert(cartsTable)
+      .values({ restaurantId: ws.restaurant.id, tableId: ops.table.id })
+      .returning()
+    if (!cart) throw new Error('Failed to seed cart')
+
     const [ticket] = await db
       .insert(supportTicketsTable)
       .values({
@@ -412,6 +435,19 @@ describe('restaurant lifecycle', () => {
         .select({ id: orderReviewsTable.id })
         .from(orderReviewsTable)
         .where(eq(orderReviewsTable.restaurantId, ws.restaurant.id))
+    ).toHaveLength(0)
+
+    expect(
+      await db
+        .select({ id: taxClassesTable.id })
+        .from(taxClassesTable)
+        .where(eq(taxClassesTable.restaurantId, ws.restaurant.id))
+    ).toHaveLength(0)
+    expect(
+      await db
+        .select({ id: cartsTable.id })
+        .from(cartsTable)
+        .where(eq(cartsTable.restaurantId, ws.restaurant.id))
     ).toHaveLength(0)
 
     const orphanedOrderItems = await db

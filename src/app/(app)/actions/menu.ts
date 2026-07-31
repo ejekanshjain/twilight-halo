@@ -88,21 +88,44 @@ export const upsertMenuItemAction = authActionClient
             eq(taxClassesTable.id, taxClassId),
             eq(taxClassesTable.restaurantId, data.restaurantId)
           ),
-          columns: { id: true }
+          columns: { id: true, isActive: true, name: true }
         })
 
         if (!taxClass) throw new Error('Tax class not found.')
+
+        if (!taxClass.isActive) {
+          const previousTaxClassId = id
+            ? (
+                await db.query.menuItemsTable.findFirst({
+                  where: and(
+                    eq(menuItemsTable.id, id),
+                    eq(menuItemsTable.restaurantId, data.restaurantId)
+                  ),
+                  columns: { taxClassId: true }
+                })
+              )?.taxClassId
+            : null
+
+          if (previousTaxClassId !== taxClassId) {
+            throw new Error(
+              `${taxClass.name} is inactive. Pick an active tax class for this item.`
+            )
+          }
+        }
       } else {
         const defaultTaxClass = await db.query.taxClassesTable.findFirst({
           where: and(
             eq(taxClassesTable.restaurantId, data.restaurantId),
-            eq(taxClassesTable.isDefault, true)
+            eq(taxClassesTable.isDefault, true),
+            eq(taxClassesTable.isActive, true)
           ),
           columns: { id: true }
         })
 
         taxClassId = defaultTaxClass?.id ?? null
       }
+
+      const isTaxable = data.isTaxable && !!taxClassId
 
       const menuItemData = {
         ...data,
@@ -113,6 +136,7 @@ export const upsertMenuItemAction = authActionClient
             : null,
         categoryId,
         description: data.description || null,
+        isTaxable,
         taxClassId
       }
 

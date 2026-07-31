@@ -1,10 +1,14 @@
 import { afterEach, describe, expect, test } from 'bun:test'
+import { eq } from 'drizzle-orm'
+import { upsertMenuItemAction } from '~/app/(app)/actions/menu'
 import {
   deleteTaxClassAction,
   getTaxClassesAction,
   getTaxClassOptionsAction,
   upsertTaxClassAction
 } from '~/app/(app)/actions/tax-classes'
+import { db } from '~/db'
+import { menuItemsTable, salesOrderItemsTable } from '~/db/schema'
 import {
   asAnonymous,
   asUser,
@@ -12,6 +16,12 @@ import {
   expectServerError,
   Fixtures
 } from '../helpers'
+
+const getMenuItemById = (id: string) =>
+  db.query.menuItemsTable.findFirst({
+    where: eq(menuItemsTable.id, id),
+    columns: { isTaxable: true, taxClassId: true }
+  })
 
 describe('tax classes', () => {
   const fx = new Fixtures()
@@ -183,6 +193,224 @@ describe('tax classes', () => {
     expectData(after)
     const row = after.data[0].find(t => t.id === second.data.id)!
     expect(row.rates.map(r => r.name).sort()).toEqual(['CGST', 'SGST'])
+  })
+
+  test('a tax class a menu item uses cannot be deleted', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const tax = await asUser(ws.owner, () =>
+      upsertTaxClassAction({
+        restaurantId: ws.restaurant.id,
+        name: 'GST 5%',
+        isDefault: true,
+        includedInPrice: false,
+        rates: [{ name: 'GST', rate: 5 }]
+      })
+    )
+    expectData(tax)
+
+    const item = await asUser(ws.owner, () =>
+      upsertMenuItemAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Paneer Tikka',
+        type: 'veg',
+        status: 'active',
+        price: 200,
+        isAvailable: true,
+        isTaxable: true,
+        taxClassId: tax.data.id
+      })
+    )
+    expectData(item)
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        deleteTaxClassAction({
+          id: tax.data.id,
+          restaurantId: ws.restaurant.id
+        })
+      ),
+      'menu item uses this tax class'
+    )
+
+    const stored = await getMenuItemById(item.data.id)
+    expect(stored?.taxClassId).toBe(tax.data.id)
+    expect(stored?.isTaxable).toBe(true)
+  })
+
+  test('a tax class an order was taxed with cannot be deleted', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+
+    const tax = await asUser(ws.owner, () =>
+      upsertTaxClassAction({
+        restaurantId: ws.restaurant.id,
+        name: 'GST 12%',
+        isDefault: false,
+        includedInPrice: false,
+        rates: [{ name: 'IGST', rate: 12 }]
+      })
+    )
+    expectData(tax)
+
+    const order = await fx.seedOrder(ws.restaurant, { menuItem: ops.menuItem })
+    await db
+      .update(salesOrderItemsTable)
+      .set({ isTaxable: true, taxClassId: tax.data.id })
+      .where(eq(salesOrderItemsTable.salesOrderId, order.id))
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        deleteTaxClassAction({
+          id: tax.data.id,
+          restaurantId: ws.restaurant.id
+        })
+      ),
+      'cannot be deleted'
+    )
+  })
+
+  test('an in-use tax class can be deactivated and drops out of the default fallback', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const tax = await asUser(ws.owner, () =>
+      upsertTaxClassAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Legacy VAT',
+        isDefault: true,
+        includedInPrice: false,
+        rates: [{ name: 'VAT', rate: 14.5 }]
+      })
+    )
+    expectData(tax)
+
+    const retired = await asUser(ws.owner, () =>
+      upsertTaxClassAction({
+        id: tax.data.id,
+        restaurantId: ws.restaurant.id,
+        name: 'Legacy VAT',
+        isDefault: false,
+        includedInPrice: false,
+        isActive: false,
+        rates: [{ name: 'VAT', rate: 14.5 }]
+      })
+    )
+    expectData(retired)
+    expect(retired.data.isActive).toBe(false)
+
+    const options = await asUser(ws.owner, () =>
+      getTaxClassOptionsAction(ws.restaurant.id)
+    )
+    expectData(options)
+    expect(options.data.find(o => o.id === tax.data.id)?.isActive).toBe(false)
+
+    const item = await asUser(ws.owner, () =>
+      upsertMenuItemAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Filter Coffee',
+        type: 'veg',
+        status: 'active',
+        price: 60,
+        isAvailable: true,
+        isTaxable: true
+      })
+    )
+    expectData(item)
+    expect(item.data.taxClassId).toBeNull()
+    expect(item.data.isTaxable).toBe(false)
+  })
+
+  test('a retired tax class keeps its items but takes no new ones', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const tax = await asUser(ws.owner, () =>
+      upsertTaxClassAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Legacy VAT',
+        isDefault: false,
+        includedInPrice: false,
+        rates: [{ name: 'VAT', rate: 14.5 }]
+      })
+    )
+    expectData(tax)
+
+    const item = await asUser(ws.owner, () =>
+      upsertMenuItemAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Masala Dosa',
+        type: 'veg',
+        status: 'active',
+        price: 120,
+        isAvailable: true,
+        isTaxable: true,
+        taxClassId: tax.data.id
+      })
+    )
+    expectData(item)
+
+    expectData(
+      await asUser(ws.owner, () =>
+        upsertTaxClassAction({
+          id: tax.data.id,
+          restaurantId: ws.restaurant.id,
+          name: 'Legacy VAT',
+          isDefault: false,
+          includedInPrice: false,
+          isActive: false,
+          rates: [{ name: 'VAT', rate: 14.5 }]
+        })
+      )
+    )
+
+    const renamed = await asUser(ws.owner, () =>
+      upsertMenuItemAction({
+        id: item.data.id,
+        restaurantId: ws.restaurant.id,
+        name: 'Masala Dosa (large)',
+        type: 'veg',
+        status: 'active',
+        price: 150,
+        isAvailable: true,
+        isTaxable: true,
+        taxClassId: tax.data.id
+      })
+    )
+    expectData(renamed)
+    expect(renamed.data.taxClassId).toBe(tax.data.id)
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        upsertMenuItemAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Idli',
+          type: 'veg',
+          status: 'active',
+          price: 80,
+          isAvailable: true,
+          isTaxable: true,
+          taxClassId: tax.data.id
+        })
+      ),
+      'is inactive'
+    )
+  })
+
+  test('an inactive tax class cannot be the default', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        upsertTaxClassAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Contradiction',
+          isDefault: true,
+          includedInPrice: false,
+          isActive: false,
+          rates: [{ name: 'Tax', rate: 5 }]
+        })
+      ),
+      'cannot be the default'
+    )
   })
 })
 
