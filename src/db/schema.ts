@@ -21,7 +21,12 @@ import {
   varchar
 } from 'drizzle-orm/pg-core'
 import type { RestaurantTheme } from '~/lib/theme'
-import { atLeastCheck, commonFieldDefs, nonNegativeCheck } from './common'
+import {
+  atLeastCheck,
+  commonFieldDefs,
+  nonNegativeCheck,
+  taxClassMatchesTaxableCheck
+} from './common'
 import {
   billingCycleEnum,
   discountApplyEnum,
@@ -452,7 +457,8 @@ export const menuItemsTable = pgTable(
     nonNegativeCheck('menu_items_prices_non_negative', [
       table.price,
       table.compareAtPrice
-    ])
+    ]),
+    taxClassMatchesTaxableCheck('menu_items_taxable_has_tax_class', table)
   ]
 )
 
@@ -746,6 +752,10 @@ export const salesOrderItemsTable = pgTable(
     index().on(table.menuItemId),
     index().on(table.taxClassId),
     check('sales_order_items_quantity_positive', sql`${table.quantity} > 0`),
+    taxClassMatchesTaxableCheck(
+      'sales_order_items_taxable_has_tax_class',
+      table
+    ),
     nonNegativeCheck('sales_order_items_amounts_non_negative', [
       table.unitPrice,
       table.subtotal,
@@ -1008,6 +1018,7 @@ export const invoiceItemsTable = pgTable(
     index().on(table.menuItemId),
     index().on(table.taxClassId),
     check('invoice_items_quantity_positive', sql`${table.quantity} > 0`),
+    taxClassMatchesTaxableCheck('invoice_items_taxable_has_tax_class', table),
     nonNegativeCheck('invoice_items_amounts_non_negative', [
       table.unitPrice,
       table.subtotal,

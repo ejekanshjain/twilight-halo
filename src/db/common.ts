@@ -83,3 +83,12 @@ export const atLeastCheck = (
       sql` AND `
     )
   )
+
+/**
+ * `is_taxable` and `tax_class_id` agree: taxable rows carry a class, and
+ * non-taxable rows carry none.
+ */
+export const taxClassMatchesTaxableCheck = (
+  name: string,
+  table: { isTaxable: AnyPgColumn; taxClassId: AnyPgColumn }
+) => check(name, sql`${table.isTaxable} = (${table.taxClassId} IS NOT NULL)`)
