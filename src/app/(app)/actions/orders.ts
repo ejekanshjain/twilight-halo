@@ -223,13 +223,14 @@ export const updateOrderStatusAction = authActionClient
         .where(
           and(
             eq(salesOrdersTable.id, orderId),
-            eq(salesOrdersTable.restaurantId, restaurantId)
+            eq(salesOrdersTable.restaurantId, restaurantId),
+            eq(salesOrdersTable.status, order.status)
           )
         )
         .returning({ id: salesOrdersTable.id })
 
       if (!updated) {
-        throw new Error('Order not found.')
+        throw new Error("This order's status changed. Refresh and try again.")
       }
 
       return { success: true }

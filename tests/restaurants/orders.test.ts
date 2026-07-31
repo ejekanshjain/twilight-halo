@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, test } from 'bun:test'
+import { afterEach, describe, expect, spyOn, test } from 'bun:test'
+import { eq } from 'drizzle-orm'
 import {
   createInvoiceFromOrdersAction,
   voidInvoiceAction
@@ -14,6 +15,8 @@ import {
   updateOrderStatusAction
 } from '~/app/(app)/actions/orders'
 import { upsertTableAction } from '~/app/(app)/actions/tables'
+import { db } from '~/db'
+import { salesOrdersTable } from '~/db/schema'
 import {
   asAnonymous,
   asUser,
@@ -407,6 +410,116 @@ describe('orders', () => {
     expectData(detail)
     expect(detail.data.status).toBe('cancelled')
     expect(detail.data.cancellationReason).toBeTruthy()
+  })
+
+  test('status update loses the race when another writer already moved the order', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: ops.menuItem.price
+      },
+      status: 'ready'
+    })
+
+    // Cancel wins first
+    const cancelled = await asUser(ws.staff, () =>
+      updateOrderStatusAction({
+        orderId: order.id,
+        restaurantId: ws.restaurant.id,
+        status: 'cancelled'
+      })
+    )
+    expectData(cancelled)
+
+    // Stale client still thinks the order is ready and tries Complete.
+    // Without the optimistic status predicate this write would succeed and
+    // leave status=completed with cancelledAt set, which invoices treat as billable.
+    const findFirst = spyOn(db.query.salesOrdersTable, 'findFirst')
+    findFirst.mockResolvedValue({
+      status: 'ready',
+      orderNumber: order.orderNumber
+    } as Awaited<ReturnType<typeof findFirst>>)
+
+    try {
+      const complete = await asUser(ws.staff, () =>
+        updateOrderStatusAction({
+          orderId: order.id,
+          restaurantId: ws.restaurant.id,
+          status: 'completed'
+        })
+      )
+      expectServerError(complete, 'status changed')
+    } finally {
+      findFirst.mockRestore()
+    }
+
+    const [row] = await db
+      .select({
+        status: salesOrdersTable.status,
+        cancelledAt: salesOrdersTable.cancelledAt,
+        cancellationReason: salesOrdersTable.cancellationReason
+      })
+      .from(salesOrdersTable)
+      .where(eq(salesOrdersTable.id, order.id))
+
+    expect(row?.status).toBe('cancelled')
+    expect(row?.cancelledAt).toBeTruthy()
+    expect(row?.cancellationReason).toBeTruthy()
+  })
+
+  test('concurrent complete and cancel on a ready order leave a consistent terminal state', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: ops.menuItem.price
+      },
+      status: 'ready'
+    })
+
+    const [completeResult, cancelResult] = await Promise.all([
+      asUser(ws.staff, () =>
+        updateOrderStatusAction({
+          orderId: order.id,
+          restaurantId: ws.restaurant.id,
+          status: 'completed'
+        })
+      ),
+      asUser(ws.admin, () =>
+        updateOrderStatusAction({
+          orderId: order.id,
+          restaurantId: ws.restaurant.id,
+          status: 'cancelled'
+        })
+      )
+    ])
+
+    const successes = [completeResult, cancelResult].filter(r => r?.data)
+    expect(successes).toHaveLength(1)
+
+    const [row] = await db
+      .select({
+        status: salesOrdersTable.status,
+        cancelledAt: salesOrdersTable.cancelledAt,
+        cancellationReason: salesOrdersTable.cancellationReason
+      })
+      .from(salesOrdersTable)
+      .where(eq(salesOrdersTable.id, order.id))
+
+    if (row?.status === 'completed') {
+      // Complete won: must not carry cancel metadata from a lost cancel write
+      expect(row.cancelledAt).toBeNull()
+      expect(row.cancellationReason).toBeNull()
+    } else {
+      expect(row?.status).toBe('cancelled')
+      expect(row?.cancelledAt).toBeTruthy()
+      expect(row?.cancellationReason).toBeTruthy()
+    }
   })
 
   test('cannot remove all items from a pending order', async () => {
