@@ -277,6 +277,7 @@ export const createOrderAction = actionClient
                 salesOrderId: order.id,
                 menuItemId: cartItem.itemId,
                 itemName: cartItem.name,
+                categoryName: cartItem.categoryName ?? null,
                 quantity: cartItem.quantity,
                 unitPrice: cartItem.priceWithAddOns.toString(),
                 isTaxable: cartItem.isTaxable,
