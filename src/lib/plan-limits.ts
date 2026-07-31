@@ -89,6 +89,9 @@ const getMonthlyOrderCount = async (restaurantId: string) => {
     new Date(monthStart.getTime() + 46 * 86_400_000),
     timeZone
   )
+
+  // Cancelled orders still count, deliberately. Only staff can cancel, so excluding them would hand every restaurant unlimited ordering on the cheapest.
+  // exploit: place the order, serve it, cancel it, and the quota never moves.
   const [row] = await db
     .select({ count: count() })
     .from(salesOrdersTable)
