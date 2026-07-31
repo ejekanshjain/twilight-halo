@@ -15,11 +15,21 @@ import {
   parseAsString,
   useQueryStates
 } from 'nuqs'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { DataTable } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { DataTableFilter } from '~/components/data-table/types'
 import { PageHeading } from '~/components/page-heading'
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from '~/components/ui/alert-dialog'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import {
@@ -58,6 +68,11 @@ const statusColor = (isActive: boolean) =>
 
 export default function TablesPage() {
   const { id: restaurantId, timezone } = useRestaurantContext()
+  const [deleteTarget, setDeleteTarget] = useState<{
+    id: string
+    name: string
+  } | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   const [queryState, setQueryState] = useQueryStates({
     page: parseAsInteger.withDefault(1),
@@ -91,18 +106,27 @@ export default function TablesPage() {
     restaurantId
   )
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this table?')) return
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return
 
-    const result = await deleteTableAction({ id, restaurantId })
+    setIsDeleting(true)
+    try {
+      const result = await deleteTableAction({
+        id: deleteTarget.id,
+        restaurantId
+      })
 
-    if (result?.serverError) {
-      toast.error(result.serverError)
-      return
+      if (result?.serverError) {
+        toast.error(result.serverError)
+        return
+      }
+
+      toast.success('Table deleted successfully')
+      setDeleteTarget(null)
+      void refetch()
+    } finally {
+      setIsDeleting(false)
     }
-
-    toast.success('Table deleted successfully')
-    void refetch()
   }
 
   const filters: DataTableFilter[] = [
@@ -199,7 +223,12 @@ export default function TablesPage() {
             </QRCodeDialog>
             <DropdownMenuItem
               className="text-destructive"
-              onClick={() => handleDelete(row.original.id)}
+              onClick={() =>
+                setDeleteTarget({
+                  id: row.original.id,
+                  name: row.original.name
+                })
+              }
             >
               <Trash2 className="mr-2 h-4 w-4" />
               Delete
@@ -211,7 +240,7 @@ export default function TablesPage() {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeading
         title="Tables"
         description="Manage table names, capacity, QR access, and availability."
@@ -250,6 +279,36 @@ export default function TablesPage() {
           })
         }
       />
+
+      <AlertDialog
+        open={deleteTarget !== null}
+        onOpenChange={open => {
+          if (!open && !isDeleting) setDeleteTarget(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Table</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently deletes{' '}
+              <span className="text-foreground font-medium">
+                {deleteTarget?.name}
+              </span>
+              . Its QR code will stop working. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <Button
+              variant="destructive"
+              disabled={isDeleting}
+              onClick={() => void handleConfirmDelete()}
+            >
+              {isDeleting ? 'Deleting…' : 'Delete table'}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
