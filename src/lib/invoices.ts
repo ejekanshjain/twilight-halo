@@ -161,6 +161,15 @@ export async function recomputeInvoicePaymentCaches(
   }
 }
 
+/**
+ * Invoice/payment row locks always follow invoice → payment.
+ *
+ * voidInvoice locks the invoice then all of its payments. Any path that locks a
+ * payment first and the invoice second deadlocks with it under concurrent load
+ * (Postgres 40P01). Resolve invoiceId without locking, lock the invoice, then
+ * lock the payment. Never reverse that order.
+ */
+
 /** Lock an invoice row for update; returns null if not found. */
 export async function lockInvoice(
   tx: DbTx,
@@ -182,7 +191,7 @@ export async function lockInvoice(
   return row ?? null
 }
 
-/** Lock a payment row for update. */
+/** Lock a payment row for update. Call only after the parent invoice is locked. */
 export async function lockPayment(
   tx: DbTx,
   paymentId: string,
@@ -201,6 +210,37 @@ export async function lockPayment(
     .limit(1)
 
   return row ?? null
+}
+
+/**
+ * Lock a payment's invoice, then the payment. Use this for refund/void payment
+ * paths that only know `paymentId`.
+ */
+export async function lockInvoiceThenPayment(
+  tx: DbTx,
+  paymentId: string,
+  restaurantId: string
+) {
+  const [paymentRef] = await tx
+    .select({ invoiceId: paymentsTable.invoiceId })
+    .from(paymentsTable)
+    .where(
+      and(
+        eq(paymentsTable.id, paymentId),
+        eq(paymentsTable.restaurantId, restaurantId)
+      )
+    )
+    .limit(1)
+
+  if (!paymentRef) return null
+
+  const invoice = await lockInvoice(tx, paymentRef.invoiceId, restaurantId)
+  if (!invoice) return null
+
+  const payment = await lockPayment(tx, paymentId, restaurantId)
+  if (!payment || payment.invoiceId !== invoice.id) return null
+
+  return { invoice, payment }
 }
 
 export type CustomerSnapshot = {

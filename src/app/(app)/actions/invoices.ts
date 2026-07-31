@@ -33,7 +33,7 @@ import {
   customerKey,
   deriveBalanceDue,
   lockInvoice,
-  lockPayment,
+  lockInvoiceThenPayment,
   moneyEq,
   moneyGt,
   moneyGte,
@@ -839,8 +839,10 @@ export const voidPaymentAction = authActionClient
     await assertInvoicingEnabled(restaurantId)
 
     return db.transaction(async tx => {
-      const payment = await lockPayment(tx, paymentId, restaurantId)
-      if (!payment) throw new Error('Payment not found.')
+      // invoice → payment (same order as voidInvoiceAction)
+      const locked = await lockInvoiceThenPayment(tx, paymentId, restaurantId)
+      if (!locked) throw new Error('Payment not found.')
+      const { invoice, payment } = locked
 
       if (payment.status === 'voided') {
         throw new Error('This payment is already voided.')
@@ -855,8 +857,6 @@ export const voidPaymentAction = authActionClient
         )
       }
 
-      const invoice = await lockInvoice(tx, payment.invoiceId, restaurantId)
-      if (!invoice) throw new Error('Invoice not found.')
       if (invoice.status !== 'issued') {
         throw new Error('Cannot void a payment on a voided invoice.')
       }
@@ -907,8 +907,10 @@ export const refundPaymentAction = authActionClient
     await assertInvoicingEnabled(restaurantId)
 
     return db.transaction(async tx => {
-      const payment = await lockPayment(tx, paymentId, restaurantId)
-      if (!payment) throw new Error('Payment not found.')
+      // invoice → payment (same order as voidInvoiceAction)
+      const locked = await lockInvoiceThenPayment(tx, paymentId, restaurantId)
+      if (!locked) throw new Error('Payment not found.')
+      const { invoice, payment } = locked
 
       if (payment.status === 'voided') {
         throw new Error('Cannot refund a voided payment.')
@@ -927,8 +929,6 @@ export const refundPaymentAction = authActionClient
         )
       }
 
-      const invoice = await lockInvoice(tx, payment.invoiceId, restaurantId)
-      if (!invoice) throw new Error('Invoice not found.')
       if (invoice.status !== 'issued') {
         throw new Error('Cannot refund a payment on a voided invoice.')
       }
@@ -992,6 +992,7 @@ export const voidInvoiceAction = authActionClient
     await assertInvoicingEnabled(restaurantId)
 
     return db.transaction(async tx => {
+      // invoice → payments. Payment refund/void use the same parent-first order.
       const invoice = await lockInvoice(tx, invoiceId, restaurantId)
       if (!invoice) throw new Error('Invoice not found.')
       if (invoice.status !== 'issued') {
