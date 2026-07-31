@@ -248,6 +248,7 @@ export type OrderForInvoice = {
     id: string
     menuItemId: string
     itemName: string
+    categoryName: string | null
     quantity: number
     unitPrice: string
     isTaxable: boolean
@@ -401,6 +402,7 @@ export async function createInvoiceFromOrders(
           invoiceId: invoice.id,
           menuItemId: item.menuItemId,
           itemName: item.itemName,
+          categoryName: item.categoryName,
           quantity: item.quantity,
           unitPrice: item.unitPrice,
           isTaxable: item.isTaxable,
