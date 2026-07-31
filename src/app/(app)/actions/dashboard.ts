@@ -15,8 +15,6 @@ import {
 import { z } from 'zod'
 import { db } from '~/db'
 import {
-  menuCategoriesTable,
-  menuItemsTable,
   orderReviewsTable,
   paymentsTable,
   restaurantsTable,
@@ -285,7 +283,7 @@ export const getRestaurantDashboard = authActionClient
         .limit(8),
       db
         .select({
-          category: sql<string>`coalesce(${menuCategoriesTable.name}, 'Uncategorized')`,
+          category: sql<string>`coalesce(${salesOrderItemsTable.categoryName}, 'Uncategorized')`,
           value: sql<string>`coalesce(sum(${salesOrderItemsTable.total}), 0)`
         })
         .from(salesOrderItemsTable)
@@ -293,16 +291,8 @@ export const getRestaurantDashboard = authActionClient
           salesOrdersTable,
           eq(salesOrderItemsTable.salesOrderId, salesOrdersTable.id)
         )
-        .leftJoin(
-          menuItemsTable,
-          eq(salesOrderItemsTable.menuItemId, menuItemsTable.id)
-        )
-        .leftJoin(
-          menuCategoriesTable,
-          eq(menuItemsTable.categoryId, menuCategoriesTable.id)
-        )
         .where(inRange)
-        .groupBy(menuCategoriesTable.name)
+        .groupBy(salesOrderItemsTable.categoryName)
         .orderBy(desc(sql`sum(${salesOrderItemsTable.total})`)),
       db
         .select({
