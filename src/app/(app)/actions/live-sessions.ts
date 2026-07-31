@@ -293,6 +293,11 @@ export const createSessionOrderAction = authActionClient
         taxClassId: true
       },
       with: {
+        category: {
+          columns: {
+            name: true
+          }
+        },
         addOnGroups: {
           columns: {
             id: true,
@@ -440,6 +445,7 @@ export const createSessionOrderAction = authActionClient
             salesOrderId: order.id,
             menuItemId: line.menuItem.id,
             itemName: line.menuItem.name,
+            categoryName: line.menuItem.category?.name ?? null,
             quantity: line.quantity,
             unitPrice: line.unitPrice,
             isTaxable: line.menuItem.isTaxable,
