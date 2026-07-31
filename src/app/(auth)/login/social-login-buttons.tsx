@@ -6,6 +6,7 @@
 
 'use client'
 
+import { useEffect, useState } from 'react'
 import { Button } from '~/components/ui/button'
 import { getLastUsedLoginMethod, signIn } from '~/lib/auth-client'
 
@@ -22,11 +23,18 @@ export const SocialLoginButtons = ({
 }: {
   callbackUrl?: string | null
 }) => {
-  const lastUsedLoginMethod = getLastUsedLoginMethod()
+  const [lastUsedLoginMethod, setLastUsedLoginMethod] = useState<string | null>(
+    null
+  )
+
+  useEffect(() => {
+    setLastUsedLoginMethod(getLastUsedLoginMethod())
+  }, [])
+
   const target = callbackUrl || '/login'
 
   return (
-    <div className="flex flex-col space-y-2">
+    <div className="flex flex-col gap-2">
       <Button
         variant="outline"
         onClick={async () => {
