@@ -19,6 +19,23 @@ function isAllowedMimeType(type: string): type is R2UploadMimeType {
   return type in R2_UPLOAD_EXTENSION_BY_MIME_TYPE
 }
 
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result)
+        return
+      }
+      reject(new Error('Failed to read file'))
+    }
+    reader.onerror = () => {
+      reject(reader.error ?? new Error('Failed to read file'))
+    }
+    reader.readAsDataURL(file)
+  })
+}
+
 // Discriminated union so the preview renderer knows exactly what to show
 // without guessing from a raw URL string.
 type PreviewState =
@@ -113,8 +130,8 @@ export function FileUpload({
 
     const { data } = result
 
-    if (data.mode === 'r2') {
-      try {
+    try {
+      if (data.mode === 'r2') {
         const res = await fetch(data.uploadUrl, {
           method: 'PUT',
           body: file,
@@ -122,29 +139,25 @@ export function FileUpload({
         })
         if (!res.ok) throw new Error(`R2 upload failed: ${res.status}`)
         onClientUploadFinish(data.key)
-      } catch {
-        toast.error('Upload failed. Please try again.')
-        setPreview(getInitialPreview(currentUrl))
-      }
-    } else {
-      // Development mode has no R2 credentials, so store base64 data directly.
-      const reader = new FileReader()
-      reader.onload = e => {
-        const base64 = e.target?.result as string
-        // Update preview to base64 for images (blob URLs are revoked on navigation)
+      } else {
+        // Development mode has no R2 credentials, so store base64 data directly.
+        // Await the read so isUploading stays true until onClientUploadFinish runs.
+        const base64 = await readFileAsDataUrl(file)
         if (file.type.startsWith('image/')) {
           setPreview({ kind: 'image', url: base64 })
         }
         onClientUploadFinish(base64)
       }
-      reader.onerror = () => {
-        toast.error('Failed to read file. Please try again.')
-        setPreview(getInitialPreview(currentUrl))
-      }
-      reader.readAsDataURL(file)
+    } catch {
+      toast.error(
+        data.mode === 'r2'
+          ? 'Upload failed. Please try again.'
+          : 'Failed to read file. Please try again.'
+      )
+      setPreview(getInitialPreview(currentUrl))
+    } finally {
+      setIsUploading(false)
     }
-
-    setIsUploading(false)
   }
 
   const handleClear = (e: React.MouseEvent) => {

@@ -24,6 +24,13 @@ import {
 } from '~/lib/theme'
 import { AiThemeGenerator } from './ai-theme-generator'
 
+/** Drop blank/partial colour overrides so optional hex fields stay valid. */
+function compactThemeColors(colors: ThemeColors): ThemeColors {
+  return Object.fromEntries(
+    Object.entries(colors).filter(([, value]) => value.trim() !== '')
+  ) as ThemeColors
+}
+
 type ColorEntry = { key: ThemeColorKey; label: string }
 type ColorGroup = {
   id: string
@@ -582,10 +589,19 @@ export function ThemeEditor({
 
   const updateColor = (key: ThemeColorKey, value: string) => {
     const cleaned = value.trim()
+    const apply = (prev: ThemeColors): ThemeColors => {
+      if (!cleaned) {
+        // Empty means "use default". Omit the key so optional hex schema accepts it.
+        const next = { ...prev }
+        delete next[key]
+        return next
+      }
+      return { ...prev, [key]: cleaned }
+    }
     if (activeTab === 'light') {
-      setLightColors(prev => ({ ...prev, [key]: cleaned }))
+      setLightColors(apply)
     } else {
-      setDarkColors(prev => ({ ...prev, [key]: cleaned }))
+      setDarkColors(apply)
     }
   }
 
@@ -599,8 +615,8 @@ export function ThemeEditor({
     execute({
       restaurantId,
       theme: {
-        light: lightColors,
-        dark: darkColors,
+        light: compactThemeColors(lightColors),
+        dark: compactThemeColors(darkColors),
         radius: radius || undefined
       }
     })

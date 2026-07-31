@@ -57,6 +57,34 @@ describe('theme & settings', () => {
     expect(result.data.theme?.light?.primary).toBe('#ff0000')
   })
 
+  test('empty colour strings fail validation; omitted keys succeed as defaults', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const emptyString = await asUser(ws.owner, () =>
+      updateRestaurantThemeAction({
+        restaurantId: ws.restaurant.id,
+        theme: {
+          light: { primary: '' },
+          dark: {}
+        }
+      })
+    )
+    expect(emptyString?.validationErrors).toBeTruthy()
+
+    const omitKey = await asUser(ws.owner, () =>
+      updateRestaurantThemeAction({
+        restaurantId: ws.restaurant.id,
+        theme: {
+          light: { background: '#ffffff' },
+          dark: {}
+        }
+      })
+    )
+    expectData<NonNullable<(typeof omitKey)['data']>>(omitKey)
+    expect(omitKey.data.theme?.light?.background).toBe('#ffffff')
+    expect(omitKey.data.theme?.light?.primary).toBeUndefined()
+  })
+
   test('staff cannot update theme', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
 
