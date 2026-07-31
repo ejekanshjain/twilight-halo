@@ -138,6 +138,7 @@ export type CartItem = {
   id: string
   itemId: string
   name: string
+  categoryName?: string | null
   quantity: number
   price: number
   priceWithAddOns: number
@@ -186,6 +187,11 @@ export const getCartItemsHelper = async (
           restaurantId: true
         },
         with: {
+          category: {
+            columns: {
+              name: true
+            }
+          },
           images: {
             columns: {
               id: true,
@@ -266,6 +272,7 @@ export const getCartItemsHelper = async (
       id: item.id,
       itemId: item.menuItem.id,
       name: item.menuItem.name,
+      categoryName: item.menuItem.category?.name ?? null,
       quantity: error ? 0 : item.quantity,
       price: error ? 0 : Number(item.menuItem.price),
       priceWithAddOns: error
