@@ -1,10 +1,11 @@
-import { cookies } from 'next/headers'
-import { notFound } from 'next/navigation'
+import { cookies, headers } from 'next/headers'
+import { redirect } from 'next/navigation'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import { ErrorDisplay } from '~/components/error'
 import { ImpersonationBanner } from '~/components/impersonation-banner'
 import { SidebarInset, SidebarProvider } from '~/components/ui/sidebar'
 import { getAuthSession } from '~/lib/auth'
+import { sanitizeCallbackUrl } from '~/lib/callback-url'
 import { getRestaurantsCached } from '../actions/restaurants'
 import { AppHeader } from './_components/app-header'
 import { AppSidebar } from './_components/app-sidebar'
@@ -17,7 +18,10 @@ export default async function AppLayout({
   const authSession = await getAuthSession()
 
   if (!authSession) {
-    return notFound()
+    const headerStore = await headers()
+    const callbackUrl =
+      sanitizeCallbackUrl(headerStore.get('x-pathname') ?? undefined) ?? '/app'
+    redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`)
   }
 
   const restaurants = await getRestaurantsCached()

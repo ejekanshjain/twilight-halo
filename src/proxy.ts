@@ -1,22 +1,28 @@
-import { NextResponse } from 'next/server'
+import { type NextRequest, NextResponse } from 'next/server'
 
 /**
  * Proxy middleware function
  *
- * This function acts as a pass-through proxy that allows requests to continue
- * to their intended destination without modification.
- *
+ * Forwards the request pathname (+ search) as `x-pathname` so server layouts
+ * can build a same-origin login callback without losing deep links.
  * @returns NextResponse that continues the request chain
  */
-export function proxy() {
-  return NextResponse.next()
+export function proxy(request: NextRequest) {
+  const requestHeaders = new Headers(request.headers)
+  requestHeaders.set(
+    'x-pathname',
+    `${request.nextUrl.pathname}${request.nextUrl.search}`
+  )
+
+  return NextResponse.next({
+    request: { headers: requestHeaders }
+  })
 }
 
 /**
  * Middleware configuration
  *
  * Defines which routes this middleware should be applied to using the matcher pattern.
- * The current configuration excludes specific paths that should not be intercepted.
  */
 export const config = {
   matcher: [
