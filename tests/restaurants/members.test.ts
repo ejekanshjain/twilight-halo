@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test'
+import { eq } from 'drizzle-orm'
 import {
   acceptInvitationAction,
   cancelInvitationAction,
@@ -12,13 +13,16 @@ import {
   resendInvitationAction,
   transferOwnershipAction
 } from '~/app/(app)/actions/members'
+import { db } from '~/db'
+import { restaurantUsersTable } from '~/db/schema'
 import {
   asAnonymous,
   asUser,
   expectData,
   expectServerError,
   Fixtures,
-  getMembership
+  getMembership,
+  getRestaurantById
 } from '../helpers'
 
 describe('members', () => {
@@ -217,6 +221,19 @@ describe('members', () => {
     )
     expectData(transferred)
 
+    const restaurant = await getRestaurantById(ws.restaurant.id)
+    expect(restaurant?.ownerId).toBe(ws.admin.id)
+
+    // Exactly one membership has role owner, and it matches restaurants.ownerId
+    const members = await db.query.restaurantUsersTable.findMany({
+      where: eq(restaurantUsersTable.restaurantId, ws.restaurant.id),
+      columns: { userId: true, role: true }
+    })
+    const ownerRows = members.filter(m => m.role === 'owner')
+    expect(ownerRows).toHaveLength(1)
+    expect(ownerRows[0]!.userId).toBe(ws.admin.id)
+    expect(members.find(m => m.userId === ws.owner.id)?.role).toBe('admin')
+
     // old owner can no longer transfer (not owner)
     expectServerError(
       await asUser(ws.owner, () =>
@@ -227,6 +244,34 @@ describe('members', () => {
         })
       )
     )
+  })
+
+  test('transfer rejects a target that is no longer a member', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const staffMembership = await getMembership(ws.restaurant.id, ws.staff.id)
+
+    expectData(
+      await asUser(ws.owner, () =>
+        removeMemberAction({
+          restaurantId: ws.restaurant.id,
+          membershipId: staffMembership!.id
+        })
+      )
+    )
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        transferOwnershipAction({
+          restaurantId: ws.restaurant.id,
+          newOwnerUserId: ws.staff.id,
+          confirmation: 'TRANSFER'
+        })
+      ),
+      'not a member'
+    )
+
+    const restaurant = await getRestaurantById(ws.restaurant.id)
+    expect(restaurant?.ownerId).toBe(ws.owner.id)
   })
 
   test('staff cannot transfer ownership', async () => {

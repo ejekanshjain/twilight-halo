@@ -482,48 +482,57 @@ export const removeMemberAction = authActionClient
 
     await assertCanManageRestaurant(restaurantId, user.id)
 
-    const target = await db.query.restaurantUsersTable.findFirst({
-      where: and(
-        eq(restaurantUsersTable.id, membershipId),
-        eq(restaurantUsersTable.restaurantId, restaurantId)
-      )
+    return db.transaction(async tx => {
+      const [restaurant] = await tx
+        .select({ ownerId: restaurantsTable.ownerId })
+        .from(restaurantsTable)
+        .where(eq(restaurantsTable.id, restaurantId))
+        .for('update')
+        .limit(1)
+
+      if (!restaurant) {
+        throw new Error('Restaurant not found.')
+      }
+
+      const [target] = await tx
+        .select()
+        .from(restaurantUsersTable)
+        .where(
+          and(
+            eq(restaurantUsersTable.id, membershipId),
+            eq(restaurantUsersTable.restaurantId, restaurantId)
+          )
+        )
+        .for('update')
+        .limit(1)
+
+      if (!target) {
+        throw new Error('Member not found.')
+      }
+
+      if (target.userId === restaurant.ownerId) {
+        throw new Error(
+          'You cannot remove the primary owner. Transfer ownership to another member first.'
+        )
+      }
+
+      if (target.userId === user.id) {
+        throw new Error(
+          'You cannot remove yourself. Ask another owner to remove you instead.'
+        )
+      }
+
+      const [deleted] = await tx
+        .delete(restaurantUsersTable)
+        .where(eq(restaurantUsersTable.id, membershipId))
+        .returning()
+
+      if (!deleted) {
+        throw new Error('Failed to remove member.')
+      }
+
+      return deleted
     })
-
-    if (!target) {
-      throw new Error('Member not found.')
-    }
-
-    const restaurant = await db.query.restaurantsTable.findFirst({
-      where: eq(restaurantsTable.id, restaurantId),
-      columns: { ownerId: true }
-    })
-
-    if (!restaurant) {
-      throw new Error('Restaurant not found.')
-    }
-
-    if (target.userId === restaurant.ownerId) {
-      throw new Error(
-        'You cannot remove the primary owner. Transfer ownership to another member first.'
-      )
-    }
-
-    if (target.userId === user.id) {
-      throw new Error(
-        'You cannot remove yourself. Ask another owner to remove you instead.'
-      )
-    }
-
-    const [deleted] = await db
-      .delete(restaurantUsersTable)
-      .where(eq(restaurantUsersTable.id, membershipId))
-      .returning()
-
-    if (!deleted) {
-      throw new Error('Failed to remove member.')
-    }
-
-    return deleted
   })
 
 export const getInvitationByTokenAction = authActionClient
@@ -716,10 +725,16 @@ export const transferOwnershipAction = authActionClient
     }
 
     const result = await db.transaction(async tx => {
-      const restaurant = await tx.query.restaurantsTable.findFirst({
-        where: eq(restaurantsTable.id, restaurantId),
-        columns: { id: true, ownerId: true, name: true }
-      })
+      const [restaurant] = await tx
+        .select({
+          id: restaurantsTable.id,
+          ownerId: restaurantsTable.ownerId,
+          name: restaurantsTable.name
+        })
+        .from(restaurantsTable)
+        .where(eq(restaurantsTable.id, restaurantId))
+        .for('update')
+        .limit(1)
 
       if (!restaurant) {
         throw new Error('Restaurant not found.')
@@ -729,12 +744,32 @@ export const transferOwnershipAction = authActionClient
         throw new Error('Only the restaurant owner can transfer ownership.')
       }
 
-      const targetMembership = await tx.query.restaurantUsersTable.findFirst({
-        where: and(
-          eq(restaurantUsersTable.restaurantId, restaurantId),
-          eq(restaurantUsersTable.userId, newOwnerUserId)
+      const memberships = await tx
+        .select()
+        .from(restaurantUsersTable)
+        .where(
+          and(
+            eq(restaurantUsersTable.restaurantId, restaurantId),
+            inArray(restaurantUsersTable.userId, [
+              restaurant.ownerId,
+              newOwnerUserId
+            ])
+          )
         )
-      })
+        .for('update')
+
+      const currentOwnerMembership = memberships.find(
+        row => row.userId === restaurant.ownerId
+      )
+      const targetMembership = memberships.find(
+        row => row.userId === newOwnerUserId
+      )
+
+      if (!currentOwnerMembership) {
+        throw new Error(
+          'Current owner membership is missing. Contact support before transferring ownership.'
+        )
+      }
 
       if (!targetMembership) {
         throw new Error(
@@ -742,25 +777,40 @@ export const transferOwnershipAction = authActionClient
         )
       }
 
-      await tx
-        .update(restaurantUsersTable)
-        .set({ role: 'admin' })
-        .where(
-          and(
-            eq(restaurantUsersTable.restaurantId, restaurantId),
-            eq(restaurantUsersTable.userId, restaurant.ownerId)
-          )
-        )
-
-      await tx
-        .update(restaurantsTable)
-        .set({ ownerId: newOwnerUserId, updatedAt: new Date() })
-        .where(eq(restaurantsTable.id, restaurantId))
-
-      await tx
+      const [promoted] = await tx
         .update(restaurantUsersTable)
         .set({ role: 'owner' })
         .where(eq(restaurantUsersTable.id, targetMembership.id))
+        .returning({ id: restaurantUsersTable.id })
+
+      if (!promoted) {
+        throw new Error('Failed to promote the new owner.')
+      }
+
+      const [demoted] = await tx
+        .update(restaurantUsersTable)
+        .set({ role: 'admin' })
+        .where(eq(restaurantUsersTable.id, currentOwnerMembership.id))
+        .returning({ id: restaurantUsersTable.id })
+
+      if (!demoted) {
+        throw new Error('Failed to demote the previous owner.')
+      }
+
+      const [updatedRestaurant] = await tx
+        .update(restaurantsTable)
+        .set({ ownerId: newOwnerUserId, updatedAt: new Date() })
+        .where(
+          and(
+            eq(restaurantsTable.id, restaurantId),
+            eq(restaurantsTable.ownerId, restaurant.ownerId)
+          )
+        )
+        .returning({ id: restaurantsTable.id })
+
+      if (!updatedRestaurant) {
+        throw new Error('Failed to transfer ownership. Please try again.')
+      }
 
       return { restaurantId, newOwnerUserId, restaurantName: restaurant.name }
     })
