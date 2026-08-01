@@ -10,7 +10,7 @@ const SRC = path.resolve(import.meta.dir, '../../src')
 
 /** Import paths that must never appear in a `'use client'` module. */
 const FORBIDDEN_IMPORT_RE =
-  /from\s+['"](~\/db(?:\/(?:schema|enums|relations|common|index))?|~\/env|~\/lib\/(?:invoices|public-pricing|auth|safe-action|storage|email-service|nodemailer|plan-limits|restaurant-access|plan-assignments|setup-india-tax-config)|server-only)['"]/
+  /from\s+['"](~\/db(?:\/(?:schema|enums|relations|common|index))?|~\/env|~\/lib\/(?:invoices|public-pricing|auth|safe-action|storage|email-service|nodemailer|plan-limits|restaurant-access|plan-assignments|setup-india-tax-config|dashboard-metrics)|server-only|drizzle-orm(?:\/[^'"]*)?)['"]/
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {

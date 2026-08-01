@@ -1,3 +1,5 @@
+import 'server-only'
+
 import { createId } from '@paralleldrive/cuid2'
 import { and, asc, desc, eq, isNull } from 'drizzle-orm'
 import { cookies } from 'next/headers'

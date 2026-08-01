@@ -5,18 +5,18 @@
  * actions to bucket time-series data, compute period-over-period deltas, and
  * zero-fill gaps so charts render a continuous axis.
  */
+import 'server-only'
+
 import { type AnyColumn, sql } from 'drizzle-orm'
+import {
+  MAX_DASHBOARD_RANGE_DAYS,
+  MAX_DASHBOARD_RANGE_MS
+} from '~/lib/constants'
 import { formatDateKey, resolveTimeZone, utcMidnight } from '~/lib/timezone'
 
-const DAY_MS = 86_400_000
+export { MAX_DASHBOARD_RANGE_DAYS, MAX_DASHBOARD_RANGE_MS }
 
-/**
- * Hard cap on dashboard `from`/`to` spans. Longer windows allocate one bucket
- * key per day (or week) and can OOM the process for every tenant on the server.
- * 366 covers a full leap year.
- */
-export const MAX_DASHBOARD_RANGE_DAYS = 366
-export const MAX_DASHBOARD_RANGE_MS = MAX_DASHBOARD_RANGE_DAYS * DAY_MS
+const DAY_MS = 86_400_000
 
 export type Granularity = 'day' | 'week'
 

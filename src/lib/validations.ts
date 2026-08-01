@@ -1,14 +1,12 @@
 import z from 'zod'
 import {
+  MAX_DASHBOARD_RANGE_DAYS,
+  MAX_DASHBOARD_RANGE_MS,
   MAX_MONEY_AMOUNT,
   MAX_PAYMENT_BACKDATE_DAYS,
   MAX_PAYMENT_FUTURE_DAYS,
   MAX_TAX_RATE_PERCENT
 } from '~/lib/constants'
-import {
-  MAX_DASHBOARD_RANGE_DAYS,
-  MAX_DASHBOARD_RANGE_MS
-} from '~/lib/dashboard-metrics'
 
 /**
  * Phone number validation schema

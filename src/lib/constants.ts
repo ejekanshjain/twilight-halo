@@ -140,3 +140,13 @@ export const MAX_PAYMENT_BACKDATE_DAYS = 366
  * Covers scheduled/advance settlements without opening a full future fiscal period.
  */
 export const MAX_PAYMENT_FUTURE_DAYS = 30
+
+// ============================================
+// DASHBOARD RANGE BOUNDS
+// ============================================
+
+/**
+ * Hard cap on dashboard `from`/`to` spans (leap year).
+ */
+export const MAX_DASHBOARD_RANGE_DAYS = 366
+export const MAX_DASHBOARD_RANGE_MS = MAX_DASHBOARD_RANGE_DAYS * 86_400_000

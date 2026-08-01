@@ -1,10 +1,10 @@
 import { z } from 'zod'
 import {
-  invoiceRefundStatusEnum,
-  invoiceSettlementStatusEnum,
-  invoiceStatusEnum
-} from '~/db/schema'
-import { PAYMENT_METHODS } from '~/lib/payment-methods'
+  INVOICE_REFUND_STATUSES,
+  INVOICE_SETTLEMENT_STATUSES,
+  INVOICE_STATUSES,
+  PAYMENT_METHODS
+} from '~/lib/billing-domain'
 import {
   paymentReceivedAtValidation,
   stringValidation
@@ -74,10 +74,8 @@ export const voidInvoiceSchema = z.object({
 
 export const listInvoicesFiltersSchema = z
   .object({
-    status: z.array(z.enum(invoiceStatusEnum.enumValues)).optional(),
-    settlementStatus: z
-      .array(z.enum(invoiceSettlementStatusEnum.enumValues))
-      .optional(),
-    refundStatus: z.array(z.enum(invoiceRefundStatusEnum.enumValues)).optional()
+    status: z.array(z.enum(INVOICE_STATUSES)).optional(),
+    settlementStatus: z.array(z.enum(INVOICE_SETTLEMENT_STATUSES)).optional(),
+    refundStatus: z.array(z.enum(INVOICE_REFUND_STATUSES)).optional()
   })
   .optional()
