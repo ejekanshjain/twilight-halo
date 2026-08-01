@@ -8,11 +8,13 @@ import { z } from 'zod'
 import { db } from '~/db'
 import {
   fileUploadsTable,
+  invoicesTable,
   menuCategoriesTable,
   menuItemsTable,
   restaurantsTable,
   restaurantTablesTable,
-  restaurantUsersTable
+  restaurantUsersTable,
+  salesOrdersTable
 } from '~/db/schema'
 import { grantTrial } from '~/lib/plan-assignments'
 import { getRestaurantPlanCached, planRequired } from '~/lib/plan-limits'
@@ -316,6 +318,13 @@ export const deleteRestaurantAction = authActionClient
           .update(fileUploadsTable)
           .set({ isTemp: true, restaurantId: null })
           .where(eq(fileUploadsTable.restaurantId, restaurantId))
+
+        await tx
+          .delete(salesOrdersTable)
+          .where(eq(salesOrdersTable.restaurantId, restaurantId))
+        await tx
+          .delete(invoicesTable)
+          .where(eq(invoicesTable.restaurantId, restaurantId))
 
         await tx
           .delete(restaurantsTable)

@@ -11,6 +11,7 @@ import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { db } from '~/db'
 import {
   fileUploadsTable,
+  invoicesTable,
   menuCategoriesTable,
   menuItemAddOnGroupsTable,
   menuItemAddOnsTable,
@@ -534,6 +535,12 @@ export class Fixtures {
       await cleanupFileUploads(
         inArray(fileUploadsTable.restaurantId, this.restaurantIds)
       )
+      await db
+        .delete(salesOrdersTable)
+        .where(inArray(salesOrdersTable.restaurantId, this.restaurantIds))
+      await db
+        .delete(invoicesTable)
+        .where(inArray(invoicesTable.restaurantId, this.restaurantIds))
       await db
         .delete(restaurantsTable)
         .where(inArray(restaurantsTable.id, this.restaurantIds))
