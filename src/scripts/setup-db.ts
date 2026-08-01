@@ -124,6 +124,12 @@ export async function setupDatabase(database: typeof db = db): Promise<void> {
   `)
 
   await database.execute(sql`
+    CREATE TABLE IF NOT EXISTS sales_orders (
+      id TEXT PRIMARY KEY
+    );
+  `)
+
+  await database.execute(sql`
     CREATE OR REPLACE TRIGGER set_sales_order_number
     BEFORE INSERT ON sales_orders
     FOR EACH ROW EXECUTE FUNCTION trg_set_sales_order_number();
@@ -176,6 +182,12 @@ export async function setupDatabase(database: typeof db = db): Promise<void> {
         RETURN NEW;
     END;
     $$ LANGUAGE plpgsql;
+  `)
+
+  await database.execute(sql`
+    CREATE TABLE IF NOT EXISTS invoices (
+      id TEXT PRIMARY KEY
+    );
   `)
 
   await database.execute(sql`
@@ -234,6 +246,12 @@ export async function setupDatabase(database: typeof db = db): Promise<void> {
   `)
 
   await database.execute(sql`
+    CREATE TABLE IF NOT EXISTS payments (
+      id TEXT PRIMARY KEY
+    );
+  `)
+
+  await database.execute(sql`
     CREATE OR REPLACE TRIGGER set_payment_number
     BEFORE INSERT ON payments
     FOR EACH ROW EXECUTE FUNCTION trg_set_payment_number();
@@ -289,6 +307,11 @@ export async function setupDatabase(database: typeof db = db): Promise<void> {
     $$ LANGUAGE plpgsql;
   `)
 
+  await database.execute(sql`
+    CREATE TABLE IF NOT EXISTS support_tickets (
+      id TEXT PRIMARY KEY
+    );
+  `)
   await database.execute(sql`
     CREATE OR REPLACE TRIGGER set_support_ticket_number
     BEFORE INSERT ON support_tickets

@@ -16,7 +16,7 @@
     "format": "prettier --log-level warn --write \"./src/**/*.{js,cjs,mjs,jsx,ts,tsx,mdx}\" --write \"./tests/**/*.{js,cjs,mjs,jsx,ts,tsx,mdx}\"",
     "test": "bun test",
     "test:real": "TEST_DATABASE=postgres bun test",
-    "db:push": "drizzle-kit push && bun --conditions=react-server ./src/scripts/setup-db.ts",
+    "db:push": "bun --conditions=react-server ./src/scripts/setup-db.ts && drizzle-kit push",
     "db:seed": "bun --conditions=react-server ./src/scripts/seed.ts",
     "db:reset": "bun --conditions=react-server ./src/scripts/reset-db.ts",
     "db:studio": "drizzle-kit studio",
