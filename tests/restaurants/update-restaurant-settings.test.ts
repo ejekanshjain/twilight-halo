@@ -61,6 +61,23 @@ describe('updateRestaurantSettingsAction', () => {
     expect(persisted?.name).toBe(ws.restaurant.name)
   })
 
+  test("cannot take another restaurant's slug", async () => {
+    const a = await fx.workspace({ plan: 'pro' })
+    const b = await fx.workspace({ plan: 'pro' })
+    const originalSlug = a.restaurant.slug
+
+    // updateRestaurantSettingsAction swallows errors and returns null (same as create).
+    const result = await asUser(a.owner, () =>
+      updateRestaurantSettingsAction(
+        restaurantSettingsInput(a.restaurant, { slug: b.restaurant.slug })
+      )
+    )
+    expectNoData(result)
+
+    const persisted = await getRestaurantById(a.restaurant.id)
+    expect(persisted?.slug).toBe(originalSlug)
+  })
+
   test('admin can update restaurant settings', async () => {
     const ws = await fx.workspace({ plan: 'ultimate' })
 

@@ -267,7 +267,7 @@ describe('orders', () => {
     expect(Number(after.data.total)).toBe(150)
   })
 
-  test('cannot cancel or edit order while actively invoiced', async () => {
+  test('activeInvoice is set while issued and cleared after void', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
     const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
     const order = await fx.seedOrder(ws.restaurant, {
@@ -279,11 +279,6 @@ describe('orders', () => {
       status: 'completed',
       total: '100.00'
     })
-
-    // complete status is already set; invoice it
-    // Cancellation requires a non-terminal order. Invoices apply only to completed orders.
-    // By design, the "cannot cancel while invoiced" rule also blocks the cancelled transition.
-    // For completed+invoiced: cannot cancel (already terminal) and cannot edit items
 
     const inv = await asUser(ws.staff, () =>
       createInvoiceFromOrdersAction({
@@ -303,7 +298,6 @@ describe('orders', () => {
     expectData(detail)
     expect(detail.data.activeInvoice?.id).toBe(inv.data.id)
 
-    // edit blocked by terminal completed first; after void should still be completed
     await asUser(ws.owner, () =>
       voidInvoiceAction({
         restaurantId: ws.restaurant.id,
@@ -402,11 +396,11 @@ describe('orders', () => {
     expectServerError(missing, 'no longer available')
   })
 
-  test('cannot cancel completed order that is actively invoiced', async () => {
+  test('completed order items cannot be edited even when actively invoiced', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
     const ops = await fx.ops(ws.restaurant, { menuPrice: '55.00' })
-    // Use ready → complete path is terminal; invoice blocks cancel only from non-terminal.
-    // For ready order: cannot invoice. So test edit block via updateOrderItems on invoiced completed.
+    // Terminal status blocks edits before the active-invoice guard runs. Invoices
+    // only attach to completed orders, so this path is the real product guard.
     const order = await fx.seedOrder(ws.restaurant, {
       menuItem: {
         id: ops.menuItem.id,
@@ -432,6 +426,7 @@ describe('orders', () => {
       })
     )
     expectData(detail)
+    expect(detail.data.activeInvoice?.id).toBe(inv.data.id)
 
     expectServerError(
       await asUser(ws.staff, () =>
@@ -870,5 +865,95 @@ describe('orders security (IDOR, auth, scoping)', () => {
       ),
       'Unauthorized'
     )
+  })
+
+  test('updateOrderItems ignores foreign line item ids from another order', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '50.00' })
+    const target = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '50.00'
+      },
+      status: 'pending',
+      total: '50.00'
+    })
+    const other = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '50.00'
+      },
+      status: 'pending',
+      total: '50.00'
+    })
+
+    const targetDetail = await asUser(ws.staff, () =>
+      getOrderByIdAction({
+        orderId: target.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(targetDetail)
+    const otherDetail = await asUser(ws.staff, () =>
+      getOrderByIdAction({
+        orderId: other.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(otherDetail)
+
+    const targetItemId = targetDetail.data.items[0]!.id
+    const foreignItemId = otherDetail.data.items[0]!.id
+
+    // Foreign id alone must not mutate either order (skipped, not an error).
+    expectData(
+      await asUser(ws.staff, () =>
+        updateOrderItemsAction({
+          orderId: target.id,
+          restaurantId: ws.restaurant.id,
+          items: [{ id: foreignItemId, quantity: 9 }]
+        })
+      )
+    )
+
+    // Mix valid + foreign: only the target line updates.
+    expectData(
+      await asUser(ws.staff, () =>
+        updateOrderItemsAction({
+          orderId: target.id,
+          restaurantId: ws.restaurant.id,
+          items: [
+            { id: targetItemId, quantity: 2 },
+            { id: foreignItemId, quantity: 0 }
+          ]
+        })
+      )
+    )
+
+    const targetAfter = await asUser(ws.staff, () =>
+      getOrderByIdAction({
+        orderId: target.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(targetAfter)
+    expect(targetAfter.data.items).toHaveLength(1)
+    expect(targetAfter.data.items[0]!.id).toBe(targetItemId)
+    expect(targetAfter.data.items[0]!.quantity).toBe(2)
+    expect(Number(targetAfter.data.total)).toBe(100)
+
+    const otherAfter = await asUser(ws.staff, () =>
+      getOrderByIdAction({
+        orderId: other.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(otherAfter)
+    expect(otherAfter.data.items).toHaveLength(1)
+    expect(otherAfter.data.items[0]!.id).toBe(foreignItemId)
+    expect(otherAfter.data.items[0]!.quantity).toBe(1)
+    expect(Number(otherAfter.data.total)).toBe(50)
   })
 })

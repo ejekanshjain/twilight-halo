@@ -72,33 +72,96 @@ describe('categories', () => {
     expectServerError(result, 'permission')
   })
 
-  test('cannot delete category that still has menu items', async () => {
+  test('owner can update an existing category name and description', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const created = await asUser(ws.owner, () =>
+      upsertCategoryAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Starters',
+        description: 'Begin here',
+        sortOrder: 1
+      })
+    )
+    expectData(created)
+
+    const updated = await asUser(ws.owner, () =>
+      upsertCategoryAction({
+        id: created.data.id,
+        restaurantId: ws.restaurant.id,
+        name: 'Small Plates',
+        description: 'Shareable first courses',
+        sortOrder: 2
+      })
+    )
+    expectData(updated)
+    expect(updated.data.id).toBe(created.data.id)
+    expect(updated.data.name).toBe('Small Plates')
+    expect(updated.data.description).toBe('Shareable first courses')
+    expect(updated.data.sortOrder).toBe(2)
+
+    const list = await asUser(ws.owner, () =>
+      getCategoriesAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 10
+      })
+    )
+    expectData(list)
+    const row = list.data[0].find(c => c.id === created.data.id)
+    expect(row?.name).toBe('Small Plates')
+    expect(row?.description).toBe('Shareable first courses')
+  })
+
+  test('anonymous cannot upsert a category', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectServerError(
+      await asAnonymous(() =>
+        upsertCategoryAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Anon',
+          sortOrder: 0
+        })
+      ),
+      'Unauthorized'
+    )
+  })
+
+  test('deleting a category unlinks menu items via set null', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
     const ops = await fx.ops(ws.restaurant)
 
-    const result = await asUser(ws.owner, () =>
+    const deleted = await asUser(ws.owner, () =>
       deleteCategoryAction({
         id: ops.category.id,
         restaurantId: ws.restaurant.id
       })
     )
-    // delete may throw or return error depending on implementation
-    if (result?.serverError) {
-      expect(result.serverError.toLowerCase()).toMatch(
-        /item|cannot|in use|menu/
-      )
-    } else {
-      // If deletion is soft-allowed, the category can retain its items. Assert that the items remain.
-      const items = await asUser(ws.owner, () =>
-        getMenuItemsAction({
-          restaurantId: ws.restaurant.id,
-          page: 1,
-          limit: 10
-        })
-      )
-      expectData(items)
-      expect(items.data[0].length).toBeGreaterThan(0)
-    }
+    expectData(deleted)
+    expect(deleted.data.id).toBe(ops.category.id)
+
+    const categories = await asUser(ws.owner, () =>
+      getCategoriesAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 20
+      })
+    )
+    expectData(categories)
+    expect(categories.data[0].some(c => c.id === ops.category.id)).toBe(false)
+
+    const items = await asUser(ws.owner, () =>
+      getMenuItemsAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 10
+      })
+    )
+    expectData(items)
+    const item = items.data[0].find(i => i.id === ops.menuItem.id)
+    expect(item).toBeTruthy()
+    expect(item!.categoryId).toBeNull()
   })
 })
 
@@ -421,6 +484,18 @@ describe('menu security (IDOR, auth, scoping)', () => {
     )
     expectServerError(
       await asUser(attacker.owner, () =>
+        upsertCategoryAction({
+          id: vOps.category.id,
+          restaurantId: attacker.restaurant.id,
+          name: 'Hijacked category',
+          description: 'should not stick',
+          sortOrder: 0
+        })
+      ),
+      'not found'
+    )
+    expectServerError(
+      await asUser(attacker.owner, () =>
         deleteCategoryAction({
           id: vOps.category.id,
           restaurantId: attacker.restaurant.id
@@ -438,6 +513,45 @@ describe('menu security (IDOR, auth, scoping)', () => {
     )
     expectData(items)
     expect(items.data[0].some(i => i.id === vOps.menuItem.id)).toBe(true)
+
+    const categories = await asUser(victim.owner, () =>
+      getCategoriesAction({
+        restaurantId: victim.restaurant.id,
+        page: 1,
+        limit: 20
+      })
+    )
+    expectData(categories)
+    const victimCategory = categories.data[0].find(
+      c => c.id === vOps.category.id
+    )
+    expect(victimCategory?.name).not.toBe('Hijacked category')
+  })
+
+  test('outsider cannot list categories', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    await fx.ops(ws.restaurant)
+    const outsider = await fx.workspace({ plan: 'pro' })
+
+    expectServerError(
+      await asUser(outsider.owner, () =>
+        getCategoriesAction({
+          restaurantId: ws.restaurant.id,
+          page: 1,
+          limit: 10
+        })
+      )
+    )
+    expectServerError(
+      await asAnonymous(() =>
+        getCategoriesAction({
+          restaurantId: ws.restaurant.id,
+          page: 1,
+          limit: 10
+        })
+      ),
+      'Unauthorized'
+    )
   })
 
   test('menu list is restaurant-scoped; outsider cannot list', async () => {
