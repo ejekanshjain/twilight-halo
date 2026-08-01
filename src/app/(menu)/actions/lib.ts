@@ -11,6 +11,7 @@ import {
   menuItemAddOnGroupsTable,
   menuItemAddOnsTable,
   menuItemImagesTable,
+  restaurantTablesTable,
   restaurantsTable
 } from '~/db/schema'
 import { resolveAddOnSelection } from '~/lib/add-ons'
@@ -73,15 +74,25 @@ export async function handleCartSession(
   tableId: string,
   guestSessionId?: string
 ) {
-  const restaurant = await db.query.restaurantsTable.findFirst({
-    where: eq(restaurantsTable.id, restaurantId),
-    columns: {
-      id: true,
-      enableOrdering: true
-    }
-  })
+  const [restaurant, table] = await Promise.all([
+    db.query.restaurantsTable.findFirst({
+      where: eq(restaurantsTable.id, restaurantId),
+      columns: {
+        id: true,
+        enableOrdering: true
+      }
+    }),
+    db.query.restaurantTablesTable.findFirst({
+      where: and(
+        eq(restaurantTablesTable.id, tableId),
+        eq(restaurantTablesTable.restaurantId, restaurantId),
+        eq(restaurantTablesTable.isActive, true)
+      ),
+      columns: { id: true }
+    })
+  ])
 
-  if (!restaurant?.enableOrdering) return
+  if (!restaurant?.enableOrdering || !table) return
 
   const cookieName = `${CART_SESSION_COOKIE_NAME}_${restaurantId}_${tableId}`
   const cookieStore = await cookies()
