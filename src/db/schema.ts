@@ -1244,17 +1244,10 @@ export const supportTicketsTable = pgTable(
       .notNull()
       .unique()
       .$defaultFn(() => ''),
-    // Set for a restaurant ticket, which every owner and admin of that
-    // restaurant reads and answers whoever raised it. Null for an account
-    // ticket, which only its author and platform admins can see.
-    //
-    // Deleting a restaurant sets this to null rather than dropping the row, so
-    // the support history survives and `ticketNumber` stays gapless.
     restaurantId: varchar('restaurant_id').references(
       () => restaurantsTable.id,
       { onDelete: 'set null' }
     ),
-    // Who raised it. Nullable so deleting a user keeps the thread readable.
     userId: varchar('user_id').references(() => usersTable.id, {
       onDelete: 'set null'
     }),
