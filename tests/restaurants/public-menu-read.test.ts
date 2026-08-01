@@ -75,6 +75,37 @@ describe('public menu reads (guest QR surface)', () => {
     expect(menu.data!.some(i => i.id === inactive.menuItem.id)).toBe(false)
   })
 
+  test('public menu includes add-on groups when configured', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant, { itemName: 'Customizable' })
+    await fx.addOnGroups(ops.menuItem.id, [
+      {
+        name: 'Spice',
+        isRequired: true,
+        minSelections: 1,
+        maxSelections: 1,
+        options: [
+          { name: 'Mild', price: '0' },
+          { name: 'Hot', price: '0', isAvailable: false }
+        ]
+      }
+    ])
+
+    const menu = await asAnonymous(() =>
+      getMenuItemsCached({ restaurantId: ws.restaurant.id })
+    )
+    expectData(menu)
+    const item = menu.data!.find(i => i.id === ops.menuItem.id)
+    expect(item?.addOnGroups?.[0]?.name).toBe('Spice')
+    expect(item?.addOnGroups?.[0]?.addOns).toHaveLength(2)
+    expect(
+      item?.addOnGroups?.[0]?.addOns.find(a => a.name === 'Hot')?.isAvailable
+    ).toBe(false)
+  })
+
   test('getGuestInfo is null without session; populated after checkout', async () => {
     const ws = await fx.workspace({
       plan: 'pro',

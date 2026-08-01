@@ -12,6 +12,8 @@ import { db } from '~/db'
 import {
   fileUploadsTable,
   menuCategoriesTable,
+  menuItemAddOnGroupsTable,
+  menuItemAddOnsTable,
   menuItemsTable,
   plansTable,
   restaurantsTable,
@@ -311,6 +313,98 @@ export class Fixtures {
     if (!menuItem) throw new Error('Failed to create menu item')
 
     return { table, session, category, menuItem }
+  }
+
+  /**
+   * Attach add-on groups + options to a menu item. Cascades with the restaurant.
+   * Returns groups with nested options so tests can pass option ids into cart actions.
+   */
+  async addOnGroups(
+    menuItemId: string,
+    groups: {
+      name: string
+      isRequired?: boolean
+      minSelections?: number
+      maxSelections?: number | null
+      sortOrder?: number
+      options: {
+        name: string
+        price: string
+        isAvailable?: boolean
+        sortOrder?: number
+      }[]
+    }[]
+  ) {
+    const created: {
+      id: string
+      name: string
+      isRequired: boolean
+      minSelections: number
+      maxSelections: number | null
+      options: {
+        id: string
+        name: string
+        price: string
+        isAvailable: boolean
+      }[]
+    }[] = []
+
+    for (let gi = 0; gi < groups.length; gi++) {
+      const group = groups[gi]!
+      const [groupRow] = await db
+        .insert(menuItemAddOnGroupsTable)
+        .values({
+          id: `menu_item_add_on_group_${createId()}`,
+          menuItemId,
+          name: group.name,
+          isRequired: group.isRequired ?? false,
+          minSelections: group.minSelections ?? 0,
+          maxSelections: group.maxSelections ?? null,
+          sortOrder: group.sortOrder ?? gi
+        })
+        .returning()
+      if (!groupRow) throw new Error('Failed to create add-on group')
+
+      const options: {
+        id: string
+        name: string
+        price: string
+        isAvailable: boolean
+      }[] = []
+
+      for (let oi = 0; oi < group.options.length; oi++) {
+        const option = group.options[oi]!
+        const [optionRow] = await db
+          .insert(menuItemAddOnsTable)
+          .values({
+            id: `menu_item_add_on_${createId()}`,
+            groupId: groupRow.id,
+            name: option.name,
+            price: option.price,
+            isAvailable: option.isAvailable ?? true,
+            sortOrder: option.sortOrder ?? oi
+          })
+          .returning()
+        if (!optionRow) throw new Error('Failed to create add-on option')
+        options.push({
+          id: optionRow.id,
+          name: optionRow.name,
+          price: optionRow.price,
+          isAvailable: optionRow.isAvailable
+        })
+      }
+
+      created.push({
+        id: groupRow.id,
+        name: groupRow.name,
+        isRequired: groupRow.isRequired,
+        minSelections: groupRow.minSelections,
+        maxSelections: groupRow.maxSelections,
+        options
+      })
+    }
+
+    return created
   }
 
   /**
