@@ -23,7 +23,6 @@ const getRestaurantBySlug = actionClient
           id: true,
           name: true,
           slug: true,
-          ownerId: true,
           enableOrdering: true,
           enablePayment: true,
           currencyCode: true,
