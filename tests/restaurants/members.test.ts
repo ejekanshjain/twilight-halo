@@ -336,6 +336,59 @@ describe('members', () => {
     )
   })
 
+  test('revoked invitation cannot be resent', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const inviteeWs = await fx.workspace({ plan: 'pro' })
+
+    const invited = await asUser(ws.owner, () =>
+      inviteMemberAction({
+        restaurantId: ws.restaurant.id,
+        email: inviteeWs.owner.email,
+        role: 'staff'
+      })
+    )
+    expectData(invited)
+
+    expectData(
+      await asUser(ws.owner, () =>
+        cancelInvitationAction({
+          restaurantId: ws.restaurant.id,
+          invitationId: invited.data.id
+        })
+      )
+    )
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        resendInvitationAction({
+          restaurantId: ws.restaurant.id,
+          invitationId: invited.data.id
+        })
+      ),
+      'revoked'
+    )
+
+    // Still revoked: no fresh pending token, accept still fails
+    expectServerError(
+      await asUser(inviteeWs.owner, () =>
+        acceptInvitationAction({ token: invited.data.token })
+      ),
+      'revoked'
+    )
+
+    // A new invitation for the same email is the supported path after revoke
+    const reinvited = await asUser(ws.owner, () =>
+      inviteMemberAction({
+        restaurantId: ws.restaurant.id,
+        email: inviteeWs.owner.email,
+        role: 'staff'
+      })
+    )
+    expectData(reinvited)
+    expect(reinvited.data.id).not.toBe(invited.data.id)
+    expect(reinvited.data.status).toBe('pending')
+  })
+
   test('resend invitation issues a new token', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
     const inviteeWs = await fx.workspace({ plan: 'pro' })

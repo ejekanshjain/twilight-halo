@@ -327,6 +327,19 @@ export const resendInvitationAction = authActionClient
     if (invitation.status === 'accepted') {
       throw new Error('This invitation has already been accepted.')
     }
+    if (invitation.status === 'revoked') {
+      throw new Error(
+        'This invitation was revoked. Create a new invitation if you want to invite this person again.'
+      )
+    }
+    if (invitation.status === 'expired') {
+      throw new Error(
+        'This invitation has expired. Create a new invitation if you want to invite this person again.'
+      )
+    }
+    if (invitation.status !== 'pending') {
+      throw new Error('Only pending invitations can be resent.')
+    }
 
     if (invitation.role === 'owner') {
       throw new Error(
@@ -351,10 +364,15 @@ export const resendInvitationAction = authActionClient
       .set({
         token,
         expiresAt,
-        status: 'pending',
         invitedById: user.id
       })
-      .where(eq(restaurantInvitationsTable.id, invitationId))
+      .where(
+        and(
+          eq(restaurantInvitationsTable.id, invitationId),
+          eq(restaurantInvitationsTable.restaurantId, restaurantId),
+          eq(restaurantInvitationsTable.status, 'pending')
+        )
+      )
       .returning()
 
     if (!updated) {
