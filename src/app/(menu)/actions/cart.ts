@@ -141,6 +141,7 @@ export const addToCart = actionClient
             }
           }
 
+          let resolvedAddOns: { addOnId: string }[] = []
           if (item.addOnGroups.length) {
             const resolution = resolveAddOnSelection(
               item.addOnGroups,
@@ -149,6 +150,9 @@ export const addToCart = actionClient
             if (!resolution.valid) {
               return null
             }
+            resolvedAddOns = resolution.addOns.map(a => ({
+              addOnId: a.addOnId
+            }))
           }
 
           const totalCartItems = await tx
@@ -179,11 +183,11 @@ export const addToCart = actionClient
             )
           }
 
-          if (item.addOnGroups.length && addOnIds?.length) {
+          if (resolvedAddOns.length) {
             await tx.insert(cartItemAddOnsTable).values(
-              addOnIds.map(addOnId => ({
+              resolvedAddOns.map(addOn => ({
                 cartItemId: newCartItem.id,
-                addOnId
+                addOnId: addOn.addOnId
               }))
             )
           }
