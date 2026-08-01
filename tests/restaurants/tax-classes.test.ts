@@ -14,6 +14,7 @@ import {
   asUser,
   expectData,
   expectServerError,
+  expectValidationError,
   Fixtures
 } from '../helpers'
 
@@ -410,6 +411,36 @@ describe('tax classes', () => {
         })
       ),
       'cannot be the default'
+    )
+  })
+
+  test('rejects tax rates above 100% before they reach the database', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    // 250 is a common typo for 25; without a ceiling it warps inclusive tax math
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertTaxClassAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Broken GST',
+          isDefault: false,
+          includedInPrice: true,
+          rates: [{ name: 'CGST', rate: 250 }]
+        })
+      )
+    )
+
+    // decimal(10,4) hard max is 999999.9999; over that Postgres overflows
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertTaxClassAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Overflow GST',
+          isDefault: false,
+          includedInPrice: false,
+          rates: [{ name: 'Tax', rate: 1_000_000 }]
+        })
+      )
     )
   })
 })

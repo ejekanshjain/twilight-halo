@@ -22,6 +22,7 @@ import {
   asUser,
   expectData,
   expectServerError,
+  expectValidationError,
   Fixtures
 } from '../helpers'
 
@@ -164,6 +165,67 @@ describe('menu items', () => {
       })
     )
     expectServerError(result, 'permission')
+  })
+
+  test('rejects prices that would overflow decimal(18,8)', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertMenuItemAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Astronomical',
+          status: 'draft',
+          type: 'veg',
+          price: 1e21,
+          isAvailable: true,
+          isFeatured: false,
+          sortOrder: 0,
+          isTaxable: false,
+          imageUrls: []
+        })
+      )
+    )
+  })
+
+  test('rejects compareAtPrice below price', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertMenuItemAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Bad Discount',
+          status: 'draft',
+          type: 'veg',
+          price: 200,
+          compareAtPrice: 150,
+          isAvailable: true,
+          isFeatured: false,
+          sortOrder: 0,
+          isTaxable: false,
+          imageUrls: []
+        })
+      )
+    )
+
+    const ok = await asUser(ws.owner, () =>
+      upsertMenuItemAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Good Discount',
+        status: 'draft',
+        type: 'veg',
+        price: 200,
+        compareAtPrice: 250,
+        isAvailable: true,
+        isFeatured: false,
+        sortOrder: 0,
+        isTaxable: false,
+        imageUrls: []
+      })
+    )
+    expectData(ok)
+    expect(Number(ok.data.compareAtPrice)).toBe(250)
   })
 
   test('owner can update and delete menu item', async () => {

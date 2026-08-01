@@ -3,6 +3,7 @@ import { MAX_INITIAL_MENU_ITEMS, MAX_INITIAL_TABLES } from '~/lib/constants'
 import { THEME_COLOR_KEYS } from '~/lib/theme'
 import {
   emailValidation,
+  moneyAmountValidation,
   phoneValidation,
   stringValidation,
   timezoneValidation
@@ -88,7 +89,7 @@ export const menuItemSchema = z.object({
     description: z.string().optional()
   }),
   description: z.string().optional(),
-  price: z.number().min(0, 'Price must be positive')
+  price: moneyAmountValidation
 })
 
 export const createRestaurantWithMenuSchema = createRestaurantSchema.safeExtend(

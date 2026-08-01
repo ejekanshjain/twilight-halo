@@ -5,7 +5,10 @@ import {
   invoiceStatusEnum,
   paymentMethodEnum
 } from '~/db/schema'
-import { stringValidation } from '~/lib/validations'
+import {
+  paymentReceivedAtValidation,
+  stringValidation
+} from '~/lib/validations'
 
 export const customerSnapshotSchema = z.object({
   customerName: z.string().trim().min(1).max(255),
@@ -41,7 +44,7 @@ export const recordPaymentSchema = z.object({
     .refine(v => Number(v) > 0, 'Amount must be greater than zero'),
   paymentReference: z.string().trim().max(255).optional().nullable(),
   notes: z.string().trim().max(1000).optional().nullable(),
-  receivedAt: z.coerce.date().optional()
+  receivedAt: paymentReceivedAtValidation
 })
 
 export const voidPaymentSchema = z.object({

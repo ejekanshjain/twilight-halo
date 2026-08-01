@@ -1,9 +1,9 @@
 import { z } from 'zod'
-import { stringValidation } from '~/lib/validations'
+import { stringValidation, taxRatePercentValidation } from '~/lib/validations'
 
 export const upsertTaxRateSchema = z.object({
   name: stringValidation,
-  rate: z.number().min(0, 'Rate must be 0 or greater')
+  rate: taxRatePercentValidation
 })
 
 export const upsertTaxClassSchema = z.object({

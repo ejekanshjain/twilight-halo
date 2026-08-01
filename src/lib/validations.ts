@@ -1,5 +1,11 @@
 import z from 'zod'
 import {
+  MAX_MONEY_AMOUNT,
+  MAX_PAYMENT_BACKDATE_DAYS,
+  MAX_PAYMENT_FUTURE_DAYS,
+  MAX_TAX_RATE_PERCENT
+} from '~/lib/constants'
+import {
   MAX_DASHBOARD_RANGE_DAYS,
   MAX_DASHBOARD_RANGE_MS
 } from '~/lib/dashboard-metrics'
@@ -71,3 +77,62 @@ export function withDashboardDateRange<
       }
     )
 }
+
+/**
+ * Tax rate as a percentage. Fits decimal(10,4) and rejects overflow and common typos.
+ */
+export const taxRatePercentValidation = z
+  .number()
+  .min(0, 'Rate must be 0 or greater')
+  .max(MAX_TAX_RATE_PERCENT, `Rate cannot exceed ${MAX_TAX_RATE_PERCENT}%`)
+
+/**
+ * Money amount matching decimal(18,8) columns (prices, payment amounts).
+ * Rejects values that would serialise as scientific notation and fail at insert.
+ */
+export const moneyAmountValidation = z
+  .number()
+  .min(0, 'Must be 0 or greater')
+  .max(
+    MAX_MONEY_AMOUNT,
+    `Must be at most ${MAX_MONEY_AMOUNT.toLocaleString('en-US')}`
+  )
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000
+
+/**
+ * Optional payment received-at instant.
+ * Bounds relative to parse time so late GST filings stay correct and
+ * year-end forward-dating cannot move totals into a future period.
+ */
+export const paymentReceivedAtValidation = z.coerce
+  .date()
+  .optional()
+  .superRefine((value, ctx) => {
+    if (value === undefined) return
+
+    const time = value.getTime()
+    if (!Number.isFinite(time)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Enter a valid payment date'
+      })
+      return
+    }
+
+    const now = Date.now()
+    const earliest = now - MAX_PAYMENT_BACKDATE_DAYS * MS_PER_DAY
+    const latest = now + MAX_PAYMENT_FUTURE_DAYS * MS_PER_DAY
+
+    if (time < earliest) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `Payment date cannot be more than ${MAX_PAYMENT_BACKDATE_DAYS} days in the past`
+      })
+    } else if (time > latest) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `Payment date cannot be more than ${MAX_PAYMENT_FUTURE_DAYS} days in the future`
+      })
+    }
+  })

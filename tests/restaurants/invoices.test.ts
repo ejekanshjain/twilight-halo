@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'bun:test'
+import { afterEach, describe, expect, setSystemTime, test } from 'bun:test'
 import {
   closeTableSessionWithInvoiceAction,
   createInvoiceFromOrdersAction,
@@ -11,10 +11,15 @@ import {
   voidPaymentAction
 } from '~/app/(app)/actions/invoices'
 import {
+  MAX_PAYMENT_BACKDATE_DAYS,
+  MAX_PAYMENT_FUTURE_DAYS
+} from '~/lib/constants'
+import {
   asAnonymous,
   asUser,
   expectData,
   expectServerError,
+  expectValidationError,
   Fixtures
 } from '../helpers'
 
@@ -896,6 +901,74 @@ describe('invoices', () => {
     )
     // zod validation failure
     expect(zero?.validationErrors || zero?.serverError).toBeTruthy()
+  })
+
+  test('rejects payment dates outside the backdate and future windows', async () => {
+    const fixedNow = new Date('2024-06-15T12:00:00.000Z')
+    setSystemTime(fixedNow)
+    try {
+      const ws = await fx.workspace({ plan: 'pro' })
+      const ops = await fx.ops(ws.restaurant, { menuPrice: '50.00' })
+      const order = await fx.seedOrder(ws.restaurant, {
+        menuItem: {
+          id: ops.menuItem.id,
+          name: ops.menuItem.name,
+          price: '50.00'
+        },
+        total: '50.00'
+      })
+      const inv = await asUser(ws.staff, () =>
+        createInvoiceFromOrdersAction({
+          restaurantId: ws.restaurant.id,
+          salesOrderIds: [order.id],
+          customer: { customerName: 'Dated' }
+        })
+      )
+      expectData(inv)
+
+      const msPerDay = 24 * 60 * 60 * 1000
+
+      expectValidationError(
+        await asUser(ws.staff, () =>
+          recordPaymentAction({
+            restaurantId: ws.restaurant.id,
+            invoiceId: inv.data.id,
+            method: 'cash',
+            amount: '10.00',
+            receivedAt: new Date(
+              fixedNow.getTime() - (MAX_PAYMENT_BACKDATE_DAYS + 1) * msPerDay
+            )
+          })
+        )
+      )
+
+      expectValidationError(
+        await asUser(ws.staff, () =>
+          recordPaymentAction({
+            restaurantId: ws.restaurant.id,
+            invoiceId: inv.data.id,
+            method: 'cash',
+            amount: '10.00',
+            receivedAt: new Date(
+              fixedNow.getTime() + (MAX_PAYMENT_FUTURE_DAYS + 1) * msPerDay
+            )
+          })
+        )
+      )
+
+      const ok = await asUser(ws.staff, () =>
+        recordPaymentAction({
+          restaurantId: ws.restaurant.id,
+          invoiceId: inv.data.id,
+          method: 'cash',
+          amount: '10.00',
+          receivedAt: fixedNow
+        })
+      )
+      expectData(ok)
+    } finally {
+      setSystemTime()
+    }
   })
 
   test('cannot void an already voided invoice', async () => {

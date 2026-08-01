@@ -106,3 +106,37 @@ export const MAX_INITIAL_TABLES = 200
 
 /* Menu items seeded with a new restaurant in one request */
 export const MAX_INITIAL_MENU_ITEMS = 500
+
+// ============================================
+// MONEY AND TAX BOUNDS
+// ============================================
+
+/**
+ * Ceiling for a single tax rate percentage.
+ * Matches real-world VAT/GST components and catches digit typos such as 250 for 25.
+ * Column is decimal(10,4); this is far below its hard max of 999999.9999.
+ */
+export const MAX_TAX_RATE_PERCENT = 100
+
+/**
+ * Ceiling for money amounts stored as decimal(18,8).
+ * Column hard max is 9999999999.99999999; this value stays inside both that
+ * limit and JS Number precision (the full 8-scale max rounds to 1e10 in IEEE-754).
+ */
+export const MAX_MONEY_AMOUNT = 9_999_999_999.99
+
+// ============================================
+// PAYMENT DATE BOUNDS
+// ============================================
+
+/**
+ * How far back a payment `receivedAt` may be set.
+ * Covers late booking within a leap fiscal year without reopening older GST filings.
+ */
+export const MAX_PAYMENT_BACKDATE_DAYS = 366
+
+/**
+ * How far ahead a payment `receivedAt` may be set.
+ * Covers scheduled/advance settlements without opening a full future fiscal period.
+ */
+export const MAX_PAYMENT_FUTURE_DAYS = 30
