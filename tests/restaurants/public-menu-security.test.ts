@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { eq } from 'drizzle-orm'
 import { cookies } from 'next/headers'
-import { getOrderByIdAction } from '~/app/(app)/actions/orders'
+import {
+  getOrderByIdAction,
+  updateOrderStatusAction
+} from '~/app/(app)/actions/orders'
 import {
   addToCart,
   getCartItems,
@@ -21,6 +24,8 @@ import { db } from '~/db'
 import {
   cartItemsTable,
   guestSessionsTable,
+  menuItemsTable,
+  restaurantTableSessionsTable,
   restaurantTablesTable,
   salesOrdersTable
 } from '~/db/schema'
@@ -586,6 +591,387 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
           `${CART_SESSION_COOKIE_NAME}_${ws.restaurant.id}_${ops.table.id}`
         )
       ).toBeUndefined()
+    })
+  })
+
+  test('public menu payload omits internal and tax fields', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    await fx.ops(ws.restaurant, { itemName: 'Public Dish' })
+
+    const menu = await asAnonymous(() =>
+      getMenuItemsCached({ restaurantId: ws.restaurant.id })
+    )
+    expectData(menu)
+    expect(menu.data!.length).toBeGreaterThan(0)
+
+    for (const item of menu.data!) {
+      const row = item as Record<string, unknown>
+      expect(row).not.toHaveProperty('restaurantId')
+      expect(row).not.toHaveProperty('taxClassId')
+      expect(row).not.toHaveProperty('isTaxable')
+      expect(row).not.toHaveProperty('sortOrder')
+      expect(row).not.toHaveProperty('status')
+      expect(row).not.toHaveProperty('categoryId')
+      expect(row).not.toHaveProperty('createdAt')
+      expect(row).not.toHaveProperty('updatedAt')
+    }
+  })
+
+  test('inactive table cannot open a cart or check out', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '20.00' })
+
+    await db
+      .update(restaurantTablesTable)
+      .set({ isActive: false })
+      .where(eq(restaurantTablesTable.id, ops.table.id))
+
+    await asAnonymous(async () => {
+      expect(
+        (
+          await getCartItems({
+            restaurantId: ws.restaurant.id,
+            tableId: ops.table.id
+          })
+        )?.data ?? null
+      ).toBeNull()
+
+      expect(
+        (
+          await addToCart({
+            restaurantId: ws.restaurant.id,
+            tableId: ops.table.id,
+            itemId: ops.menuItem.id,
+            quantity: 1
+          })
+        )?.data ?? null
+      ).toBeNull()
+
+      expectServerError(
+        await createOrderAction({
+          restaurantId: ws.restaurant.id,
+          tableId: ops.table.id,
+          customerName: 'Inactive Table',
+          customerPhone: '9876543210'
+        })
+      )
+    })
+  })
+
+  test('deactivating a table mid-cart blocks further cart access and checkout', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '22.00' })
+
+    await asAnonymous(async () => {
+      await addToCart({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        itemId: ops.menuItem.id,
+        quantity: 1
+      })
+
+      await db
+        .update(restaurantTablesTable)
+        .set({ isActive: false })
+        .where(eq(restaurantTablesTable.id, ops.table.id))
+
+      expect(
+        (
+          await getCartItems({
+            restaurantId: ws.restaurant.id,
+            tableId: ops.table.id
+          })
+        )?.data ?? null
+      ).toBeNull()
+
+      expectServerError(
+        await createOrderAction({
+          restaurantId: ws.restaurant.id,
+          tableId: ops.table.id,
+          customerName: 'Table Closed',
+          customerPhone: '9876543210'
+        })
+      )
+    })
+  })
+
+  test('menu item status draft or archived mid-cart marks error and blocks checkout', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '18.00' })
+
+    await asAnonymous(async () => {
+      await addToCart({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        itemId: ops.menuItem.id,
+        quantity: 1
+      })
+
+      await db
+        .update(menuItemsTable)
+        .set({ status: 'draft' })
+        .where(eq(menuItemsTable.id, ops.menuItem.id))
+
+      const cart = await getCartItems({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id
+      })
+      expectData(cart)
+      expect(cart.data!.some(i => i.error)).toBe(true)
+
+      expectServerError(
+        await createOrderAction({
+          restaurantId: ws.restaurant.id,
+          tableId: ops.table.id,
+          customerName: 'Draft Item',
+          customerPhone: '9876543210'
+        }),
+        'unavailable'
+      )
+    })
+
+    // Restore for archived path in a fresh jar
+    await db
+      .update(menuItemsTable)
+      .set({ status: 'active', isAvailable: true })
+      .where(eq(menuItemsTable.id, ops.menuItem.id))
+
+    await asAnonymous(async () => {
+      await addToCart({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        itemId: ops.menuItem.id,
+        quantity: 1
+      })
+
+      await db
+        .update(menuItemsTable)
+        .set({ status: 'archived' })
+        .where(eq(menuItemsTable.id, ops.menuItem.id))
+
+      const cart = await getCartItems({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id
+      })
+      expectData(cart)
+      expect(cart.data!.some(i => i.error)).toBe(true)
+
+      expectServerError(
+        await createOrderAction({
+          restaurantId: ws.restaurant.id,
+          tableId: ops.table.id,
+          customerName: 'Archived Item',
+          customerPhone: '9876543210'
+        }),
+        'unavailable'
+      )
+    })
+  })
+
+  test('review schema rejects invalid rating and overlong comment', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '12.00' })
+
+    const orderId = await asAnonymous(async () => {
+      await addToCart({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        itemId: ops.menuItem.id,
+        quantity: 1
+      })
+      const order = await createOrderAction({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        customerName: 'Review Bounds',
+        customerPhone: '9444444444'
+      })
+      expectData(order)
+      return order.data.id
+    })
+
+    await asAnonymous(async () => {
+      expectValidationError(
+        await submitOrderReviewAction({
+          orderId,
+          rating: 0
+        })
+      )
+      expectValidationError(
+        await submitOrderReviewAction({
+          orderId,
+          rating: 6
+        })
+      )
+      expectValidationError(
+        await submitOrderReviewAction({
+          orderId,
+          rating: 5,
+          comment: 'x'.repeat(3001)
+        })
+      )
+    })
+  })
+
+  test('guest cannot review a cancelled order', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '16.00' })
+
+    await asAnonymous(async () => {
+      await addToCart({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        itemId: ops.menuItem.id,
+        quantity: 1
+      })
+      const order = await createOrderAction({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        customerName: 'Cancelled Review',
+        customerPhone: '9555555555'
+      })
+      expectData(order)
+
+      expectData(
+        await asUser(ws.staff, () =>
+          updateOrderStatusAction({
+            orderId: order.data.id,
+            restaurantId: ws.restaurant.id,
+            status: 'cancelled'
+          })
+        )
+      )
+
+      expectServerError(
+        await submitOrderReviewAction({
+          orderId: order.data.id,
+          rating: 1,
+          comment: 'should not land'
+        }),
+        'completed'
+      )
+    })
+  })
+
+  test('getRecentGuestOrders returns nothing after the table session ends', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '14.00' })
+
+    await asAnonymous(async () => {
+      await addToCart({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        itemId: ops.menuItem.id,
+        quantity: 1
+      })
+      const order = await createOrderAction({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        customerName: 'Session End',
+        customerPhone: '9666666666'
+      })
+      expectData(order)
+
+      const before = await getRecentGuestOrdersAction({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id
+      })
+      expectData(before)
+      expect(before.data.some(o => o.id === order.data.id)).toBe(true)
+
+      // Payload must not expose customer contact fields or guest session ids
+      const row = before.data.find(o => o.id === order.data.id)! as Record<
+        string,
+        unknown
+      >
+      expect(row).not.toHaveProperty('customerPhone')
+      expect(row).not.toHaveProperty('customerEmail')
+      expect(row).not.toHaveProperty('customerName')
+      expect(row).not.toHaveProperty('guestSessionId')
+      expect(row).not.toHaveProperty('cartId')
+
+      await db
+        .update(restaurantTableSessionsTable)
+        .set({ endedAt: new Date() })
+        .where(eq(restaurantTableSessionsTable.id, ops.session.id))
+
+      const after = await getRecentGuestOrdersAction({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id
+      })
+      expectData(after)
+      expect(after.data).toEqual([])
+    })
+  })
+
+  test('empty and oversized string inputs are rejected by cart and checkout schemas', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant)
+
+    await asAnonymous(async () => {
+      expectValidationError(
+        await addToCart({
+          restaurantId: '',
+          tableId: ops.table.id,
+          itemId: ops.menuItem.id,
+          quantity: 1
+        })
+      )
+      expectValidationError(
+        await addToCart({
+          restaurantId: ws.restaurant.id,
+          tableId: '',
+          itemId: ops.menuItem.id,
+          quantity: 1
+        })
+      )
+      expectValidationError(
+        await updateCartItemQuantity({
+          restaurantId: ws.restaurant.id,
+          tableId: ops.table.id,
+          cartItemId: 'cart_item_x',
+          quantity: -1
+        })
+      )
+      expectValidationError(
+        await createOrderAction({
+          restaurantId: ws.restaurant.id,
+          tableId: ops.table.id,
+          customerName: '',
+          customerPhone: '9876543210'
+        })
+      )
+      expectValidationError(
+        await createOrderAction({
+          restaurantId: ws.restaurant.id,
+          tableId: ops.table.id,
+          customerName: 'x'.repeat(256),
+          customerPhone: '9876543210'
+        })
+      )
     })
   })
 })

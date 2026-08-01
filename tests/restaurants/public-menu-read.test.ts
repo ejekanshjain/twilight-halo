@@ -66,6 +66,12 @@ describe('public menu reads (guest QR surface)', () => {
       .set({ status: 'draft', isAvailable: false })
       .where(eq(menuItemsTable.id, inactive.menuItem.id))
 
+    const archived = await fx.ops(ws.restaurant, { itemName: 'Archived Dish' })
+    await db
+      .update(menuItemsTable)
+      .set({ status: 'archived' })
+      .where(eq(menuItemsTable.id, archived.menuItem.id))
+
     const menu = await asAnonymous(() =>
       getMenuItemsCached({ restaurantId: ws.restaurant.id })
     )
@@ -73,6 +79,15 @@ describe('public menu reads (guest QR surface)', () => {
     expect(menu.data!.some(i => i.id === ops.menuItem.id)).toBe(true)
     expect(menu.data!.some(i => i.name === 'Active Dish')).toBe(true)
     expect(menu.data!.some(i => i.id === inactive.menuItem.id)).toBe(false)
+    expect(menu.data!.some(i => i.id === archived.menuItem.id)).toBe(false)
+  })
+
+  test('public menu for an unknown restaurant id returns an empty list', async () => {
+    const menu = await asAnonymous(() =>
+      getMenuItemsCached({ restaurantId: 'restaurant_does_not_exist_xxxxx' })
+    )
+    expectData(menu)
+    expect(menu.data).toEqual([])
   })
 
   test('public menu includes add-on groups when configured', async () => {

@@ -623,4 +623,151 @@ describe('public menu ordering (guest checkout)', () => {
     const items = await getCartItemsHelper(cartId!, b.restaurant.id)
     expect(items).toEqual([])
   })
+
+  test('checkout charges the current menu price, not a client-supplied amount', async () => {
+    // Cart lines store only menuItemId + quantity. If a guest tampers with the
+    // client or a price changes mid-session, the server must re-read the menu.
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+
+    const order = await asAnonymous(async () => {
+      await addToCart({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        itemId: ops.menuItem.id,
+        quantity: 2
+      })
+
+      await db
+        .update(menuItemsTable)
+        .set({ price: '50.00' })
+        .where(eq(menuItemsTable.id, ops.menuItem.id))
+
+      const cart = await getCartItems({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id
+      })
+      expectData(cart)
+      expect(cart.data![0]!.price).toBe(50)
+      expect(cart.data![0]!.error).toBe(false)
+
+      return createOrderAction({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        customerName: 'Price Integrity',
+        customerPhone: '9876543210'
+      })
+    })
+    expectData(order)
+
+    const detail = await asUser(ws.staff, () =>
+      getOrderByIdAction({
+        orderId: order.data.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(detail)
+    expect(Number(detail.data.total)).toBe(100)
+    expect(Number(detail.data.items[0]!.unitPrice)).toBe(50)
+    expect(detail.data.items[0]!.quantity).toBe(2)
+  })
+
+  test('checkout persists customer notes and creates a table session when none is open', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '35.00' })
+
+    // Close the staff-opened session so checkout must mint a guest session.
+    await db
+      .update(restaurantTableSessionsTable)
+      .set({ endedAt: new Date() })
+      .where(eq(restaurantTableSessionsTable.id, ops.session.id))
+
+    const order = await asAnonymous(async () => {
+      await addToCart({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        itemId: ops.menuItem.id,
+        quantity: 1
+      })
+      return createOrderAction({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        customerName: 'Notes Guest',
+        customerPhone: '9876543210',
+        customerEmail: 'notes@example.com',
+        customerNotes: 'No onions, please'
+      })
+    })
+    expectData(order)
+
+    const detail = await asUser(ws.staff, () =>
+      getOrderByIdAction({
+        orderId: order.data.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(detail)
+    expect(detail.data.customerNotes).toBe('No onions, please')
+    expect(detail.data.customerName).toBe('Notes Guest')
+    expect(detail.data.customerPhone).toBe('9876543210')
+    expect(detail.data.customerEmail).toBe('notes@example.com')
+    expect(detail.data.sessionId).toBeTruthy()
+    expect(detail.data.sessionId).not.toBe(ops.session.id)
+
+    const openSessions = await db.query.restaurantTableSessionsTable.findMany({
+      where: eq(restaurantTableSessionsTable.tableId, ops.table.id)
+    })
+    const active = openSessions.filter(s => s.endedAt === null)
+    expect(active).toHaveLength(1)
+    expect(active[0]!.id).toBe(detail.data.sessionId)
+    expect(active[0]!.customerName).toBe('Notes Guest')
+  })
+
+  test('cannot add a draft or archived menu item to the cart', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const draft = await fx.ops(ws.restaurant, { itemName: 'Draft Only' })
+    const archived = await fx.ops(ws.restaurant, { itemName: 'Archived Only' })
+
+    await db
+      .update(menuItemsTable)
+      .set({ status: 'draft' })
+      .where(eq(menuItemsTable.id, draft.menuItem.id))
+    await db
+      .update(menuItemsTable)
+      .set({ status: 'archived' })
+      .where(eq(menuItemsTable.id, archived.menuItem.id))
+
+    await asAnonymous(async () => {
+      expect(
+        (
+          await addToCart({
+            restaurantId: ws.restaurant.id,
+            tableId: draft.table.id,
+            itemId: draft.menuItem.id,
+            quantity: 1
+          })
+        )?.data ?? null
+      ).toBeNull()
+
+      expect(
+        (
+          await addToCart({
+            restaurantId: ws.restaurant.id,
+            tableId: archived.table.id,
+            itemId: archived.menuItem.id,
+            quantity: 1
+          })
+        )?.data ?? null
+      ).toBeNull()
+    })
+  })
 })
