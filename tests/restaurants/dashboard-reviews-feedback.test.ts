@@ -1,7 +1,11 @@
-import { afterEach, describe, expect, test } from 'bun:test'
+import { afterEach, describe, expect, setSystemTime, test } from 'bun:test'
 import { eq } from 'drizzle-orm'
 import { getRestaurantDashboard } from '~/app/(app)/actions/dashboard'
 import { createFeedbackAction } from '~/app/(app)/actions/feedbacks'
+import {
+  createInvoiceFromOrdersAction,
+  recordPaymentAction
+} from '~/app/(app)/actions/invoices'
 import { updateOrderStatusAction } from '~/app/(app)/actions/orders'
 import { getReviews } from '~/app/(app)/actions/reviews'
 import { addToCart } from '~/app/(menu)/actions/cart'
@@ -146,6 +150,67 @@ describe('dashboard', () => {
         })
       )
     )
+  })
+
+  test('paymentsReceived counts by receivedAt, not createdAt', async () => {
+    // Payment is recorded in March but back-dated into January. The dashboard
+    // must put it in the month it was received, matching the receivedAt index.
+    setSystemTime(new Date('2026-03-15T12:00:00.000Z'))
+    try {
+      const ws = await fx.workspace({ plan: 'pro' })
+      const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+      const order = await fx.seedOrder(ws.restaurant, {
+        menuItem: {
+          id: ops.menuItem.id,
+          name: ops.menuItem.name,
+          price: '100.00'
+        },
+        total: '100.00',
+        status: 'completed'
+      })
+
+      const inv = await asUser(ws.staff, () =>
+        createInvoiceFromOrdersAction({
+          restaurantId: ws.restaurant.id,
+          salesOrderIds: [order.id],
+          customer: { customerName: 'Backdate' }
+        })
+      )
+      expectData(inv)
+
+      const pay = await asUser(ws.staff, () =>
+        recordPaymentAction({
+          restaurantId: ws.restaurant.id,
+          invoiceId: inv.data.id,
+          method: 'cash',
+          amount: '100.00',
+          receivedAt: new Date('2026-01-10T12:00:00.000Z')
+        })
+      )
+      expectData(pay)
+
+      const january = await asUser(ws.owner, () =>
+        getRestaurantDashboard({
+          restaurantId: ws.restaurant.id,
+          from: new Date('2026-01-01T00:00:00.000Z'),
+          to: new Date('2026-02-01T00:00:00.000Z')
+        })
+      )
+      expectData(january)
+      expect(january.data.financial?.paymentsReceived).toBe(100)
+
+      const march = await asUser(ws.owner, () =>
+        getRestaurantDashboard({
+          restaurantId: ws.restaurant.id,
+          from: new Date('2026-03-01T00:00:00.000Z'),
+          to: new Date('2026-04-01T00:00:00.000Z')
+        })
+      )
+      expectData(march)
+      expect(march.data.financial?.paymentsReceived).toBe(0)
+    } finally {
+      setSystemTime()
+    }
   })
 })
 

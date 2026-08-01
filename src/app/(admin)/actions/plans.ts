@@ -8,6 +8,7 @@ import { plansTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { MAX_FILTER_VALUES } from '~/lib/constants'
 import { adminActionClient } from '~/lib/safe-action'
+import { likeContains } from '~/lib/search'
 
 export const getPlans = adminActionClient
   .inputSchema(
@@ -29,8 +30,8 @@ export const getPlans = adminActionClient
       const where = and(
         search
           ? or(
-              ilike(plansTable.name, `%${search}%`),
-              ilike(plansTable.code, `%${search}%`)
+              ilike(plansTable.name, likeContains(search)),
+              ilike(plansTable.code, likeContains(search))
             )
           : undefined,
         filters?.isActive && filters.isActive.length > 0

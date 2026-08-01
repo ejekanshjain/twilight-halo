@@ -36,6 +36,7 @@ import {
   assertMember
 } from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
+import { likeContains } from '~/lib/search'
 import { stringValidation } from '~/lib/validations'
 
 type OrderStatus = (typeof salesOrderStatusEnum.enumValues)[number]
@@ -120,9 +121,9 @@ export const getOrdersAction = authActionClient
       sessionId ? eq(salesOrdersTable.sessionId, sessionId) : undefined,
       search
         ? or(
-            ilike(salesOrdersTable.orderNumber, `%${search}%`),
-            ilike(salesOrdersTable.customerName, `%${search}%`),
-            ilike(salesOrdersTable.customerPhone, `%${search}%`)
+            ilike(salesOrdersTable.orderNumber, likeContains(search)),
+            ilike(salesOrdersTable.customerName, likeContains(search)),
+            ilike(salesOrdersTable.customerPhone, likeContains(search))
           )
         : undefined,
       filters?.status && filters.status.length > 0

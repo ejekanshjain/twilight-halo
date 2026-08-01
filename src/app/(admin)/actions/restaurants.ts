@@ -19,6 +19,7 @@ import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { MAX_FILTER_VALUES } from '~/lib/constants'
 import { activePlanAssignmentWhere } from '~/lib/plan-assignments'
 import { adminActionClient } from '~/lib/safe-action'
+import { likeContains } from '~/lib/search'
 
 export const getRestaurants = adminActionClient
   .inputSchema(
@@ -46,9 +47,9 @@ export const getRestaurants = adminActionClient
       const where = and(
         search
           ? or(
-              ilike(restaurantsTable.name, `%${search}%`),
-              ilike(restaurantsTable.email, `%${search}%`),
-              ilike(restaurantsTable.slug, `%${search}%`)
+              ilike(restaurantsTable.name, likeContains(search)),
+              ilike(restaurantsTable.email, likeContains(search)),
+              ilike(restaurantsTable.slug, likeContains(search))
             )
           : undefined,
         filters?.city && filters.city.length > 0
@@ -115,7 +116,7 @@ export const getDistinctCities = adminActionClient
   .action(async ({ parsedInput: { search, limit } }) => {
     const where = and(
       isNotNull(restaurantsTable.city),
-      search ? ilike(restaurantsTable.city, `%${search}%`) : undefined
+      search ? ilike(restaurantsTable.city, likeContains(search)) : undefined
     )
 
     const rows = await db
@@ -224,7 +225,7 @@ export const getDistinctCountries = adminActionClient
   .action(async ({ parsedInput: { search, limit } }) => {
     const where = and(
       isNotNull(restaurantsTable.country),
-      search ? ilike(restaurantsTable.country, `%${search}%`) : undefined
+      search ? ilike(restaurantsTable.country, likeContains(search)) : undefined
     )
 
     const rows = await db

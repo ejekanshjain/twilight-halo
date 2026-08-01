@@ -23,6 +23,7 @@ import {
 import { getPaginationSchema } from '~/lib/actions'
 import { assertCanManageRestaurant } from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
+import { likeContains } from '~/lib/search'
 import {
   ACCOUNT_TICKET_FILTER_VALUE,
   addSupportTicketMessageSchema,
@@ -136,8 +137,8 @@ export const getRestaurantSupportTicketsAction = authActionClient
         eq(supportTicketsTable.restaurantId, restaurantId),
         search
           ? or(
-              ilike(supportTicketsTable.ticketNumber, `%${search}%`),
-              ilike(supportTicketsTable.subject, `%${search}%`)
+              ilike(supportTicketsTable.ticketNumber, likeContains(search)),
+              ilike(supportTicketsTable.subject, likeContains(search))
             )
           : undefined,
         filters?.status?.length
@@ -185,8 +186,8 @@ export const getMyAccountSupportTicketsAction = authActionClient
         isNull(supportTicketsTable.restaurantId),
         search
           ? or(
-              ilike(supportTicketsTable.ticketNumber, `%${search}%`),
-              ilike(supportTicketsTable.subject, `%${search}%`)
+              ilike(supportTicketsTable.ticketNumber, likeContains(search)),
+              ilike(supportTicketsTable.subject, likeContains(search))
             )
           : undefined,
         filters?.status?.length
@@ -230,11 +231,11 @@ export const getAdminSupportTicketsAction = authActionClient
       const where = and(
         search
           ? or(
-              ilike(supportTicketsTable.ticketNumber, `%${search}%`),
-              ilike(supportTicketsTable.subject, `%${search}%`),
-              ilike(usersTable.email, `%${search}%`),
-              ilike(usersTable.name, `%${search}%`),
-              ilike(restaurantsTable.name, `%${search}%`)
+              ilike(supportTicketsTable.ticketNumber, likeContains(search)),
+              ilike(supportTicketsTable.subject, likeContains(search)),
+              ilike(usersTable.email, likeContains(search)),
+              ilike(usersTable.name, likeContains(search)),
+              ilike(restaurantsTable.name, likeContains(search))
             )
           : undefined,
         filters?.status?.length
@@ -295,7 +296,9 @@ export const getSupportTicketRestaurantsAction = authActionClient
         restaurantsTable,
         eq(supportTicketsTable.restaurantId, restaurantsTable.id)
       )
-      .where(search ? ilike(restaurantsTable.name, `%${search}%`) : undefined)
+      .where(
+        search ? ilike(restaurantsTable.name, likeContains(search)) : undefined
+      )
       .orderBy(asc(restaurantsTable.name))
       .limit(limit)
 

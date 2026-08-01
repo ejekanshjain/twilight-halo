@@ -9,6 +9,7 @@ import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { MAX_FILTER_VALUES } from '~/lib/constants'
 import { assertCanManageRestaurant } from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
+import { likeContains } from '~/lib/search'
 import { stringValidation } from '~/lib/validations'
 
 export const getReviews = authActionClient
@@ -48,9 +49,9 @@ export const getReviews = authActionClient
         eq(orderReviewsTable.restaurantId, restaurantId),
         search
           ? or(
-              ilike(orderReviewsTable.comment, `%${search}%`),
-              ilike(salesOrdersTable.orderNumber, `%${search}%`),
-              ilike(salesOrdersTable.customerName, `%${search}%`)
+              ilike(orderReviewsTable.comment, likeContains(search)),
+              ilike(salesOrdersTable.orderNumber, likeContains(search)),
+              ilike(salesOrdersTable.customerName, likeContains(search))
             )
           : undefined,
         ratingFilters && ratingFilters.length > 0

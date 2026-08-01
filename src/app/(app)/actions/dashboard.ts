@@ -258,8 +258,8 @@ export const getRestaurantDashboard = authActionClient
           and(
             eq(paymentsTable.restaurantId, restaurantId),
             ne(paymentsTable.status, 'voided'),
-            gte(paymentsTable.createdAt, from),
-            lt(paymentsTable.createdAt, to)
+            gte(paymentsTable.receivedAt, from),
+            lt(paymentsTable.receivedAt, to)
           )
         ),
       db

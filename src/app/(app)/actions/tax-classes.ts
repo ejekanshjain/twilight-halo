@@ -17,6 +17,7 @@ import {
   assertMember
 } from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
+import { likeContains } from '~/lib/search'
 import { stringValidation } from '~/lib/validations'
 import { upsertTaxClassSchema } from './tax-classes.validation'
 
@@ -171,8 +172,8 @@ export const getTaxClassesAction = authActionClient
         eq(taxClassesTable.restaurantId, restaurantId),
         search
           ? or(
-              ilike(taxClassesTable.name, `%${search}%`),
-              ilike(taxClassesTable.description, `%${search}%`)
+              ilike(taxClassesTable.name, likeContains(search)),
+              ilike(taxClassesTable.description, likeContains(search))
             )
           : undefined
       )

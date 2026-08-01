@@ -12,6 +12,7 @@ import {
   assertMember
 } from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
+import { likeContains } from '~/lib/search'
 import {
   assertOwnedR2Key,
   confirmUpload,
@@ -192,8 +193,8 @@ export const getCategoriesAction = authActionClient
         eq(menuCategoriesTable.restaurantId, restaurantId),
         search
           ? or(
-              ilike(menuCategoriesTable.name, `%${search}%`),
-              ilike(menuCategoriesTable.description, `%${search}%`)
+              ilike(menuCategoriesTable.name, likeContains(search)),
+              ilike(menuCategoriesTable.description, likeContains(search))
             )
           : undefined
       )

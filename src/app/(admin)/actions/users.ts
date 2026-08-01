@@ -18,6 +18,7 @@ import { usersTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { MAX_FILTER_VALUES } from '~/lib/constants'
 import { superAdminActionClient } from '~/lib/safe-action'
+import { likeContains } from '~/lib/search'
 import { stringValidation } from '~/lib/validations'
 import {
   createUserSchema,
@@ -45,9 +46,9 @@ export const getUsers = superAdminActionClient
       const where = and(
         search
           ? or(
-              ilike(usersTable.name, `%${search}%`),
-              ilike(usersTable.email, `%${search}%`),
-              ilike(usersTable.phone, `%${search}%`)
+              ilike(usersTable.name, likeContains(search)),
+              ilike(usersTable.email, likeContains(search)),
+              ilike(usersTable.phone, likeContains(search))
             )
           : undefined,
         filters?.role && filters.role.length > 0
@@ -86,7 +87,7 @@ export const getDistinctRoles = superAdminActionClient
   .action(async ({ parsedInput: { search, limit } }) => {
     const where = and(
       isNotNull(usersTable.role),
-      search ? ilike(usersTable.role, `%${search}%`) : undefined
+      search ? ilike(usersTable.role, likeContains(search)) : undefined
     )
 
     const rows = await db

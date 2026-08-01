@@ -18,6 +18,7 @@ import {
   assertMember
 } from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
+import { likeContains } from '~/lib/search'
 import { stringValidation } from '~/lib/validations'
 import { upsertTableSchema } from './tables.validation'
 
@@ -162,8 +163,8 @@ export const getTablesAction = authActionClient
       eq(restaurantTablesTable.restaurantId, restaurantId),
       search
         ? or(
-            ilike(restaurantTablesTable.name, `%${search}%`),
-            ilike(restaurantTablesTable.slug, `%${search}%`)
+            ilike(restaurantTablesTable.name, likeContains(search)),
+            ilike(restaurantTablesTable.slug, likeContains(search))
           )
         : undefined,
       filters?.isActive && filters.isActive.length > 0

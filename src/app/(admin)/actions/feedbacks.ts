@@ -8,6 +8,7 @@ import { feedbacksTable, restaurantsTable, usersTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { MAX_FILTER_VALUES } from '~/lib/constants'
 import { adminActionClient } from '~/lib/safe-action'
+import { likeContains } from '~/lib/search'
 
 export const getFeedbacks = adminActionClient
   .inputSchema(
@@ -52,10 +53,10 @@ export const getFeedbacks = adminActionClient
       const where = and(
         search
           ? or(
-              ilike(feedbacksTable.comment, `%${search}%`),
-              ilike(usersTable.email, `%${search}%`),
-              ilike(usersTable.name, `%${search}%`),
-              ilike(restaurantsTable.name, `%${search}%`)
+              ilike(feedbacksTable.comment, likeContains(search)),
+              ilike(usersTable.email, likeContains(search)),
+              ilike(usersTable.name, likeContains(search)),
+              ilike(restaurantsTable.name, likeContains(search))
             )
           : undefined,
         ratingFilters && ratingFilters.length > 0

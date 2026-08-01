@@ -67,6 +67,55 @@ describe('tables', () => {
     expect(updated.data.capacity).toBe(6)
   })
 
+  test('search treats % and _ as literal characters, not wildcards', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectData(
+      await asUser(ws.owner, () =>
+        upsertTableAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Patio 100%',
+          capacity: 4,
+          isActive: true
+        })
+      )
+    )
+    expectData(
+      await asUser(ws.owner, () =>
+        upsertTableAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Booth A1',
+          capacity: 2,
+          isActive: true
+        })
+      )
+    )
+
+    // Unescaped, `%` would match every table name.
+    const percent = await asUser(ws.owner, () =>
+      getTablesAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 20,
+        search: '%'
+      })
+    )
+    expectData(percent)
+    expect(percent.data[0].map(t => t.name)).toEqual(['Patio 100%'])
+
+    const underscore = await asUser(ws.owner, () =>
+      getTablesAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 20,
+        search: 'Booth A_'
+      })
+    )
+    expectData(underscore)
+    // `_` is a single-char wildcard when unescaped; literal search matches nothing.
+    expect(underscore.data[0]).toEqual([])
+  })
+
   test('staff cannot create tables', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
 

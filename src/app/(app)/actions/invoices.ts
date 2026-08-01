@@ -50,6 +50,7 @@ import {
   assertMember
 } from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
+import { likeContains } from '~/lib/search'
 import { stringValidation } from '~/lib/validations'
 import {
   closeSessionWithInvoiceSchema,
@@ -195,9 +196,9 @@ export const getInvoicesAction = authActionClient
       eq(invoicesTable.restaurantId, restaurantId),
       search
         ? or(
-            ilike(invoicesTable.invoiceNumber, `%${search}%`),
-            ilike(invoicesTable.customerName, `%${search}%`),
-            ilike(invoicesTable.customerPhone, `%${search}%`)
+            ilike(invoicesTable.invoiceNumber, likeContains(search)),
+            ilike(invoicesTable.customerName, likeContains(search)),
+            ilike(invoicesTable.customerPhone, likeContains(search))
           )
         : undefined,
       filters?.status && filters.status.length > 0
@@ -336,9 +337,9 @@ export const getUninvoicedOrdersAction = authActionClient
           notActivelyInvoiced(table.id),
           search
             ? or(
-                ilike(table.orderNumber, `%${search}%`),
-                ilike(table.customerName, `%${search}%`),
-                ilike(table.customerPhone, `%${search}%`)
+                ilike(table.orderNumber, likeContains(search)),
+                ilike(table.customerName, likeContains(search)),
+                ilike(table.customerPhone, likeContains(search))
               )
             : undefined
         ),

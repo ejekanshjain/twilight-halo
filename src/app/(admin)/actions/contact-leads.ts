@@ -7,6 +7,7 @@ import { db } from '~/db'
 import { contactLeadsTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { adminActionClient } from '~/lib/safe-action'
+import { likeContains } from '~/lib/search'
 
 export const getContactLeads = adminActionClient
   .inputSchema(
@@ -20,10 +21,10 @@ export const getContactLeads = adminActionClient
     async ({ parsedInput: { page, limit, sortBy, sortOrder, search } }) => {
       const where = search
         ? or(
-            ilike(contactLeadsTable.name, `%${search}%`),
-            ilike(contactLeadsTable.email, `%${search}%`),
-            ilike(contactLeadsTable.subject, `%${search}%`),
-            ilike(contactLeadsTable.message, `%${search}%`)
+            ilike(contactLeadsTable.name, likeContains(search)),
+            ilike(contactLeadsTable.email, likeContains(search)),
+            ilike(contactLeadsTable.subject, likeContains(search)),
+            ilike(contactLeadsTable.message, likeContains(search))
           )
         : undefined
 

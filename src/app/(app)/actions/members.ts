@@ -22,6 +22,7 @@ import {
   assertMember
 } from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
+import { likeContains } from '~/lib/search'
 import { siteConfig } from '~/lib/siteConfig'
 import { stringValidation } from '~/lib/validations'
 import {
@@ -72,8 +73,8 @@ export const getMembersAction = authActionClient
       eq(restaurantUsersTable.restaurantId, restaurantId),
       search
         ? or(
-            ilike(usersTable.name, `%${search}%`),
-            ilike(usersTable.email, `%${search}%`)
+            ilike(usersTable.name, likeContains(search)),
+            ilike(usersTable.email, likeContains(search))
           )
         : undefined,
       filters?.role && filters.role.length > 0
@@ -160,7 +161,7 @@ export const getInvitationsAction = authActionClient
     const where = and(
       eq(restaurantInvitationsTable.restaurantId, restaurantId),
       search
-        ? ilike(restaurantInvitationsTable.email, `%${search}%`)
+        ? ilike(restaurantInvitationsTable.email, likeContains(search))
         : undefined,
       filters?.status && filters.status.length > 0
         ? inArray(restaurantInvitationsTable.status, filters.status as any)
