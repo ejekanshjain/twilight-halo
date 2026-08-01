@@ -117,7 +117,7 @@ export const createOrderAction = actionClient
         )
         if (!cartId) throw new Error('Cart session not found.')
 
-        const [restaurant, plan, cartItems, tableExists] = await Promise.all([
+        const [restaurant, plan, cartItems, , tableExists] = await Promise.all([
           db.query.restaurantsTable.findFirst({
             where: eq(restaurantsTable.id, restaurantId),
             columns: {
