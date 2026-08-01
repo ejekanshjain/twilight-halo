@@ -147,6 +147,27 @@ describe('database CHECK constraints', () => {
         .where(eq(menuItemsTable.id, ops.menuItem.id))
     )
 
+    await expectRejected(
+      db
+        .update(menuItemsTable)
+        .set({ price: '200', compareAtPrice: '150' })
+        .where(eq(menuItemsTable.id, ops.menuItem.id))
+    )
+
+    // Equal is allowed; null clears the compare-at without failing the CHECK.
+    await db
+      .update(menuItemsTable)
+      .set({ price: '200', compareAtPrice: '200' })
+      .where(eq(menuItemsTable.id, ops.menuItem.id))
+    await db
+      .update(menuItemsTable)
+      .set({ price: '200', compareAtPrice: '250' })
+      .where(eq(menuItemsTable.id, ops.menuItem.id))
+    await db
+      .update(menuItemsTable)
+      .set({ compareAtPrice: null })
+      .where(eq(menuItemsTable.id, ops.menuItem.id))
+
     const inv = await asUser(ws.staff, () =>
       createInvoiceFromOrdersAction({
         restaurantId: ws.restaurant.id,
