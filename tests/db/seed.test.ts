@@ -19,6 +19,10 @@ import { setupDatabase } from '~/scripts/setup-db'
  */
 describe('seed script', () => {
   test('applies cleanly against the current schema', async () => {
+    // Own PGlite instance (not the shared preload one). Same Emscripten
+    // proc_exit side effect as tests/setup/pglite-db.ts.
+    const exitCodeBeforePglite = process.exitCode
+
     const client = new PGlite()
     const db = drizzle({ client, schema: { ...schema, ...relations } })
 
@@ -42,5 +46,12 @@ describe('seed script', () => {
       ].map(async table => (await db.select().from(table)).length)
     )
     for (const count of counts) expect(count).toBeGreaterThan(0)
+
+    if (process.exitCode === 99) {
+      process.exitCode =
+        exitCodeBeforePglite !== undefined && exitCodeBeforePglite !== 99
+          ? exitCodeBeforePglite
+          : 0
+    }
   }, 120_000)
 })
