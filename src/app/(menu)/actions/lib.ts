@@ -33,6 +33,17 @@ export async function handleGuestSession(create = false) {
 
   let guestSessionId = cookieStore.get(GUEST_SESSION_COOKIE_NAME)?.value
 
+  if (guestSessionId) {
+    const existing = await db.query.guestSessionsTable.findFirst({
+      where: eq(guestSessionsTable.id, guestSessionId),
+      columns: { id: true }
+    })
+    if (!existing) {
+      guestSessionId = undefined
+      cookieStore.delete(GUEST_SESSION_COOKIE_NAME)
+    }
+  }
+
   if (!guestSessionId && create) {
     guestSessionId = guestSessionsTable.id.defaultFn
       ? (guestSessionsTable.id.defaultFn() as string)
