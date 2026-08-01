@@ -1,3 +1,5 @@
+import 'server-only'
+
 import nodemailer, { SentMessageInfo } from 'nodemailer'
 import { env } from '~/env'
 

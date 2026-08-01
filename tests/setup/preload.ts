@@ -13,6 +13,10 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 
+// Bun does not set the `react-server` export condition, so the real
+// `server-only` package throws. Next.js client builds still fail on it.
+mock.module('server-only', () => ({}))
+
 // ---------------------------------------------------------------------------
 // Database: PGlite (default) or real Postgres (escape hatch)
 // ---------------------------------------------------------------------------

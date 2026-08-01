@@ -8,8 +8,7 @@ import { usePricingSelector } from '~/hooks/use-pricing-selector'
 import { cn } from '~/lib/cn'
 import { features } from '~/lib/features'
 import { formatCurrency } from '~/lib/format-currency'
-import { type PublicPlan } from '~/lib/public-pricing'
-import { getFeatureLabel } from '~/lib/public-pricing-client'
+import { getFeatureLabel, type PublicPlan } from '~/lib/public-pricing-client'
 import { siteConfig } from '~/lib/siteConfig'
 
 export function PricingSection({ plans }: { plans: PublicPlan[] }) {

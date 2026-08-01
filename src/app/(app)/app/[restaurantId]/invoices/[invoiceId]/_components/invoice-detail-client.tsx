@@ -44,7 +44,10 @@ import { Separator } from '~/components/ui/separator'
 import { Textarea } from '~/components/ui/textarea'
 import { formatCurrency } from '~/lib/format-currency'
 import { formatDate, formatDateTime } from '~/lib/format-date'
-import { PAYMENT_METHOD_LABELS, type PaymentMethod } from '~/lib/invoices'
+import {
+  PAYMENT_METHOD_LABELS,
+  type PaymentMethod
+} from '~/lib/payment-methods'
 import { canManageBilling } from '~/lib/rbac'
 import {
   useSafeActionMutation,

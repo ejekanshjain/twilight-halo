@@ -4,8 +4,7 @@ import { Check, Minus, X } from 'lucide-react'
 import { Badge } from '~/components/ui/badge'
 import { cn } from '~/lib/cn'
 import { features } from '~/lib/features'
-import { type PublicPlan } from '~/lib/public-pricing'
-import { getFeatureLabel } from '~/lib/public-pricing-client'
+import { getFeatureLabel, type PublicPlan } from '~/lib/public-pricing-client'
 
 function renderFeatureValue(value: boolean | number | undefined) {
   if (value === true) {

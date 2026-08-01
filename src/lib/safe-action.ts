@@ -1,3 +1,5 @@
+import 'server-only'
+
 import { createSafeActionClient } from 'next-safe-action'
 import { getAuthSession } from './auth'
 import { recordWideEvent } from './otel'

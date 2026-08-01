@@ -1,4 +1,4 @@
-import { menuItemsTable } from '~/db/schema'
+import type { MenuItemType } from '~/lib/menu-item-type'
 import type { RestaurantTheme } from '~/lib/theme'
 
 export type MenuData = {
@@ -30,7 +30,7 @@ export type MenuData = {
       id: string
       name: string
       description?: string | null
-      type: (typeof menuItemsTable.type.enumValues)[number]
+      type: MenuItemType
       images?:
         | {
             id: string

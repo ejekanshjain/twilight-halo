@@ -2,9 +2,9 @@ import { z } from 'zod'
 import {
   invoiceRefundStatusEnum,
   invoiceSettlementStatusEnum,
-  invoiceStatusEnum,
-  paymentMethodEnum
+  invoiceStatusEnum
 } from '~/db/schema'
+import { PAYMENT_METHODS } from '~/lib/payment-methods'
 import {
   paymentReceivedAtValidation,
   stringValidation
@@ -36,7 +36,7 @@ export const closeSessionWithInvoiceSchema = z.object({
 export const recordPaymentSchema = z.object({
   restaurantId: stringValidation,
   invoiceId: stringValidation,
-  method: z.enum(paymentMethodEnum.enumValues),
+  method: z.enum(PAYMENT_METHODS),
   amount: z
     .string()
     .trim()
@@ -56,7 +56,7 @@ export const voidPaymentSchema = z.object({
 export const refundPaymentSchema = z.object({
   restaurantId: stringValidation,
   paymentId: stringValidation,
-  method: z.enum(paymentMethodEnum.enumValues),
+  method: z.enum(PAYMENT_METHODS),
   amount: z
     .string()
     .trim()

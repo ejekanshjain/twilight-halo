@@ -1,3 +1,5 @@
+import 'server-only'
+
 import Decimal from 'decimal.js'
 import { and, eq, ne } from 'drizzle-orm'
 import type { DbTx } from '~/db'
@@ -10,12 +12,13 @@ import {
   invoicesTable,
   paymentsTable,
   type invoiceRefundStatusEnum,
-  type invoiceSettlementStatusEnum,
-  type paymentMethodEnum
+  type invoiceSettlementStatusEnum
 } from '~/db/schema'
 import { toDecimal } from '~/lib/calculation'
 
-export type PaymentMethod = (typeof paymentMethodEnum.enumValues)[number]
+export { PAYMENT_METHOD_LABELS } from '~/lib/payment-methods'
+export type { PaymentMethod } from '~/lib/payment-methods'
+
 export type SettlementStatus =
   (typeof invoiceSettlementStatusEnum.enumValues)[number]
 export type RefundStatus = (typeof invoiceRefundStatusEnum.enumValues)[number]
@@ -512,12 +515,4 @@ export function customerKey(order: {
     (order.customerPhone ?? '').trim(),
     (order.customerTaxNumber ?? '').trim().toLowerCase()
   ].join('|')
-}
-
-export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
-  cash: 'Cash',
-  card: 'Card',
-  upi: 'UPI',
-  bank_transfer: 'Bank transfer',
-  other: 'Other'
 }

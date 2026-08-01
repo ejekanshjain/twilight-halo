@@ -1,3 +1,5 @@
+import 'server-only'
+
 import { and, asc, eq, gt, isNull, lte, or } from 'drizzle-orm'
 import { db, type DbTx } from '~/db'
 import { plansTable, subscriptionsTable } from '~/db/schema'

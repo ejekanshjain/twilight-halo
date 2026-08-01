@@ -1,3 +1,5 @@
+import 'server-only'
+
 import { render, toPlainText } from '@react-email/render'
 import InvitationEmail, { InvitationEmailProps } from '~/emails/invitation'
 import MagicLinkEmail, { MagicLinkEmailProps } from '~/emails/magic-link'

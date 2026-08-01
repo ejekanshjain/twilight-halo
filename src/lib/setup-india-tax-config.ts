@@ -1,3 +1,5 @@
+import 'server-only'
+
 import { DbTx } from '~/db'
 import { taxClassesTable, taxRatesTable } from '~/db/schema'
 

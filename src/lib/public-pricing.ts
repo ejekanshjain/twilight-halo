@@ -1,24 +1,11 @@
+import 'server-only'
+
 import { and, asc, eq } from 'drizzle-orm'
 import { db } from '~/db'
 import { plansTable } from '~/db/schema'
+import type { PublicPlan } from '~/lib/public-pricing-client'
 
-export type PublicPlanPrice = {
-  id: string
-  currencyCode: string
-  cycle: string
-  displayAmount: string
-}
-
-type PublicPlanFeatureValue = boolean | number
-
-export type PublicPlan = {
-  id: string
-  name: string
-  description: string | null
-  popular: boolean
-  features: Record<string, PublicPlanFeatureValue>
-  prices: PublicPlanPrice[]
-}
+export type { PublicPlan, PublicPlanPrice } from '~/lib/public-pricing-client'
 
 export async function getPublicPlans(): Promise<PublicPlan[]> {
   const plansData = await db.query.plansTable.findMany({

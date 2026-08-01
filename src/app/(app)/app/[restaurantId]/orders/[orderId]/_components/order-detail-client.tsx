@@ -28,13 +28,13 @@ import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
 import { Separator } from '~/components/ui/separator'
-import { salesOrderStatusEnum } from '~/db/schema'
 import { formatCurrency } from '~/lib/format-currency'
 import { formatDateTime } from '~/lib/format-date'
 import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
+import type { SalesOrderStatus } from '~/lib/sales-order-status'
 
 interface OrderDetailClientProps {
   restaurantId: string
@@ -142,9 +142,7 @@ export function OrderDetailClient({
     updateItems({ orderId: order.id, restaurantId, items: itemUpdates })
   }
 
-  const handleStatusUpdate = (
-    status: (typeof salesOrderStatusEnum.enumValues)[number]
-  ) => {
+  const handleStatusUpdate = (status: SalesOrderStatus) => {
     if (!order) return
     updateStatus({ orderId: order.id, restaurantId, status })
   }
