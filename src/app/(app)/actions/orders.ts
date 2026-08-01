@@ -190,22 +190,24 @@ export const updateOrderStatusAction = authActionClient
         throw new Error('Order not found.')
       }
 
-      if (order.status !== status) {
-        if (TERMINAL_ORDER_STATUSES.has(order.status)) {
-          throw new Error(
-            `This order is already ${order.status} and can no longer be updated.`
-          )
-        }
+      if (order.status === status) {
+        return { success: true }
+      }
 
-        if (!ORDER_STATUS_TRANSITIONS[order.status].includes(status)) {
-          throw new Error(
-            `Cannot change order status from ${order.status} to ${status}.`
-          )
-        }
+      if (TERMINAL_ORDER_STATUSES.has(order.status)) {
+        throw new Error(
+          `This order is already ${order.status} and can no longer be updated.`
+        )
+      }
 
-        if (status === 'cancelled') {
-          await assertNotActivelyInvoiced(orderId, order.orderNumber)
-        }
+      if (!ORDER_STATUS_TRANSITIONS[order.status].includes(status)) {
+        throw new Error(
+          `Cannot change order status from ${order.status} to ${status}.`
+        )
+      }
+
+      if (status === 'cancelled') {
+        await assertNotActivelyInvoiced(orderId, order.orderNumber)
       }
 
       const [updated] = await db

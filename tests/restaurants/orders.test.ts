@@ -130,6 +130,71 @@ describe('orders', () => {
     expectServerError(cancelCompleted, 'already completed')
   })
 
+  test('re-sending cancelled does not rewrite the cancellation audit trail', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: ops.menuItem.price
+      },
+      status: 'pending'
+    })
+
+    expectData(
+      await asUser(ws.staff, () =>
+        updateOrderStatusAction({
+          orderId: order.id,
+          restaurantId: ws.restaurant.id,
+          status: 'cancelled'
+        })
+      )
+    )
+
+    const afterFirst = await db.query.salesOrdersTable.findFirst({
+      where: eq(salesOrdersTable.id, order.id),
+      columns: {
+        status: true,
+        cancelledAt: true,
+        cancelledByUserId: true,
+        cancellationReason: true,
+        updatedAt: true
+      }
+    })
+    expect(afterFirst?.status).toBe('cancelled')
+    expect(afterFirst?.cancelledByUserId).toBe(ws.staff.id)
+    expect(afterFirst?.cancelledAt).toBeTruthy()
+    const firstCancelledAt = afterFirst!.cancelledAt!
+    const firstUpdatedAt = afterFirst!.updatedAt
+
+    // Another staff member re-submits cancelled (e.g. double-click / stale UI)
+    expectData(
+      await asUser(ws.admin, () =>
+        updateOrderStatusAction({
+          orderId: order.id,
+          restaurantId: ws.restaurant.id,
+          status: 'cancelled'
+        })
+      )
+    )
+
+    const afterSecond = await db.query.salesOrdersTable.findFirst({
+      where: eq(salesOrdersTable.id, order.id),
+      columns: {
+        status: true,
+        cancelledAt: true,
+        cancelledByUserId: true,
+        cancellationReason: true,
+        updatedAt: true
+      }
+    })
+    expect(afterSecond?.status).toBe('cancelled')
+    expect(afterSecond?.cancelledByUserId).toBe(ws.staff.id)
+    expect(afterSecond?.cancelledAt?.getTime()).toBe(firstCancelledAt.getTime())
+    expect(afterSecond?.updatedAt.getTime()).toBe(firstUpdatedAt.getTime())
+  })
+
   test('cannot edit items on completed or cancelled orders', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
     const ops = await fx.ops(ws.restaurant)
