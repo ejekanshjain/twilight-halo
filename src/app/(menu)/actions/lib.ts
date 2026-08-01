@@ -1,5 +1,5 @@
 import { createId } from '@paralleldrive/cuid2'
-import { and, asc, desc, eq } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull } from 'drizzle-orm'
 import { cookies } from 'next/headers'
 import { db } from '~/db'
 import {
@@ -102,25 +102,23 @@ export async function handleCartSession(
       : createId()
   }
 
-  const [cartRow] = await db
+  await db
     .insert(cartsTable)
     .values({
       id: cartSessionId,
       restaurantId,
-      tableId
+      tableId,
+      guestSessionId: guestSessionId ?? null
     })
     .onConflictDoNothing()
-    .returning({
-      guestSessionId: cartsTable.guestSessionId
-    })
 
-  if (cartRow && !cartRow.guestSessionId && guestSessionId) {
+  if (guestSessionId) {
     await db
       .update(cartsTable)
-      .set({
-        guestSessionId
-      })
-      .where(eq(cartsTable.id, cartSessionId))
+      .set({ guestSessionId })
+      .where(
+        and(eq(cartsTable.id, cartSessionId), isNull(cartsTable.guestSessionId))
+      )
   }
 
   cookieStore.set(cookieName, cartSessionId, {
