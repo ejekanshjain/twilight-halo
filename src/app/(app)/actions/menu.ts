@@ -384,8 +384,7 @@ export async function getItemsFromImages(formData: FormData) {
           }
         : {
             'error.expected': false,
-            'error.message':
-              err instanceof Error ? err.message : String(err)
+            'error.message': err instanceof Error ? err.message : String(err)
           })
     })
     throw err
