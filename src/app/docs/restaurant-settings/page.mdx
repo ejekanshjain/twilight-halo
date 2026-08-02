@@ -1,0 +1,48 @@
+import { siteConfig } from '~/lib/siteConfig'
+
+export const metadata = {
+  title: 'Restaurant Settings',
+  description:
+    'Manage your restaurant profile, timezone, currency, contact details, and billing email.'
+}
+
+# Manage Restaurant Settings
+
+The settings page controls your restaurant's identity, location, and operational preferences. Only owners and admins can update these settings.
+
+## Restaurant Profile
+
+From **Settings**, select the **Profile** tab. Here you can update:
+
+- **Name**: the restaurant name shown on receipts and the admin panel.
+- **Slug**: the URL identifier guests see in `/m/your-restaurant/your-table`.
+- **Logo**: upload a logo that appears on the digital menu and receipts.
+
+## Location and Contact
+
+Set your physical address, city, state, postal code, and country. These values appear on invoices and receipts for compliance.
+
+Enter your phone number and email for customer inquiries. The email also receives invoice PDFs when you send them.
+
+## Tax Identification
+
+When your restaurant is in India, the **GSTIN** and **PAN** fields become available. Enter your registration numbers so invoices carry the correct legal information.
+
+> These fields auto-clear if you switch the country away from India.
+
+## Timezone and Currency
+
+**Timezone**: all order dates, invoice periods, and dashboard charts group by your restaurant's local day. Pick the zone that matches your kitchen clock.
+
+**Currency**: sets the money format everywhere guests and staff see prices. Once you have orders, treat currency changes as a last resort — historical records keep their original currency.
+
+## Ordering and Payment Toggles
+
+- **Enable ordering**: lets guests place orders through the QR menu.
+- **Enable payments**: lets guests pay from their phones at checkout.
+
+> Both must be on for the full scan-to-order-to-pay flow.
+
+## Billing Email
+
+Set a separate billing email for receipts and invoices if it differs from your general contact email.

@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { env } from '~/env'
+import { docsNavigation } from '~/lib/docs-navigation'
 
 export const dynamic = 'force-dynamic'
 
@@ -9,6 +10,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = env.BETTER_AUTH_URL
   const lastModified = new Date()
 
+  const docsRoutes = docsNavigation.flatMap(item =>
+    item.items.map(subItem => subItem.href)
+  )
+
   const routes = [
     '/',
     '/pricing',
@@ -16,7 +21,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/privacy',
     '/terms',
     '/login',
-    '/demo'
+    '/demo',
+    ...docsRoutes
   ]
 
   return routes.map(path => ({
