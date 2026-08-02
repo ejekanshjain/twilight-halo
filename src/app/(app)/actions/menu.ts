@@ -27,7 +27,7 @@ import {
   assertCanManageRestaurant,
   assertMember
 } from '~/lib/restaurant-access'
-import { authActionClient } from '~/lib/safe-action'
+import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
 import {
   assertOwnedR2Key,
@@ -42,188 +42,190 @@ import { upsertMenuItemSchema } from './menu.validation'
 
 export const upsertMenuItemAction = authActionClient
   .inputSchema(upsertMenuItemSchema)
-  .action(async ({ parsedInput, ctx: { user } }) => {
-    const { id, imageUrls: rawImageUrls, ...data } = parsedInput
-    const imageUrls = (rawImageUrls ?? []).filter(url => url.trim() !== '')
+  .action(
+    withWideEvent('upsertMenuItem', async ({ parsedInput, ctx: { user } }) => {
+      const { id, imageUrls: rawImageUrls, ...data } = parsedInput
+      const imageUrls = (rawImageUrls ?? []).filter(url => url.trim() !== '')
 
-    await assertCanManageRestaurant(data.restaurantId, user.id)
+      await assertCanManageRestaurant(data.restaurantId, user.id)
 
-    // Fetch old image keys before the transaction deletes them (update path only)
-    let oldImageKeys: string[] = []
-    if (id && isR2Configured()) {
-      const existing = await db
-        .select({ url: menuItemImagesTable.url })
-        .from(menuItemImagesTable)
-        .where(eq(menuItemImagesTable.menuItemId, id))
-      oldImageKeys = existing.map(r => r.url).filter(Boolean)
-    }
-
-    if (isR2Configured()) {
-      for (const key of imageUrls.filter(isR2Key)) {
-        if (!oldImageKeys.includes(key)) {
-          await assertOwnedR2Key(key, data.restaurantId)
-        }
-      }
-    }
-
-    const categoryId = data.categoryId || null
-    if (categoryId) {
-      const category = await db.query.menuCategoriesTable.findFirst({
-        where: and(
-          eq(menuCategoriesTable.id, categoryId),
-          eq(menuCategoriesTable.restaurantId, data.restaurantId)
-        ),
-        columns: { id: true }
-      })
-
-      if (!category) {
-        throw new AppError(AppErrorCode.NOT_FOUND, 'Menu category not found.')
-      }
-    }
-
-    let taxClassId: string | null = data.taxClassId ? data.taxClassId : null
-
-    if (!data.isTaxable) {
-      taxClassId = null
-    } else if (taxClassId) {
-      const taxClass = await db.query.taxClassesTable.findFirst({
-        where: and(
-          eq(taxClassesTable.id, taxClassId),
-          eq(taxClassesTable.restaurantId, data.restaurantId)
-        ),
-        columns: { id: true, isActive: true, name: true }
-      })
-
-      if (!taxClass) {
-        throw new AppError(AppErrorCode.NOT_FOUND, 'Tax class not found.')
-      }
-
-      if (!taxClass.isActive) {
-        const previousTaxClassId = id
-          ? (
-              await db.query.menuItemsTable.findFirst({
-                where: and(
-                  eq(menuItemsTable.id, id),
-                  eq(menuItemsTable.restaurantId, data.restaurantId)
-                ),
-                columns: { taxClassId: true }
-              })
-            )?.taxClassId
-          : null
-
-        if (previousTaxClassId !== taxClassId) {
-          throw new AppError(
-            AppErrorCode.BAD_REQUEST,
-            `${taxClass.name} is inactive. Pick an active tax class for this item.`
-          )
-        }
-      }
-    } else {
-      const defaultTaxClass = await db.query.taxClassesTable.findFirst({
-        where: and(
-          eq(taxClassesTable.restaurantId, data.restaurantId),
-          eq(taxClassesTable.isDefault, true),
-          eq(taxClassesTable.isActive, true)
-        ),
-        columns: { id: true }
-      })
-
-      taxClassId = defaultTaxClass?.id ?? null
-    }
-
-    const isTaxable = data.isTaxable && !!taxClassId
-
-    const menuItemData = {
-      ...data,
-      price: data.price.toString(),
-      compareAtPrice:
-        data.compareAtPrice !== undefined
-          ? data.compareAtPrice.toString()
-          : null,
-      categoryId,
-      description: data.description || null,
-      isTaxable,
-      taxClassId
-    }
-
-    if (!id) {
-      await assertMenuItemQuota(data.restaurantId)
-    }
-
-    const result = await db.transaction(async tx => {
-      let menuItem
-
-      if (id) {
-        const [updated] = await tx
-          .update(menuItemsTable)
-          .set(menuItemData)
-          .where(
-            and(
-              eq(menuItemsTable.id, id),
-              eq(menuItemsTable.restaurantId, data.restaurantId)
-            )
-          )
-          .returning()
-
-        if (!updated) {
-          throw new AppError(
-            AppErrorCode.NOT_FOUND,
-            'Menu item not found or failed to update.'
-          )
-        }
-        menuItem = updated
-
-        await tx
-          .delete(menuItemImagesTable)
+      // Fetch old image keys before the transaction deletes them (update path only)
+      let oldImageKeys: string[] = []
+      if (id && isR2Configured()) {
+        const existing = await db
+          .select({ url: menuItemImagesTable.url })
+          .from(menuItemImagesTable)
           .where(eq(menuItemImagesTable.menuItemId, id))
+        oldImageKeys = existing.map(r => r.url).filter(Boolean)
+      }
+
+      if (isR2Configured()) {
+        for (const key of imageUrls.filter(isR2Key)) {
+          if (!oldImageKeys.includes(key)) {
+            await assertOwnedR2Key(key, data.restaurantId)
+          }
+        }
+      }
+
+      const categoryId = data.categoryId || null
+      if (categoryId) {
+        const category = await db.query.menuCategoriesTable.findFirst({
+          where: and(
+            eq(menuCategoriesTable.id, categoryId),
+            eq(menuCategoriesTable.restaurantId, data.restaurantId)
+          ),
+          columns: { id: true }
+        })
+
+        if (!category) {
+          throw new AppError(AppErrorCode.NOT_FOUND, 'Menu category not found.')
+        }
+      }
+
+      let taxClassId: string | null = data.taxClassId ? data.taxClassId : null
+
+      if (!data.isTaxable) {
+        taxClassId = null
+      } else if (taxClassId) {
+        const taxClass = await db.query.taxClassesTable.findFirst({
+          where: and(
+            eq(taxClassesTable.id, taxClassId),
+            eq(taxClassesTable.restaurantId, data.restaurantId)
+          ),
+          columns: { id: true, isActive: true, name: true }
+        })
+
+        if (!taxClass) {
+          throw new AppError(AppErrorCode.NOT_FOUND, 'Tax class not found.')
+        }
+
+        if (!taxClass.isActive) {
+          const previousTaxClassId = id
+            ? (
+                await db.query.menuItemsTable.findFirst({
+                  where: and(
+                    eq(menuItemsTable.id, id),
+                    eq(menuItemsTable.restaurantId, data.restaurantId)
+                  ),
+                  columns: { taxClassId: true }
+                })
+              )?.taxClassId
+            : null
+
+          if (previousTaxClassId !== taxClassId) {
+            throw new AppError(
+              AppErrorCode.BAD_REQUEST,
+              `${taxClass.name} is inactive. Pick an active tax class for this item.`
+            )
+          }
+        }
       } else {
-        const [inserted] = await tx
-          .insert(menuItemsTable)
-          .values(menuItemData)
-          .returning()
+        const defaultTaxClass = await db.query.taxClassesTable.findFirst({
+          where: and(
+            eq(taxClassesTable.restaurantId, data.restaurantId),
+            eq(taxClassesTable.isDefault, true),
+            eq(taxClassesTable.isActive, true)
+          ),
+          columns: { id: true }
+        })
 
-        if (!inserted) {
-          throw new AppError(
-            AppErrorCode.INTERNAL,
-            'Failed to create menu item record.'
+        taxClassId = defaultTaxClass?.id ?? null
+      }
+
+      const isTaxable = data.isTaxable && !!taxClassId
+
+      const menuItemData = {
+        ...data,
+        price: data.price.toString(),
+        compareAtPrice:
+          data.compareAtPrice !== undefined
+            ? data.compareAtPrice.toString()
+            : null,
+        categoryId,
+        description: data.description || null,
+        isTaxable,
+        taxClassId
+      }
+
+      if (!id) {
+        await assertMenuItemQuota(data.restaurantId)
+      }
+
+      const result = await db.transaction(async tx => {
+        let menuItem
+
+        if (id) {
+          const [updated] = await tx
+            .update(menuItemsTable)
+            .set(menuItemData)
+            .where(
+              and(
+                eq(menuItemsTable.id, id),
+                eq(menuItemsTable.restaurantId, data.restaurantId)
+              )
+            )
+            .returning()
+
+          if (!updated) {
+            throw new AppError(
+              AppErrorCode.NOT_FOUND,
+              'Menu item not found or failed to update.'
+            )
+          }
+          menuItem = updated
+
+          await tx
+            .delete(menuItemImagesTable)
+            .where(eq(menuItemImagesTable.menuItemId, id))
+        } else {
+          const [inserted] = await tx
+            .insert(menuItemsTable)
+            .values(menuItemData)
+            .returning()
+
+          if (!inserted) {
+            throw new AppError(
+              AppErrorCode.INTERNAL,
+              'Failed to create menu item record.'
+            )
+          }
+          menuItem = inserted
+        }
+
+        if (imageUrls.length > 0) {
+          await tx.insert(menuItemImagesTable).values(
+            imageUrls.map((url, index) => ({
+              menuItemId: menuItem.id,
+              url,
+              sortOrder: index
+            }))
           )
         }
-        menuItem = inserted
+
+        return menuItem
+      })
+
+      if (isR2Configured()) {
+        const newR2Keys = imageUrls.filter(isR2Key)
+        const oldR2Keys = oldImageKeys.filter(isR2Key)
+
+        for (const key of newR2Keys) {
+          if (!oldR2Keys.includes(key)) {
+            await confirmUpload(key, data.restaurantId).catch(err =>
+              console.error('confirmUpload failed (non-fatal):', err)
+            )
+          }
+        }
+        for (const key of oldR2Keys) {
+          if (!newR2Keys.includes(key)) {
+            await deleteOwnedFile(key, data.restaurantId).catch(() => {})
+          }
+        }
       }
 
-      if (imageUrls.length > 0) {
-        await tx.insert(menuItemImagesTable).values(
-          imageUrls.map((url, index) => ({
-            menuItemId: menuItem.id,
-            url,
-            sortOrder: index
-          }))
-        )
-      }
-
-      return menuItem
+      return result
     })
-
-    if (isR2Configured()) {
-      const newR2Keys = imageUrls.filter(isR2Key)
-      const oldR2Keys = oldImageKeys.filter(isR2Key)
-
-      for (const key of newR2Keys) {
-        if (!oldR2Keys.includes(key)) {
-          await confirmUpload(key, data.restaurantId).catch(err =>
-            console.error('confirmUpload failed (non-fatal):', err)
-          )
-        }
-      }
-      for (const key of oldR2Keys) {
-        if (!newR2Keys.includes(key)) {
-          await deleteOwnedFile(key, data.restaurantId).catch(() => {})
-        }
-      }
-    }
-
-    return result
-  })
+  )
 
 export const getMenuItemImagesAction = authActionClient
   .inputSchema(
