@@ -4,6 +4,7 @@ import { BookOpen } from 'lucide-react'
 import Link from 'next/link'
 import { DashboardHeader } from '~/components/dashboard-header'
 import { Button } from '~/components/ui/button'
+import { useDocsFromHref } from '~/lib/docs-href'
 import { AppSearch } from './app-search'
 import { FeedbackDialog } from './feedback-dialog'
 
@@ -23,6 +24,8 @@ type AppHeaderProps = {
 }
 
 export function AppHeader({ user, restaurants }: AppHeaderProps) {
+  const docsHref = useDocsFromHref()
+
   return (
     <DashboardHeader
       user={user}
@@ -30,7 +33,7 @@ export function AppHeader({ user, restaurants }: AppHeaderProps) {
       actions={
         <>
           <Button asChild variant="ghost" size="sm" aria-label="Documentation">
-            <Link href="/docs">
+            <Link href={docsHref}>
               <BookOpen className="size-4" aria-hidden="true" />
               <span className="hidden sm:inline">Documentation</span>
             </Link>

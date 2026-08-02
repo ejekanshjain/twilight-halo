@@ -1,0 +1,53 @@
+import { siteConfig } from '~/lib/siteConfig'
+import { DocsRestaurantLink } from './_components/restaurant-link'
+
+export const metadata = {
+  title: 'Platform Overview',
+  description: `Learn how ${siteConfig.name} helps restaurants manage menus, orders, and billing.`
+}
+
+# Welcome to {siteConfig.name}
+
+{siteConfig.name} helps your restaurant take QR-code orders, manage menus, track live service, and create invoices from one workspace.
+
+Use this documentation as the foundation for your team’s operating guide. Add pages beneath `src/app/docs` and add their links to `src/lib/docs-navigation.ts` when you expand it.
+
+## What You Can Do
+
+Your workspace brings the core restaurant operations together:
+
+- Create a restaurant workspace with its own timezone, currency, and plan
+- Build a menu with categories, tax classes, and item availability
+- Generate table-specific QR codes for guest ordering
+- Track open orders as your staff update their status
+- Create invoices and keep payment records organized
+
+## Set Up Your Restaurant
+
+Start with a workspace, then configure the restaurant your team will operate.
+
+1. Create a restaurant from the dashboard
+2. Set its name, timezone, currency, and tax settings
+3. Add menu categories and items
+4. Create tables and print their QR codes
+5. Invite staff with the access level they need
+
+> Set the restaurant timezone before your first service. {siteConfig.name} uses it for restaurant reporting and date-based operations.
+
+## Run Daily Operations
+
+When guests scan a table’s QR code, they can browse the menu and place an order. Your staff can follow each order from the dashboard, update its status, and review the live session when needed.
+
+### Restaurant Roles
+
+| Role  | Access                                           |
+| ----- | ------------------------------------------------ |
+| Owner | Manages the restaurant, members, and ownership   |
+| Admin | Manages restaurant settings and daily operations |
+| Staff | Works with orders, tables, and menu information  |
+
+## Continue Exploring
+
+Open the sidebar to continue with restaurant setup, menu management, orders, or team access.
+
+If you opened these docs from a restaurant workspace, return to your <DocsRestaurantLink href="/app/[restaurantId]/dashboard" label="Open restaurant dashboard">restaurant dashboard</DocsRestaurantLink>.
