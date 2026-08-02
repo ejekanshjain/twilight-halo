@@ -16,7 +16,11 @@ import {
 import { upsertTaxClassAction } from '~/app/(app)/actions/tax-classes'
 import { db } from '~/db'
 import { fileUploadsTable, menuItemImagesTable } from '~/db/schema'
-import { MAX_FILE_SIZE_BYTES, MAX_MENU_IMPORT_IMAGES } from '~/lib/constants'
+import {
+  MAX_FILE_SIZE_BYTES,
+  MAX_MENU_IMPORT_IMAGES,
+  MAX_MENU_ITEM_IMAGES
+} from '~/lib/constants'
 import {
   asAnonymous,
   asUser,
@@ -900,5 +904,199 @@ describe('getItemsFromImages', () => {
 
     const result = await asUser(ws.owner, () => getItemsFromImages(formData))
     expect(result).toEqual([])
+  })
+})
+
+describe('menu and category validation', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('empty and overlong names fail schema validation', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertCategoryAction({
+          restaurantId: ws.restaurant.id,
+          name: '',
+          sortOrder: 0
+        })
+      )
+    )
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertCategoryAction({
+          restaurantId: ws.restaurant.id,
+          name: 'x'.repeat(256),
+          sortOrder: 0
+        })
+      )
+    )
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertMenuItemAction({
+          restaurantId: ws.restaurant.id,
+          name: '',
+          status: 'active',
+          type: 'veg',
+          price: 10,
+          isAvailable: true,
+          isFeatured: false,
+          sortOrder: 0,
+          isTaxable: false,
+          imageUrls: []
+        })
+      )
+    )
+  })
+
+  test('more than MAX_MENU_ITEM_IMAGES image urls is rejected', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertMenuItemAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Too Many Photos',
+          status: 'draft',
+          type: 'veg',
+          price: 10,
+          isAvailable: true,
+          isFeatured: false,
+          sortOrder: 0,
+          isTaxable: false,
+          imageUrls: Array.from(
+            { length: MAX_MENU_ITEM_IMAGES + 1 },
+            (_, i) => `https://cdn.example.com/img-${i}.jpg`
+          )
+        })
+      )
+    )
+  })
+
+  test('duplicate category name in the same restaurant is rejected', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectData(
+      await asUser(ws.owner, () =>
+        upsertCategoryAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Starters',
+          sortOrder: 0
+        })
+      )
+    )
+    expectServerError(
+      await asUser(ws.owner, () =>
+        upsertCategoryAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Starters',
+          sortOrder: 1
+        })
+      )
+    )
+  })
+
+  test('delete non-existent category or menu item fails cleanly', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        deleteCategoryAction({
+          id: 'menu_category_missing',
+          restaurantId: ws.restaurant.id
+        })
+      ),
+      'not found'
+    )
+    expectServerError(
+      await asUser(ws.owner, () =>
+        deleteMenuItemAction({
+          id: 'menu_item_missing',
+          restaurantId: ws.restaurant.id
+        })
+      ),
+      'not found'
+    )
+  })
+
+  test('new menu item cannot attach an inactive tax class', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const tax = await asUser(ws.owner, () =>
+      upsertTaxClassAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Retired VAT',
+        isDefault: false,
+        includedInPrice: false,
+        isActive: false,
+        rates: [{ name: 'VAT', rate: 5 }]
+      })
+    )
+    expectData(tax)
+
+    const cat = await asUser(ws.owner, () =>
+      upsertCategoryAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Tax Trap',
+        sortOrder: 0
+      })
+    )
+    expectData(cat)
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        upsertMenuItemAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Should Fail',
+          status: 'active',
+          type: 'veg',
+          categoryId: cat.data.id,
+          price: 50,
+          isAvailable: true,
+          isFeatured: false,
+          sortOrder: 0,
+          isTaxable: true,
+          taxClassId: tax.data.id,
+          imageUrls: []
+        })
+      ),
+      'inactive'
+    )
+  })
+
+  test('category list search treats % as a literal character', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectData(
+      await asUser(ws.owner, () =>
+        upsertCategoryAction({
+          restaurantId: ws.restaurant.id,
+          name: '50% Off Deals',
+          sortOrder: 0
+        })
+      )
+    )
+    expectData(
+      await asUser(ws.owner, () =>
+        upsertCategoryAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Mains',
+          sortOrder: 1
+        })
+      )
+    )
+
+    const result = await asUser(ws.staff, () =>
+      getCategoriesAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 20,
+        search: '%'
+      })
+    )
+    expectData(result)
+    expect(result.data[0].every(c => c.name.includes('%'))).toBe(true)
+    expect(result.data[0].some(c => c.name === 'Mains')).toBe(false)
   })
 })

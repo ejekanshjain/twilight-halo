@@ -500,3 +500,95 @@ describe('tax classes security (IDOR)', () => {
     ).toBe(true)
   })
 })
+
+describe('tax class validation', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('empty rates array is rejected by the schema', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertTaxClassAction({
+          restaurantId: ws.restaurant.id,
+          name: 'No Rates',
+          isDefault: false,
+          includedInPrice: false,
+          rates: []
+        })
+      )
+    )
+  })
+
+  test('negative and over-100 rates are rejected', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertTaxClassAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Neg',
+          isDefault: false,
+          includedInPrice: false,
+          rates: [{ name: 'X', rate: -1 }]
+        })
+      )
+    )
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertTaxClassAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Huge',
+          isDefault: false,
+          includedInPrice: false,
+          rates: [{ name: 'X', rate: 100.01 }]
+        })
+      )
+    )
+  })
+
+  test('unused tax class can be deleted; missing id fails', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const created = await asUser(ws.owner, () =>
+      upsertTaxClassAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Disposable',
+        isDefault: false,
+        includedInPrice: false,
+        rates: [{ name: 'T', rate: 1 }]
+      })
+    )
+    expectData(created)
+
+    expectData(
+      await asUser(ws.owner, () =>
+        deleteTaxClassAction({
+          id: created.data.id,
+          restaurantId: ws.restaurant.id
+        })
+      )
+    )
+
+    const list = await asUser(ws.staff, () =>
+      getTaxClassesAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 50
+      })
+    )
+    expectData(list)
+    expect(list.data[0].some(t => t.id === created.data.id)).toBe(false)
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        deleteTaxClassAction({
+          id: 'tax_class_missing',
+          restaurantId: ws.restaurant.id
+        })
+      ),
+      'not found'
+    )
+  })
+})

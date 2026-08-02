@@ -903,3 +903,209 @@ describe('members security (IDOR, scoping)', () => {
     expect(list.data[0].some(m => m.userId === a.owner.id)).toBe(true)
   })
 })
+
+describe('members invitation lifecycle and transfer targets', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('cannot accept an invitation that is already accepted', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const invitee = await fx.workspace({ plan: 'pro' })
+
+    const invited = await asUser(ws.owner, () =>
+      inviteMemberAction({
+        restaurantId: ws.restaurant.id,
+        email: invitee.owner.email,
+        role: 'staff'
+      })
+    )
+    expectData(invited)
+
+    expectData(
+      await asUser(invitee.owner, () =>
+        acceptInvitationAction({ token: invited.data.token })
+      )
+    )
+
+    expectServerError(
+      await asUser(invitee.owner, () =>
+        acceptInvitationAction({ token: invited.data.token })
+      ),
+      'already been accepted'
+    )
+  })
+
+  test('cannot cancel a non-pending invitation', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const email = `cancel-done-${Date.now()}@example.com`
+
+    const invited = await asUser(ws.owner, () =>
+      inviteMemberAction({
+        restaurantId: ws.restaurant.id,
+        email,
+        role: 'staff'
+      })
+    )
+    expectData(invited)
+
+    expectData(
+      await asUser(ws.owner, () =>
+        cancelInvitationAction({
+          restaurantId: ws.restaurant.id,
+          invitationId: invited.data.id
+        })
+      )
+    )
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        cancelInvitationAction({
+          restaurantId: ws.restaurant.id,
+          invitationId: invited.data.id
+        })
+      ),
+      'already processed'
+    )
+  })
+
+  test('getTransferTargets is owner-only and never lists the primary owner', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectServerError(
+      await asUser(ws.admin, () =>
+        getTransferTargetsAction({ restaurantId: ws.restaurant.id })
+      ),
+      'primary owner'
+    )
+    expectServerError(
+      await asUser(ws.staff, () =>
+        getTransferTargetsAction({ restaurantId: ws.restaurant.id })
+      ),
+      'primary owner'
+    )
+
+    const outsider = await fx.workspace({ plan: 'pro' })
+    expectServerError(
+      await asUser(outsider.owner, () =>
+        getTransferTargetsAction({ restaurantId: ws.restaurant.id })
+      ),
+      'primary owner'
+    )
+
+    const targets = await asUser(ws.owner, () =>
+      getTransferTargetsAction({ restaurantId: ws.restaurant.id })
+    )
+    expectData(targets)
+    expect(targets.data.some(t => t.userId === ws.owner.id)).toBe(false)
+    expect(targets.data.some(t => t.userId === ws.admin.id)).toBe(true)
+    expect(targets.data.some(t => t.userId === ws.staff.id)).toBe(true)
+  })
+
+  test('wrong-account invite token masks the invitee email and leaks no restaurant', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const email = `secret.invitee.${Date.now()}@example.com`
+
+    const invited = await asUser(ws.owner, () =>
+      inviteMemberAction({
+        restaurantId: ws.restaurant.id,
+        email,
+        role: 'admin'
+      })
+    )
+    expectData(invited)
+
+    // A signed-in stranger who has the token must not learn who was invited
+    // or which restaurant the invite is for.
+    const stranger = await asUser(ws.staff, () =>
+      getInvitationByTokenAction({ token: invited.data.token })
+    )
+    expectData(stranger)
+    expect(stranger.data.ok).toBe(false)
+    if (!stranger.data.ok && stranger.data.reason === 'wrong_account') {
+      expect(stranger.data.maskedEmail).toMatch(/^s\*+@example\.com$/)
+      expect(stranger.data.maskedEmail).not.toContain('secret')
+      expect(stranger.data).not.toHaveProperty('invitation')
+    } else {
+      throw new Error(
+        `Expected wrong_account, got: ${JSON.stringify(stranger.data)}`
+      )
+    }
+  })
+
+  test('admin can remove another admin; owner can too', async () => {
+    // Managers may remove any non-owner. Lock this so a future restriction is deliberate.
+    const ws = await fx.workspace({ plan: 'pro' })
+    const extraAdmin = await fx.addMember(ws.restaurant.id, 'admin')
+    const membership = await getMembership(ws.restaurant.id, extraAdmin.id)
+    expect(membership).toBeTruthy()
+
+    expectData(
+      await asUser(ws.admin, () =>
+        removeMemberAction({
+          restaurantId: ws.restaurant.id,
+          membershipId: membership!.id
+        })
+      )
+    )
+
+    const again = await fx.addMember(ws.restaurant.id, 'admin')
+    const againMembership = await getMembership(ws.restaurant.id, again.id)
+    expectData(
+      await asUser(ws.owner, () =>
+        removeMemberAction({
+          restaurantId: ws.restaurant.id,
+          membershipId: againMembership!.id
+        })
+      )
+    )
+  })
+
+  test('changeMemberRole is a no-op when the role is already set', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const membership = await getMembership(ws.restaurant.id, ws.staff.id)
+    expect(membership).toBeTruthy()
+
+    const result = await asUser(ws.admin, () =>
+      changeMemberRoleAction({
+        restaurantId: ws.restaurant.id,
+        membershipId: membership!.id,
+        role: 'staff'
+      })
+    )
+    expectData(result)
+    expect(result.data.role).toBe('staff')
+  })
+
+  test('accept matches invite email case-insensitively', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const invitee = await fx.workspace({ plan: 'pro' })
+    const mixed = invitee.owner.email
+      .split('@')
+      .map((part, i) => (i === 0 ? part.toUpperCase() : part))
+      .join('@')
+
+    const invited = await asUser(ws.owner, () =>
+      inviteMemberAction({
+        restaurantId: ws.restaurant.id,
+        email: mixed,
+        role: 'staff'
+      })
+    )
+    expectData(invited)
+
+    // emailValidation normalises to lowercase before storage.
+    const row = await db.query.restaurantInvitationsTable.findFirst({
+      where: eq(restaurantInvitationsTable.id, invited.data.id)
+    })
+    expect(row?.email).toBe(invitee.owner.email.toLowerCase())
+
+    const accepted = await asUser(invitee.owner, () =>
+      acceptInvitationAction({ token: invited.data.token })
+    )
+    expectData(accepted)
+    expect(accepted.data.restaurantId).toBe(ws.restaurant.id)
+
+    const membership = await getMembership(ws.restaurant.id, invitee.owner.id)
+    expect(membership?.role).toBe('staff')
+  })
+})

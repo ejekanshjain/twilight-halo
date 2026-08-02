@@ -4,7 +4,11 @@ import { getMenuItemsAction } from '~/app/(app)/actions/menu'
 import {
   createRestaurantAction,
   deleteRestaurantAction,
-  getRestaurantSettingsAction
+  getRestaurantById as getRestaurantByIdAction,
+  getRestaurants,
+  getRestaurantSettingsAction,
+  updateRestaurantSettingsAction,
+  updateRestaurantThemeAction
 } from '~/app/(app)/actions/restaurants'
 import { getTablesAction } from '~/app/(app)/actions/tables'
 import { getTaxClassOptionsAction } from '~/app/(app)/actions/tax-classes'
@@ -33,8 +37,10 @@ import {
   asUser,
   expectData,
   expectServerError,
+  expectValidationError,
   Fixtures,
-  getRestaurantById
+  getRestaurantById,
+  restaurantSettingsInput
 } from '../helpers'
 
 describe('restaurant lifecycle', () => {
@@ -534,6 +540,102 @@ describe('restaurant lifecycle security (auth, RBAC)', () => {
           restaurantId: ws.restaurant.id,
           newOwnerUserId: ws.staff.id,
           confirmation: 'TRANSFER'
+        })
+      )
+    )
+  })
+})
+
+describe('restaurant listing and create validation', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('getRestaurants only returns restaurants the caller belongs to', async () => {
+    const a = await fx.workspace({ plan: 'pro' })
+    const b = await fx.workspace({ plan: 'pro' })
+
+    const list = await asUser(a.owner, () => getRestaurants())
+    expectData(list)
+    // getRestaurants returns null on unexpected DB errors; success path is an array.
+    expect(list.data).not.toBeNull()
+    expect(list.data!.some(r => r.id === a.restaurant.id)).toBe(true)
+    expect(list.data!.some(r => r.id === b.restaurant.id)).toBe(false)
+  })
+
+  test('platform superadmin without membership cannot load or mutate a restaurant', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const superadmin = await fx.platformUser('superadmin')
+
+    const byId = await asUser(superadmin, () =>
+      getRestaurantByIdAction(ws.restaurant.id)
+    )
+    expect(byId?.data ?? null).toBeNull()
+
+    expect(
+      (
+        await asUser(superadmin, () =>
+          updateRestaurantSettingsAction(
+            restaurantSettingsInput(ws.restaurant, { name: 'Hijacked' })
+          )
+        )
+      )?.data ?? null
+    ).toBeNull()
+
+    expectServerError(
+      await asUser(superadmin, () =>
+        updateRestaurantThemeAction({
+          restaurantId: ws.restaurant.id,
+          theme: {
+            light: { primary: '#000000' },
+            dark: { primary: '#111111' }
+          }
+        })
+      )
+    )
+  })
+
+  test('createRestaurant rejects missing India GSTIN and bad slug', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const slug = `bad-create-${Date.now().toString(36)}`
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        createRestaurantAction({
+          name: 'No GSTIN',
+          slug: `${slug}-gst`,
+          phone: '9876543210',
+          email: `${slug}-gst@example.com`,
+          addressLine1: '1 Main',
+          city: 'Mumbai',
+          state: 'MH',
+          postalCode: '400001',
+          country: 'India',
+          currencyCode: 'INR',
+          timezone: 'Asia/Kolkata',
+          gstin: '',
+          pan: 'AABCU9603R',
+          numberOfTables: 1
+        })
+      )
+    )
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        createRestaurantAction({
+          name: 'Bad Slug',
+          slug: 'Not Valid!',
+          phone: '9876543210',
+          email: `${slug}-slug@example.com`,
+          addressLine1: '1 Main',
+          city: 'Mumbai',
+          state: 'MH',
+          postalCode: '400001',
+          country: 'India',
+          currencyCode: 'INR',
+          timezone: 'Asia/Kolkata',
+          gstin: '27AABCU9603R1ZM',
+          pan: 'AABCU9603R',
+          numberOfTables: 1
         })
       )
     )

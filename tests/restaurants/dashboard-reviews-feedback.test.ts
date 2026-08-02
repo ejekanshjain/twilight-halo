@@ -989,3 +989,38 @@ describe('dashboard timezone', () => {
     expect(busiest).toEqual([{ hour: 20, orders: 2 }])
   })
 })
+
+describe('feedback access control', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('platform admin without membership cannot submit restaurant feedback', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const admin = await fx.platformUser('admin')
+
+    expectServerError(
+      await asUser(admin, () =>
+        createFeedbackAction({
+          restaurantId: ws.restaurant.id,
+          rating: 5,
+          comment: 'platform peek'
+        })
+      )
+    )
+  })
+
+  test('anonymous cannot submit feedback', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectServerError(
+      await asAnonymous(() =>
+        createFeedbackAction({
+          restaurantId: ws.restaurant.id,
+          rating: 3,
+          comment: 'guest noise'
+        })
+      ),
+      'Unauthorized'
+    )
+  })
+})

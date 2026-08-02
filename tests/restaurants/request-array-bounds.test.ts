@@ -1,6 +1,20 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { createSessionOrderAction } from '~/app/(app)/actions/live-sessions'
+import { upsertCategoryAction } from '~/app/(app)/actions/categories'
+import { createFeedbackAction } from '~/app/(app)/actions/feedbacks'
+import { getInvoicesAction } from '~/app/(app)/actions/invoices'
+import {
+  createSessionOrderAction,
+  startTableSessionAction
+} from '~/app/(app)/actions/live-sessions'
+import { getMenuItemsAction } from '~/app/(app)/actions/menu'
+import { getOrderByIdAction, getOrdersAction } from '~/app/(app)/actions/orders'
 import { createRestaurantAction } from '~/app/(app)/actions/restaurants'
+import { getReviews } from '~/app/(app)/actions/reviews'
+import {
+  deleteTableAction,
+  getTablesAction,
+  upsertTableAction
+} from '~/app/(app)/actions/tables'
 import { addToCart } from '~/app/(menu)/actions/cart'
 import {
   MAX_INITIAL_MENU_ITEMS,
@@ -135,5 +149,133 @@ describe('request array bounds', () => {
       })
     )
     expectValidationError(result)
+  })
+})
+
+describe('request pagination and identity validation', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('page 0 and limit outside 10–100 are rejected on list actions', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    // Heterogeneous action results: keep the list untyped so the loop stays simple.
+    const listCalls: Array<() => Promise<unknown>> = [
+      () =>
+        getOrdersAction({
+          restaurantId: ws.restaurant.id,
+          page: 0,
+          limit: 10
+        }),
+      () =>
+        getOrdersAction({
+          restaurantId: ws.restaurant.id,
+          page: 1,
+          limit: 101
+        }),
+      () =>
+        getMenuItemsAction({
+          restaurantId: ws.restaurant.id,
+          page: 0,
+          limit: 10
+        }),
+      () =>
+        getTablesAction({
+          restaurantId: ws.restaurant.id,
+          page: 1,
+          limit: 101
+        }),
+      () =>
+        getInvoicesAction({
+          restaurantId: ws.restaurant.id,
+          page: -1,
+          limit: 10
+        }),
+      () =>
+        getReviews({
+          restaurantId: ws.restaurant.id,
+          page: 1,
+          limit: 5
+        })
+    ]
+
+    for (const call of listCalls) {
+      expectValidationError(
+        (await asUser(ws.owner, call)) as {
+          data?: unknown
+          serverError?: string
+          validationErrors?: unknown
+        }
+      )
+    }
+  })
+
+  test('empty restaurantId is rejected across mutate and list actions', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const calls: Array<() => Promise<unknown>> = [
+      () =>
+        upsertTableAction({
+          restaurantId: '',
+          name: 'X',
+          capacity: 2,
+          isActive: true
+        }),
+      () =>
+        upsertCategoryAction({
+          restaurantId: '   ',
+          name: 'X',
+          sortOrder: 0
+        }),
+      () =>
+        getOrdersAction({
+          restaurantId: '',
+          page: 1,
+          limit: 10
+        }),
+      () =>
+        createFeedbackAction({
+          restaurantId: '',
+          rating: 5,
+          comment: 'hi'
+        }),
+      () =>
+        startTableSessionAction({
+          restaurantId: '',
+          tableId: 'anything'
+        })
+    ]
+
+    for (const call of calls) {
+      expectValidationError(
+        (await asUser(ws.owner, call)) as {
+          data?: unknown
+          serverError?: string
+          validationErrors?: unknown
+        }
+      )
+    }
+  })
+
+  test('overlong free-text ids are rejected by stringValidation', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const longId = 'x'.repeat(256)
+
+    expectValidationError(
+      await asUser(ws.staff, () =>
+        getOrderByIdAction({
+          orderId: longId,
+          restaurantId: ws.restaurant.id
+        })
+      )
+    )
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        deleteTableAction({
+          id: longId,
+          restaurantId: ws.restaurant.id
+        })
+      )
+    )
   })
 })

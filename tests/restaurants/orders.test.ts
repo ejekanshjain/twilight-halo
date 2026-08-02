@@ -16,12 +16,18 @@ import {
 } from '~/app/(app)/actions/orders'
 import { upsertTableAction } from '~/app/(app)/actions/tables'
 import { db } from '~/db'
-import { salesOrdersTable } from '~/db/schema'
+import {
+  invoiceOrdersTable,
+  invoicesTable,
+  salesOrdersTable
+} from '~/db/schema'
+import { MAX_FILTER_VALUES } from '~/lib/constants'
 import {
   asAnonymous,
   asUser,
   expectData,
   expectServerError,
+  expectValidationError,
   Fixtures
 } from '../helpers'
 
@@ -955,5 +961,265 @@ describe('orders security (IDOR, auth, scoping)', () => {
     expect(otherAfter.data.items[0]!.id).toBe(foreignItemId)
     expect(otherAfter.data.items[0]!.quantity).toBe(1)
     expect(Number(otherAfter.data.total)).toBe(50)
+  })
+})
+
+describe('orders search, filters, and invoice locks', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('order search treats % and _ as literals, not SQL wildcards', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+
+    await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: ops.menuItem.price
+      },
+      status: 'pending',
+      customerName: '100%_Off Guest'
+    })
+    await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: ops.menuItem.price
+      },
+      status: 'pending',
+      customerName: 'Normal Guest'
+    })
+
+    const wildcardOnly = await asUser(ws.staff, () =>
+      getOrdersAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 20,
+        search: '%'
+      })
+    )
+    expectData(wildcardOnly)
+    // A literal % must not match every row the way ILIKE wildcards would.
+    expect(wildcardOnly.data[0].every(o => o.customerName?.includes('%'))).toBe(
+      true
+    )
+    expect(
+      wildcardOnly.data[0].some(o => o.customerName === 'Normal Guest')
+    ).toBe(false)
+
+    const underscore = await asUser(ws.staff, () =>
+      getOrdersAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 20,
+        search: '100%_Off'
+      })
+    )
+    expectData(underscore)
+    expect(
+      underscore.data[0].some(o => o.customerName === '100%_Off Guest')
+    ).toBe(true)
+  })
+
+  test('foreign sessionId under own restaurantId returns no rows', async () => {
+    const a = await fx.workspace({ plan: 'pro' })
+    const b = await fx.workspace({ plan: 'pro' })
+    const aOps = await fx.ops(a.restaurant)
+    const bOps = await fx.ops(b.restaurant)
+
+    await fx.seedOrder(a.restaurant, {
+      menuItem: {
+        id: aOps.menuItem.id,
+        name: aOps.menuItem.name,
+        price: aOps.menuItem.price
+      },
+      sessionId: aOps.session.id,
+      status: 'pending'
+    })
+    await fx.seedOrder(b.restaurant, {
+      menuItem: {
+        id: bOps.menuItem.id,
+        name: bOps.menuItem.name,
+        price: bOps.menuItem.price
+      },
+      sessionId: bOps.session.id,
+      status: 'pending'
+    })
+
+    // Attacker is a member of A and passes B's sessionId with A's restaurantId.
+    const list = await asUser(a.staff, () =>
+      getOrdersAction({
+        restaurantId: a.restaurant.id,
+        page: 1,
+        limit: 50,
+        sessionId: bOps.session.id
+      })
+    )
+    expectData(list)
+    expect(list.data[0]).toHaveLength(0)
+    expect(list.data[1]).toBe(0)
+  })
+
+  test('cannot cancel or edit a non-terminal order on an active invoice', async () => {
+    // Normal invoicing only attaches completed (terminal) orders. This seeds a
+    // pending order onto an issued invoice to prove the active-invoice guard.
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '80.00' })
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '80.00'
+      },
+      status: 'pending',
+      total: '80.00'
+    })
+
+    const r = ws.restaurant
+    const [invoice] = await db
+      .insert(invoicesTable)
+      .values({
+        restaurantId: r.id,
+        status: 'issued',
+        settlementStatus: 'unpaid',
+        refundStatus: 'none',
+        customerName: 'Forced',
+        restaurantName: r.name,
+        restaurantPhone: r.phone,
+        restaurantEmail: r.email,
+        restaurantGstin: r.gstin,
+        restaurantPan: r.pan,
+        restaurantAddressLine1: r.addressLine1,
+        restaurantAddressLine2: r.addressLine2,
+        restaurantCity: r.city,
+        restaurantState: r.state,
+        restaurantPostalCode: r.postalCode,
+        restaurantCountry: r.country,
+        currencyCode: r.currencyCode,
+        itemSubtotal: '80.00',
+        itemTotalDiscount: '0',
+        itemTotalTax: '0',
+        subTotal: '80.00',
+        totalDiscount: '0',
+        totalTax: '0',
+        total: '80.00',
+        amountPaid: '0',
+        amountRefunded: '0'
+      })
+      .returning({ id: invoicesTable.id })
+    if (!invoice) throw new Error('Failed to seed invoice')
+
+    await db.insert(invoiceOrdersTable).values({
+      invoiceId: invoice.id,
+      salesOrderId: order.id
+    })
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        updateOrderStatusAction({
+          orderId: order.id,
+          restaurantId: ws.restaurant.id,
+          status: 'cancelled'
+        })
+      ),
+      'active invoice'
+    )
+
+    const detail = await asUser(ws.staff, () =>
+      getOrderByIdAction({
+        orderId: order.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(detail)
+    const itemId = detail.data.items[0]!.id
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        updateOrderItemsAction({
+          orderId: order.id,
+          restaurantId: ws.restaurant.id,
+          items: [{ id: itemId, quantity: 2 }]
+        })
+      ),
+      'active invoice'
+    )
+  })
+
+  test('updateOrderItems rejects an empty items array', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: ops.menuItem.price
+      },
+      status: 'pending'
+    })
+
+    expectValidationError(
+      await asUser(ws.staff, () =>
+        updateOrderItemsAction({
+          orderId: order.id,
+          restaurantId: ws.restaurant.id,
+          items: []
+        })
+      )
+    )
+  })
+
+  test('platform admin without membership cannot read or mutate restaurant orders', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: ops.menuItem.price
+      },
+      status: 'pending'
+    })
+    const platformAdmin = await fx.platformUser('admin')
+
+    expectServerError(
+      await asUser(platformAdmin, () =>
+        getOrdersAction({
+          restaurantId: ws.restaurant.id,
+          page: 1,
+          limit: 10
+        })
+      )
+    )
+    expectServerError(
+      await asUser(platformAdmin, () =>
+        updateOrderStatusAction({
+          orderId: order.id,
+          restaurantId: ws.restaurant.id,
+          status: 'preparing'
+        })
+      )
+    )
+  })
+
+  test('status filter rejects more than MAX_FILTER_VALUES entries', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectValidationError(
+      await asUser(ws.staff, () =>
+        getOrdersAction({
+          restaurantId: ws.restaurant.id,
+          page: 1,
+          limit: 20,
+          filters: {
+            status: Array.from(
+              { length: MAX_FILTER_VALUES + 1 },
+              () => 'pending' as const
+            )
+          }
+        })
+      )
+    )
   })
 })
