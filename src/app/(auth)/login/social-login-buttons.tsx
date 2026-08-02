@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react'
 import { Button } from '~/components/ui/button'
 import { getLastUsedLoginMethod, signIn } from '~/lib/auth-client'
-import { toastErrorMessage } from '~/lib/toast-message'
+import { toastActionError, toastErrorMessage } from '~/lib/toast-message'
 
 type OAuthProvider = 'google' | 'github'
 
@@ -58,7 +58,7 @@ export const SocialLoginButtons = ({
         'message' in err &&
         typeof err.message === 'string'
       ) {
-        toastErrorMessage(err.message)
+        toastActionError(err)
       } else {
         toastErrorMessage('Something went wrong. Please try again.')
       }

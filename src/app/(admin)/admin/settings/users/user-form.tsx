@@ -20,7 +20,7 @@ import {
   SelectValue
 } from '~/components/ui/select'
 import { useSafeActionMutation } from '~/lib/safe-action-client'
-import { toastErrorMessage, toastSuccessMessage } from '~/lib/toast-message'
+import { toastActionError, toastSuccessMessage } from '~/lib/toast-message'
 import { createUser, updateUser } from '../../../actions/users'
 import { baseUserFormSchema, type UserRole } from './validation'
 
@@ -62,7 +62,7 @@ export function UserForm({ mode, initialData }: UserFormProps) {
         router.push('/admin/settings/users')
       },
       onError: error => {
-        toastErrorMessage(error.message)
+        toastActionError(error, 'Failed to save user')
       }
     }
   )

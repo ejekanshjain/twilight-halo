@@ -20,8 +20,9 @@ type ActionInput<T extends AnyAction> = Parameters<T>[0]
 type ActionData<T extends AnyAction> = Awaited<ReturnType<T>>['data']
 
 /**
- * Custom error class for server action failures
- * Extends Error to include validation errors from zod schemas
+ * Client-side error for server action failures.
+ * Carries the user-facing `serverError` string (including unmasked AppError
+ * messages) and optional Zod validation errors.
  */
 class SafeActionError extends Error {
   constructor(
@@ -29,6 +30,7 @@ class SafeActionError extends Error {
     public validationErrors?: Record<string, string[] | undefined>
   ) {
     super(message)
+    this.name = 'SafeActionError'
   }
 }
 
@@ -64,7 +66,10 @@ export function useSafeActionQuery<TAction extends AnyAction>(
       }
 
       if (result?.validationErrors) {
-        throw new SafeActionError('Validation failed.', result.validationErrors)
+        throw new SafeActionError(
+          'Please check your input.',
+          result.validationErrors
+        )
       }
 
       return result?.data
@@ -86,22 +91,18 @@ export function useSafeActionQuery<TAction extends AnyAction>(
  * ```tsx
  * const { mutate, isPending } = useSafeActionMutation(addToCart, {
  *   onSuccess: (data) => {
- *     toast.success('Added to cart!')
+ *     toastSuccessMessage('Added to cart!')
  *     queryClient.invalidateQueries({ queryKey: ['cart-items'] })
  *   },
  *   onError: (error) => {
- *     toast.error(error.message)
+ *     toastActionError(error, 'Failed to add to cart')
  *   }
  * })
  * ```
  */
 export function useSafeActionMutation<TAction extends AnyAction>(
   action: TAction,
-  options?: UseMutationOptions<
-    ActionData<TAction>,
-    SafeActionError,
-    ActionInput<TAction>
-  >
+  options?: UseMutationOptions<ActionData<TAction>, Error, ActionInput<TAction>>
 ) {
   return useMutation({
     mutationFn: async (input: ActionInput<TAction>) => {
@@ -112,7 +113,10 @@ export function useSafeActionMutation<TAction extends AnyAction>(
       }
 
       if (result?.validationErrors) {
-        throw new SafeActionError('Validation failed.', result.validationErrors)
+        throw new SafeActionError(
+          'Please check your input.',
+          result.validationErrors
+        )
       }
 
       return result?.data

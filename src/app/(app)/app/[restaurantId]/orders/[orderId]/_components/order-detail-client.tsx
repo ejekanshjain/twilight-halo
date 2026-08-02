@@ -16,7 +16,6 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import {
   getOrderByIdAction,
   updateOrderItemsAction,
@@ -35,6 +34,11 @@ import {
   useSafeActionQuery
 } from '~/lib/safe-action-client'
 import type { SalesOrderStatus } from '~/lib/sales-order-status'
+import {
+  toastActionError,
+  toastErrorMessage,
+  toastSuccessMessage
+} from '~/lib/toast-message'
 
 interface OrderDetailClientProps {
   restaurantId: string
@@ -82,21 +86,21 @@ export function OrderDetailClient({
     useSafeActionMutation(updateOrderStatusAction, {
       onSuccess: data => {
         if (data?.success) {
-          toast.success('Order status updated')
+          toastSuccessMessage('Order status updated')
           queryClient.invalidateQueries({ queryKey: [queryKey] })
           queryClient.invalidateQueries({
             queryKey: [`orders-${restaurantId}`]
           })
         }
       },
-      onError: err => toast.error(err.message || 'Failed to update status')
+      onError: err => toastActionError(err, 'Failed to update status')
     })
 
   const { mutate: updateItems, isPending: isUpdatingItems } =
     useSafeActionMutation(updateOrderItemsAction, {
       onSuccess: data => {
         if (data?.success) {
-          toast.success('Order updated successfully')
+          toastSuccessMessage('Order updated successfully')
           setIsEditing(false)
           setEditQuantities({})
           queryClient.invalidateQueries({ queryKey: [queryKey] })
@@ -105,7 +109,7 @@ export function OrderDetailClient({
           })
         }
       },
-      onError: err => toast.error(err.message || 'Failed to update order')
+      onError: err => toastActionError(err, 'Failed to update order')
     })
 
   const startEditing = () => {
@@ -128,7 +132,7 @@ export function OrderDetailClient({
 
     const allRemoved = Object.values(editQuantities).every(q => q === 0)
     if (allRemoved) {
-      toast.error('At least one item must remain in the order')
+      toastErrorMessage('At least one item must remain in the order')
       return
     }
 

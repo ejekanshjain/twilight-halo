@@ -19,7 +19,11 @@ import { Field, FieldError, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { Skeleton } from '~/components/ui/skeleton'
 import { updateUser, useSession } from '~/lib/auth-client'
-import { toastErrorMessage, toastSuccessMessage } from '~/lib/toast-message'
+import {
+  toastActionError,
+  toastErrorMessage,
+  toastSuccessMessage
+} from '~/lib/toast-message'
 
 const profileFormSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(100)
@@ -101,7 +105,7 @@ function ProfileFormInner({
         'message' in err &&
         typeof err.message === 'string'
       )
-        toastErrorMessage(err.message)
+        toastActionError(err)
       else toastErrorMessage('Failed to update profile')
     }
   }

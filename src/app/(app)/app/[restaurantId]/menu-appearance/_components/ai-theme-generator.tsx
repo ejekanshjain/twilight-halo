@@ -3,11 +3,15 @@
 import { Loader2, Sparkles, Wand2 } from 'lucide-react'
 import { useAction } from 'next-safe-action/hooks'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { generateThemeFromPromptAction } from '~/app/(app)/actions/restaurants'
 import { Button } from '~/components/ui/button'
 import { Textarea } from '~/components/ui/textarea'
 import type { RestaurantTheme } from '~/lib/theme'
+import {
+  toastActionError,
+  toastErrorMessage,
+  toastSuccessMessage
+} from '~/lib/toast-message'
 
 const EXAMPLE_PROMPTS = [
   'Rustic Italian trattoria with warm earthy terracotta tones',
@@ -33,20 +37,18 @@ export function AiThemeGenerator({
         onGenerated(data as RestaurantTheme)
         setJustGenerated(true)
         setTimeout(() => setJustGenerated(false), 4000)
-        toast.success(
+        toastSuccessMessage(
           'Theme generated! Preview it below and save when you are happy.'
         )
       }
     },
     onError: ({ error }) =>
-      toast.error(
-        error.serverError ?? 'Failed to generate theme. Please try again.'
-      )
+      toastActionError(error, 'Failed to generate theme. Please try again.')
   })
 
   const handleGenerate = () => {
     if (!prompt.trim()) {
-      toast.error('Please describe your restaurant theme first.')
+      toastErrorMessage('Please describe your restaurant theme first.')
       return
     }
     setJustGenerated(false)

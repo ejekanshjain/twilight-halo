@@ -4,7 +4,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
-import { toast } from 'sonner'
 import {
   createInvoiceFromOrdersAction,
   getUninvoicedOrdersAction
@@ -28,6 +27,11 @@ import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
+import {
+  toastActionError,
+  toastErrorMessage,
+  toastSuccessMessage
+} from '~/lib/toast-message'
 import { useRestaurantContext } from '../../../_components/restaurant-context'
 
 export function CreateInvoiceDialog({
@@ -62,7 +66,7 @@ export function CreateInvoiceDialog({
     {
       onSuccess: data => {
         if (!data) return
-        toast.success(`Invoice ${data.invoiceNumber} created`)
+        toastSuccessMessage(`Invoice ${data.invoiceNumber} created`)
         queryClient.invalidateQueries({
           queryKey: [`invoices-${restaurantId}`]
         })
@@ -73,7 +77,7 @@ export function CreateInvoiceDialog({
         setOpen(false)
         router.push(`/app/${restaurantId}/invoices/${data.id}`)
       },
-      onError: err => toast.error(err.message || 'Failed to create invoice')
+      onError: err => toastActionError(err, 'Failed to create invoice')
     }
   )
 
@@ -123,11 +127,11 @@ export function CreateInvoiceDialog({
 
   const handleSubmit = () => {
     if (selected.size === 0) {
-      toast.error('Select at least one completed order')
+      toastErrorMessage('Select at least one completed order')
       return
     }
     if (!customerName.trim()) {
-      toast.error('Customer name is required')
+      toastErrorMessage('Customer name is required')
       return
     }
     createInvoice({

@@ -11,7 +11,6 @@ import {
   Trash2
 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
-import { toast } from 'sonner'
 import {
   createSessionOrderAction,
   getOrderableMenuItemsAction
@@ -41,6 +40,11 @@ import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
+import {
+  toastActionError,
+  toastErrorMessage,
+  toastSuccessMessage
+} from '~/lib/toast-message'
 
 type OrderableItem = NonNullable<
   Awaited<ReturnType<typeof getOrderableMenuItemsAction>>['data']
@@ -128,7 +132,7 @@ export function PlaceSessionOrderDialog({
     createSessionOrderAction,
     {
       onSuccess: order => {
-        toast.success(`Order #${order?.orderNumber ?? ''} placed`)
+        toastSuccessMessage(`Order #${order?.orderNumber ?? ''} placed`)
         queryClient.invalidateQueries({
           queryKey: [`orderable-menu-items-${restaurantId}`]
         })
@@ -136,7 +140,7 @@ export function PlaceSessionOrderDialog({
         onOpenChange(false)
         onSuccess()
       },
-      onError: err => toast.error(err.message || 'Failed to place order')
+      onError: err => toastActionError(err, 'Failed to place order')
     }
   )
 
@@ -188,7 +192,7 @@ export function PlaceSessionOrderDialog({
       addOnIds ?? []
     )
     if (!resolution.valid) {
-      toast.error(resolution.reason)
+      toastErrorMessage(resolution.reason)
       return
     }
 

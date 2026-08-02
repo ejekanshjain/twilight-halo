@@ -8,7 +8,6 @@ import {
   parseAsString,
   useQueryStates
 } from 'nuqs'
-import { toast } from 'sonner'
 import { DataTable } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { PageHeading } from '~/components/page-heading'
@@ -21,6 +20,7 @@ import {
 } from '~/components/ui/dropdown-menu'
 import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
+import { toastIfActionFailed, toastSuccessMessage } from '~/lib/toast-message'
 import {
   deleteCategoryAction,
   getCategoriesAction
@@ -71,12 +71,9 @@ export default function CategoriesPage() {
 
     const result = await deleteCategoryAction({ id, restaurantId })
 
-    if (result?.serverError) {
-      toast.error(result.serverError)
-      return
-    }
+    if (toastIfActionFailed(result)) return
 
-    toast.success('Category deleted successfully')
+    toastSuccessMessage('Category deleted successfully')
     void refetch()
   }
 

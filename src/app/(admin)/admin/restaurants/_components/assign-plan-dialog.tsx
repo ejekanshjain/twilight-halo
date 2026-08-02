@@ -3,7 +3,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import {
   assignRestaurantPlan,
   getAssignablePlans
@@ -36,6 +35,7 @@ import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
+import { toastActionError, toastSuccessMessage } from '~/lib/toast-message'
 
 const UNASSIGNED = '__unassigned__'
 
@@ -60,11 +60,11 @@ export function AssignPlanDialog({
   const assignment = useSafeActionMutation(assignRestaurantPlan, {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['admin-restaurants'] })
-      toast.success('Restaurant plan updated')
+      toastSuccessMessage('Restaurant plan updated')
       setOpen(false)
     },
     onError: error => {
-      toast.error(error.message || 'Failed to update restaurant plan')
+      toastActionError(error, 'Failed to update restaurant plan')
     }
   })
 

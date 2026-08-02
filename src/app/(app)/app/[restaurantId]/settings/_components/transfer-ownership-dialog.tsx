@@ -3,7 +3,6 @@
 import { AlertTriangle, Loader2, ShieldAlert } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import {
   getTransferTargetsAction,
   transferOwnershipAction
@@ -35,6 +34,11 @@ import {
 } from '~/components/ui/select'
 import { OWNERSHIP_DEMOTION_NOTICE } from '~/lib/rbac'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
+import {
+  toastErrorMessage,
+  toastIfActionFailed,
+  toastSuccessMessage
+} from '~/lib/toast-message'
 
 function getInitials(name: string, email: string) {
   const source = (name || email || '').trim()
@@ -88,17 +92,13 @@ export function TransferOwnershipDialog({
         confirmation: 'TRANSFER'
       })
 
-      if (result?.serverError) {
-        toast.error(result.serverError)
+      if (result?.validationErrors && !result.serverError) {
+        toastErrorMessage('Please type TRANSFER to confirm.')
         return
       }
+      if (toastIfActionFailed(result)) return
 
-      if (result?.validationErrors) {
-        toast.error('Please type TRANSFER to confirm.')
-        return
-      }
-
-      toast.success(
+      toastSuccessMessage(
         `Ownership of ${restaurantName} transferred to ${selectedCandidate?.name || 'the new owner'}.`
       )
       setOpen(false)

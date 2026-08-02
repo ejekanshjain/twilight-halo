@@ -16,7 +16,6 @@ import { useRouter } from 'next/navigation'
 import type { ComponentType, ReactNode } from 'react'
 import { useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
-import { toast } from 'sonner'
 import {
   deleteRestaurantAction,
   updateRestaurantSettingsAction
@@ -54,6 +53,7 @@ import {
 } from '~/components/ui/select'
 import { Switch } from '~/components/ui/switch'
 import { OWNERSHIP_DEMOTION_NOTICE } from '~/lib/rbac'
+import { toastActionError, toastSuccessMessage } from '~/lib/toast-message'
 import { FileUpload } from '../../../../../../components/file-upload'
 import { TransferOwnershipDialog } from './transfer-ownership-dialog'
 
@@ -222,11 +222,11 @@ export function RestaurantSettingsForm({
     deleteRestaurantAction,
     {
       onSuccess: () => {
-        toast.success('Restaurant deleted')
+        toastSuccessMessage('Restaurant deleted')
         router.push('/app')
       },
       onError: ({ error }) => {
-        toast.error(error.serverError || 'Failed to delete restaurant')
+        toastActionError(error, 'Failed to delete restaurant')
         setDeleteDialogOpen(false)
       }
     }
@@ -234,11 +234,11 @@ export function RestaurantSettingsForm({
 
   const { execute, isExecuting } = useAction(updateRestaurantSettingsAction, {
     onSuccess: () => {
-      toast.success('Restaurant settings updated')
+      toastSuccessMessage('Restaurant settings updated')
       router.refresh()
     },
     onError: ({ error }) => {
-      toast.error(error.serverError || 'Failed to update restaurant settings')
+      toastActionError(error, 'Failed to update restaurant settings')
     }
   })
 

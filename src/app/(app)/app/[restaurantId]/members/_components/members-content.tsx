@@ -17,7 +17,6 @@ import {
   parseAsString,
   useQueryStates
 } from 'nuqs'
-import { toast } from 'sonner'
 import { DataTable } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { DataTableFilter } from '~/components/data-table/types'
@@ -33,6 +32,7 @@ import {
 } from '~/components/ui/dropdown-menu'
 import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
+import { toastIfActionFailed, toastSuccessMessage } from '~/lib/toast-message'
 import {
   cancelInvitationAction,
   getInvitationsAction,
@@ -187,12 +187,9 @@ export function MembersContent({ restaurantId }: { restaurantId: string }) {
       membershipId: member.id
     })
 
-    if (result?.serverError) {
-      toast.error(result.serverError)
-      return
-    }
+    if (toastIfActionFailed(result)) return
 
-    toast.success(`${member.name} removed from the restaurant`)
+    toastSuccessMessage(`${member.name} removed from the restaurant`)
     void refetchMembers()
   }
 
@@ -204,12 +201,9 @@ export function MembersContent({ restaurantId }: { restaurantId: string }) {
       invitationId: invitation.id
     })
 
-    if (result?.serverError) {
-      toast.error(result.serverError)
-      return
-    }
+    if (toastIfActionFailed(result)) return
 
-    toast.success('Invitation cancelled')
+    toastSuccessMessage('Invitation cancelled')
     void refetchInvites()
   }
 
@@ -219,12 +213,9 @@ export function MembersContent({ restaurantId }: { restaurantId: string }) {
       invitationId: invitation.id
     })
 
-    if (result?.serverError) {
-      toast.error(result.serverError)
-      return
-    }
+    if (toastIfActionFailed(result)) return
 
-    toast.success(`Invitation resent to ${invitation.email}`)
+    toastSuccessMessage(`Invitation resent to ${invitation.email}`)
     queryClient.invalidateQueries({
       queryKey: [`invitations-${restaurantId}`]
     })

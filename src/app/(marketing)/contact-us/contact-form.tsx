@@ -13,7 +13,6 @@ import {
 } from 'lucide-react'
 import Image from 'next/image'
 import { Controller, useForm } from 'react-hook-form'
-import { toast } from 'sonner'
 import { z } from 'zod'
 import { SectionHeader } from '~/components/section-header'
 import { Button } from '~/components/ui/button'
@@ -22,6 +21,7 @@ import { Input } from '~/components/ui/input'
 import { Textarea } from '~/components/ui/textarea'
 import { useSafeActionMutation } from '~/lib/safe-action-client'
 import { siteConfig } from '~/lib/siteConfig'
+import { toastErrorMessage, toastSuccessMessage } from '~/lib/toast-message'
 import { submitContactForm } from './actions'
 import { contactFormSchema } from './validation'
 
@@ -46,14 +46,14 @@ export function ContactForm() {
     {
       onSuccess: data => {
         if (data) {
-          toast.success(contact.successMessage)
+          toastSuccessMessage(contact.successMessage)
           form.reset()
         } else {
-          toast.error(contact.errorMessage)
+          toastErrorMessage(contact.errorMessage)
         }
       },
       onError: () => {
-        toast.error(contact.errorMessage)
+        toastErrorMessage(contact.errorMessage)
       }
     }
   )

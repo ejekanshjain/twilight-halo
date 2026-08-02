@@ -11,7 +11,6 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import {
   getInvoiceByIdAction,
   recordPaymentAction,
@@ -50,6 +49,7 @@ import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
+import { toastActionError, toastSuccessMessage } from '~/lib/toast-message'
 import { useRestaurantContext } from '../../../../_components/restaurant-context'
 
 const METHODS = Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]
@@ -111,50 +111,50 @@ export function InvoiceDetailClient({
     recordPaymentAction,
     {
       onSuccess: () => {
-        toast.success('Payment recorded')
+        toastSuccessMessage('Payment recorded')
         setPayOpen(false)
         setPayAmount('')
         setPayRef('')
         setPayNotes('')
         invalidate()
       },
-      onError: err => toast.error(err.message || 'Failed to record payment')
+      onError: err => toastActionError(err, 'Failed to record payment')
     }
   )
 
   const { mutate: voidPayment, isPending: isVoidingPayment } =
     useSafeActionMutation(voidPaymentAction, {
       onSuccess: () => {
-        toast.success('Payment voided')
+        toastSuccessMessage('Payment voided')
         setVoidPaymentId(null)
         setVoidPaymentReason('')
         invalidate()
       },
-      onError: err => toast.error(err.message || 'Failed to void payment')
+      onError: err => toastActionError(err, 'Failed to void payment')
     })
 
   const { mutate: refundPayment, isPending: isRefunding } =
     useSafeActionMutation(refundPaymentAction, {
       onSuccess: () => {
-        toast.success('Refund recorded')
+        toastSuccessMessage('Refund recorded')
         setRefundPaymentId(null)
         setRefundAmount('')
         setRefundReason('')
         setRefundRef('')
         invalidate()
       },
-      onError: err => toast.error(err.message || 'Failed to record refund')
+      onError: err => toastActionError(err, 'Failed to record refund')
     })
 
   const { mutate: voidInvoice, isPending: isVoidingInvoice } =
     useSafeActionMutation(voidInvoiceAction, {
       onSuccess: () => {
-        toast.success('Invoice voided')
+        toastSuccessMessage('Invoice voided')
         setVoidInvoiceOpen(false)
         setVoidReason('')
         invalidate()
       },
-      onError: err => toast.error(err.message || 'Failed to void invoice')
+      onError: err => toastActionError(err, 'Failed to void invoice')
     })
 
   if (isLoading) {

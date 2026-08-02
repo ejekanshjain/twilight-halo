@@ -10,7 +10,6 @@ import {
 } from 'lucide-react'
 import { useAction } from 'next-safe-action/hooks'
 import { ComponentType, useRef, useState } from 'react'
-import { toast } from 'sonner'
 import { updateRestaurantThemeAction } from '~/app/(app)/actions/restaurants'
 import { Button } from '~/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
@@ -22,6 +21,11 @@ import {
   type ThemeColorKey,
   type ThemeColors
 } from '~/lib/theme'
+import {
+  toastActionError,
+  toastInfoMessage,
+  toastSuccessMessage
+} from '~/lib/toast-message'
 import { AiThemeGenerator } from './ai-theme-generator'
 
 /** Drop blank/partial colour overrides so optional hex fields stay valid. */
@@ -606,9 +610,8 @@ export function ThemeEditor({
   }
 
   const { execute, isExecuting } = useAction(updateRestaurantThemeAction, {
-    onSuccess: () => toast.success('Theme saved'),
-    onError: ({ error }) =>
-      toast.error(error.serverError ?? 'Failed to save theme')
+    onSuccess: () => toastSuccessMessage('Theme saved'),
+    onError: ({ error }) => toastActionError(error, 'Failed to save theme')
   })
 
   const handleSave = () => {
@@ -628,7 +631,7 @@ export function ThemeEditor({
     } else {
       setDarkColors({})
     }
-    toast.info(
+    toastInfoMessage(
       `${activeTab === 'light' ? 'Light' : 'Dark'} mode reset to defaults. Save to apply.`
     )
   }

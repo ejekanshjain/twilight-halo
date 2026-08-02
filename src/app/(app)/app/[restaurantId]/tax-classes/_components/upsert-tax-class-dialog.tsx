@@ -5,7 +5,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
-import { toast } from 'sonner'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
 import {
@@ -26,6 +25,11 @@ import {
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { Textarea } from '~/components/ui/textarea'
+import {
+  toastErrorMessage,
+  toastIfActionFailed,
+  toastSuccessMessage
+} from '~/lib/toast-message'
 import { upsertTaxClassAction } from '../../../../actions/tax-classes'
 import {
   upsertTaxClassSchema,
@@ -124,17 +128,9 @@ export function UpsertTaxClassDialog({
     try {
       const result = await upsertTaxClassAction(values)
 
-      if (result?.validationErrors) {
-        toast.error('Please check your input.')
-        return
-      }
+      if (toastIfActionFailed(result)) return
 
-      if (result?.serverError) {
-        toast.error(result.serverError)
-        return
-      }
-
-      toast.success(
+      toastSuccessMessage(
         taxClass
           ? 'Tax class updated successfully'
           : 'Tax class created successfully'
@@ -146,8 +142,8 @@ export function UpsertTaxClassDialog({
       queryClient.invalidateQueries({
         queryKey: [`tax-class-options-${restaurantId}`]
       })
-    } catch (error) {
-      toast.error('An unexpected error occurred.')
+    } catch {
+      toastErrorMessage()
     }
   }
 

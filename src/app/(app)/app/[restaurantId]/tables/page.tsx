@@ -16,7 +16,6 @@ import {
   useQueryStates
 } from 'nuqs'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { DataTable } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { DataTableFilter } from '~/components/data-table/types'
@@ -40,6 +39,7 @@ import {
 } from '~/components/ui/dropdown-menu'
 import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
+import { toastIfActionFailed, toastSuccessMessage } from '~/lib/toast-message'
 import { getRestaurantById } from '../../../actions/restaurants'
 import { deleteTableAction, getTablesAction } from '../../../actions/tables'
 import { useRestaurantContext } from '../../_components/restaurant-context'
@@ -116,12 +116,9 @@ export default function TablesPage() {
         restaurantId
       })
 
-      if (result?.serverError) {
-        toast.error(result.serverError)
-        return
-      }
+      if (toastIfActionFailed(result)) return
 
-      toast.success('Table deleted successfully')
+      toastSuccessMessage('Table deleted successfully')
       setDeleteTarget(null)
       void refetch()
     } finally {

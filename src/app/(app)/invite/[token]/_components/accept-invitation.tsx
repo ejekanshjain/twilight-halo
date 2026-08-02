@@ -11,7 +11,6 @@ import {
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { Button } from '~/components/ui/button'
 import {
   Card,
@@ -25,6 +24,11 @@ import { Separator } from '~/components/ui/separator'
 import { signOut } from '~/lib/auth-client'
 import { roleArticle } from '~/lib/rbac'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
+import {
+  toastErrorMessage,
+  toastIfActionFailed,
+  toastSuccessMessage
+} from '~/lib/toast-message'
 import {
   acceptInvitationAction,
   getInvitationByTokenAction
@@ -170,15 +174,12 @@ export function AcceptInvitation({ token }: { token: string }) {
     setAccepting(true)
     try {
       const result = await acceptInvitationAction({ token })
-      if (result?.serverError) {
-        toast.error(result.serverError)
-        return
-      }
+      if (toastIfActionFailed(result)) return
       if (!result?.data) {
-        toast.error('Failed to accept invitation.')
+        toastErrorMessage('Failed to accept invitation.')
         return
       }
-      toast.success(`Welcome to ${data.invitation.restaurant.name}!`)
+      toastSuccessMessage(`Welcome to ${data.invitation.restaurant.name}!`)
       router.replace(`/app/${result.data.restaurantId}/dashboard`)
     } finally {
       setAccepting(false)

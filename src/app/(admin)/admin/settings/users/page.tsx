@@ -37,7 +37,11 @@ import {
 import { admin } from '~/lib/auth-client'
 import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
-import { toastErrorMessage, toastSuccessMessage } from '~/lib/toast-message'
+import {
+  toastActionError,
+  toastErrorMessage,
+  toastSuccessMessage
+} from '~/lib/toast-message'
 import { getDistinctRoles, getUsers } from '../../../actions/users'
 
 type User = {
@@ -149,14 +153,14 @@ const UserActionsCell: FC<{
               const { error } = await admin.removeUser({ userId })
 
               if (error) {
-                toastErrorMessage(error.message || 'Failed to delete user')
+                toastActionError(error, 'Failed to delete user')
               } else {
                 toastSuccessMessage('User deleted successfully')
                 queryClient.invalidateQueries({ queryKey: ['admin-users'] })
               }
             } catch (error) {
               console.error('Failed to delete user:', error)
-              toastErrorMessage('Failed to delete user')
+              toastActionError(error, 'Failed to delete user')
             } finally {
               setIsLoading(false)
             }

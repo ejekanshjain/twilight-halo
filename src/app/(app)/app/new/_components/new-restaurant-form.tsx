@@ -4,9 +4,13 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useAction } from 'next-safe-action/hooks'
 import { useEffect, useState, useTransition } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
-import { toast } from 'sonner'
 import { browserTimeZone } from '~/components/timezone-picker'
 import { Badge } from '~/components/ui/badge'
+import {
+  toastActionError,
+  toastErrorMessage,
+  toastSuccessMessage
+} from '~/lib/toast-message'
 
 import { createRestaurantAction } from '../../../actions/restaurants'
 import {
@@ -86,7 +90,7 @@ export function NewRestaurantForm({
     createRestaurantAction,
     {
       onSuccess: ({ data }) => {
-        toast.success(
+        toastSuccessMessage(
           initialData ? 'Restaurant updated' : 'Restaurant created with menu!'
         )
         if (onSuccess) onSuccess()
@@ -95,7 +99,7 @@ export function NewRestaurantForm({
         }
       },
       onError: ({ error }) => {
-        toast.error(error.serverError || 'Failed to save restaurant')
+        toastActionError(error, 'Failed to save restaurant')
       }
     }
   )
@@ -115,7 +119,7 @@ export function NewRestaurantForm({
 
   const handleExtract = () => {
     if (images.length === 0) {
-      toast.error('Please upload at least one image.')
+      toastErrorMessage('Please upload at least one image.')
       return
     }
     startExtracting(async () => {
@@ -126,12 +130,12 @@ export function NewRestaurantForm({
         if (data && data.length > 0) {
           form.setValue('menuItems', data)
           setStep(3)
-          toast.success(`Successfully extracted ${data.length} items!`)
+          toastSuccessMessage(`Successfully extracted ${data.length} items!`)
         } else {
-          toast.error('No items could be extracted.')
+          toastErrorMessage('No items could be extracted.')
         }
-      } catch (err: any) {
-        toast.error(err.message || 'Failed to extract items')
+      } catch (err) {
+        toastActionError(err, 'Failed to extract items')
       }
     })
   }
@@ -160,7 +164,7 @@ export function NewRestaurantForm({
             console.error('Onboarding Validation Errors:', errors)
             const errorCount = Object.keys(errors).length
             if (errorCount > 0) {
-              toast.error(
+              toastErrorMessage(
                 `Please fix ${errorCount} error${errorCount > 1 ? 's' : ''} in the form before submitting.`
               )
             }

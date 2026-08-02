@@ -4,7 +4,6 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { toast } from 'sonner'
 import { Button } from '~/components/ui/button'
 import {
   Dialog,
@@ -23,6 +22,11 @@ import {
 } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { Textarea } from '~/components/ui/textarea'
+import {
+  toastErrorMessage,
+  toastIfActionFailed,
+  toastSuccessMessage
+} from '~/lib/toast-message'
 import { FileUpload } from '../../../../../../components/file-upload'
 import { upsertCategoryAction } from '../../../../actions/categories'
 import {
@@ -83,17 +87,9 @@ export function UpsertCategoryDialog({
     try {
       const result = await upsertCategoryAction(values)
 
-      if (result?.validationErrors) {
-        toast.error('Please check your input.')
-        return
-      }
+      if (toastIfActionFailed(result)) return
 
-      if (result?.serverError) {
-        toast.error(result.serverError)
-        return
-      }
-
-      toast.success(
+      toastSuccessMessage(
         category
           ? 'Category updated successfully'
           : 'Category created successfully'
@@ -102,8 +98,8 @@ export function UpsertCategoryDialog({
       queryClient.invalidateQueries({
         queryKey: [`categories-${restaurantId}`]
       })
-    } catch (error) {
-      toast.error('An unexpected error occurred.')
+    } catch {
+      toastErrorMessage()
     }
   }
 

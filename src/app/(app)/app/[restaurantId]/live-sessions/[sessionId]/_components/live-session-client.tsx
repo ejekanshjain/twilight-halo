@@ -5,7 +5,6 @@ import { ArrowLeft, Loader2, Plus, Square, TableProperties } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { toast } from 'sonner'
 import {
   closeTableSessionWithInvoiceAction,
   previewSessionCloseAction
@@ -37,6 +36,11 @@ import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
+import {
+  toastActionError,
+  toastErrorMessage,
+  toastSuccessMessage
+} from '~/lib/toast-message'
 import {
   LiveOrderBoard,
   LiveOrderStatus
@@ -141,7 +145,7 @@ export function LiveSessionClient({
     {
       onSuccess: data => {
         if (data?.success) {
-          toast.success('Order status updated')
+          toastSuccessMessage('Order status updated')
           queryClient.invalidateQueries({ queryKey: [ordersQueryKey] })
           queryClient.invalidateQueries({
             queryKey: [`orders-${restaurantId}`]
@@ -153,7 +157,7 @@ export function LiveSessionClient({
         setPendingOrderId(null)
       },
       onError: err => {
-        toast.error(err.message || 'Failed to update status')
+        toastActionError(err, 'Failed to update status')
         setPendingOrderId(null)
       }
     }
@@ -163,7 +167,7 @@ export function LiveSessionClient({
     useSafeActionMutation(closeTableSessionWithInvoiceAction, {
       onSuccess: result => {
         if (result?.invoice) {
-          toast.success(
+          toastSuccessMessage(
             `Session closed · Invoice ${result.invoice.invoiceNumber} created`
           )
           queryClient.invalidateQueries({
@@ -172,7 +176,7 @@ export function LiveSessionClient({
           setCloseDialogOpen(false)
           router.push(`/app/${restaurantId}/invoices/${result.invoice.id}`)
         } else {
-          toast.success('Session closed')
+          toastSuccessMessage('Session closed')
           setCloseDialogOpen(false)
           router.push(`/app/${restaurantId}/live-sessions`)
         }
@@ -183,7 +187,7 @@ export function LiveSessionClient({
           queryKey: [`live-orders-${restaurantId}`]
         })
       },
-      onError: err => toast.error(err.message || 'Failed to close session')
+      onError: err => toastActionError(err, 'Failed to close session')
     })
 
   const orders = useMemo(() => data?.[0] ?? [], [data])
@@ -205,7 +209,7 @@ export function LiveSessionClient({
 
     if (billableCount > 0) {
       if (!customerName.trim()) {
-        toast.error('Customer name is required for the invoice')
+        toastErrorMessage('Customer name is required for the invoice')
         return
       }
       closeSession({

@@ -86,7 +86,7 @@ import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
-import { toastErrorMessage, toastSuccessMessage } from '~/lib/toast-message'
+import { toastActionError, toastSuccessMessage } from '~/lib/toast-message'
 import { MenuData } from './types'
 
 type CartItem = {
@@ -458,7 +458,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         if (previous) {
           queryClient.setQueryData([CART_QUERY_KEY, cartInput], previous)
         }
-        toastErrorMessage(err.message)
+        toastActionError(err)
       },
       onSettled: () => {
         invalidateCartDebounced(350)
@@ -497,7 +497,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         if (previous) {
           queryClient.setQueryData([CART_QUERY_KEY, cartInput], previous)
         }
-        toastErrorMessage(err.message)
+        toastActionError(err)
       },
       onSettled: () => {
         invalidateCartDebounced(350)
@@ -527,7 +527,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         if (previous) {
           queryClient.setQueryData([CART_QUERY_KEY, cartInput], previous)
         }
-        toastErrorMessage(err.message)
+        toastActionError(err)
       },
       onSettled: () => {
         invalidateCartDebounced(350)
@@ -1462,7 +1462,7 @@ function ReviewDialog({
       onClose()
     },
     onError: error => {
-      toastErrorMessage(error.message || 'Failed to submit review')
+      toastActionError(error, 'Failed to submit review')
     }
   })
 
@@ -2339,7 +2339,7 @@ const CheckoutDialog: FC<{
     },
     onError: err => {
       haptics.error()
-      toastErrorMessage(err.message)
+      toastActionError(err)
     }
   })
 
