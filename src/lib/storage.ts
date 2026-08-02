@@ -17,6 +17,7 @@ import {
   TEMP_CLEANUP_THRESHOLD_MS,
   type R2UploadMimeType
 } from './constants'
+import { AppError, AppErrorCode } from './errors'
 
 /*
 R2 Policy need to be set
@@ -82,7 +83,10 @@ export async function assertOwnedR2Key(
   restaurantId: string
 ): Promise<void> {
   if (!key.startsWith(`uploads/restaurants/${restaurantId}/`)) {
-    throw new Error('You do not have permission to use this file.')
+    throw new AppError(
+      AppErrorCode.FORBIDDEN,
+      'You do not have permission to use this file.'
+    )
   }
 
   const exists = await db.query.fileUploadsTable.findFirst({
@@ -94,7 +98,10 @@ export async function assertOwnedR2Key(
   })
 
   if (!exists) {
-    throw new Error('You do not have permission to use this file.')
+    throw new AppError(
+      AppErrorCode.FORBIDDEN,
+      'You do not have permission to use this file.'
+    )
   }
 }
 

@@ -1,14 +1,18 @@
 import 'server-only'
 
-import { createSafeActionClient } from 'next-safe-action'
+import { AppError, AppErrorCode, isAppError } from './errors'
+import {
+  createSafeActionClient,
+  DEFAULT_SERVER_ERROR_MESSAGE
+} from 'next-safe-action'
 import { getAuthSession } from './auth'
-import { recordWideEvent } from './otel'
+import { recordError, recordWideEvent } from './otel'
 
 /**
  * Configured safe action client with authentication middleware
  * This client wraps server actions with:
  * - Automatic input/output validation using Zod
- * - Type-safe error handling
+ * - Type-safe error handling ({@link AppError} messages reach the client)
  * - Server-side authentication injection
  *
  * All server actions using this client automatically receive the current auth session
@@ -22,34 +26,54 @@ import { recordWideEvent } from './otel'
  *     return { success: true }
  *   })
  */
-export const actionClient = createSafeActionClient().use(
-  async ({ next, ctx }) => {
-    // Retrieve current authentication session
-    const authSession = await getAuthSession()
-
-    // Record user information in telemetry for all actions, if available
-    if (authSession) {
+export const actionClient = createSafeActionClient({
+  handleServerError(e) {
+    if (isAppError(e)) {
       recordWideEvent({
-        'user.id': authSession.user.id,
-        'user.admin': authSession.isAdmin,
-        'user.superAdmin': authSession.isSuperAdmin,
-        'session.id': authSession.session.id
+        'error.name': e.name,
+        'error.code': e.code,
+        'error.message': e.message,
+        'error.expected': true,
+        outcome: 'error'
       })
+      return e.message
     }
 
-    // Inject auth session into action context for all downstream actions
-    return next({
-      ctx: {
-        ...ctx,
-        ...authSession
-      }
+    recordError(e)
+    recordWideEvent({
+      'error.name': e.name,
+      'error.expected': false,
+      'error.message': e.message,
+      outcome: 'error'
+    })
+    return DEFAULT_SERVER_ERROR_MESSAGE
+  }
+}).use(async ({ next, ctx }) => {
+  // Retrieve current authentication session
+  const authSession = await getAuthSession()
+
+  // Record user information in telemetry for all actions, if available
+  if (authSession) {
+    recordWideEvent({
+      'user.id': authSession.user.id,
+      'user.admin': authSession.isAdmin,
+      'user.superAdmin': authSession.isSuperAdmin,
+      'session.id': authSession.session.id
     })
   }
-)
+
+  // Inject auth session into action context for all downstream actions
+  return next({
+    ctx: {
+      ...ctx,
+      ...authSession
+    }
+  })
+})
 
 export const authActionClient = actionClient.use(async ({ ctx, next }) => {
   if (!ctx?.user || !ctx?.session) {
-    throw new Error('Unauthorized')
+    throw new AppError(AppErrorCode.UNAUTHORIZED, 'Unauthorized')
   }
 
   return next({
@@ -69,7 +93,7 @@ export const authActionClient = actionClient.use(async ({ ctx, next }) => {
  */
 export const adminActionClient = authActionClient.use(async ({ ctx, next }) => {
   if (!ctx.isAdmin) {
-    throw new Error('Forbidden')
+    throw new AppError(AppErrorCode.FORBIDDEN, 'Forbidden')
   }
 
   return next({
@@ -90,7 +114,7 @@ export const adminActionClient = authActionClient.use(async ({ ctx, next }) => {
 export const superAdminActionClient = adminActionClient.use(
   async ({ ctx, next }) => {
     if (!ctx.isSuperAdmin) {
-      throw new Error('Forbidden')
+      throw new AppError(AppErrorCode.FORBIDDEN, 'Forbidden')
     }
 
     return next({

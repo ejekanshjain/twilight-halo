@@ -3,6 +3,7 @@ import 'server-only'
 import { and, eq, inArray } from 'drizzle-orm'
 import { db } from '~/db'
 import { restaurantUsersTable } from '~/db/schema'
+import { AppError, AppErrorCode } from './errors'
 import type { RestaurantRole } from './rbac'
 
 /**
@@ -21,12 +22,15 @@ export async function getMembership(restaurantId: string, userId: string) {
 
 /**
  * Assert the caller is a member of the restaurant (any role).
- * Throws "You do not have access to this restaurant." otherwise.
+ * Throws {@link AppError} with code FORBIDDEN otherwise.
  */
 export async function assertMember(restaurantId: string, userId: string) {
   const membership = await getMembership(restaurantId, userId)
   if (!membership) {
-    throw new Error('You do not have access to this restaurant.')
+    throw new AppError(
+      AppErrorCode.FORBIDDEN,
+      'You do not have access to this restaurant.'
+    )
   }
   return membership
 }
@@ -49,7 +53,10 @@ export async function assertRole(
     columns: { id: true, role: true }
   })
   if (!membership) {
-    throw new Error('You do not have permission to perform this action.')
+    throw new AppError(
+      AppErrorCode.FORBIDDEN,
+      'You do not have permission to perform this action.'
+    )
   }
   return membership
 }
