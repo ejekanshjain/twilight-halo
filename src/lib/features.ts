@@ -26,6 +26,11 @@ export const features: {
       'Specifies the maximum number of staff users that can be added for managing operations.'
   },
   {
+    key: 'enable_reviews',
+    description:
+      'Allows customers to leave ratings and reviews providing valuable feedback to the restaurant.'
+  },
+  {
     key: 'enable_analytics',
     description:
       'Provides restaurants with insights and analytics on customer behavior, order patterns, and sales performance to help them make informed business decisions.'

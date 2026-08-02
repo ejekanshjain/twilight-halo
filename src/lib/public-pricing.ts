@@ -31,6 +31,7 @@ export async function getPublicPlans(): Promise<PublicPlan[]> {
       max_tables: plan.maxTables,
       max_menu_items: plan.maxMenuItems,
       max_staff_users: plan.maxStaffUsers,
+      enable_reviews: true,
       enable_analytics: true,
       max_orders_per_month: plan.maxOrdersPerMonth,
       enable_theme: plan.enableTheme,
