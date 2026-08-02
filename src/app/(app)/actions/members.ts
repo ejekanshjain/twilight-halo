@@ -16,6 +16,7 @@ import { env } from '~/env'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { MAX_FILTER_VALUES } from '~/lib/constants'
 import { sendInvitationEmail } from '~/lib/email-service'
+import { AppError, AppErrorCode } from '~/lib/errors'
 import { assertStaffQuota } from '~/lib/plan-limits'
 import {
   assertCanManageRestaurant,
@@ -218,7 +219,7 @@ export const inviteMemberAction = authActionClient
     const { restaurantId, email, role } = parsedInput
 
     if (email === user.email.toLowerCase()) {
-      throw new Error('You cannot invite yourself.')
+      throw new AppError(AppErrorCode.FORBIDDEN, 'You cannot invite yourself.')
     }
 
     await assertCanManageRestaurant(restaurantId, user.id)
@@ -229,7 +230,7 @@ export const inviteMemberAction = authActionClient
     })
 
     if (!restaurant) {
-      throw new Error('Restaurant not found.')
+      throw new AppError(AppErrorCode.NOT_FOUND, 'Restaurant not found.')
     }
 
     await assertStaffQuota(restaurantId)
@@ -249,7 +250,10 @@ export const inviteMemberAction = authActionClient
       })
 
       if (existingMembership) {
-        throw new Error('This user is already a member of the restaurant.')
+        throw new AppError(
+          AppErrorCode.CONFLICT,
+          'This user is already a member of the restaurant.'
+        )
       }
     }
 
@@ -263,7 +267,10 @@ export const inviteMemberAction = authActionClient
     })
 
     if (existingInvite) {
-      throw new Error('A pending invitation already exists for this email.')
+      throw new AppError(
+        AppErrorCode.CONFLICT,
+        'A pending invitation already exists for this email.'
+      )
     }
 
     const token = createId() + createId()
@@ -283,7 +290,7 @@ export const inviteMemberAction = authActionClient
       .returning()
 
     if (!invitation) {
-      throw new Error('Failed to create invitation.')
+      throw new AppError(AppErrorCode.INTERNAL, 'Failed to create invitation.')
     }
 
     const inviteUrl = `${env.BETTER_AUTH_URL}/invite/${token}`
@@ -321,28 +328,37 @@ export const resendInvitationAction = authActionClient
     })
 
     if (!invitation) {
-      throw new Error('Invitation not found.')
+      throw new AppError(AppErrorCode.NOT_FOUND, 'Invitation not found.')
     }
 
     if (invitation.status === 'accepted') {
-      throw new Error('This invitation has already been accepted.')
+      throw new AppError(
+        AppErrorCode.CONFLICT,
+        'This invitation has already been accepted.'
+      )
     }
     if (invitation.status === 'revoked') {
-      throw new Error(
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
         'This invitation was revoked. Create a new invitation if you want to invite this person again.'
       )
     }
     if (invitation.status === 'expired') {
-      throw new Error(
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
         'This invitation has expired. Create a new invitation if you want to invite this person again.'
       )
     }
     if (invitation.status !== 'pending') {
-      throw new Error('Only pending invitations can be resent.')
+      throw new AppError(
+        AppErrorCode.FORBIDDEN,
+        'Only pending invitations can be resent.'
+      )
     }
 
     if (invitation.role === 'owner') {
-      throw new Error(
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
         'Owner invitations cannot be resent. Ask the restaurant owner to create a new invitation with the correct role.'
       )
     }
@@ -353,7 +369,7 @@ export const resendInvitationAction = authActionClient
     })
 
     if (!restaurant) {
-      throw new Error('Restaurant not found.')
+      throw new AppError(AppErrorCode.NOT_FOUND, 'Restaurant not found.')
     }
 
     const expiresAt = new Date(Date.now() + INVITATION_TTL_MS)
@@ -376,7 +392,7 @@ export const resendInvitationAction = authActionClient
       .returning()
 
     if (!updated) {
-      throw new Error('Failed to resend invitation.')
+      throw new AppError(AppErrorCode.INTERNAL, 'Failed to resend invitation.')
     }
 
     const inviteUrl = `${env.BETTER_AUTH_URL}/invite/${token}`
@@ -419,7 +435,10 @@ export const cancelInvitationAction = authActionClient
       .returning()
 
     if (!updated) {
-      throw new Error('Invitation not found or already processed.')
+      throw new AppError(
+        AppErrorCode.NOT_FOUND,
+        'Invitation not found or already processed.'
+      )
     }
 
     return updated
@@ -440,7 +459,7 @@ export const changeMemberRoleAction = authActionClient
     })
 
     if (!target) {
-      throw new Error('Member not found.')
+      throw new AppError(AppErrorCode.NOT_FOUND, 'Member not found.')
     }
 
     const restaurant = await db.query.restaurantsTable.findFirst({
@@ -449,11 +468,12 @@ export const changeMemberRoleAction = authActionClient
     })
 
     if (!restaurant) {
-      throw new Error('Restaurant not found.')
+      throw new AppError(AppErrorCode.NOT_FOUND, 'Restaurant not found.')
     }
 
     if (target.userId === restaurant.ownerId) {
-      throw new Error(
+      throw new AppError(
+        AppErrorCode.FORBIDDEN,
         "You cannot change the owner's role. Transfer ownership to another member first."
       )
     }
@@ -469,7 +489,7 @@ export const changeMemberRoleAction = authActionClient
       .returning()
 
     if (!updated) {
-      throw new Error('Failed to update member role.')
+      throw new AppError(AppErrorCode.INTERNAL, 'Failed to update member role.')
     }
 
     return updated
@@ -491,7 +511,7 @@ export const removeMemberAction = authActionClient
         .limit(1)
 
       if (!restaurant) {
-        throw new Error('Restaurant not found.')
+        throw new AppError(AppErrorCode.NOT_FOUND, 'Restaurant not found.')
       }
 
       const [target] = await tx
@@ -507,17 +527,19 @@ export const removeMemberAction = authActionClient
         .limit(1)
 
       if (!target) {
-        throw new Error('Member not found.')
+        throw new AppError(AppErrorCode.NOT_FOUND, 'Member not found.')
       }
 
       if (target.userId === restaurant.ownerId) {
-        throw new Error(
+        throw new AppError(
+          AppErrorCode.FORBIDDEN,
           'You cannot remove the primary owner. Transfer ownership to another member first.'
         )
       }
 
       if (target.userId === user.id) {
-        throw new Error(
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
           'You cannot remove yourself. Ask another owner to remove you instead.'
         )
       }
@@ -528,7 +550,7 @@ export const removeMemberAction = authActionClient
         .returning()
 
       if (!deleted) {
-        throw new Error('Failed to remove member.')
+        throw new AppError(AppErrorCode.INTERNAL, 'Failed to remove member.')
       }
 
       return deleted
@@ -601,15 +623,21 @@ export const acceptInvitationAction = authActionClient
     })
 
     if (!invitation) {
-      throw new Error('Invitation not found.')
+      throw new AppError(AppErrorCode.NOT_FOUND, 'Invitation not found.')
     }
 
     if (invitation.status === 'accepted') {
-      throw new Error('This invitation has already been accepted.')
+      throw new AppError(
+        AppErrorCode.CONFLICT,
+        'This invitation has already been accepted.'
+      )
     }
 
     if (invitation.status === 'revoked') {
-      throw new Error('This invitation has been revoked.')
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
+        'This invitation has been revoked.'
+      )
     }
 
     if (
@@ -620,17 +648,22 @@ export const acceptInvitationAction = authActionClient
         .update(restaurantInvitationsTable)
         .set({ status: 'expired' })
         .where(eq(restaurantInvitationsTable.id, invitation.id))
-      throw new Error('This invitation has expired.')
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
+        'This invitation has expired.'
+      )
     }
 
     if (user.email.toLowerCase() !== invitation.email.toLowerCase()) {
-      throw new Error(
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
         'This invitation was sent to a different email address. Please sign in with that email.'
       )
     }
 
     if (invitation.role === 'owner') {
-      throw new Error(
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
         'This invitation is no longer valid. Ask the restaurant owner to resend it.'
       )
     }
@@ -667,7 +700,7 @@ export const acceptInvitationAction = authActionClient
     })
 
     if (!result) {
-      throw new Error('Failed to accept invitation.')
+      throw new AppError(AppErrorCode.INTERNAL, 'Failed to accept invitation.')
     }
 
     return {
@@ -684,11 +717,12 @@ export const getTransferTargetsAction = authActionClient
     })
 
     if (!restaurant) {
-      throw new Error('Restaurant not found.')
+      throw new AppError(AppErrorCode.NOT_FOUND, 'Restaurant not found.')
     }
 
     if (restaurant.ownerId !== user.id) {
-      throw new Error(
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
         'Only the primary owner can transfer ownership of this restaurant.'
       )
     }
@@ -721,7 +755,7 @@ export const transferOwnershipAction = authActionClient
     const { restaurantId, newOwnerUserId } = parsedInput
 
     if (newOwnerUserId === user.id) {
-      throw new Error('You are already the owner.')
+      throw new AppError(AppErrorCode.FORBIDDEN, 'You are already the owner.')
     }
 
     const result = await db.transaction(async tx => {
@@ -737,11 +771,14 @@ export const transferOwnershipAction = authActionClient
         .limit(1)
 
       if (!restaurant) {
-        throw new Error('Restaurant not found.')
+        throw new AppError(AppErrorCode.NOT_FOUND, 'Restaurant not found.')
       }
 
       if (restaurant.ownerId !== user.id) {
-        throw new Error('Only the restaurant owner can transfer ownership.')
+        throw new AppError(
+          AppErrorCode.FORBIDDEN,
+          'Only the restaurant owner can transfer ownership.'
+        )
       }
 
       const memberships = await tx
@@ -766,13 +803,15 @@ export const transferOwnershipAction = authActionClient
       )
 
       if (!currentOwnerMembership) {
-        throw new Error(
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
           'Current owner membership is missing. Contact support before transferring ownership.'
         )
       }
 
       if (!targetMembership) {
-        throw new Error(
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
           'The selected user is not a member of this restaurant. Invite them first.'
         )
       }
@@ -784,7 +823,10 @@ export const transferOwnershipAction = authActionClient
         .returning({ id: restaurantUsersTable.id })
 
       if (!promoted) {
-        throw new Error('Failed to promote the new owner.')
+        throw new AppError(
+          AppErrorCode.INTERNAL,
+          'Failed to promote the new owner.'
+        )
       }
 
       const [demoted] = await tx
@@ -794,7 +836,10 @@ export const transferOwnershipAction = authActionClient
         .returning({ id: restaurantUsersTable.id })
 
       if (!demoted) {
-        throw new Error('Failed to demote the previous owner.')
+        throw new AppError(
+          AppErrorCode.INTERNAL,
+          'Failed to demote the previous owner.'
+        )
       }
 
       const [updatedRestaurant] = await tx
@@ -809,7 +854,10 @@ export const transferOwnershipAction = authActionClient
         .returning({ id: restaurantsTable.id })
 
       if (!updatedRestaurant) {
-        throw new Error('Failed to transfer ownership. Please try again.')
+        throw new AppError(
+          AppErrorCode.INTERNAL,
+          'Failed to transfer ownership. Please try again.'
+        )
       }
 
       return { restaurantId, newOwnerUserId, restaurantName: restaurant.name }

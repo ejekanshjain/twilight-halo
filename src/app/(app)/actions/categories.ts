@@ -6,6 +6,7 @@ import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
 import { menuCategoriesTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
+import { AppError, AppErrorCode } from '~/lib/errors'
 import { assertMenuCategoriesQuota } from '~/lib/plan-limits'
 import {
   assertCanManageRestaurant,
@@ -27,100 +28,99 @@ import { upsertCategorySchema } from './categories.validation'
 export const upsertCategoryAction = authActionClient
   .inputSchema(upsertCategorySchema)
   .action(async ({ parsedInput, ctx: { user } }) => {
-    try {
-      const { id, ...data } = parsedInput
+    const { id, ...data } = parsedInput
 
-      await assertCanManageRestaurant(data.restaurantId, user.id)
+    await assertCanManageRestaurant(data.restaurantId, user.id)
 
-      if (id) {
-        const existing = await db.query.menuCategoriesTable.findFirst({
-          where: and(
-            eq(menuCategoriesTable.id, id),
-            eq(menuCategoriesTable.restaurantId, data.restaurantId)
-          ),
-          columns: { imageUrl: true }
-        })
-
-        const newKey = data.imageUrl || null
-        const oldKey = existing?.imageUrl || null
-        const newIsR2Key = isR2Key(newKey)
-        const oldIsR2Key = isR2Key(oldKey)
-
-        if (isR2Configured() && newIsR2Key && newKey !== oldKey) {
-          await assertOwnedR2Key(newKey, data.restaurantId)
-        }
-
-        const [updated] = await db
-          .update(menuCategoriesTable)
-          .set({
-            ...data,
-            imageUrl: data.imageUrl || null,
-            description: data.description || null
-          })
-          .where(
-            and(
-              eq(menuCategoriesTable.id, id),
-              eq(menuCategoriesTable.restaurantId, data.restaurantId)
-            )
-          )
-          .returning()
-
-        if (!updated) {
-          throw new Error('Category not found or failed to update.')
-        }
-
-        if (isR2Configured()) {
-          if (newIsR2Key && newKey !== oldKey) {
-            await confirmUpload(
-              newKey,
-              data.restaurantId,
-              oldIsR2Key ? oldKey : null
-            ).catch(err =>
-              console.error('confirmUpload failed (non-fatal):', err)
-            )
-          } else if (!newKey && oldIsR2Key) {
-            await deleteOwnedFile(oldKey, data.restaurantId).catch(() => {})
-          }
-        }
-
-        return updated
-      }
-
-      await assertMenuCategoriesQuota(data.restaurantId)
+    if (id) {
+      const existing = await db.query.menuCategoriesTable.findFirst({
+        where: and(
+          eq(menuCategoriesTable.id, id),
+          eq(menuCategoriesTable.restaurantId, data.restaurantId)
+        ),
+        columns: { imageUrl: true }
+      })
 
       const newKey = data.imageUrl || null
+      const oldKey = existing?.imageUrl || null
       const newIsR2Key = isR2Key(newKey)
+      const oldIsR2Key = isR2Key(oldKey)
 
-      if (isR2Configured() && newIsR2Key) {
+      if (isR2Configured() && newIsR2Key && newKey !== oldKey) {
         await assertOwnedR2Key(newKey, data.restaurantId)
       }
 
-      const [inserted] = await db
-        .insert(menuCategoriesTable)
-        .values({
+      const [updated] = await db
+        .update(menuCategoriesTable)
+        .set({
           ...data,
           imageUrl: data.imageUrl || null,
           description: data.description || null
         })
+        .where(
+          and(
+            eq(menuCategoriesTable.id, id),
+            eq(menuCategoriesTable.restaurantId, data.restaurantId)
+          )
+        )
         .returning()
 
-      if (!inserted) {
-        throw new Error('Failed to create category record.')
-      }
-
-      if (isR2Configured() && newIsR2Key) {
-        await confirmUpload(newKey, data.restaurantId).catch(err =>
-          console.error('confirmUpload failed (non-fatal):', err)
+      if (!updated) {
+        throw new AppError(
+          AppErrorCode.NOT_FOUND,
+          'Category not found or failed to update.'
         )
       }
 
-      return inserted
-    } catch (err: any) {
-      console.error('Failed to upsert category:', err)
-      throw new Error(
-        err.message || 'An unexpected error occurred while saving the category.'
+      if (isR2Configured()) {
+        if (newIsR2Key && newKey !== oldKey) {
+          await confirmUpload(
+            newKey,
+            data.restaurantId,
+            oldIsR2Key ? oldKey : null
+          ).catch(err =>
+            console.error('confirmUpload failed (non-fatal):', err)
+          )
+        } else if (!newKey && oldIsR2Key) {
+          await deleteOwnedFile(oldKey, data.restaurantId).catch(() => {})
+        }
+      }
+
+      return updated
+    }
+
+    await assertMenuCategoriesQuota(data.restaurantId)
+
+    const newKey = data.imageUrl || null
+    const newIsR2Key = isR2Key(newKey)
+
+    if (isR2Configured() && newIsR2Key) {
+      await assertOwnedR2Key(newKey, data.restaurantId)
+    }
+
+    const [inserted] = await db
+      .insert(menuCategoriesTable)
+      .values({
+        ...data,
+        imageUrl: data.imageUrl || null,
+        description: data.description || null
+      })
+      .returning()
+
+    if (!inserted) {
+      throw new AppError(
+        AppErrorCode.INTERNAL,
+        'Failed to create category record.'
       )
     }
+
+    if (isR2Configured() && newIsR2Key) {
+      await confirmUpload(newKey, data.restaurantId).catch(err =>
+        console.error('confirmUpload failed (non-fatal):', err)
+      )
+    }
+
+    return inserted
   })
 
 export const deleteCategoryAction = authActionClient
@@ -128,49 +128,36 @@ export const deleteCategoryAction = authActionClient
     z.object({ id: stringValidation, restaurantId: stringValidation })
   )
   .action(async ({ parsedInput: { id, restaurantId }, ctx: { user } }) => {
-    try {
-      await assertCanManageRestaurant(restaurantId, user.id)
+    await assertCanManageRestaurant(restaurantId, user.id)
 
-      const [deleted] = await db
-        .delete(menuCategoriesTable)
-        .where(
-          and(
-            eq(menuCategoriesTable.id, id),
-            eq(menuCategoriesTable.restaurantId, restaurantId)
-          )
+    const [deleted] = await db
+      .delete(menuCategoriesTable)
+      .where(
+        and(
+          eq(menuCategoriesTable.id, id),
+          eq(menuCategoriesTable.restaurantId, restaurantId)
         )
-        .returning()
+      )
+      .returning()
 
-      if (!deleted) {
-        throw new Error('Category not found or failed to delete.')
-      }
-
-      return deleted
-    } catch (err: any) {
-      console.error('Failed to delete category:', err)
-      throw new Error(
-        err.message ||
-          'An unexpected error occurred while deleting the category.'
+    if (!deleted) {
+      throw new AppError(
+        AppErrorCode.NOT_FOUND,
+        'Category not found or failed to delete.'
       )
     }
+
+    return deleted
   })
 
 async function getCategories(restaurantId: string) {
-  try {
-    const categories = await db
-      .select()
-      .from(menuCategoriesTable)
-      .where(eq(menuCategoriesTable.restaurantId, restaurantId))
-      .orderBy(
-        asc(menuCategoriesTable.sortOrder),
-        asc(menuCategoriesTable.name)
-      )
+  const categories = await db
+    .select()
+    .from(menuCategoriesTable)
+    .where(eq(menuCategoriesTable.restaurantId, restaurantId))
+    .orderBy(asc(menuCategoriesTable.sortOrder), asc(menuCategoriesTable.name))
 
-    return categories
-  } catch (err) {
-    console.error('Database Error: getCategories', err)
-    return []
-  }
+  return categories
 }
 
 export const getCategoriesAction = authActionClient

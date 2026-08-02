@@ -12,6 +12,7 @@ import {
 } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { MAX_FILTER_VALUES } from '~/lib/constants'
+import { AppError, AppErrorCode } from '~/lib/errors'
 import { assertTableQuota } from '~/lib/plan-limits'
 import {
   assertCanManageRestaurant,
@@ -25,61 +26,60 @@ import { upsertTableSchema } from './tables.validation'
 export const upsertTableAction = authActionClient
   .inputSchema(upsertTableSchema)
   .action(async ({ parsedInput, ctx: { user } }) => {
-    try {
-      const { id, ...data } = parsedInput
+    const { id, ...data } = parsedInput
 
-      await assertCanManageRestaurant(data.restaurantId, user.id)
+    await assertCanManageRestaurant(data.restaurantId, user.id)
 
-      const slug =
-        data.slug ||
-        data.name
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/(^-|-$)/g, '')
+    const slug =
+      data.slug ||
+      data.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '')
 
-      if (id) {
-        const [updated] = await db
-          .update(restaurantTablesTable)
-          .set({
-            ...data,
-            slug
-          })
-          .where(
-            and(
-              eq(restaurantTablesTable.id, id),
-              eq(restaurantTablesTable.restaurantId, data.restaurantId)
-            )
-          )
-          .returning()
-
-        if (!updated) {
-          throw new Error('Table not found or failed to update.')
-        }
-
-        return updated
-      }
-
-      await assertTableQuota(data.restaurantId)
-
-      const [inserted] = await db
-        .insert(restaurantTablesTable)
-        .values({
+    if (id) {
+      const [updated] = await db
+        .update(restaurantTablesTable)
+        .set({
           ...data,
           slug
         })
+        .where(
+          and(
+            eq(restaurantTablesTable.id, id),
+            eq(restaurantTablesTable.restaurantId, data.restaurantId)
+          )
+        )
         .returning()
 
-      if (!inserted) {
-        throw new Error('Failed to create table record.')
+      if (!updated) {
+        throw new AppError(
+          AppErrorCode.NOT_FOUND,
+          'Table not found or failed to update.'
+        )
       }
 
-      return inserted
-    } catch (err: any) {
-      console.error('Failed to upsert table:', err)
-      throw new Error(
-        err.message || 'An unexpected error occurred while saving the table.'
+      return updated
+    }
+
+    await assertTableQuota(data.restaurantId)
+
+    const [inserted] = await db
+      .insert(restaurantTablesTable)
+      .values({
+        ...data,
+        slug
+      })
+      .returning()
+
+    if (!inserted) {
+      throw new AppError(
+        AppErrorCode.INTERNAL,
+        'Failed to create table record.'
       )
     }
+
+    return inserted
   })
 
 export const deleteTableAction = authActionClient
@@ -87,56 +87,67 @@ export const deleteTableAction = authActionClient
     z.object({ id: stringValidation, restaurantId: stringValidation })
   )
   .action(async ({ parsedInput: { id, restaurantId }, ctx: { user } }) => {
-    try {
-      await assertCanManageRestaurant(restaurantId, user.id)
+    await assertCanManageRestaurant(restaurantId, user.id)
 
-      const [sessions, orders, invoices] = await Promise.all([
-        db
-          .select({ count: count() })
-          .from(restaurantTableSessionsTable)
-          .where(eq(restaurantTableSessionsTable.tableId, id)),
-        db
-          .select({ count: count() })
-          .from(salesOrdersTable)
-          .where(eq(salesOrdersTable.tableId, id)),
-        db
-          .select({ count: count() })
-          .from(invoicesTable)
-          .where(eq(invoicesTable.tableId, id))
-      ])
-
-      const linked =
-        (sessions[0]?.count ?? 0) +
-        (orders[0]?.count ?? 0) +
-        (invoices[0]?.count ?? 0)
-
-      if (linked > 0) {
-        throw new Error(
-          'This table has service history and cannot be deleted. Set it to inactive instead to take it out of use.'
-        )
-      }
-
-      const [deleted] = await db
-        .delete(restaurantTablesTable)
-        .where(
-          and(
-            eq(restaurantTablesTable.id, id),
-            eq(restaurantTablesTable.restaurantId, restaurantId)
-          )
-        )
-        .returning()
-
-      if (!deleted) {
-        throw new Error('Table not found or failed to delete.')
-      }
-
-      return deleted
-    } catch (err: any) {
-      console.error('Failed to delete table:', err)
-      throw new Error(
-        err.message || 'An unexpected error occurred while deleting the table.'
+    const table = await db.query.restaurantTablesTable.findFirst({
+      where: and(
+        eq(restaurantTablesTable.id, id),
+        eq(restaurantTablesTable.restaurantId, restaurantId)
+      ),
+      columns: { id: true }
+    })
+    if (!table) {
+      throw new AppError(
+        AppErrorCode.NOT_FOUND,
+        'Table not found or failed to delete.'
       )
     }
+
+    const [sessions, orders, invoices] = await Promise.all([
+      db
+        .select({ count: count() })
+        .from(restaurantTableSessionsTable)
+        .where(eq(restaurantTableSessionsTable.tableId, id)),
+      db
+        .select({ count: count() })
+        .from(salesOrdersTable)
+        .where(eq(salesOrdersTable.tableId, id)),
+      db
+        .select({ count: count() })
+        .from(invoicesTable)
+        .where(eq(invoicesTable.tableId, id))
+    ])
+
+    const linked =
+      (sessions[0]?.count ?? 0) +
+      (orders[0]?.count ?? 0) +
+      (invoices[0]?.count ?? 0)
+
+    if (linked > 0) {
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
+        'This table has service history and cannot be deleted. Set it to inactive instead to take it out of use.'
+      )
+    }
+
+    const [deleted] = await db
+      .delete(restaurantTablesTable)
+      .where(
+        and(
+          eq(restaurantTablesTable.id, id),
+          eq(restaurantTablesTable.restaurantId, restaurantId)
+        )
+      )
+      .returning()
+
+    if (!deleted) {
+      throw new AppError(
+        AppErrorCode.NOT_FOUND,
+        'Table not found or failed to delete.'
+      )
+    }
+
+    return deleted
   })
 
 export const getTablesAction = authActionClient

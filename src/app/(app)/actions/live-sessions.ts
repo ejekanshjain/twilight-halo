@@ -24,6 +24,7 @@ import {
   toDecimal
 } from '~/lib/calculation'
 import { MAX_LINE_ITEM_ADD_ONS, MAX_ORDER_ITEMS } from '~/lib/constants'
+import { AppError, AppErrorCode } from '~/lib/errors'
 import { assertOrderQuota } from '~/lib/plan-limits'
 import {
   assertCanOperateRestaurant,
@@ -111,7 +112,7 @@ export const startTableSessionAction = authActionClient
     })
 
     if (!table) {
-      throw new Error('Table not found or inactive.')
+      throw new AppError(AppErrorCode.NOT_FOUND, 'Table not found or inactive.')
     }
 
     const existing = await db.query.restaurantTableSessionsTable.findFirst({
@@ -131,7 +132,8 @@ export const startTableSessionAction = authActionClient
       .onConflictDoNothing()
       .returning({ id: restaurantTableSessionsTable.id })
 
-    if (!created) throw new Error('Failed to start session.')
+    if (!created)
+      throw new AppError(AppErrorCode.INTERNAL, 'Failed to start session.')
 
     return created
   })
@@ -157,7 +159,8 @@ export const getLiveSessionAction = authActionClient
         }
       })
 
-      if (!session) throw new Error('Session not found.')
+      if (!session)
+        throw new AppError(AppErrorCode.NOT_FOUND, 'Session not found.')
       return session
     }
   )
@@ -273,7 +276,8 @@ export const createSessionOrderAction = authActionClient
       }
     })
 
-    if (!session) throw new Error('Active session not found.')
+    if (!session)
+      throw new AppError(AppErrorCode.NOT_FOUND, 'Active session not found.')
 
     await assertOrderQuota(restaurantId)
 
@@ -321,7 +325,10 @@ export const createSessionOrderAction = authActionClient
     })
 
     if (menuItems.length !== menuItemIds.length) {
-      throw new Error('One or more menu items are no longer available.')
+      throw new AppError(
+        AppErrorCode.NOT_FOUND,
+        'One or more menu items are no longer available.'
+      )
     }
 
     const menuItemById = new Map(menuItems.map(item => [item.id, item]))
@@ -356,7 +363,10 @@ export const createSessionOrderAction = authActionClient
     const orderLines = items.map((line, index) => {
       const menuItem = menuItemById.get(line.menuItemId)
       if (!menuItem) {
-        throw new Error('One or more menu items are no longer available.')
+        throw new AppError(
+          AppErrorCode.NOT_FOUND,
+          'One or more menu items are no longer available.'
+        )
       }
 
       const resolution = resolveAddOnSelection(
@@ -364,7 +374,7 @@ export const createSessionOrderAction = authActionClient
         line.addOnIds ?? []
       )
       if (!resolution.valid) {
-        throw new Error(resolution.reason)
+        throw new AppError(AppErrorCode.BAD_REQUEST, resolution.reason)
       }
 
       const unitPrice = toDecimal(menuItem.price)
@@ -433,7 +443,8 @@ export const createSessionOrderAction = authActionClient
           orderNumber: salesOrdersTable.orderNumber
         })
 
-      if (!order) throw new Error('Failed to create order.')
+      if (!order)
+        throw new AppError(AppErrorCode.INTERNAL, 'Failed to create order.')
 
       for (let i = 0; i < orderLines.length; i++) {
         const line = orderLines[i]!
@@ -458,7 +469,11 @@ export const createSessionOrderAction = authActionClient
           })
           .returning({ id: salesOrderItemsTable.id })
 
-        if (!orderItem) throw new Error('Failed to create order item.')
+        if (!orderItem)
+          throw new AppError(
+            AppErrorCode.INTERNAL,
+            'Failed to create order item.'
+          )
 
         if (line.addOns.length) {
           await tx.insert(salesOrderItemAddOnsTable).values(

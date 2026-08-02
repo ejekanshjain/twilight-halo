@@ -121,8 +121,10 @@ export function FileUpload({
       restaurantId
     })
 
-    if (!result?.data) {
-      toast.error('Failed to prepare upload. Please try again.')
+    if (result?.serverError || !result?.data) {
+      toast.error(
+        result?.serverError || 'Failed to prepare upload. Please try again.'
+      )
       setPreview(getInitialPreview(currentUrl))
       setIsUploading(false)
       return

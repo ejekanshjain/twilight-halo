@@ -1,4 +1,5 @@
 import Decimal from 'decimal.js'
+import { AppError, AppErrorCode } from './errors'
 import { formatCurrency } from './format-currency'
 
 /**
@@ -133,7 +134,10 @@ export function toDecimal(value: string | number | Decimal) {
   const d = new Decimal(value)
 
   if (d.isNaN()) {
-    throw new Error(`Invalid decimal value: ${value}`)
+    throw new AppError(
+      AppErrorCode.BAD_REQUEST,
+      `Invalid decimal value: ${value}`
+    )
   }
 
   return d

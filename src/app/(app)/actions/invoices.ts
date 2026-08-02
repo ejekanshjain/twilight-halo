@@ -28,6 +28,7 @@ import {
 } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { toDecimal } from '~/lib/calculation'
+import { AppError, AppErrorCode } from '~/lib/errors'
 import {
   createInvoiceFromOrders,
   customerKey,
@@ -112,7 +113,8 @@ async function loadRestaurantSnapshot(restaurantId: string) {
       currencyCode: true
     }
   })
-  if (!restaurant) throw new Error('Restaurant not found.')
+  if (!restaurant)
+    throw new AppError(AppErrorCode.NOT_FOUND, 'Restaurant not found.')
   return restaurant
 }
 
@@ -142,17 +144,22 @@ async function loadOrdersForInvoice(
   })
 
   if (orders.length !== salesOrderIds.length) {
-    throw new Error('One or more orders were not found in this restaurant.')
+    throw new AppError(
+      AppErrorCode.NOT_FOUND,
+      'One or more orders were not found in this restaurant.'
+    )
   }
 
   for (const order of orders) {
     if (order.status !== 'completed') {
-      throw new Error(
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
         `Order #${order.orderNumber} is ${order.status} and cannot be invoiced. Only completed orders can be invoiced.`
       )
     }
     if (order.invoiceOrders.length > 0) {
-      throw new Error(
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
         `Order #${order.orderNumber} is already on an active invoice.`
       )
     }
@@ -304,7 +311,8 @@ export const getInvoiceByIdAction = authActionClient
         }
       })
 
-      if (!invoice) throw new Error('Invoice not found.')
+      if (!invoice)
+        throw new AppError(AppErrorCode.NOT_FOUND, 'Invoice not found.')
 
       const balanceDue = moneyString(
         deriveBalanceDue(invoice.total, invoice.amountPaid)
@@ -393,7 +401,8 @@ export const previewSessionCloseAction = authActionClient
         }
       })
 
-      if (!session) throw new Error('Active session not found.')
+      if (!session)
+        throw new AppError(AppErrorCode.NOT_FOUND, 'Active session not found.')
 
       const [activeOrders] = await db
         .select({ count: count() })
@@ -486,7 +495,10 @@ export const createInvoiceFromOrdersAction = authActionClient
         .for('update')
 
       if (lockedOrders.length !== uniqueIds.length) {
-        throw new Error('One or more orders were not found in this restaurant.')
+        throw new AppError(
+          AppErrorCode.NOT_FOUND,
+          'One or more orders were not found in this restaurant.'
+        )
       }
 
       const orders = await loadOrdersForInvoice(restaurantId, uniqueIds, tx)
@@ -506,7 +518,8 @@ export const createInvoiceFromOrdersAction = authActionClient
         .for('update')
 
       if (activeLinks.length > 0) {
-        throw new Error(
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
           'One or more selected orders are already on an active invoice.'
         )
       }
@@ -589,7 +602,8 @@ export const closeTableSessionWithInvoiceAction = authActionClient
         .for('update')
         .limit(1)
 
-      if (!session) throw new Error('Active session not found.')
+      if (!session)
+        throw new AppError(AppErrorCode.NOT_FOUND, 'Active session not found.')
 
       const [activeOrders] = await tx
         .select({ count: count() })
@@ -602,7 +616,8 @@ export const closeTableSessionWithInvoiceAction = authActionClient
         )
 
       if ((activeOrders?.count ?? 0) > 0) {
-        throw new Error(
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
           'Complete or cancel all active orders before closing this session.'
         )
       }
@@ -662,7 +677,8 @@ export const closeTableSessionWithInvoiceAction = authActionClient
                 }
               ).invoiceOrders?.length
             ) {
-              throw new Error(
+              throw new AppError(
+                AppErrorCode.BAD_REQUEST,
                 `Order #${order.orderNumber} was invoiced by another process. Retry closing the session.`
               )
             }
@@ -670,7 +686,8 @@ export const closeTableSessionWithInvoiceAction = authActionClient
 
           const keys = new Set(orders.map(o => customerKey(o)))
           if (keys.size > 1 && !customer?.customerName) {
-            throw new Error(
+            throw new AppError(
+              AppErrorCode.BAD_REQUEST,
               'Customer details differ across orders. Confirm the invoice customer before closing.'
             )
           }
@@ -726,7 +743,8 @@ export const closeTableSessionWithInvoiceAction = authActionClient
           endedAt: restaurantTableSessionsTable.endedAt
         })
 
-      if (!closed) throw new Error('Failed to close session.')
+      if (!closed)
+        throw new AppError(AppErrorCode.INTERNAL, 'Failed to close session.')
 
       return { session: closed, invoice: invoiceResult }
     })
@@ -750,18 +768,26 @@ export const recordPaymentAction = authActionClient
 
     return db.transaction(async tx => {
       const invoice = await lockInvoice(tx, invoiceId, restaurantId)
-      if (!invoice) throw new Error('Invoice not found.')
+      if (!invoice)
+        throw new AppError(AppErrorCode.NOT_FOUND, 'Invoice not found.')
       if (invoice.status !== 'issued') {
-        throw new Error('Payments can only be recorded on issued invoices.')
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
+          'Payments can only be recorded on issued invoices.'
+        )
       }
 
       if (!moneyGt(amount, 0)) {
-        throw new Error('Payment amount must be greater than zero.')
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
+          'Payment amount must be greater than zero.'
+        )
       }
 
       const balanceDue = deriveBalanceDue(invoice.total, invoice.amountPaid)
       if (moneyGt(amount, balanceDue)) {
-        throw new Error(
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
           `Payment amount exceeds balance due (${balanceDue.toFixed(2)}). Overpayment is not allowed.`
         )
       }
@@ -787,7 +813,8 @@ export const recordPaymentAction = authActionClient
           amount: paymentsTable.amount
         })
 
-      if (!payment) throw new Error('Failed to record payment.')
+      if (!payment)
+        throw new AppError(AppErrorCode.INTERNAL, 'Failed to record payment.')
 
       const caches = await recomputeInvoicePaymentCaches(
         tx,
@@ -842,24 +869,32 @@ export const voidPaymentAction = authActionClient
     return db.transaction(async tx => {
       // invoice → payment (same order as voidInvoiceAction)
       const locked = await lockInvoiceThenPayment(tx, paymentId, restaurantId)
-      if (!locked) throw new Error('Payment not found.')
+      if (!locked)
+        throw new AppError(AppErrorCode.NOT_FOUND, 'Payment not found.')
       const { invoice, payment } = locked
 
       if (payment.status === 'voided') {
-        throw new Error('This payment is already voided.')
+        throw new AppError(
+          AppErrorCode.CONFLICT,
+          'This payment is already voided.'
+        )
       }
       if (
         payment.status === 'partially_refunded' ||
         payment.status === 'refunded' ||
         moneyGt(payment.refundedAmount, 0)
       ) {
-        throw new Error(
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
           'Payments with refunds cannot be voided. Use refunds for money that was actually received.'
         )
       }
 
       if (invoice.status !== 'issued') {
-        throw new Error('Cannot void a payment on a voided invoice.')
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
+          'Cannot void a payment on a voided invoice.'
+        )
       }
 
       await tx
@@ -910,28 +945,39 @@ export const refundPaymentAction = authActionClient
     return db.transaction(async tx => {
       // invoice → payment (same order as voidInvoiceAction)
       const locked = await lockInvoiceThenPayment(tx, paymentId, restaurantId)
-      if (!locked) throw new Error('Payment not found.')
+      if (!locked)
+        throw new AppError(AppErrorCode.NOT_FOUND, 'Payment not found.')
       const { invoice, payment } = locked
 
       if (payment.status === 'voided') {
-        throw new Error('Cannot refund a voided payment.')
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
+          'Cannot refund a voided payment.'
+        )
       }
 
       if (!moneyGt(amount, 0)) {
-        throw new Error('Refund amount must be greater than zero.')
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
+          'Refund amount must be greater than zero.'
+        )
       }
 
       const remaining = roundMoney2(payment.amount).sub(
         roundMoney2(payment.refundedAmount)
       )
       if (moneyGt(amount, remaining)) {
-        throw new Error(
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
           `Refund exceeds remaining refundable amount (${remaining.toFixed(2)}).`
         )
       }
 
       if (invoice.status !== 'issued') {
-        throw new Error('Cannot refund a payment on a voided invoice.')
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
+          'Cannot refund a payment on a voided invoice.'
+        )
       }
 
       const newRefunded = toDecimal(payment.refundedAmount).add(
@@ -995,9 +1041,13 @@ export const voidInvoiceAction = authActionClient
     return db.transaction(async tx => {
       // invoice → payments. Payment refund/void use the same parent-first order.
       const invoice = await lockInvoice(tx, invoiceId, restaurantId)
-      if (!invoice) throw new Error('Invoice not found.')
+      if (!invoice)
+        throw new AppError(AppErrorCode.NOT_FOUND, 'Invoice not found.')
       if (invoice.status !== 'issued') {
-        throw new Error('This invoice is already voided.')
+        throw new AppError(
+          AppErrorCode.CONFLICT,
+          'This invoice is already voided.'
+        )
       }
 
       const payments = await tx
@@ -1011,14 +1061,16 @@ export const voidInvoiceAction = authActionClient
           payment.status === 'completed' ||
           payment.status === 'partially_refunded'
         ) {
-          throw new Error(
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
             'Resolve all payments (void mistaken entries or fully refund received money) before voiding this invoice.'
           )
         }
       }
 
       if (!moneyEq(invoice.amountPaid, 0)) {
-        throw new Error(
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
           'Invoice still has a net amount paid. Fully refund or void payments first.'
         )
       }

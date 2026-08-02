@@ -15,6 +15,7 @@ import {
   MAX_CART_TOTAL_ITEMS,
   MAX_LINE_ITEM_ADD_ONS
 } from '~/lib/constants'
+import { AppError, AppErrorCode } from '~/lib/errors'
 import { actionClient } from '~/lib/safe-action'
 import { stringValidation } from '~/lib/validations'
 import { getCartItemsHelper, handleCartSession } from './lib'
@@ -27,15 +28,10 @@ export const getCartItems = actionClient
     })
   )
   .action(async ({ parsedInput: { restaurantId, tableId } }) => {
-    try {
-      const cartSessionId = await handleCartSession(restaurantId, tableId)
-      if (!cartSessionId) return null
+    const cartSessionId = await handleCartSession(restaurantId, tableId)
+    if (!cartSessionId) return null
 
-      return await getCartItemsHelper(cartSessionId, restaurantId)
-    } catch (err) {
-      console.error('Actions Error: getCartItems', err)
-      return null
-    }
+    return await getCartItemsHelper(cartSessionId, restaurantId)
   })
 
 export const addToCart = actionClient
@@ -52,152 +48,148 @@ export const addToCart = actionClient
     async ({
       parsedInput: { restaurantId, tableId, itemId, quantity, addOnIds }
     }) => {
-      try {
-        const [cartSessionId, item] = await Promise.all([
-          handleCartSession(restaurantId, tableId),
-          db.query.menuItemsTable.findFirst({
-            where: and(
-              eq(menuItemsTable.id, itemId),
-              eq(menuItemsTable.restaurantId, restaurantId),
-              eq(menuItemsTable.status, 'active'),
-              eq(menuItemsTable.isAvailable, true)
-            ),
-            columns: {
-              id: true
-            },
-            with: {
-              addOnGroups: {
-                columns: {
-                  id: true,
-                  name: true,
-                  isRequired: true,
-                  minSelections: true,
-                  maxSelections: true
-                },
-                with: {
-                  addOns: {
-                    where: eq(menuItemAddOnsTable.isAvailable, true),
-                    columns: {
-                      id: true,
-                      name: true,
-                      price: true,
-                      isAvailable: true
-                    }
+      const [cartSessionId, item] = await Promise.all([
+        handleCartSession(restaurantId, tableId),
+        db.query.menuItemsTable.findFirst({
+          where: and(
+            eq(menuItemsTable.id, itemId),
+            eq(menuItemsTable.restaurantId, restaurantId),
+            eq(menuItemsTable.status, 'active'),
+            eq(menuItemsTable.isAvailable, true)
+          ),
+          columns: {
+            id: true
+          },
+          with: {
+            addOnGroups: {
+              columns: {
+                id: true,
+                name: true,
+                isRequired: true,
+                minSelections: true,
+                maxSelections: true
+              },
+              with: {
+                addOns: {
+                  where: eq(menuItemAddOnsTable.isAvailable, true),
+                  columns: {
+                    id: true,
+                    name: true,
+                    price: true,
+                    isAvailable: true
                   }
                 }
               }
             }
-          })
-        ])
+          }
+        })
+      ])
 
-        if (!cartSessionId || !item) {
+      if (!cartSessionId || !item) {
+        return null
+      }
+
+      return await db.transaction(async tx => {
+        const existingCartItems = await tx.query.cartItemsTable.findMany({
+          where: and(
+            eq(cartItemsTable.cartId, cartSessionId),
+            eq(cartItemsTable.menuItemId, itemId)
+          ),
+          columns: {
+            id: true,
+            quantity: true
+          },
+          with: {
+            addOns: {
+              columns: {
+                addOnId: true
+              }
+            }
+          }
+        })
+
+        if (existingCartItems.length) {
+          const newItemAddOnsString = JSON.stringify(addOnIds?.sort() || [])
+
+          for (const existingCartItem of existingCartItems) {
+            const existingAddOnIdsString = JSON.stringify(
+              existingCartItem.addOns.map(addOn => addOn.addOnId).sort()
+            )
+
+            if (existingAddOnIdsString === newItemAddOnsString) {
+              if (
+                Math.round(existingCartItem.quantity + quantity) >
+                MAX_CART_ITEM_QUANTITY
+              ) {
+                return null
+              }
+
+              await tx
+                .update(cartItemsTable)
+                .set({
+                  quantity: existingCartItem.quantity + quantity
+                })
+                .where(eq(cartItemsTable.id, existingCartItem.id))
+
+              return true
+            }
+          }
+        }
+
+        let resolvedAddOns: { addOnId: string }[] = []
+        if (item.addOnGroups.length) {
+          const resolution = resolveAddOnSelection(
+            item.addOnGroups,
+            addOnIds ?? []
+          )
+          if (!resolution.valid) {
+            return null
+          }
+          resolvedAddOns = resolution.addOns.map(a => ({
+            addOnId: a.addOnId
+          }))
+        }
+
+        const totalCartItems = await tx
+          .select({
+            count: count()
+          })
+          .from(cartItemsTable)
+          .where(and(eq(cartItemsTable.cartId, cartSessionId)))
+
+        if ((totalCartItems[0]?.count || 0) >= MAX_CART_TOTAL_ITEMS) {
           return null
         }
 
-        return await db.transaction(async tx => {
-          const existingCartItems = await tx.query.cartItemsTable.findMany({
-            where: and(
-              eq(cartItemsTable.cartId, cartSessionId),
-              eq(cartItemsTable.menuItemId, itemId)
-            ),
-            columns: {
-              id: true,
-              quantity: true
-            },
-            with: {
-              addOns: {
-                columns: {
-                  addOnId: true
-                }
-              }
-            }
+        const [newCartItem] = await tx
+          .insert(cartItemsTable)
+          .values({
+            cartId: cartSessionId,
+            menuItemId: itemId,
+            quantity
+          })
+          .returning({
+            id: cartItemsTable.id
           })
 
-          if (existingCartItems.length) {
-            const newItemAddOnsString = JSON.stringify(addOnIds?.sort() || [])
+        if (!newCartItem) {
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            'Could not add that item to your cart. Please try again.'
+          )
+        }
 
-            for (const existingCartItem of existingCartItems) {
-              const existingAddOnIdsString = JSON.stringify(
-                existingCartItem.addOns.map(addOn => addOn.addOnId).sort()
-              )
-
-              if (existingAddOnIdsString === newItemAddOnsString) {
-                if (
-                  Math.round(existingCartItem.quantity + quantity) >
-                  MAX_CART_ITEM_QUANTITY
-                ) {
-                  return null
-                }
-
-                await tx
-                  .update(cartItemsTable)
-                  .set({
-                    quantity: existingCartItem.quantity + quantity
-                  })
-                  .where(eq(cartItemsTable.id, existingCartItem.id))
-
-                return true
-              }
-            }
-          }
-
-          let resolvedAddOns: { addOnId: string }[] = []
-          if (item.addOnGroups.length) {
-            const resolution = resolveAddOnSelection(
-              item.addOnGroups,
-              addOnIds ?? []
-            )
-            if (!resolution.valid) {
-              return null
-            }
-            resolvedAddOns = resolution.addOns.map(a => ({
-              addOnId: a.addOnId
+        if (resolvedAddOns.length) {
+          await tx.insert(cartItemAddOnsTable).values(
+            resolvedAddOns.map(addOn => ({
+              cartItemId: newCartItem.id,
+              addOnId: addOn.addOnId
             }))
-          }
+          )
+        }
 
-          const totalCartItems = await tx
-            .select({
-              count: count()
-            })
-            .from(cartItemsTable)
-            .where(and(eq(cartItemsTable.cartId, cartSessionId)))
-
-          if ((totalCartItems[0]?.count || 0) >= MAX_CART_TOTAL_ITEMS) {
-            return null
-          }
-
-          const [newCartItem] = await tx
-            .insert(cartItemsTable)
-            .values({
-              cartId: cartSessionId,
-              menuItemId: itemId,
-              quantity
-            })
-            .returning({
-              id: cartItemsTable.id
-            })
-
-          if (!newCartItem) {
-            throw new Error(
-              'Could not add that item to your cart. Please try again.'
-            )
-          }
-
-          if (resolvedAddOns.length) {
-            await tx.insert(cartItemAddOnsTable).values(
-              resolvedAddOns.map(addOn => ({
-                cartItemId: newCartItem.id,
-                addOnId: addOn.addOnId
-              }))
-            )
-          }
-
-          return true
-        })
-      } catch (err) {
-        console.error('Actions Error: addToCart', err)
-        return null
-      }
+        return true
+      })
     }
   )
 
@@ -214,36 +206,31 @@ export const updateCartItemQuantity = actionClient
     async ({
       parsedInput: { restaurantId, tableId, cartItemId, quantity }
     }) => {
-      try {
-        const cartSessionId = await handleCartSession(restaurantId, tableId)
-        if (!cartSessionId) return null
+      const cartSessionId = await handleCartSession(restaurantId, tableId)
+      if (!cartSessionId) return null
 
-        if (!quantity) {
-          await db
-            .delete(cartItemsTable)
-            .where(
-              and(
-                eq(cartItemsTable.id, cartItemId),
-                eq(cartItemsTable.cartId, cartSessionId)
-              )
+      if (!quantity) {
+        await db
+          .delete(cartItemsTable)
+          .where(
+            and(
+              eq(cartItemsTable.id, cartItemId),
+              eq(cartItemsTable.cartId, cartSessionId)
             )
-        } else {
-          await db
-            .update(cartItemsTable)
-            .set({ quantity })
-            .where(
-              and(
-                eq(cartItemsTable.id, cartItemId),
-                eq(cartItemsTable.cartId, cartSessionId)
-              )
+          )
+      } else {
+        await db
+          .update(cartItemsTable)
+          .set({ quantity })
+          .where(
+            and(
+              eq(cartItemsTable.id, cartItemId),
+              eq(cartItemsTable.cartId, cartSessionId)
             )
-        }
-
-        return true
-      } catch (err) {
-        console.error('Actions Error: updateCartItemQuantity', err)
-        return null
+          )
       }
+
+      return true
     }
   )
 
@@ -256,22 +243,17 @@ export const removeCartItem = actionClient
     })
   )
   .action(async ({ parsedInput: { restaurantId, tableId, cartItemId } }) => {
-    try {
-      const cartSessionId = await handleCartSession(restaurantId, tableId)
-      if (!cartSessionId) return null
+    const cartSessionId = await handleCartSession(restaurantId, tableId)
+    if (!cartSessionId) return null
 
-      await db
-        .delete(cartItemsTable)
-        .where(
-          and(
-            eq(cartItemsTable.id, cartItemId),
-            eq(cartItemsTable.cartId, cartSessionId)
-          )
+    await db
+      .delete(cartItemsTable)
+      .where(
+        and(
+          eq(cartItemsTable.id, cartItemId),
+          eq(cartItemsTable.cartId, cartSessionId)
         )
+      )
 
-      return true
-    } catch (err) {
-      console.error('Actions Error: removeCartItem', err)
-      return null
-    }
+    return true
   })

@@ -261,7 +261,7 @@ export const getMenuItemImagesAction = authActionClient
 export async function getItemsFromImages(formData: FormData) {
   const authSession = await getAuthSession()
   if (!authSession?.user) {
-    throw new Error('Unauthorized')
+    throw new AppError(AppErrorCode.UNAUTHORIZED, 'Unauthorized')
   }
 
   const images = formData
@@ -270,7 +270,8 @@ export async function getItemsFromImages(formData: FormData) {
   if (!images.length) return []
 
   if (images.length > MAX_MENU_IMPORT_IMAGES) {
-    throw new Error(
+    throw new AppError(
+      AppErrorCode.BAD_REQUEST,
       `You can upload at most ${MAX_MENU_IMPORT_IMAGES} images at a time.`
     )
   }
@@ -281,10 +282,16 @@ export async function getItemsFromImages(formData: FormData) {
         image.type as (typeof MENU_IMPORT_IMAGE_MIME_TYPES)[number]
       )
     ) {
-      throw new Error('Only JPEG and PNG images are supported.')
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
+        'Only JPEG and PNG images are supported.'
+      )
     }
     if (image.size > MAX_FILE_SIZE_BYTES) {
-      throw new Error(`Each image must be under ${MAX_FILE_SIZE_MB}MB.`)
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
+        `Each image must be under ${MAX_FILE_SIZE_MB}MB.`
+      )
     }
   }
 
@@ -322,8 +329,12 @@ export async function getItemsFromImages(formData: FormData) {
 
     return result.output.items
   } catch (err) {
+    if (err instanceof AppError) throw err
     console.error('Error in getItemsFromImages:', err)
-    throw new Error('Failed to extract menu items from the images.')
+    throw new AppError(
+      AppErrorCode.INTERNAL,
+      'Failed to extract menu items from the images.'
+    )
   }
 }
 

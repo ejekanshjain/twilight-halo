@@ -15,6 +15,7 @@ import {
   type invoiceSettlementStatusEnum
 } from '~/db/schema'
 import { toDecimal } from '~/lib/calculation'
+import { AppError, AppErrorCode } from './errors'
 
 export { PAYMENT_METHOD_LABELS } from '~/lib/billing-domain'
 export type { PaymentMethod } from '~/lib/billing-domain'
@@ -352,14 +353,18 @@ export async function createInvoiceFromOrders(
   } = params
 
   if (orders.length === 0) {
-    throw new Error(
+    throw new AppError(
+      AppErrorCode.BAD_REQUEST,
       'At least one completed order is required to create an invoice.'
     )
   }
 
   const currencyCodes = new Set(orders.map(o => o.currencyCode))
   if (currencyCodes.size !== 1) {
-    throw new Error('All orders on one invoice must share the same currency.')
+    throw new AppError(
+      AppErrorCode.BAD_REQUEST,
+      'All orders on one invoice must share the same currency.'
+    )
   }
 
   const currencyCode = orders[0]!.currencyCode
@@ -427,7 +432,8 @@ export async function createInvoiceFromOrders(
     })
     .returning()
 
-  if (!invoice) throw new Error('Failed to create invoice.')
+  if (!invoice)
+    throw new AppError(AppErrorCode.INTERNAL, 'Failed to create invoice.')
 
   await tx.insert(invoiceOrdersTable).values(
     orders.map(order => ({
@@ -458,7 +464,11 @@ export async function createInvoiceFromOrders(
         })
         .returning({ id: invoiceItemsTable.id })
 
-      if (!invoiceItem) throw new Error('Failed to create invoice item.')
+      if (!invoiceItem)
+        throw new AppError(
+          AppErrorCode.INTERNAL,
+          'Failed to create invoice item.'
+        )
 
       if (item.addOns.length) {
         await tx.insert(invoiceItemAddOnsTable).values(

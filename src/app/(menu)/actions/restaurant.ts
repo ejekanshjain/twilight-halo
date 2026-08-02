@@ -16,30 +16,25 @@ const getRestaurantBySlug = actionClient
     })
   )
   .action(async ({ parsedInput: { slug } }) => {
-    try {
-      const restaurant = await db.query.restaurantsTable.findFirst({
-        where: eq(restaurantsTable.slug, slug),
-        columns: {
-          id: true,
-          name: true,
-          slug: true,
-          enableOrdering: true,
-          enablePayment: true,
-          currencyCode: true,
-          timezone: true,
-          theme: true,
-          logoUrl: true
-        }
-      })
+    const restaurant = await db.query.restaurantsTable.findFirst({
+      where: eq(restaurantsTable.slug, slug),
+      columns: {
+        id: true,
+        name: true,
+        slug: true,
+        enableOrdering: true,
+        enablePayment: true,
+        currencyCode: true,
+        timezone: true,
+        theme: true,
+        logoUrl: true
+      }
+    })
 
-      if (restaurant?.logoUrl)
-        restaurant.logoUrl = resolveImageUrl(restaurant.logoUrl)
+    if (restaurant?.logoUrl)
+      restaurant.logoUrl = resolveImageUrl(restaurant.logoUrl)
 
-      return restaurant
-    } catch (err) {
-      console.error('Actions Error: getRestaurantBySlug', err)
-      return null
-    }
+    return restaurant
   })
 
 export const getRestaurantBySlugCached = cache(getRestaurantBySlug)

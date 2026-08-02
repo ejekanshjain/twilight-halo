@@ -22,6 +22,7 @@ import {
   Calc_TransactionItem,
   calculate
 } from '~/lib/calculation'
+import { AppError, AppErrorCode } from '~/lib/errors'
 import { assertOrderQuota, getRestaurantPlanCached } from '~/lib/plan-limits'
 import { actionClient } from '~/lib/safe-action'
 import { stringValidation } from '~/lib/validations'
@@ -89,7 +90,7 @@ async function getOrCreateActiveTableSession(
     })
 
   if (!created) {
-    throw new Error('Failed to create table session.')
+    throw new AppError(AppErrorCode.INTERNAL, 'Failed to create table session.')
   }
 
   return created.id
@@ -108,223 +109,222 @@ export const createOrderAction = actionClient
         customerNotes
       }
     }) => {
-      try {
-        const guestSessionId = await handleGuestSession(true)
-        const cartId = await handleCartSession(
+      const guestSessionId = await handleGuestSession(true)
+      const cartId = await handleCartSession(
+        restaurantId,
+        tableId,
+        guestSessionId
+      )
+      if (!cartId)
+        throw new AppError(AppErrorCode.NOT_FOUND, 'Cart session not found.')
+
+      const [restaurant, plan, cartItems, , tableExists] = await Promise.all([
+        db.query.restaurantsTable.findFirst({
+          where: eq(restaurantsTable.id, restaurantId),
+          columns: {
+            id: true,
+            enableOrdering: true,
+            currencyCode: true
+          }
+        }),
+        getRestaurantPlanCached(restaurantId),
+        getCartItemsHelper(cartId, restaurantId),
+        db
+          .update(guestSessionsTable)
+          .set({
+            name: customerName,
+            phone: customerPhone,
+            email: customerEmail
+          })
+          .where(eq(guestSessionsTable.id, guestSessionId)),
+        db.query.restaurantTablesTable.findFirst({
+          where: and(
+            eq(restaurantTablesTable.restaurantId, restaurantId),
+            eq(restaurantTablesTable.id, tableId)
+          )
+        })
+      ])
+
+      if (!plan?.enableOrdering || !restaurant?.enableOrdering) {
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
+          'Ordering is currently disabled for this restaurant.'
+        )
+      }
+
+      if (!tableExists) {
+        throw new AppError(AppErrorCode.NOT_FOUND, 'Table not found.')
+      }
+
+      if (!cartItems?.length) {
+        throw new AppError(AppErrorCode.BAD_REQUEST, 'Your cart is empty.')
+      }
+
+      if (cartItems.some(item => item.error)) {
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
+          'Some items in your cart are unavailable or mis-configured. Please review your cart before placing the order.'
+        )
+      }
+
+      await assertOrderQuota(restaurantId)
+
+      const taxClassIds = Array.from(
+        new Set(
+          cartItems
+            .filter(i => i.isTaxable && i.taxClassId)
+            .map(i => i.taxClassId as string)
+        )
+      )
+
+      const allTaxRates = taxClassIds.length
+        ? await db.query.taxRatesTable.findMany({
+            where: inArray(taxRatesTable.taxClassId, taxClassIds),
+            with: {
+              taxClass: true
+            }
+          })
+        : []
+
+      const taxRatesByClassId = allTaxRates.reduce(
+        (acc, rate) => {
+          if (!acc[rate.taxClassId]) acc[rate.taxClassId] = []
+          acc[rate.taxClassId]!.push(rate)
+          return acc
+        },
+        {} as Record<string, typeof allTaxRates>
+      )
+
+      const calcItems: Calc_TransactionItem[] = cartItems.map(item => {
+        const rates =
+          item.isTaxable && item.taxClassId
+            ? taxRatesByClassId[item.taxClassId] || []
+            : []
+
+        const isInclusive = rates[0]?.taxClass.includedInPrice ?? false
+
+        return {
+          id: item.itemId,
+          price: item.priceWithAddOns.toString(),
+          quantity: item.quantity,
+          discounts: [],
+          taxCalculationType: isInclusive
+            ? Calc_TaxCalculationType.inclusive
+            : Calc_TaxCalculationType.exclusive,
+          taxRates: rates.map(r => ({
+            sortOrder: r.priority,
+            name: r.name,
+            rate: r.rate,
+            exemptionType: Calc_TaxExemptionType.none,
+            exemptionValue: '0'
+          }))
+        }
+      })
+
+      const { overall, itemsWithTotal } = calculate(
+        calcItems,
+        restaurant.currencyCode
+      )
+
+      const result = await db.transaction(async tx => {
+        const sessionId = await getOrCreateActiveTableSession(tx, {
           restaurantId,
           tableId,
-          guestSessionId
-        )
-        if (!cartId) throw new Error('Cart session not found.')
-
-        const [restaurant, plan, cartItems, , tableExists] = await Promise.all([
-          db.query.restaurantsTable.findFirst({
-            where: eq(restaurantsTable.id, restaurantId),
-            columns: {
-              id: true,
-              enableOrdering: true,
-              currencyCode: true
-            }
-          }),
-          getRestaurantPlanCached(restaurantId),
-          getCartItemsHelper(cartId, restaurantId),
-          db
-            .update(guestSessionsTable)
-            .set({
-              name: customerName,
-              phone: customerPhone,
-              email: customerEmail
-            })
-            .where(eq(guestSessionsTable.id, guestSessionId)),
-          db.query.restaurantTablesTable.findFirst({
-            where: and(
-              eq(restaurantTablesTable.restaurantId, restaurantId),
-              eq(restaurantTablesTable.id, tableId)
-            )
-          })
-        ])
-
-        if (!plan?.enableOrdering || !restaurant?.enableOrdering) {
-          throw new Error('Ordering is currently disabled for this restaurant.')
-        }
-
-        if (!tableExists) {
-          throw new Error('Table not found.')
-        }
-
-        if (!cartItems?.length) {
-          throw new Error('Your cart is empty.')
-        }
-
-        if (cartItems.some(item => item.error)) {
-          throw new Error(
-            'Some items in your cart are unavailable or mis-configured. Please review your cart before placing the order.'
-          )
-        }
-
-        await assertOrderQuota(restaurantId)
-
-        const taxClassIds = Array.from(
-          new Set(
-            cartItems
-              .filter(i => i.isTaxable && i.taxClassId)
-              .map(i => i.taxClassId as string)
-          )
-        )
-
-        const allTaxRates = taxClassIds.length
-          ? await db.query.taxRatesTable.findMany({
-              where: inArray(taxRatesTable.taxClassId, taxClassIds),
-              with: {
-                taxClass: true
-              }
-            })
-          : []
-
-        const taxRatesByClassId = allTaxRates.reduce(
-          (acc, rate) => {
-            if (!acc[rate.taxClassId]) acc[rate.taxClassId] = []
-            acc[rate.taxClassId]!.push(rate)
-            return acc
-          },
-          {} as Record<string, typeof allTaxRates>
-        )
-
-        const calcItems: Calc_TransactionItem[] = cartItems.map(item => {
-          const rates =
-            item.isTaxable && item.taxClassId
-              ? taxRatesByClassId[item.taxClassId] || []
-              : []
-
-          const isInclusive = rates[0]?.taxClass.includedInPrice ?? false
-
-          return {
-            id: item.itemId,
-            price: item.priceWithAddOns.toString(),
-            quantity: item.quantity,
-            discounts: [],
-            taxCalculationType: isInclusive
-              ? Calc_TaxCalculationType.inclusive
-              : Calc_TaxCalculationType.exclusive,
-            taxRates: rates.map(r => ({
-              sortOrder: r.priority,
-              name: r.name,
-              rate: r.rate,
-              exemptionType: Calc_TaxExemptionType.none,
-              exemptionValue: '0'
-            }))
-          }
+          guestSessionId,
+          customerName,
+          customerEmail,
+          customerPhone
         })
 
-        const { overall, itemsWithTotal } = calculate(
-          calcItems,
-          restaurant.currencyCode
-        )
-
-        const result = await db.transaction(async tx => {
-          const sessionId = await getOrCreateActiveTableSession(tx, {
+        const [order] = await tx
+          .insert(salesOrdersTable)
+          .values({
             restaurantId,
             tableId,
+            sessionId,
+            cartId,
             guestSessionId,
             customerName,
+            customerPhone,
             customerEmail,
-            customerPhone
+            customerNotes,
+            currencyCode: restaurant.currencyCode,
+            itemSubtotal: overall.item.subtotal,
+            itemTotalDiscount: overall.item.totalDiscount,
+            itemTotalTax: overall.item.totalTax,
+            subTotal: overall.item.subtotal,
+            totalDiscount: overall.item.totalDiscount,
+            totalTax: overall.item.totalTax,
+            total: overall.total
+          })
+          .returning({
+            id: salesOrdersTable.id,
+            orderNumber: salesOrdersTable.orderNumber
           })
 
-          const [order] = await tx
-            .insert(salesOrdersTable)
+        if (!order) {
+          throw new AppError(AppErrorCode.INTERNAL, 'Failed to create order.')
+        }
+
+        for (let i = 0; i < cartItems.length; i++) {
+          const cartItem = cartItems[i]
+          const calcItem = itemsWithTotal[i]
+
+          if (!calcItem || !cartItem) {
+            throw new AppError(
+              AppErrorCode.BAD_REQUEST,
+              'Calculation error: Mismatch between cart items and calculated items'
+            )
+          }
+
+          const [orderItem] = await tx
+            .insert(salesOrderItemsTable)
             .values({
-              restaurantId,
-              tableId,
-              sessionId,
-              cartId,
-              guestSessionId,
-              customerName,
-              customerPhone,
-              customerEmail,
-              customerNotes,
-              currencyCode: restaurant.currencyCode,
-              itemSubtotal: overall.item.subtotal,
-              itemTotalDiscount: overall.item.totalDiscount,
-              itemTotalTax: overall.item.totalTax,
-              subTotal: overall.item.subtotal,
-              totalDiscount: overall.item.totalDiscount,
-              totalTax: overall.item.totalTax,
-              total: overall.total
+              salesOrderId: order.id,
+              menuItemId: cartItem.itemId,
+              itemName: cartItem.name,
+              categoryName: cartItem.categoryName ?? null,
+              quantity: cartItem.quantity,
+              unitPrice: cartItem.priceWithAddOns.toString(),
+              isTaxable: cartItem.isTaxable,
+              taxClassId: cartItem.taxClassId,
+              taxCalculationType: calcItem.taxCalculationType,
+              subtotal: calcItem.subtotal,
+              totalDiscount: calcItem.totalDiscount,
+              totalTax: calcItem.totalTax,
+              total: calcItem.total
             })
             .returning({
-              id: salesOrdersTable.id,
-              orderNumber: salesOrdersTable.orderNumber
+              id: salesOrderItemsTable.id
             })
 
-          if (!order) {
-            throw new Error('Failed to create order.')
+          if (cartItem.addOns?.length) {
+            await tx.insert(salesOrderItemAddOnsTable).values(
+              cartItem.addOns.map(addOn => ({
+                salesOrderItemId: orderItem!.id,
+                addOnId: addOn.addOnId,
+                addOnName: addOn.name,
+                unitPrice: addOn.price.toString()
+              }))
+            )
           }
 
-          for (let i = 0; i < cartItems.length; i++) {
-            const cartItem = cartItems[i]
-            const calcItem = itemsWithTotal[i]
-
-            if (!calcItem || !cartItem) {
-              throw new Error(
-                'Calculation error: Mismatch between cart items and calculated items'
-              )
-            }
-
-            const [orderItem] = await tx
-              .insert(salesOrderItemsTable)
-              .values({
-                salesOrderId: order.id,
-                menuItemId: cartItem.itemId,
-                itemName: cartItem.name,
-                categoryName: cartItem.categoryName ?? null,
-                quantity: cartItem.quantity,
-                unitPrice: cartItem.priceWithAddOns.toString(),
-                isTaxable: cartItem.isTaxable,
-                taxClassId: cartItem.taxClassId,
-                taxCalculationType: calcItem.taxCalculationType,
-                subtotal: calcItem.subtotal,
-                totalDiscount: calcItem.totalDiscount,
-                totalTax: calcItem.totalTax,
-                total: calcItem.total
-              })
-              .returning({
-                id: salesOrderItemsTable.id
-              })
-
-            if (cartItem.addOns?.length) {
-              await tx.insert(salesOrderItemAddOnsTable).values(
-                cartItem.addOns.map(addOn => ({
-                  salesOrderItemId: orderItem!.id,
-                  addOnId: addOn.addOnId,
-                  addOnName: addOn.name,
-                  unitPrice: addOn.price.toString()
-                }))
-              )
-            }
-
-            if (calcItem.taxRates?.length) {
-              await tx.insert(salesOrderItemTaxRatesTable).values(
-                calcItem.taxRates.map(r => ({
-                  ...r,
-                  salesOrderItemId: orderItem!.id
-                }))
-              )
-            }
+          if (calcItem.taxRates?.length) {
+            await tx.insert(salesOrderItemTaxRatesTable).values(
+              calcItem.taxRates.map(r => ({
+                ...r,
+                salesOrderItemId: orderItem!.id
+              }))
+            )
           }
+        }
 
-          await tx
-            .delete(cartItemsTable)
-            .where(eq(cartItemsTable.cartId, cartId))
+        await tx.delete(cartItemsTable).where(eq(cartItemsTable.cartId, cartId))
 
-          return { id: order.id, orderNumber: order.orderNumber }
-        })
+        return { id: order.id, orderNumber: order.orderNumber }
+      })
 
-        return result
-      } catch (err) {
-        console.error('Actions Error: createOrderAction', err)
-        throw err instanceof Error ? err : new Error('Failed to place order')
-      }
+      return result
     }
   )
 

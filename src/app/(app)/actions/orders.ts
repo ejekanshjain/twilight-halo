@@ -31,6 +31,7 @@ import {
   toDecimal
 } from '~/lib/calculation'
 import { MAX_FILTER_VALUES } from '~/lib/constants'
+import { AppError, AppErrorCode } from '~/lib/errors'
 import {
   assertCanOperateRestaurant,
   assertMember
@@ -63,7 +64,8 @@ async function assertNotActivelyInvoiced(
   })
   if (active) {
     const label = orderNumber ? `Order #${orderNumber}` : 'This order'
-    throw new Error(
+    throw new AppError(
+      AppErrorCode.BAD_REQUEST,
       `${label} is on an active invoice and cannot be changed. Void the invoice first to correct it.`
     )
   }
@@ -187,7 +189,7 @@ export const updateOrderStatusAction = authActionClient
       })
 
       if (!order) {
-        throw new Error('Order not found.')
+        throw new AppError(AppErrorCode.NOT_FOUND, 'Order not found.')
       }
 
       if (order.status === status) {
@@ -195,13 +197,15 @@ export const updateOrderStatusAction = authActionClient
       }
 
       if (TERMINAL_ORDER_STATUSES.has(order.status)) {
-        throw new Error(
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
           `This order is already ${order.status} and can no longer be updated.`
         )
       }
 
       if (!ORDER_STATUS_TRANSITIONS[order.status].includes(status)) {
-        throw new Error(
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
           `Cannot change order status from ${order.status} to ${status}.`
         )
       }
@@ -233,7 +237,10 @@ export const updateOrderStatusAction = authActionClient
         .returning({ id: salesOrdersTable.id })
 
       if (!updated) {
-        throw new Error("This order's status changed. Refresh and try again.")
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
+          "This order's status changed. Refresh and try again."
+        )
       }
 
       return { success: true }
@@ -286,7 +293,7 @@ export const getOrderByIdAction = authActionClient
       }
     })
 
-    if (!order) throw new Error('Order not found.')
+    if (!order) throw new AppError(AppErrorCode.NOT_FOUND, 'Order not found.')
 
     const activeInvoice = order.invoiceOrders.find(io => io.releasedAt === null)
 
@@ -336,10 +343,11 @@ export const updateOrderItemsAction = authActionClient
         }
       })
 
-      if (!order) throw new Error('Order not found.')
+      if (!order) throw new AppError(AppErrorCode.NOT_FOUND, 'Order not found.')
 
       if (TERMINAL_ORDER_STATUSES.has(order.status)) {
-        throw new Error(
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
           `This order is ${order.status} and its items can no longer be edited.`
         )
       }
@@ -354,7 +362,10 @@ export const updateOrderItemsAction = authActionClient
       })
 
       if (wouldHaveNoItems) {
-        throw new Error('Cannot remove all items from an order.')
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
+          'Cannot remove all items from an order.'
+        )
       }
 
       const currencyCode = order.currencyCode

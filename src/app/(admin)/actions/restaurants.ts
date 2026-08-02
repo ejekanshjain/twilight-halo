@@ -17,6 +17,7 @@ import { db } from '~/db'
 import { plansTable, restaurantsTable, subscriptionsTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { MAX_FILTER_VALUES } from '~/lib/constants'
+import { AppError, AppErrorCode } from '~/lib/errors'
 import { activePlanAssignmentWhere } from '~/lib/plan-assignments'
 import { adminActionClient } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
@@ -165,7 +166,10 @@ export const assignRestaurantPlan = adminActionClient
       })
 
       if (!plan) {
-        throw new Error('The selected plan is not available for assignment.')
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
+          'The selected plan is not available for assignment.'
+        )
       }
     }
 
@@ -175,7 +179,7 @@ export const assignRestaurantPlan = adminActionClient
     })
 
     if (!restaurant) {
-      throw new Error('Restaurant not found.')
+      throw new AppError(AppErrorCode.NOT_FOUND, 'Restaurant not found.')
     }
 
     return await db.transaction(async tx => {

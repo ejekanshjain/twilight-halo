@@ -82,7 +82,7 @@ describe('plan gating & restaurant feature flags', () => {
         items: [{ menuItemId: ops.menuItem.id, quantity: 1 }]
       })
     )
-    expectServerError(second, 'monthly order')
+    expectServerError(second, 'monthly limit')
   })
 
   test('staff session order works on a plan without enableOrdering', async () => {

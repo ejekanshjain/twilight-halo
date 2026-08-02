@@ -2,6 +2,7 @@
 
 import { db } from '~/db'
 import { feedbacksTable } from '~/db/schema'
+import { AppError, AppErrorCode } from '~/lib/errors'
 import { assertMember } from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
 import { createFeedbackSchema } from './feedbacks.validation'
@@ -11,7 +12,12 @@ export const createFeedbackAction = authActionClient
   .action(async ({ parsedInput, ctx }) => {
     const restaurantId = parsedInput.restaurantId || null
 
-    if (!restaurantId) return null
+    if (!restaurantId) {
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
+        'Select a restaurant before submitting feedback.'
+      )
+    }
 
     await assertMember(restaurantId, ctx.user.id)
 

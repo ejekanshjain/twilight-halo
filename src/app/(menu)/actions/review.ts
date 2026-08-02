@@ -3,6 +3,7 @@
 import { and, eq } from 'drizzle-orm'
 import { db } from '~/db'
 import { orderReviewsTable, salesOrdersTable } from '~/db/schema'
+import { AppError, AppErrorCode } from '~/lib/errors'
 import { actionClient } from '~/lib/safe-action'
 import { handleGuestSession } from './lib'
 import { submitReviewSchema } from './review.validation'
@@ -12,7 +13,10 @@ export const submitOrderReviewAction = actionClient
   .action(async ({ parsedInput: { orderId, rating, comment } }) => {
     const guestSessionId = await handleGuestSession()
     if (!guestSessionId) {
-      throw new Error('We could not verify your session. Please reload.')
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
+        'We could not verify your session. Please reload.'
+      )
     }
 
     const order = await db.query.salesOrdersTable.findFirst({
@@ -24,11 +28,14 @@ export const submitOrderReviewAction = actionClient
     })
 
     if (!order) {
-      throw new Error('Order not found.')
+      throw new AppError(AppErrorCode.NOT_FOUND, 'Order not found.')
     }
 
     if (order.status !== 'completed') {
-      throw new Error('You can only review an order once it is completed.')
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
+        'You can only review an order once it is completed.'
+      )
     }
 
     const trimmedComment = comment?.trim() ? comment.trim() : null

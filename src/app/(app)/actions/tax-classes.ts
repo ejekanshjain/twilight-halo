@@ -12,6 +12,7 @@ import {
   taxRatesTable
 } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
+import { AppError, AppErrorCode } from '~/lib/errors'
 import {
   assertCanManageRestaurant,
   assertMember
@@ -38,7 +39,8 @@ export const upsertTaxClassAction = authActionClient
     await assertCanManageRestaurant(restaurantId, user.id)
 
     if (isDefault && !isActive) {
-      throw new Error(
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
         'An inactive tax class cannot be the default. Pick another default first.'
       )
     }
@@ -79,7 +81,7 @@ export const upsertTaxClassAction = authActionClient
             .then(rows => rows[0])
 
       if (!taxClass) {
-        throw new Error('Failed to save tax class.')
+        throw new AppError(AppErrorCode.INTERNAL, 'Failed to save tax class.')
       }
 
       await tx
@@ -106,6 +108,20 @@ export const deleteTaxClassAction = authActionClient
   .action(async ({ parsedInput: { id, restaurantId }, ctx: { user } }) => {
     await assertCanManageRestaurant(restaurantId, user.id)
 
+    const taxClass = await db.query.taxClassesTable.findFirst({
+      where: and(
+        eq(taxClassesTable.id, id),
+        eq(taxClassesTable.restaurantId, restaurantId)
+      ),
+      columns: { id: true }
+    })
+    if (!taxClass) {
+      throw new AppError(
+        AppErrorCode.NOT_FOUND,
+        'Tax class not found or failed to delete.'
+      )
+    }
+
     const [menuItems, orderItems, invoiceItems] = await Promise.all([
       db
         .select({ count: count() })
@@ -122,13 +138,15 @@ export const deleteTaxClassAction = authActionClient
     ])
 
     if (menuItems[0]?.count) {
-      throw new Error(
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
         `${menuItems[0].count} menu ${menuItems[0].count === 1 ? 'item uses' : 'items use'} this tax class. Move them to another class, or set this one to inactive to stop offering it.`
       )
     }
 
     if ((orderItems[0]?.count ?? 0) + (invoiceItems[0]?.count ?? 0) > 0) {
-      throw new Error(
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
         'Orders or invoices were taxed with this class, so it cannot be deleted. Set it to inactive instead.'
       )
     }
@@ -145,7 +163,10 @@ export const deleteTaxClassAction = authActionClient
         .returning()
 
       if (!deleted) {
-        throw new Error('Tax class not found or failed to delete.')
+        throw new AppError(
+          AppErrorCode.NOT_FOUND,
+          'Tax class not found or failed to delete.'
+        )
       }
 
       return deleted

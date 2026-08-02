@@ -249,7 +249,7 @@ describe('public menu ordering (guest checkout)', () => {
         customerPhone: '9876543211'
       })
     })
-    expectServerError(second, 'monthly order')
+    expectServerError(second, 'monthly limit')
   })
 
   test('empty cart cannot checkout', async () => {

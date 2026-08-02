@@ -21,6 +21,7 @@ import {
   usersTable
 } from '~/db/schema'
 import { getPaginationSchema } from '~/lib/actions'
+import { AppError, AppErrorCode } from '~/lib/errors'
 import { assertCanManageRestaurant } from '~/lib/restaurant-access'
 import { authActionClient } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
@@ -101,7 +102,8 @@ async function assertTicketAccess(
     columns: { id: true, userId: true, status: true, restaurantId: true }
   })
 
-  if (!ticket) throw new Error('Support ticket not found.')
+  if (!ticket)
+    throw new AppError(AppErrorCode.NOT_FOUND, 'Support ticket not found.')
 
   // Branch explicitly. A missing restaurantId means "author only", never
   // "skip the check".
@@ -109,7 +111,10 @@ async function assertTicketAccess(
     if (ticket.restaurantId) {
       await assertCanManageRestaurant(ticket.restaurantId, ctx.user.id)
     } else if (ticket.userId !== ctx.user.id) {
-      throw new Error('You do not have permission to do this.')
+      throw new AppError(
+        AppErrorCode.FORBIDDEN,
+        'You do not have permission to do this.'
+      )
     }
   }
 
@@ -226,7 +231,10 @@ export const getAdminSupportTicketsAction = authActionClient
       ctx
     }) => {
       if (!ctx.isAdmin)
-        throw new Error('You do not have permission to do this.')
+        throw new AppError(
+          AppErrorCode.FORBIDDEN,
+          'You do not have permission to do this.'
+        )
 
       const where = and(
         search
@@ -284,7 +292,11 @@ export const getSupportTicketRestaurantsAction = authActionClient
     })
   )
   .action(async ({ parsedInput: { search, limit }, ctx }) => {
-    if (!ctx.isAdmin) throw new Error('You do not have permission to do this.')
+    if (!ctx.isAdmin)
+      throw new AppError(
+        AppErrorCode.FORBIDDEN,
+        'You do not have permission to do this.'
+      )
 
     const rows = await db
       .selectDistinct({
@@ -334,7 +346,8 @@ export const getSupportTicketDetailsAction = authActionClient
       )
       .where(eq(supportTicketsTable.id, ticketId))
 
-    if (!ticket) throw new Error('Support ticket not found.')
+    if (!ticket)
+      throw new AppError(AppErrorCode.NOT_FOUND, 'Support ticket not found.')
 
     const messages = await db
       .select({
@@ -378,7 +391,11 @@ export const createSupportTicketAction = authActionClient
       })
       .returning()
 
-    if (!ticket) throw new Error('Failed to create support ticket.')
+    if (!ticket)
+      throw new AppError(
+        AppErrorCode.INTERNAL,
+        'Failed to create support ticket.'
+      )
 
     await db.insert(supportTicketMessagesTable).values({
       ticketId: ticket.id,
@@ -396,7 +413,8 @@ export const addSupportTicketMessageAction = authActionClient
     const ticket = await assertTicketAccess(parsedInput.ticketId, ctx)
 
     if (!ctx.isAdmin && ['closed', 'resolved'].includes(ticket.status)) {
-      throw new Error(
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
         'Resolved or closed support tickets cannot receive customer messages.'
       )
     }
@@ -438,7 +456,11 @@ export const addSupportTicketMessageAction = authActionClient
 export const updateSupportTicketStatusAction = authActionClient
   .inputSchema(updateSupportTicketStatusSchema)
   .action(async ({ parsedInput, ctx }) => {
-    if (!ctx.isAdmin) throw new Error('You do not have permission to do this.')
+    if (!ctx.isAdmin)
+      throw new AppError(
+        AppErrorCode.FORBIDDEN,
+        'You do not have permission to do this.'
+      )
 
     const [ticket] = await db
       .update(supportTicketsTable)
@@ -452,7 +474,8 @@ export const updateSupportTicketStatusAction = authActionClient
       .where(eq(supportTicketsTable.id, parsedInput.ticketId))
       .returning()
 
-    if (!ticket) throw new Error('Support ticket not found.')
+    if (!ticket)
+      throw new AppError(AppErrorCode.NOT_FOUND, 'Support ticket not found.')
 
     return ticket
   })

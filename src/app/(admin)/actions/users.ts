@@ -17,6 +17,7 @@ import { db } from '~/db'
 import { usersTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { MAX_FILTER_VALUES } from '~/lib/constants'
+import { AppError, AppErrorCode } from '~/lib/errors'
 import { superAdminActionClient } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
 import { stringValidation } from '~/lib/validations'
@@ -120,7 +121,7 @@ export const getUserById = superAdminActionClient
     })
 
     if (!user) {
-      throw new Error('User not found.')
+      throw new AppError(AppErrorCode.NOT_FOUND, 'User not found.')
     }
 
     return user
@@ -157,7 +158,7 @@ export const updateUser = superAdminActionClient
       .returning()
 
     if (!updated) {
-      throw new Error('User not found.')
+      throw new AppError(AppErrorCode.NOT_FOUND, 'User not found.')
     }
 
     return updated

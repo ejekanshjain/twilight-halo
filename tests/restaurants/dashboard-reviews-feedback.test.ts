@@ -384,7 +384,7 @@ describe('reviews', () => {
           rating: 1,
           comment: 'Not mine'
         }),
-        'not found'
+        'session'
       )
     })
 
