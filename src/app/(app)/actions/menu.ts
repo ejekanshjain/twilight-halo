@@ -22,6 +22,7 @@ import {
   MENU_IMPORT_IMAGE_MIME_TYPES
 } from '~/lib/constants'
 import { AppError, AppErrorCode } from '~/lib/errors'
+import { recordError, recordWideEvent } from '~/lib/otel'
 import { assertMenuItemQuota } from '~/lib/plan-limits'
 import {
   assertCanManageRestaurant,
@@ -264,82 +265,130 @@ export const getMenuItemImagesAction = authActionClient
   )
 
 export async function getItemsFromImages(formData: FormData) {
-  const authSession = await getAuthSession()
-  if (!authSession?.user) {
-    throw new AppError(AppErrorCode.UNAUTHORIZED, 'Unauthorized')
-  }
-
-  const images = formData
-    .getAll('images')
-    .filter((v): v is File => v instanceof File)
-  if (!images.length) return []
-
-  if (images.length > MAX_MENU_IMPORT_IMAGES) {
-    throw new AppError(
-      AppErrorCode.BAD_REQUEST,
-      `You can upload at most ${MAX_MENU_IMPORT_IMAGES} images at a time.`
-    )
-  }
-
-  for (const image of images) {
-    if (
-      !MENU_IMPORT_IMAGE_MIME_TYPES.includes(
-        image.type as (typeof MENU_IMPORT_IMAGE_MIME_TYPES)[number]
-      )
-    ) {
-      throw new AppError(
-        AppErrorCode.BAD_REQUEST,
-        'Only JPEG and PNG images are supported.'
-      )
-    }
-    if (image.size > MAX_FILE_SIZE_BYTES) {
-      throw new AppError(
-        AppErrorCode.BAD_REQUEST,
-        `Each image must be under ${MAX_FILE_SIZE_MB}MB.`
-      )
-    }
-  }
+  const startedAt = Date.now()
+  recordWideEvent({
+    'action.name': 'getItemsFromImages'
+  })
 
   try {
-    const imageData = []
-    for (const image of images) {
-      imageData.push({
-        type: 'image' as const,
-        image: await image.arrayBuffer()
-      })
+    const authSession = await getAuthSession()
+    if (!authSession?.user) {
+      throw new AppError(AppErrorCode.UNAUTHORIZED, 'Unauthorized')
     }
 
-    const result = await generateText({
-      model: google('gemini-3.6-flash'),
-      instructions:
-        'You are a professional menu digitizer. Extract menu items from the images provided and return them as a structured JSON list.',
-      messages: [{ role: 'user', content: imageData }],
-      output: Output.object({
-        schema: z.object({
-          items: z.array(
-            z.object({
-              name: z.string(),
-              type: z.enum(['veg', 'non_veg', 'egg', 'vegan']),
-              category: z.object({
-                name: z.string(),
-                description: z.string().optional()
-              }),
-              description: z.string().optional(),
-              price: z.number()
-            })
-          )
-        })
-      })
+    recordWideEvent({
+      'user.id': authSession.user.id
     })
 
-    return result.output.items
+    const images = formData
+      .getAll('images')
+      .filter((v): v is File => v instanceof File)
+
+    recordWideEvent({
+      'input.image_count': images.length
+    })
+
+    if (!images.length) {
+      recordWideEvent({
+        outcome: 'success',
+        duration_ms: Date.now() - startedAt,
+        'output.item_count': 0
+      })
+      return []
+    }
+
+    if (images.length > MAX_MENU_IMPORT_IMAGES) {
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
+        `You can upload at most ${MAX_MENU_IMPORT_IMAGES} images at a time.`
+      )
+    }
+
+    for (const image of images) {
+      if (
+        !MENU_IMPORT_IMAGE_MIME_TYPES.includes(
+          image.type as (typeof MENU_IMPORT_IMAGE_MIME_TYPES)[number]
+        )
+      ) {
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
+          'Only JPEG and PNG images are supported.'
+        )
+      }
+      if (image.size > MAX_FILE_SIZE_BYTES) {
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
+          `Each image must be under ${MAX_FILE_SIZE_MB}MB.`
+        )
+      }
+    }
+
+    try {
+      const imageData = []
+      for (const image of images) {
+        imageData.push({
+          type: 'image' as const,
+          image: await image.arrayBuffer()
+        })
+      }
+
+      const result = await generateText({
+        model: google('gemini-3.6-flash'),
+        instructions:
+          'You are a professional menu digitizer. Extract menu items from the images provided and return them as a structured JSON list.',
+        messages: [{ role: 'user', content: imageData }],
+        output: Output.object({
+          schema: z.object({
+            items: z.array(
+              z.object({
+                name: z.string(),
+                type: z.enum(['veg', 'non_veg', 'egg', 'vegan']),
+                category: z.object({
+                  name: z.string(),
+                  description: z.string().optional()
+                }),
+                description: z.string().optional(),
+                price: z.number()
+              })
+            )
+          })
+        })
+      })
+
+      const items = result.output.items
+      recordWideEvent({
+        outcome: 'success',
+        duration_ms: Date.now() - startedAt,
+        'output.item_count': items.length
+      })
+      return items
+    } catch (err) {
+      if (err instanceof AppError) throw err
+      console.error('Error in getItemsFromImages:', err)
+      recordError(err)
+      throw new AppError(
+        AppErrorCode.INTERNAL,
+        'Failed to extract menu items from the images.'
+      )
+    }
   } catch (err) {
-    if (err instanceof AppError) throw err
-    console.error('Error in getItemsFromImages:', err)
-    throw new AppError(
-      AppErrorCode.INTERNAL,
-      'Failed to extract menu items from the images.'
-    )
+    recordWideEvent({
+      duration_ms: Date.now() - startedAt,
+      outcome: 'error',
+      ...(err instanceof AppError
+        ? {
+            'error.name': err.name,
+            'error.code': err.code,
+            'error.message': err.message,
+            'error.expected': true
+          }
+        : {
+            'error.expected': false,
+            'error.message':
+              err instanceof Error ? err.message : String(err)
+          })
+    })
+    throw err
   }
 }
 
