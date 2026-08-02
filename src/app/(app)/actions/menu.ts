@@ -232,32 +232,35 @@ export const getMenuItemImagesAction = authActionClient
     z.object({ menuItemId: stringValidation, restaurantId: stringValidation })
   )
   .action(
-    async ({ parsedInput: { menuItemId, restaurantId }, ctx: { user } }) => {
-      await assertMember(restaurantId, user.id)
+    withWideEvent(
+      'getMenuItemImagesAction',
+      async ({ parsedInput: { menuItemId, restaurantId }, ctx: { user } }) => {
+        await assertMember(restaurantId, user.id)
 
-      const item = await db.query.menuItemsTable.findFirst({
-        where: and(
-          eq(menuItemsTable.id, menuItemId),
-          eq(menuItemsTable.restaurantId, restaurantId)
-        ),
-        columns: { id: true }
-      })
-      if (!item) {
-        throw new AppError(AppErrorCode.NOT_FOUND, 'Menu item not found.')
+        const item = await db.query.menuItemsTable.findFirst({
+          where: and(
+            eq(menuItemsTable.id, menuItemId),
+            eq(menuItemsTable.restaurantId, restaurantId)
+          ),
+          columns: { id: true }
+        })
+        if (!item) {
+          throw new AppError(AppErrorCode.NOT_FOUND, 'Menu item not found.')
+        }
+
+        const images = await db
+          .select({ url: menuItemImagesTable.url })
+          .from(menuItemImagesTable)
+          .where(eq(menuItemImagesTable.menuItemId, menuItemId))
+          .orderBy(asc(menuItemImagesTable.sortOrder))
+        // Return the raw stored key (for round-tripping on save) plus a resolved
+        // URL (for rendering the preview in the dialog).
+        return images.map(img => ({
+          key: img.url,
+          resolvedUrl: resolveImageUrl(img.url)
+        }))
       }
-
-      const images = await db
-        .select({ url: menuItemImagesTable.url })
-        .from(menuItemImagesTable)
-        .where(eq(menuItemImagesTable.menuItemId, menuItemId))
-        .orderBy(asc(menuItemImagesTable.sortOrder))
-      // Return the raw stored key (for round-tripping on save) plus a resolved
-      // URL (for rendering the preview in the dialog).
-      return images.map(img => ({
-        key: img.url,
-        resolvedUrl: resolveImageUrl(img.url)
-      }))
-    }
+    )
   )
 
 export async function getItemsFromImages(formData: FormData) {
@@ -344,28 +347,33 @@ export const deleteMenuItemAction = authActionClient
   .inputSchema(
     z.object({ id: stringValidation, restaurantId: stringValidation })
   )
-  .action(async ({ parsedInput: { id, restaurantId }, ctx: { user } }) => {
-    await assertCanManageRestaurant(restaurantId, user.id)
+  .action(
+    withWideEvent(
+      'deleteMenuItemAction',
+      async ({ parsedInput: { id, restaurantId }, ctx: { user } }) => {
+        await assertCanManageRestaurant(restaurantId, user.id)
 
-    const [deleted] = await db
-      .delete(menuItemsTable)
-      .where(
-        and(
-          eq(menuItemsTable.id, id),
-          eq(menuItemsTable.restaurantId, restaurantId)
-        )
-      )
-      .returning()
+        const [deleted] = await db
+          .delete(menuItemsTable)
+          .where(
+            and(
+              eq(menuItemsTable.id, id),
+              eq(menuItemsTable.restaurantId, restaurantId)
+            )
+          )
+          .returning()
 
-    if (!deleted) {
-      throw new AppError(
-        AppErrorCode.NOT_FOUND,
-        'Menu item not found or failed to delete.'
-      )
-    }
+        if (!deleted) {
+          throw new AppError(
+            AppErrorCode.NOT_FOUND,
+            'Menu item not found or failed to delete.'
+          )
+        }
 
-    return deleted
-  })
+        return deleted
+      }
+    )
+  )
 
 export const getMenuItemsAction = authActionClient
   .inputSchema(
@@ -390,75 +398,89 @@ export const getMenuItemsAction = authActionClient
         .optional()
     })
   )
-  .action(async ({ parsedInput, ctx: { user } }) => {
-    const { restaurantId, page, limit, sortBy, sortOrder, search, filters } =
-      parsedInput
+  .action(
+    withWideEvent(
+      'getMenuItemsAction',
+      async ({ parsedInput, ctx: { user } }) => {
+        const {
+          restaurantId,
+          page,
+          limit,
+          sortBy,
+          sortOrder,
+          search,
+          filters
+        } = parsedInput
 
-    await assertMember(restaurantId, user.id)
+        await assertMember(restaurantId, user.id)
 
-    const where = and(
-      eq(menuItemsTable.restaurantId, restaurantId),
-      search
-        ? or(
-            ilike(menuItemsTable.name, likeContains(search)),
-            ilike(menuItemsTable.description, likeContains(search)),
-            ilike(menuCategoriesTable.name, likeContains(search))
+        const where = and(
+          eq(menuItemsTable.restaurantId, restaurantId),
+          search
+            ? or(
+                ilike(menuItemsTable.name, likeContains(search)),
+                ilike(menuItemsTable.description, likeContains(search)),
+                ilike(menuCategoriesTable.name, likeContains(search))
+              )
+            : undefined,
+          filters?.categoryId && filters.categoryId.length > 0
+            ? inArray(menuItemsTable.categoryId, filters.categoryId)
+            : undefined,
+          filters?.type && filters.type.length > 0
+            ? inArray(menuItemsTable.type, filters.type)
+            : undefined,
+          filters?.status && filters.status.length > 0
+            ? inArray(menuItemsTable.status, filters.status)
+            : undefined,
+          filters?.isAvailable && filters.isAvailable.length > 0
+            ? inArray(menuItemsTable.isAvailable, filters.isAvailable)
+            : undefined
+        )
+
+        const sortColumn = menuItemsTable[sortBy || 'sortOrder']
+
+        const items = await db
+          .select({
+            id: menuItemsTable.id,
+            name: menuItemsTable.name,
+            description: menuItemsTable.description,
+            price: menuItemsTable.price,
+            type: menuItemsTable.type,
+            status: menuItemsTable.status,
+            isAvailable: menuItemsTable.isAvailable,
+            isFeatured: menuItemsTable.isFeatured,
+            sortOrder: menuItemsTable.sortOrder,
+            categoryName: menuCategoriesTable.name,
+            categoryId: menuItemsTable.categoryId,
+            isTaxable: menuItemsTable.isTaxable,
+            taxClassId: menuItemsTable.taxClassId,
+            createdAt: menuItemsTable.createdAt
+          })
+          .from(menuItemsTable)
+          .leftJoin(
+            menuCategoriesTable,
+            eq(menuItemsTable.categoryId, menuCategoriesTable.id)
           )
-        : undefined,
-      filters?.categoryId && filters.categoryId.length > 0
-        ? inArray(menuItemsTable.categoryId, filters.categoryId)
-        : undefined,
-      filters?.type && filters.type.length > 0
-        ? inArray(menuItemsTable.type, filters.type)
-        : undefined,
-      filters?.status && filters.status.length > 0
-        ? inArray(menuItemsTable.status, filters.status)
-        : undefined,
-      filters?.isAvailable && filters.isAvailable.length > 0
-        ? inArray(menuItemsTable.isAvailable, filters.isAvailable)
-        : undefined
+          .where(where)
+          .orderBy(
+            sortOrder === SortOrderEnum.ASC
+              ? asc(sortColumn)
+              : desc(sortColumn),
+            asc(menuItemsTable.name)
+          )
+          .limit(limit)
+          .offset((page - 1) * limit)
+
+        const total = await db
+          .select({ count: count() })
+          .from(menuItemsTable)
+          .leftJoin(
+            menuCategoriesTable,
+            eq(menuItemsTable.categoryId, menuCategoriesTable.id)
+          )
+          .where(where)
+
+        return [items, total[0]?.count || 0] as const
+      }
     )
-
-    const sortColumn = menuItemsTable[sortBy || 'sortOrder']
-
-    const items = await db
-      .select({
-        id: menuItemsTable.id,
-        name: menuItemsTable.name,
-        description: menuItemsTable.description,
-        price: menuItemsTable.price,
-        type: menuItemsTable.type,
-        status: menuItemsTable.status,
-        isAvailable: menuItemsTable.isAvailable,
-        isFeatured: menuItemsTable.isFeatured,
-        sortOrder: menuItemsTable.sortOrder,
-        categoryName: menuCategoriesTable.name,
-        categoryId: menuItemsTable.categoryId,
-        isTaxable: menuItemsTable.isTaxable,
-        taxClassId: menuItemsTable.taxClassId,
-        createdAt: menuItemsTable.createdAt
-      })
-      .from(menuItemsTable)
-      .leftJoin(
-        menuCategoriesTable,
-        eq(menuItemsTable.categoryId, menuCategoriesTable.id)
-      )
-      .where(where)
-      .orderBy(
-        sortOrder === SortOrderEnum.ASC ? asc(sortColumn) : desc(sortColumn),
-        asc(menuItemsTable.name)
-      )
-      .limit(limit)
-      .offset((page - 1) * limit)
-
-    const total = await db
-      .select({ count: count() })
-      .from(menuItemsTable)
-      .leftJoin(
-        menuCategoriesTable,
-        eq(menuItemsTable.categoryId, menuCategoriesTable.id)
-      )
-      .where(where)
-
-    return [items, total[0]?.count || 0] as const
-  })
+  )

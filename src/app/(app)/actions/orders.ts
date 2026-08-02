@@ -36,7 +36,7 @@ import {
   assertCanOperateRestaurant,
   assertMember
 } from '~/lib/restaurant-access'
-import { authActionClient } from '~/lib/safe-action'
+import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
 import { stringValidation } from '~/lib/validations'
 
@@ -104,66 +104,70 @@ export const getOrdersAction = authActionClient
         .optional()
     })
   )
-  .action(async ({ parsedInput, ctx: { user } }) => {
-    const {
-      restaurantId,
-      page,
-      limit,
-      sortBy,
-      sortOrder,
-      sessionId,
-      search,
-      filters
-    } = parsedInput
+  .action(
+    withWideEvent('getOrdersAction', async ({ parsedInput, ctx: { user } }) => {
+      const {
+        restaurantId,
+        page,
+        limit,
+        sortBy,
+        sortOrder,
+        sessionId,
+        search,
+        filters
+      } = parsedInput
 
-    await assertMember(restaurantId, user.id)
+      await assertMember(restaurantId, user.id)
 
-    const where = and(
-      eq(salesOrdersTable.restaurantId, restaurantId),
-      sessionId ? eq(salesOrdersTable.sessionId, sessionId) : undefined,
-      search
-        ? or(
-            ilike(salesOrdersTable.orderNumber, likeContains(search)),
-            ilike(salesOrdersTable.customerName, likeContains(search)),
-            ilike(salesOrdersTable.customerPhone, likeContains(search))
-          )
-        : undefined,
-      filters?.status && filters.status.length > 0
-        ? inArray(salesOrdersTable.status, filters.status)
-        : undefined
-    )
+      const where = and(
+        eq(salesOrdersTable.restaurantId, restaurantId),
+        sessionId ? eq(salesOrdersTable.sessionId, sessionId) : undefined,
+        search
+          ? or(
+              ilike(salesOrdersTable.orderNumber, likeContains(search)),
+              ilike(salesOrdersTable.customerName, likeContains(search)),
+              ilike(salesOrdersTable.customerPhone, likeContains(search))
+            )
+          : undefined,
+        filters?.status && filters.status.length > 0
+          ? inArray(salesOrdersTable.status, filters.status)
+          : undefined
+      )
 
-    const sortColumn = salesOrdersTable[sortBy || 'createdAt']
+      const sortColumn = salesOrdersTable[sortBy || 'createdAt']
 
-    const [orders, total] = await Promise.all([
-      db.query.salesOrdersTable.findMany({
-        where,
-        with: {
-          table: {
-            columns: {
-              name: true
+      const [orders, total] = await Promise.all([
+        db.query.salesOrdersTable.findMany({
+          where,
+          with: {
+            table: {
+              columns: {
+                name: true
+              }
+            },
+            items: {
+              with: {
+                addOns: true,
+                discounts: true,
+                taxRates: true
+              }
             }
           },
-          items: {
-            with: {
-              addOns: true,
-              discounts: true,
-              taxRates: true
-            }
-          }
-        },
-        limit,
-        offset: (page - 1) * limit,
-        orderBy: [
-          sortOrder === SortOrderEnum.ASC ? asc(sortColumn) : desc(sortColumn),
-          desc(salesOrdersTable.createdAt)
-        ]
-      }),
-      db.select({ count: count() }).from(salesOrdersTable).where(where)
-    ])
+          limit,
+          offset: (page - 1) * limit,
+          orderBy: [
+            sortOrder === SortOrderEnum.ASC
+              ? asc(sortColumn)
+              : desc(sortColumn),
+            desc(salesOrdersTable.createdAt)
+          ]
+        }),
+        db.select({ count: count() }).from(salesOrdersTable).where(where)
+      ])
 
-    return [orders, total[0]?.count || 0] as const
-  })
+      return [orders, total[0]?.count || 0] as const
+    })
+  )
 
 export const updateOrderStatusAction = authActionClient
   .inputSchema(
@@ -174,77 +178,80 @@ export const updateOrderStatusAction = authActionClient
     })
   )
   .action(
-    async ({
-      parsedInput: { orderId, restaurantId, status },
-      ctx: { user }
-    }) => {
-      await assertCanOperateRestaurant(restaurantId, user.id)
+    withWideEvent(
+      'updateOrderStatusAction',
+      async ({
+        parsedInput: { orderId, restaurantId, status },
+        ctx: { user }
+      }) => {
+        await assertCanOperateRestaurant(restaurantId, user.id)
 
-      const order = await db.query.salesOrdersTable.findFirst({
-        where: and(
-          eq(salesOrdersTable.id, orderId),
-          eq(salesOrdersTable.restaurantId, restaurantId)
-        ),
-        columns: { status: true, orderNumber: true }
-      })
+        const order = await db.query.salesOrdersTable.findFirst({
+          where: and(
+            eq(salesOrdersTable.id, orderId),
+            eq(salesOrdersTable.restaurantId, restaurantId)
+          ),
+          columns: { status: true, orderNumber: true }
+        })
 
-      if (!order) {
-        throw new AppError(AppErrorCode.NOT_FOUND, 'Order not found.')
-      }
+        if (!order) {
+          throw new AppError(AppErrorCode.NOT_FOUND, 'Order not found.')
+        }
 
-      if (order.status === status) {
+        if (order.status === status) {
+          return { success: true }
+        }
+
+        if (TERMINAL_ORDER_STATUSES.has(order.status)) {
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            `This order is already ${order.status} and can no longer be updated.`
+          )
+        }
+
+        if (!ORDER_STATUS_TRANSITIONS[order.status].includes(status)) {
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            `Cannot change order status from ${order.status} to ${status}.`
+          )
+        }
+
+        if (status === 'cancelled') {
+          await assertNotActivelyInvoiced(orderId, order.orderNumber)
+        }
+
+        const [updated] = await db
+          .update(salesOrdersTable)
+          .set({
+            status,
+            updatedAt: new Date(),
+            ...(status === 'cancelled'
+              ? {
+                  cancelledAt: new Date(),
+                  cancelledByUserId: user.id,
+                  cancellationReason: 'Cancelled by staff'
+                }
+              : {})
+          })
+          .where(
+            and(
+              eq(salesOrdersTable.id, orderId),
+              eq(salesOrdersTable.restaurantId, restaurantId),
+              eq(salesOrdersTable.status, order.status)
+            )
+          )
+          .returning({ id: salesOrdersTable.id })
+
+        if (!updated) {
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            "This order's status changed. Refresh and try again."
+          )
+        }
+
         return { success: true }
       }
-
-      if (TERMINAL_ORDER_STATUSES.has(order.status)) {
-        throw new AppError(
-          AppErrorCode.BAD_REQUEST,
-          `This order is already ${order.status} and can no longer be updated.`
-        )
-      }
-
-      if (!ORDER_STATUS_TRANSITIONS[order.status].includes(status)) {
-        throw new AppError(
-          AppErrorCode.BAD_REQUEST,
-          `Cannot change order status from ${order.status} to ${status}.`
-        )
-      }
-
-      if (status === 'cancelled') {
-        await assertNotActivelyInvoiced(orderId, order.orderNumber)
-      }
-
-      const [updated] = await db
-        .update(salesOrdersTable)
-        .set({
-          status,
-          updatedAt: new Date(),
-          ...(status === 'cancelled'
-            ? {
-                cancelledAt: new Date(),
-                cancelledByUserId: user.id,
-                cancellationReason: 'Cancelled by staff'
-              }
-            : {})
-        })
-        .where(
-          and(
-            eq(salesOrdersTable.id, orderId),
-            eq(salesOrdersTable.restaurantId, restaurantId),
-            eq(salesOrdersTable.status, order.status)
-          )
-        )
-        .returning({ id: salesOrdersTable.id })
-
-      if (!updated) {
-        throw new AppError(
-          AppErrorCode.BAD_REQUEST,
-          "This order's status changed. Refresh and try again."
-        )
-      }
-
-      return { success: true }
-    }
+    )
   )
 
 export const getOrderByIdAction = authActionClient
@@ -254,60 +261,68 @@ export const getOrderByIdAction = authActionClient
       restaurantId: stringValidation
     })
   )
-  .action(async ({ parsedInput: { orderId, restaurantId }, ctx: { user } }) => {
-    await assertMember(restaurantId, user.id)
+  .action(
+    withWideEvent(
+      'getOrderByIdAction',
+      async ({ parsedInput: { orderId, restaurantId }, ctx: { user } }) => {
+        await assertMember(restaurantId, user.id)
 
-    const order = await db.query.salesOrdersTable.findFirst({
-      where: and(
-        eq(salesOrdersTable.id, orderId),
-        eq(salesOrdersTable.restaurantId, restaurantId)
-      ),
-      with: {
-        table: { columns: { name: true } },
-        review: {
-          columns: { rating: true, comment: true, createdAt: true }
-        },
-        items: {
+        const order = await db.query.salesOrdersTable.findFirst({
+          where: and(
+            eq(salesOrdersTable.id, orderId),
+            eq(salesOrdersTable.restaurantId, restaurantId)
+          ),
           with: {
-            addOns: true,
-            discounts: true,
-            taxRates: true
-          }
-        },
-        invoiceOrders: {
-          columns: {
-            id: true,
-            invoiceId: true,
-            releasedAt: true
-          },
-          with: {
-            invoice: {
+            table: { columns: { name: true } },
+            review: {
+              columns: { rating: true, comment: true, createdAt: true }
+            },
+            items: {
+              with: {
+                addOns: true,
+                discounts: true,
+                taxRates: true
+              }
+            },
+            invoiceOrders: {
               columns: {
                 id: true,
-                invoiceNumber: true,
-                status: true
+                invoiceId: true,
+                releasedAt: true
+              },
+              with: {
+                invoice: {
+                  columns: {
+                    id: true,
+                    invoiceNumber: true,
+                    status: true
+                  }
+                }
               }
             }
           }
+        })
+
+        if (!order)
+          throw new AppError(AppErrorCode.NOT_FOUND, 'Order not found.')
+
+        const activeInvoice = order.invoiceOrders.find(
+          io => io.releasedAt === null
+        )
+
+        return {
+          ...order,
+          activeInvoice: activeInvoice
+            ? {
+                id: activeInvoice.invoice.id,
+                invoiceNumber: activeInvoice.invoice.invoiceNumber,
+                status: activeInvoice.invoice.status
+              }
+            : null
         }
       }
-    })
-
-    if (!order) throw new AppError(AppErrorCode.NOT_FOUND, 'Order not found.')
-
-    const activeInvoice = order.invoiceOrders.find(io => io.releasedAt === null)
-
-    return {
-      ...order,
-      activeInvoice: activeInvoice
-        ? {
-            id: activeInvoice.invoice.id,
-            invoiceNumber: activeInvoice.invoice.invoiceNumber,
-            status: activeInvoice.invoice.status
-          }
-        : null
-    }
-  })
+    )
+  )
 
 export const updateOrderItemsAction = authActionClient
   .inputSchema(
@@ -325,139 +340,146 @@ export const updateOrderItemsAction = authActionClient
     })
   )
   .action(
-    async ({
-      parsedInput: { orderId, restaurantId, items },
-      ctx: { user }
-    }) => {
-      await assertCanOperateRestaurant(restaurantId, user.id)
+    withWideEvent(
+      'updateOrderItemsAction',
+      async ({
+        parsedInput: { orderId, restaurantId, items },
+        ctx: { user }
+      }) => {
+        await assertCanOperateRestaurant(restaurantId, user.id)
 
-      const order = await db.query.salesOrdersTable.findFirst({
-        where: and(
-          eq(salesOrdersTable.id, orderId),
-          eq(salesOrdersTable.restaurantId, restaurantId)
-        ),
-        with: {
-          items: {
-            with: { taxRates: true, discounts: true }
-          }
-        }
-      })
-
-      if (!order) throw new AppError(AppErrorCode.NOT_FOUND, 'Order not found.')
-
-      if (TERMINAL_ORDER_STATUSES.has(order.status)) {
-        throw new AppError(
-          AppErrorCode.BAD_REQUEST,
-          `This order is ${order.status} and its items can no longer be edited.`
-        )
-      }
-
-      await assertNotActivelyInvoiced(orderId, order.orderNumber)
-
-      const updateMap = new Map(items.map(i => [i.id, i.quantity]))
-
-      const wouldHaveNoItems = order.items.every(item => {
-        const newQty = updateMap.get(item.id)
-        return newQty !== undefined && newQty === 0
-      })
-
-      if (wouldHaveNoItems) {
-        throw new AppError(
-          AppErrorCode.BAD_REQUEST,
-          'Cannot remove all items from an order.'
-        )
-      }
-
-      const currencyCode = order.currencyCode
-
-      await db.transaction(async tx => {
-        for (const [itemId, newQty] of updateMap) {
-          const orderItem = order.items.find(i => i.id === itemId)
-          if (!orderItem) continue
-
-          if (newQty === 0) {
-            await tx
-              .delete(salesOrderItemsTable)
-              .where(eq(salesOrderItemsTable.id, itemId))
-          } else {
-            const calcItem: Calc_TransactionItem = {
-              id: orderItem.id,
-              price: orderItem.unitPrice,
-              quantity: newQty,
-              discounts: orderItem.discounts.map(d => ({
-                sortOrder: d.sortOrder,
-                name: d.name,
-                type: d.type as Calc_DiscountType,
-                value: d.value,
-                apply: d.apply as Calc_DiscountApply
-              })),
-              taxCalculationType:
-                orderItem.taxCalculationType === 'inclusive'
-                  ? Calc_TaxCalculationType.inclusive
-                  : Calc_TaxCalculationType.exclusive,
-              taxRates: orderItem.taxRates.map(tr => ({
-                sortOrder: tr.sortOrder,
-                name: tr.name,
-                rate: tr.rate,
-                exemptionType:
-                  tr.exemptionType === 'percentage'
-                    ? Calc_TaxExemptionType.percentage
-                    : tr.exemptionType === 'amount'
-                      ? Calc_TaxExemptionType.amount
-                      : Calc_TaxExemptionType.none,
-                exemptionValue: tr.exemptionValue
-              }))
+        const order = await db.query.salesOrdersTable.findFirst({
+          where: and(
+            eq(salesOrdersTable.id, orderId),
+            eq(salesOrdersTable.restaurantId, restaurantId)
+          ),
+          with: {
+            items: {
+              with: { taxRates: true, discounts: true }
             }
-
-            const { itemsWithTotal } = calculate([calcItem], currencyCode)
-            const calc = itemsWithTotal[0]!
-
-            await tx
-              .update(salesOrderItemsTable)
-              .set({
-                quantity: newQty,
-                subtotal: calc.subtotal,
-                totalDiscount: calc.totalDiscount,
-                totalTax: calc.totalTax,
-                total: calc.total,
-                updatedAt: new Date()
-              })
-              .where(eq(salesOrderItemsTable.id, itemId))
           }
-        }
-
-        const remaining = await tx.query.salesOrderItemsTable.findMany({
-          where: eq(salesOrderItemsTable.salesOrderId, orderId)
         })
 
-        const itemSubtotal = remaining
-          .reduce((acc, i) => acc.add(toDecimal(i.subtotal)), toDecimal(0))
-          .toString()
-        const itemTotalDiscount = remaining
-          .reduce((acc, i) => acc.add(toDecimal(i.totalDiscount)), toDecimal(0))
-          .toString()
-        const itemTotalTax = remaining
-          .reduce((acc, i) => acc.add(toDecimal(i.totalTax)), toDecimal(0))
-          .toString()
-        const total = remaining
-          .reduce((acc, i) => acc.add(toDecimal(i.total)), toDecimal(0))
-          .toString()
+        if (!order)
+          throw new AppError(AppErrorCode.NOT_FOUND, 'Order not found.')
 
-        await tx
-          .update(salesOrdersTable)
-          .set({
-            itemSubtotal,
-            itemTotalDiscount,
-            itemTotalTax,
-            subTotal: itemSubtotal,
-            totalDiscount: itemTotalDiscount,
-            totalTax: itemTotalTax,
-            total,
-            updatedAt: new Date()
+        if (TERMINAL_ORDER_STATUSES.has(order.status)) {
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            `This order is ${order.status} and its items can no longer be edited.`
+          )
+        }
+
+        await assertNotActivelyInvoiced(orderId, order.orderNumber)
+
+        const updateMap = new Map(items.map(i => [i.id, i.quantity]))
+
+        const wouldHaveNoItems = order.items.every(item => {
+          const newQty = updateMap.get(item.id)
+          return newQty !== undefined && newQty === 0
+        })
+
+        if (wouldHaveNoItems) {
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            'Cannot remove all items from an order.'
+          )
+        }
+
+        const currencyCode = order.currencyCode
+
+        await db.transaction(async tx => {
+          for (const [itemId, newQty] of updateMap) {
+            const orderItem = order.items.find(i => i.id === itemId)
+            if (!orderItem) continue
+
+            if (newQty === 0) {
+              await tx
+                .delete(salesOrderItemsTable)
+                .where(eq(salesOrderItemsTable.id, itemId))
+            } else {
+              const calcItem: Calc_TransactionItem = {
+                id: orderItem.id,
+                price: orderItem.unitPrice,
+                quantity: newQty,
+                discounts: orderItem.discounts.map(d => ({
+                  sortOrder: d.sortOrder,
+                  name: d.name,
+                  type: d.type as Calc_DiscountType,
+                  value: d.value,
+                  apply: d.apply as Calc_DiscountApply
+                })),
+                taxCalculationType:
+                  orderItem.taxCalculationType === 'inclusive'
+                    ? Calc_TaxCalculationType.inclusive
+                    : Calc_TaxCalculationType.exclusive,
+                taxRates: orderItem.taxRates.map(tr => ({
+                  sortOrder: tr.sortOrder,
+                  name: tr.name,
+                  rate: tr.rate,
+                  exemptionType:
+                    tr.exemptionType === 'percentage'
+                      ? Calc_TaxExemptionType.percentage
+                      : tr.exemptionType === 'amount'
+                        ? Calc_TaxExemptionType.amount
+                        : Calc_TaxExemptionType.none,
+                  exemptionValue: tr.exemptionValue
+                }))
+              }
+
+              const { itemsWithTotal } = calculate([calcItem], currencyCode)
+              const calc = itemsWithTotal[0]!
+
+              await tx
+                .update(salesOrderItemsTable)
+                .set({
+                  quantity: newQty,
+                  subtotal: calc.subtotal,
+                  totalDiscount: calc.totalDiscount,
+                  totalTax: calc.totalTax,
+                  total: calc.total,
+                  updatedAt: new Date()
+                })
+                .where(eq(salesOrderItemsTable.id, itemId))
+            }
+          }
+
+          const remaining = await tx.query.salesOrderItemsTable.findMany({
+            where: eq(salesOrderItemsTable.salesOrderId, orderId)
           })
-          .where(eq(salesOrdersTable.id, orderId))
-      })
 
-      return { success: true }
-    }
+          const itemSubtotal = remaining
+            .reduce((acc, i) => acc.add(toDecimal(i.subtotal)), toDecimal(0))
+            .toString()
+          const itemTotalDiscount = remaining
+            .reduce(
+              (acc, i) => acc.add(toDecimal(i.totalDiscount)),
+              toDecimal(0)
+            )
+            .toString()
+          const itemTotalTax = remaining
+            .reduce((acc, i) => acc.add(toDecimal(i.totalTax)), toDecimal(0))
+            .toString()
+          const total = remaining
+            .reduce((acc, i) => acc.add(toDecimal(i.total)), toDecimal(0))
+            .toString()
+
+          await tx
+            .update(salesOrdersTable)
+            .set({
+              itemSubtotal,
+              itemTotalDiscount,
+              itemTotalTax,
+              subTotal: itemSubtotal,
+              totalDiscount: itemTotalDiscount,
+              totalTax: itemTotalTax,
+              total,
+              updatedAt: new Date()
+            })
+            .where(eq(salesOrdersTable.id, orderId))
+        })
+
+        return { success: true }
+      }
+    )
   )

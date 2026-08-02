@@ -8,7 +8,7 @@ import { orderReviewsTable, salesOrdersTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { MAX_FILTER_VALUES } from '~/lib/constants'
 import { assertCanManageRestaurant } from '~/lib/restaurant-access'
-import { authActionClient } from '~/lib/safe-action'
+import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
 import { stringValidation } from '~/lib/validations'
 
@@ -27,72 +27,75 @@ export const getReviews = authActionClient
     })
   )
   .action(
-    async ({
-      parsedInput: {
-        restaurantId,
-        page,
-        limit,
-        sortBy,
-        sortOrder,
-        search,
-        filters
-      },
-      ctx
-    }) => {
-      await assertCanManageRestaurant(restaurantId, ctx.user.id)
+    withWideEvent(
+      'getReviews',
+      async ({
+        parsedInput: {
+          restaurantId,
+          page,
+          limit,
+          sortBy,
+          sortOrder,
+          search,
+          filters
+        },
+        ctx
+      }) => {
+        await assertCanManageRestaurant(restaurantId, ctx.user.id)
 
-      const ratingFilters = filters?.rating
-        ?.map(r => parseInt(r, 10))
-        .filter(r => !isNaN(r))
+        const ratingFilters = filters?.rating
+          ?.map(r => parseInt(r, 10))
+          .filter(r => !isNaN(r))
 
-      const where = and(
-        eq(orderReviewsTable.restaurantId, restaurantId),
-        search
-          ? or(
-              ilike(orderReviewsTable.comment, likeContains(search)),
-              ilike(salesOrdersTable.orderNumber, likeContains(search)),
-              ilike(salesOrdersTable.customerName, likeContains(search))
+        const where = and(
+          eq(orderReviewsTable.restaurantId, restaurantId),
+          search
+            ? or(
+                ilike(orderReviewsTable.comment, likeContains(search)),
+                ilike(salesOrdersTable.orderNumber, likeContains(search)),
+                ilike(salesOrdersTable.customerName, likeContains(search))
+              )
+            : undefined,
+          ratingFilters && ratingFilters.length > 0
+            ? inArray(orderReviewsTable.rating, ratingFilters)
+            : undefined
+        )
+
+        const [results, total] = await Promise.all([
+          db
+            .select({
+              id: orderReviewsTable.id,
+              rating: orderReviewsTable.rating,
+              comment: orderReviewsTable.comment,
+              createdAt: orderReviewsTable.createdAt,
+              salesOrderId: orderReviewsTable.salesOrderId,
+              orderNumber: salesOrdersTable.orderNumber,
+              customerName: salesOrdersTable.customerName
+            })
+            .from(orderReviewsTable)
+            .leftJoin(
+              salesOrdersTable,
+              eq(orderReviewsTable.salesOrderId, salesOrdersTable.id)
             )
-          : undefined,
-        ratingFilters && ratingFilters.length > 0
-          ? inArray(orderReviewsTable.rating, ratingFilters)
-          : undefined
-      )
+            .where(where)
+            .limit(limit)
+            .offset((page - 1) * limit)
+            .orderBy(
+              sortOrder === SortOrderEnum.ASC
+                ? asc(orderReviewsTable[sortBy || 'createdAt'])
+                : desc(orderReviewsTable[sortBy || 'createdAt'])
+            ),
+          db
+            .select({ count: count() })
+            .from(orderReviewsTable)
+            .leftJoin(
+              salesOrdersTable,
+              eq(orderReviewsTable.salesOrderId, salesOrdersTable.id)
+            )
+            .where(where)
+        ])
 
-      const [results, total] = await Promise.all([
-        db
-          .select({
-            id: orderReviewsTable.id,
-            rating: orderReviewsTable.rating,
-            comment: orderReviewsTable.comment,
-            createdAt: orderReviewsTable.createdAt,
-            salesOrderId: orderReviewsTable.salesOrderId,
-            orderNumber: salesOrdersTable.orderNumber,
-            customerName: salesOrdersTable.customerName
-          })
-          .from(orderReviewsTable)
-          .leftJoin(
-            salesOrdersTable,
-            eq(orderReviewsTable.salesOrderId, salesOrdersTable.id)
-          )
-          .where(where)
-          .limit(limit)
-          .offset((page - 1) * limit)
-          .orderBy(
-            sortOrder === SortOrderEnum.ASC
-              ? asc(orderReviewsTable[sortBy || 'createdAt'])
-              : desc(orderReviewsTable[sortBy || 'createdAt'])
-          ),
-        db
-          .select({ count: count() })
-          .from(orderReviewsTable)
-          .leftJoin(
-            salesOrdersTable,
-            eq(orderReviewsTable.salesOrderId, salesOrdersTable.id)
-          )
-          .where(where)
-      ])
-
-      return [results, total[0]?.count || 0] as const
-    }
+        return [results, total[0]?.count || 0] as const
+      }
+    )
   )

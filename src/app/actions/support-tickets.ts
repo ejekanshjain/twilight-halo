@@ -23,7 +23,7 @@ import {
 import { getPaginationSchema } from '~/lib/actions'
 import { AppError, AppErrorCode } from '~/lib/errors'
 import { assertCanManageRestaurant } from '~/lib/restaurant-access'
-import { authActionClient } from '~/lib/safe-action'
+import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
 import {
   ACCOUNT_TICKET_FILTER_VALUE,
@@ -124,54 +124,57 @@ async function assertTicketAccess(
 export const getRestaurantSupportTicketsAction = authActionClient
   .inputSchema(listRestaurantSupportTicketsSchema)
   .action(
-    async ({
-      parsedInput: {
-        restaurantId,
-        page,
-        limit,
-        sortBy,
-        sortOrder,
-        search,
-        filters
-      },
-      ctx
-    }) => {
-      await assertCanManageRestaurant(restaurantId, ctx.user.id)
+    withWideEvent(
+      'getRestaurantSupportTicketsAction',
+      async ({
+        parsedInput: {
+          restaurantId,
+          page,
+          limit,
+          sortBy,
+          sortOrder,
+          search,
+          filters
+        },
+        ctx
+      }) => {
+        await assertCanManageRestaurant(restaurantId, ctx.user.id)
 
-      const where = and(
-        eq(supportTicketsTable.restaurantId, restaurantId),
-        search
-          ? or(
-              ilike(supportTicketsTable.ticketNumber, likeContains(search)),
-              ilike(supportTicketsTable.subject, likeContains(search))
+        const where = and(
+          eq(supportTicketsTable.restaurantId, restaurantId),
+          search
+            ? or(
+                ilike(supportTicketsTable.ticketNumber, likeContains(search)),
+                ilike(supportTicketsTable.subject, likeContains(search))
+              )
+            : undefined,
+          filters?.status?.length
+            ? inArray(supportTicketsTable.status, filters.status)
+            : undefined,
+          filters?.priority?.length
+            ? inArray(supportTicketsTable.priority, filters.priority)
+            : undefined
+        )
+
+        const [results, total] = await Promise.all([
+          db
+            .select(ticketSelect)
+            .from(supportTicketsTable)
+            .leftJoin(usersTable, eq(supportTicketsTable.userId, usersTable.id))
+            .leftJoin(
+              restaurantsTable,
+              eq(supportTicketsTable.restaurantId, restaurantsTable.id)
             )
-          : undefined,
-        filters?.status?.length
-          ? inArray(supportTicketsTable.status, filters.status)
-          : undefined,
-        filters?.priority?.length
-          ? inArray(supportTicketsTable.priority, filters.priority)
-          : undefined
-      )
+            .where(where)
+            .limit(limit)
+            .offset((page - 1) * limit)
+            .orderBy(orderBy(sortBy, sortOrder)),
+          db.select({ count: count() }).from(supportTicketsTable).where(where)
+        ])
 
-      const [results, total] = await Promise.all([
-        db
-          .select(ticketSelect)
-          .from(supportTicketsTable)
-          .leftJoin(usersTable, eq(supportTicketsTable.userId, usersTable.id))
-          .leftJoin(
-            restaurantsTable,
-            eq(supportTicketsTable.restaurantId, restaurantsTable.id)
-          )
-          .where(where)
-          .limit(limit)
-          .offset((page - 1) * limit)
-          .orderBy(orderBy(sortBy, sortOrder)),
-        db.select({ count: count() }).from(supportTicketsTable).where(where)
-      ])
-
-      return [results, total[0]?.count || 0] as const
-    }
+        return [results, total[0]?.count || 0] as const
+      }
+    )
   )
 
 /**
@@ -182,105 +185,111 @@ export const getRestaurantSupportTicketsAction = authActionClient
 export const getMyAccountSupportTicketsAction = authActionClient
   .inputSchema(listAccountSupportTicketsSchema)
   .action(
-    async ({
-      parsedInput: { page, limit, sortBy, sortOrder, search, filters },
-      ctx
-    }) => {
-      const where = and(
-        eq(supportTicketsTable.userId, ctx.user.id),
-        isNull(supportTicketsTable.restaurantId),
-        search
-          ? or(
-              ilike(supportTicketsTable.ticketNumber, likeContains(search)),
-              ilike(supportTicketsTable.subject, likeContains(search))
+    withWideEvent(
+      'getMyAccountSupportTicketsAction',
+      async ({
+        parsedInput: { page, limit, sortBy, sortOrder, search, filters },
+        ctx
+      }) => {
+        const where = and(
+          eq(supportTicketsTable.userId, ctx.user.id),
+          isNull(supportTicketsTable.restaurantId),
+          search
+            ? or(
+                ilike(supportTicketsTable.ticketNumber, likeContains(search)),
+                ilike(supportTicketsTable.subject, likeContains(search))
+              )
+            : undefined,
+          filters?.status?.length
+            ? inArray(supportTicketsTable.status, filters.status)
+            : undefined,
+          filters?.priority?.length
+            ? inArray(supportTicketsTable.priority, filters.priority)
+            : undefined
+        )
+
+        const [results, total] = await Promise.all([
+          db
+            .select(ticketSelect)
+            .from(supportTicketsTable)
+            .leftJoin(usersTable, eq(supportTicketsTable.userId, usersTable.id))
+            .leftJoin(
+              restaurantsTable,
+              eq(supportTicketsTable.restaurantId, restaurantsTable.id)
             )
-          : undefined,
-        filters?.status?.length
-          ? inArray(supportTicketsTable.status, filters.status)
-          : undefined,
-        filters?.priority?.length
-          ? inArray(supportTicketsTable.priority, filters.priority)
-          : undefined
-      )
+            .where(where)
+            .limit(limit)
+            .offset((page - 1) * limit)
+            .orderBy(orderBy(sortBy, sortOrder)),
+          db.select({ count: count() }).from(supportTicketsTable).where(where)
+        ])
 
-      const [results, total] = await Promise.all([
-        db
-          .select(ticketSelect)
-          .from(supportTicketsTable)
-          .leftJoin(usersTable, eq(supportTicketsTable.userId, usersTable.id))
-          .leftJoin(
-            restaurantsTable,
-            eq(supportTicketsTable.restaurantId, restaurantsTable.id)
-          )
-          .where(where)
-          .limit(limit)
-          .offset((page - 1) * limit)
-          .orderBy(orderBy(sortBy, sortOrder)),
-        db.select({ count: count() }).from(supportTicketsTable).where(where)
-      ])
-
-      return [results, total[0]?.count || 0] as const
-    }
+        return [results, total[0]?.count || 0] as const
+      }
+    )
   )
 
 export const getAdminSupportTicketsAction = authActionClient
   .inputSchema(listAdminSupportTicketsSchema)
   .action(
-    async ({
-      parsedInput: { page, limit, sortBy, sortOrder, search, filters },
-      ctx
-    }) => {
-      if (!ctx.isAdmin)
-        throw new AppError(
-          AppErrorCode.FORBIDDEN,
-          'You do not have permission to do this.'
+    withWideEvent(
+      'getAdminSupportTicketsAction',
+      async ({
+        parsedInput: { page, limit, sortBy, sortOrder, search, filters },
+        ctx
+      }) => {
+        if (!ctx.isAdmin)
+          throw new AppError(
+            AppErrorCode.FORBIDDEN,
+            'You do not have permission to do this.'
+          )
+
+        const where = and(
+          search
+            ? or(
+                ilike(supportTicketsTable.ticketNumber, likeContains(search)),
+                ilike(supportTicketsTable.subject, likeContains(search)),
+                ilike(usersTable.email, likeContains(search)),
+                ilike(usersTable.name, likeContains(search)),
+                ilike(restaurantsTable.name, likeContains(search))
+              )
+            : undefined,
+          filters?.status?.length
+            ? inArray(supportTicketsTable.status, filters.status)
+            : undefined,
+          filters?.priority?.length
+            ? inArray(supportTicketsTable.priority, filters.priority)
+            : undefined,
+          restaurantFilter(filters?.restaurantId)
         )
 
-      const where = and(
-        search
-          ? or(
-              ilike(supportTicketsTable.ticketNumber, likeContains(search)),
-              ilike(supportTicketsTable.subject, likeContains(search)),
-              ilike(usersTable.email, likeContains(search)),
-              ilike(usersTable.name, likeContains(search)),
-              ilike(restaurantsTable.name, likeContains(search))
+        const [results, total] = await Promise.all([
+          db
+            .select(ticketSelect)
+            .from(supportTicketsTable)
+            .leftJoin(usersTable, eq(supportTicketsTable.userId, usersTable.id))
+            .leftJoin(
+              restaurantsTable,
+              eq(supportTicketsTable.restaurantId, restaurantsTable.id)
             )
-          : undefined,
-        filters?.status?.length
-          ? inArray(supportTicketsTable.status, filters.status)
-          : undefined,
-        filters?.priority?.length
-          ? inArray(supportTicketsTable.priority, filters.priority)
-          : undefined,
-        restaurantFilter(filters?.restaurantId)
-      )
+            .where(where)
+            .limit(limit)
+            .offset((page - 1) * limit)
+            .orderBy(orderBy(sortBy, sortOrder)),
+          db
+            .select({ count: count() })
+            .from(supportTicketsTable)
+            .leftJoin(usersTable, eq(supportTicketsTable.userId, usersTable.id))
+            .leftJoin(
+              restaurantsTable,
+              eq(supportTicketsTable.restaurantId, restaurantsTable.id)
+            )
+            .where(where)
+        ])
 
-      const [results, total] = await Promise.all([
-        db
-          .select(ticketSelect)
-          .from(supportTicketsTable)
-          .leftJoin(usersTable, eq(supportTicketsTable.userId, usersTable.id))
-          .leftJoin(
-            restaurantsTable,
-            eq(supportTicketsTable.restaurantId, restaurantsTable.id)
-          )
-          .where(where)
-          .limit(limit)
-          .offset((page - 1) * limit)
-          .orderBy(orderBy(sortBy, sortOrder)),
-        db
-          .select({ count: count() })
-          .from(supportTicketsTable)
-          .leftJoin(usersTable, eq(supportTicketsTable.userId, usersTable.id))
-          .leftJoin(
-            restaurantsTable,
-            eq(supportTicketsTable.restaurantId, restaurantsTable.id)
-          )
-          .where(where)
-      ])
-
-      return [results, total[0]?.count || 0] as const
-    }
+        return [results, total[0]?.count || 0] as const
+      }
+    )
   )
 
 /** Restaurants that have at least one ticket, for the admin list filter. */
@@ -291,191 +300,221 @@ export const getSupportTicketRestaurantsAction = authActionClient
       ...getPaginationSchema(20)
     })
   )
-  .action(async ({ parsedInput: { search, limit }, ctx }) => {
-    if (!ctx.isAdmin)
-      throw new AppError(
-        AppErrorCode.FORBIDDEN,
-        'You do not have permission to do this.'
-      )
+  .action(
+    withWideEvent(
+      'getSupportTicketRestaurantsAction',
+      async ({ parsedInput: { search, limit }, ctx }) => {
+        if (!ctx.isAdmin)
+          throw new AppError(
+            AppErrorCode.FORBIDDEN,
+            'You do not have permission to do this.'
+          )
 
-    const rows = await db
-      .selectDistinct({
-        value: restaurantsTable.id,
-        label: restaurantsTable.name
-      })
-      .from(supportTicketsTable)
-      .innerJoin(
-        restaurantsTable,
-        eq(supportTicketsTable.restaurantId, restaurantsTable.id)
-      )
-      .where(
-        search ? ilike(restaurantsTable.name, likeContains(search)) : undefined
-      )
-      .orderBy(asc(restaurantsTable.name))
-      .limit(limit)
+        const rows = await db
+          .selectDistinct({
+            value: restaurantsTable.id,
+            label: restaurantsTable.name
+          })
+          .from(supportTicketsTable)
+          .innerJoin(
+            restaurantsTable,
+            eq(supportTicketsTable.restaurantId, restaurantsTable.id)
+          )
+          .where(
+            search
+              ? ilike(restaurantsTable.name, likeContains(search))
+              : undefined
+          )
+          .orderBy(asc(restaurantsTable.name))
+          .limit(limit)
 
-    const [accountTicket] = await db
-      .select({ id: supportTicketsTable.id })
-      .from(supportTicketsTable)
-      .where(isNull(supportTicketsTable.restaurantId))
-      .limit(1)
+        const [accountTicket] = await db
+          .select({ id: supportTicketsTable.id })
+          .from(supportTicketsTable)
+          .where(isNull(supportTicketsTable.restaurantId))
+          .limit(1)
 
-    return accountTicket
-      ? [
-          {
-            value: ACCOUNT_TICKET_FILTER_VALUE,
-            label: 'Account (no restaurant)'
-          },
-          ...rows
-        ]
-      : rows
-  })
+        return accountTicket
+          ? [
+              {
+                value: ACCOUNT_TICKET_FILTER_VALUE,
+                label: 'Account (no restaurant)'
+              },
+              ...rows
+            ]
+          : rows
+      }
+    )
+  )
 
 export const getSupportTicketDetailsAction = authActionClient
   .inputSchema(supportTicketIdSchema)
-  .action(async ({ parsedInput: { ticketId }, ctx }) => {
-    await assertTicketAccess(ticketId, ctx)
+  .action(
+    withWideEvent(
+      'getSupportTicketDetailsAction',
+      async ({ parsedInput: { ticketId }, ctx }) => {
+        await assertTicketAccess(ticketId, ctx)
 
-    const [ticket] = await db
-      .select(ticketSelect)
-      .from(supportTicketsTable)
-      .leftJoin(usersTable, eq(supportTicketsTable.userId, usersTable.id))
-      .leftJoin(
-        restaurantsTable,
-        eq(supportTicketsTable.restaurantId, restaurantsTable.id)
-      )
-      .where(eq(supportTicketsTable.id, ticketId))
+        const [ticket] = await db
+          .select(ticketSelect)
+          .from(supportTicketsTable)
+          .leftJoin(usersTable, eq(supportTicketsTable.userId, usersTable.id))
+          .leftJoin(
+            restaurantsTable,
+            eq(supportTicketsTable.restaurantId, restaurantsTable.id)
+          )
+          .where(eq(supportTicketsTable.id, ticketId))
 
-    if (!ticket)
-      throw new AppError(AppErrorCode.NOT_FOUND, 'Support ticket not found.')
+        if (!ticket)
+          throw new AppError(
+            AppErrorCode.NOT_FOUND,
+            'Support ticket not found.'
+          )
 
-    const messages = await db
-      .select({
-        id: supportTicketMessagesTable.id,
-        ticketId: supportTicketMessagesTable.ticketId,
-        userId: supportTicketMessagesTable.userId,
-        message: supportTicketMessagesTable.message,
-        isAdmin: supportTicketMessagesTable.isAdmin,
-        createdAt: supportTicketMessagesTable.createdAt,
-        userName: usersTable.name,
-        userEmail: usersTable.email
-      })
-      .from(supportTicketMessagesTable)
-      .leftJoin(
-        usersTable,
-        eq(supportTicketMessagesTable.userId, usersTable.id)
-      )
-      .where(eq(supportTicketMessagesTable.ticketId, ticketId))
-      .orderBy(asc(supportTicketMessagesTable.createdAt))
+        const messages = await db
+          .select({
+            id: supportTicketMessagesTable.id,
+            ticketId: supportTicketMessagesTable.ticketId,
+            userId: supportTicketMessagesTable.userId,
+            message: supportTicketMessagesTable.message,
+            isAdmin: supportTicketMessagesTable.isAdmin,
+            createdAt: supportTicketMessagesTable.createdAt,
+            userName: usersTable.name,
+            userEmail: usersTable.email
+          })
+          .from(supportTicketMessagesTable)
+          .leftJoin(
+            usersTable,
+            eq(supportTicketMessagesTable.userId, usersTable.id)
+          )
+          .where(eq(supportTicketMessagesTable.ticketId, ticketId))
+          .orderBy(asc(supportTicketMessagesTable.createdAt))
 
-    return { ticket, messages }
-  })
+        return { ticket, messages }
+      }
+    )
+  )
 
 export const createSupportTicketAction = authActionClient
   .inputSchema(createSupportTicketSchema)
-  .action(async ({ parsedInput, ctx }) => {
-    // Only a restaurant ticket needs a membership check. An account ticket is
-    // owned by whoever raises it, so any signed-in user may open one.
-    if (parsedInput.restaurantId) {
-      await assertCanManageRestaurant(parsedInput.restaurantId, ctx.user.id)
-    }
+  .action(
+    withWideEvent('createSupportTicketAction', async ({ parsedInput, ctx }) => {
+      // Only a restaurant ticket needs a membership check. An account ticket is
+      // owned by whoever raises it, so any signed-in user may open one.
+      if (parsedInput.restaurantId) {
+        await assertCanManageRestaurant(parsedInput.restaurantId, ctx.user.id)
+      }
 
-    const [ticket] = await db
-      .insert(supportTicketsTable)
-      .values({
-        restaurantId: parsedInput.restaurantId ?? null,
-        userId: ctx.user.id,
-        subject: parsedInput.subject,
-        priority: parsedInput.priority,
-        status: 'open'
-      })
-      .returning()
+      const [ticket] = await db
+        .insert(supportTicketsTable)
+        .values({
+          restaurantId: parsedInput.restaurantId ?? null,
+          userId: ctx.user.id,
+          subject: parsedInput.subject,
+          priority: parsedInput.priority,
+          status: 'open'
+        })
+        .returning()
 
-    if (!ticket)
-      throw new AppError(
-        AppErrorCode.INTERNAL,
-        'Failed to create support ticket.'
-      )
+      if (!ticket)
+        throw new AppError(
+          AppErrorCode.INTERNAL,
+          'Failed to create support ticket.'
+        )
 
-    await db.insert(supportTicketMessagesTable).values({
-      ticketId: ticket.id,
-      userId: ctx.user.id,
-      message: parsedInput.message,
-      isAdmin: false
-    })
-
-    return ticket
-  })
-
-export const addSupportTicketMessageAction = authActionClient
-  .inputSchema(addSupportTicketMessageSchema)
-  .action(async ({ parsedInput, ctx }) => {
-    const ticket = await assertTicketAccess(parsedInput.ticketId, ctx)
-
-    if (!ctx.isAdmin && ['closed', 'resolved'].includes(ticket.status)) {
-      throw new AppError(
-        AppErrorCode.BAD_REQUEST,
-        'Resolved or closed support tickets cannot receive customer messages.'
-      )
-    }
-
-    const [message] = await db
-      .insert(supportTicketMessagesTable)
-      .values({
+      await db.insert(supportTicketMessagesTable).values({
         ticketId: ticket.id,
         userId: ctx.user.id,
         message: parsedInput.message,
-        // A platform admin replying is the support team; a restaurant manager
-        // replying is the customer, even when one person is both.
-        isAdmin: ctx.isAdmin
+        isAdmin: false
       })
-      .returning()
 
-    if (ctx.isAdmin) {
-      await db
-        .update(supportTicketsTable)
-        .set({
-          status: 'waiting_customer',
-          resolvedAt: null,
-          updatedAt: new Date()
-        })
-        .where(eq(supportTicketsTable.id, ticket.id))
-    } else if (ticket.status === 'waiting_customer') {
-      await db
-        .update(supportTicketsTable)
-        .set({
-          status: 'in_progress',
-          updatedAt: new Date()
-        })
-        .where(eq(supportTicketsTable.id, ticket.id))
-    }
+      return ticket
+    })
+  )
 
-    return message
-  })
+export const addSupportTicketMessageAction = authActionClient
+  .inputSchema(addSupportTicketMessageSchema)
+  .action(
+    withWideEvent(
+      'addSupportTicketMessageAction',
+      async ({ parsedInput, ctx }) => {
+        const ticket = await assertTicketAccess(parsedInput.ticketId, ctx)
+
+        if (!ctx.isAdmin && ['closed', 'resolved'].includes(ticket.status)) {
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            'Resolved or closed support tickets cannot receive customer messages.'
+          )
+        }
+
+        const [message] = await db
+          .insert(supportTicketMessagesTable)
+          .values({
+            ticketId: ticket.id,
+            userId: ctx.user.id,
+            message: parsedInput.message,
+            // A platform admin replying is the support team; a restaurant manager
+            // replying is the customer, even when one person is both.
+            isAdmin: ctx.isAdmin
+          })
+          .returning()
+
+        if (ctx.isAdmin) {
+          await db
+            .update(supportTicketsTable)
+            .set({
+              status: 'waiting_customer',
+              resolvedAt: null,
+              updatedAt: new Date()
+            })
+            .where(eq(supportTicketsTable.id, ticket.id))
+        } else if (ticket.status === 'waiting_customer') {
+          await db
+            .update(supportTicketsTable)
+            .set({
+              status: 'in_progress',
+              updatedAt: new Date()
+            })
+            .where(eq(supportTicketsTable.id, ticket.id))
+        }
+
+        return message
+      }
+    )
+  )
 
 export const updateSupportTicketStatusAction = authActionClient
   .inputSchema(updateSupportTicketStatusSchema)
-  .action(async ({ parsedInput, ctx }) => {
-    if (!ctx.isAdmin)
-      throw new AppError(
-        AppErrorCode.FORBIDDEN,
-        'You do not have permission to do this.'
-      )
+  .action(
+    withWideEvent(
+      'updateSupportTicketStatusAction',
+      async ({ parsedInput, ctx }) => {
+        if (!ctx.isAdmin)
+          throw new AppError(
+            AppErrorCode.FORBIDDEN,
+            'You do not have permission to do this.'
+          )
 
-    const [ticket] = await db
-      .update(supportTicketsTable)
-      .set({
-        status: parsedInput.status,
-        resolvedAt: ['resolved', 'closed'].includes(parsedInput.status)
-          ? new Date()
-          : null,
-        updatedAt: new Date()
-      })
-      .where(eq(supportTicketsTable.id, parsedInput.ticketId))
-      .returning()
+        const [ticket] = await db
+          .update(supportTicketsTable)
+          .set({
+            status: parsedInput.status,
+            resolvedAt: ['resolved', 'closed'].includes(parsedInput.status)
+              ? new Date()
+              : null,
+            updatedAt: new Date()
+          })
+          .where(eq(supportTicketsTable.id, parsedInput.ticketId))
+          .returning()
 
-    if (!ticket)
-      throw new AppError(AppErrorCode.NOT_FOUND, 'Support ticket not found.')
+        if (!ticket)
+          throw new AppError(
+            AppErrorCode.NOT_FOUND,
+            'Support ticket not found.'
+          )
 
-    return ticket
-  })
+        return ticket
+      }
+    )
+  )

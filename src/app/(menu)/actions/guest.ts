@@ -3,15 +3,17 @@
 import { eq } from 'drizzle-orm'
 import { db } from '~/db'
 import { guestSessionsTable } from '~/db/schema'
-import { actionClient } from '~/lib/safe-action'
+import { actionClient, withWideEvent } from '~/lib/safe-action'
 import { handleGuestSession } from './lib'
 
-export const getGuestInfo = actionClient.action(async () => {
-  const guestSessionId = await handleGuestSession()
-  if (!guestSessionId) return null
-  const guestInfo = await db.query.guestSessionsTable.findFirst({
-    where: eq(guestSessionsTable.id, guestSessionId)
-  })
+export const getGuestInfo = actionClient.action(
+  withWideEvent('getGuestInfo', async () => {
+    const guestSessionId = await handleGuestSession()
+    if (!guestSessionId) return null
+    const guestInfo = await db.query.guestSessionsTable.findFirst({
+      where: eq(guestSessionsTable.id, guestSessionId)
+    })
 
-  return guestInfo
-})
+    return guestInfo
+  })
+)

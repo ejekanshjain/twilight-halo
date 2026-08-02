@@ -19,7 +19,7 @@ import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { MAX_FILTER_VALUES } from '~/lib/constants'
 import { AppError, AppErrorCode } from '~/lib/errors'
 import { activePlanAssignmentWhere } from '~/lib/plan-assignments'
-import { adminActionClient } from '~/lib/safe-action'
+import { adminActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
 
 export const getRestaurants = adminActionClient
@@ -42,69 +42,72 @@ export const getRestaurants = adminActionClient
     })
   )
   .action(
-    async ({
-      parsedInput: { page, limit, sortBy, sortOrder, search, filters }
-    }) => {
-      const where = and(
-        search
-          ? or(
-              ilike(restaurantsTable.name, likeContains(search)),
-              ilike(restaurantsTable.email, likeContains(search)),
-              ilike(restaurantsTable.slug, likeContains(search))
-            )
-          : undefined,
-        filters?.city && filters.city.length > 0
-          ? inArray(restaurantsTable.city, filters.city)
-          : undefined,
-        filters?.country && filters.country.length > 0
-          ? inArray(restaurantsTable.country, filters.country)
-          : undefined,
-        filters?.enableOrdering && filters.enableOrdering.length > 0
-          ? inArray(restaurantsTable.enableOrdering, filters.enableOrdering)
-          : undefined,
-        filters?.enablePayment && filters.enablePayment.length > 0
-          ? inArray(restaurantsTable.enablePayment, filters.enablePayment)
-          : undefined
-      )
+    withWideEvent(
+      'getRestaurants',
+      async ({
+        parsedInput: { page, limit, sortBy, sortOrder, search, filters }
+      }) => {
+        const where = and(
+          search
+            ? or(
+                ilike(restaurantsTable.name, likeContains(search)),
+                ilike(restaurantsTable.email, likeContains(search)),
+                ilike(restaurantsTable.slug, likeContains(search))
+              )
+            : undefined,
+          filters?.city && filters.city.length > 0
+            ? inArray(restaurantsTable.city, filters.city)
+            : undefined,
+          filters?.country && filters.country.length > 0
+            ? inArray(restaurantsTable.country, filters.country)
+            : undefined,
+          filters?.enableOrdering && filters.enableOrdering.length > 0
+            ? inArray(restaurantsTable.enableOrdering, filters.enableOrdering)
+            : undefined,
+          filters?.enablePayment && filters.enablePayment.length > 0
+            ? inArray(restaurantsTable.enablePayment, filters.enablePayment)
+            : undefined
+        )
 
-      const [results, total] = await Promise.all([
-        db.query.restaurantsTable.findMany({
-          where,
-          limit,
-          offset: (page - 1) * limit,
-          with: {
-            subscriptions: {
-              where: activePlanAssignmentWhere(),
-              limit: 1,
-              columns: {},
-              with: {
-                plan: {
-                  columns: {
-                    id: true,
-                    name: true,
-                    code: true
+        const [results, total] = await Promise.all([
+          db.query.restaurantsTable.findMany({
+            where,
+            limit,
+            offset: (page - 1) * limit,
+            with: {
+              subscriptions: {
+                where: activePlanAssignmentWhere(),
+                limit: 1,
+                columns: {},
+                with: {
+                  plan: {
+                    columns: {
+                      id: true,
+                      name: true,
+                      code: true
+                    }
                   }
                 }
               }
-            }
-          },
-          orderBy: [
-            sortOrder === SortOrderEnum.ASC
-              ? asc(restaurantsTable[sortBy || 'createdAt'])
-              : desc(restaurantsTable[sortBy || 'createdAt'])
-          ]
-        }),
-        db.select({ count: count() }).from(restaurantsTable).where(where)
-      ])
+            },
+            orderBy: [
+              sortOrder === SortOrderEnum.ASC
+                ? asc(restaurantsTable[sortBy || 'createdAt'])
+                : desc(restaurantsTable[sortBy || 'createdAt'])
+            ]
+          }),
+          db.select({ count: count() }).from(restaurantsTable).where(where)
+        ])
 
-      return [
-        results.map(({ subscriptions, ...restaurant }) => ({
-          ...restaurant,
-          plan: subscriptions[0]?.plan ?? null
-        })),
-        total[0]?.count || 0
-      ] as const
-    }
+        return [
+          results.map(({ subscriptions, ...restaurant }) => ({
+            ...restaurant,
+            plan: subscriptions[0]?.plan ?? null
+          })),
+          total[0]?.count || 0
+        ] as const
+      }
+    )
   )
 
 export const getDistinctCities = adminActionClient
@@ -114,38 +117,47 @@ export const getDistinctCities = adminActionClient
       ...getPaginationSchema(20)
     })
   )
-  .action(async ({ parsedInput: { search, limit } }) => {
-    const where = and(
-      isNotNull(restaurantsTable.city),
-      search ? ilike(restaurantsTable.city, likeContains(search)) : undefined
+  .action(
+    withWideEvent(
+      'getDistinctCities',
+      async ({ parsedInput: { search, limit } }) => {
+        const where = and(
+          isNotNull(restaurantsTable.city),
+          search
+            ? ilike(restaurantsTable.city, likeContains(search))
+            : undefined
+        )
+
+        const rows = await db
+          .selectDistinct({ city: restaurantsTable.city })
+          .from(restaurantsTable)
+          .where(where)
+          .orderBy(asc(restaurantsTable.city))
+          .limit(limit)
+
+        return rows
+          .filter(r => r.city !== null)
+          .map(r => ({
+            value: r.city!,
+            label: r.city!
+          }))
+      }
     )
+  )
 
-    const rows = await db
-      .selectDistinct({ city: restaurantsTable.city })
-      .from(restaurantsTable)
-      .where(where)
-      .orderBy(asc(restaurantsTable.city))
-      .limit(limit)
-
-    return rows
-      .filter(r => r.city !== null)
-      .map(r => ({
-        value: r.city!,
-        label: r.city!
-      }))
+export const getAssignablePlans = adminActionClient.action(
+  withWideEvent('getAssignablePlans', async () => {
+    return await db.query.plansTable.findMany({
+      where: and(eq(plansTable.isActive, true), eq(plansTable.trial, false)),
+      columns: {
+        id: true,
+        name: true,
+        code: true
+      },
+      orderBy: [asc(plansTable.sortOrder), asc(plansTable.name)]
+    })
   })
-
-export const getAssignablePlans = adminActionClient.action(async () => {
-  return await db.query.plansTable.findMany({
-    where: and(eq(plansTable.isActive, true), eq(plansTable.trial, false)),
-    columns: {
-      id: true,
-      name: true,
-      code: true
-    },
-    orderBy: [asc(plansTable.sortOrder), asc(plansTable.name)]
-  })
-})
+)
 
 export const assignRestaurantPlan = adminActionClient
   .inputSchema(
@@ -154,70 +166,77 @@ export const assignRestaurantPlan = adminActionClient
       planId: z.string().min(1).nullable()
     })
   )
-  .action(async ({ parsedInput: { restaurantId, planId } }) => {
-    if (planId) {
-      const plan = await db.query.plansTable.findFirst({
-        where: and(
-          eq(plansTable.id, planId),
-          eq(plansTable.isActive, true),
-          eq(plansTable.trial, false)
-        ),
-        columns: { id: true }
-      })
+  .action(
+    withWideEvent(
+      'assignRestaurantPlan',
+      async ({ parsedInput: { restaurantId, planId } }) => {
+        if (planId) {
+          const plan = await db.query.plansTable.findFirst({
+            where: and(
+              eq(plansTable.id, planId),
+              eq(plansTable.isActive, true),
+              eq(plansTable.trial, false)
+            ),
+            columns: { id: true }
+          })
 
-      if (!plan) {
-        throw new AppError(
-          AppErrorCode.BAD_REQUEST,
-          'The selected plan is not available for assignment.'
-        )
-      }
-    }
+          if (!plan) {
+            throw new AppError(
+              AppErrorCode.BAD_REQUEST,
+              'The selected plan is not available for assignment.'
+            )
+          }
+        }
 
-    const restaurant = await db.query.restaurantsTable.findFirst({
-      where: eq(restaurantsTable.id, restaurantId),
-      columns: { id: true }
-    })
+        const restaurant = await db.query.restaurantsTable.findFirst({
+          where: eq(restaurantsTable.id, restaurantId),
+          columns: { id: true }
+        })
 
-    if (!restaurant) {
-      throw new AppError(AppErrorCode.NOT_FOUND, 'Restaurant not found.')
-    }
+        if (!restaurant) {
+          throw new AppError(AppErrorCode.NOT_FOUND, 'Restaurant not found.')
+        }
 
-    return await db.transaction(async tx => {
-      const currentAssignment = await tx.query.subscriptionsTable.findFirst({
-        where: and(
-          eq(subscriptionsTable.restaurantId, restaurantId),
-          activePlanAssignmentWhere()
-        ),
-        columns: { planId: true }
-      })
-
-      if ((currentAssignment?.planId ?? null) === planId) {
-        return { id: restaurant.id }
-      }
-
-      const endsAt = new Date()
-
-      await tx
-        .update(subscriptionsTable)
-        .set({ endsAt: endsAt })
-        .where(
-          and(
-            eq(subscriptionsTable.restaurantId, restaurantId),
-            activePlanAssignmentWhere(endsAt)
+        return await db.transaction(async tx => {
+          const currentAssignment = await tx.query.subscriptionsTable.findFirst(
+            {
+              where: and(
+                eq(subscriptionsTable.restaurantId, restaurantId),
+                activePlanAssignmentWhere()
+              ),
+              columns: { planId: true }
+            }
           )
-        )
 
-      if (planId) {
-        await tx.insert(subscriptionsTable).values({
-          restaurantId,
-          planId,
-          startedAt: endsAt
+          if ((currentAssignment?.planId ?? null) === planId) {
+            return { id: restaurant.id }
+          }
+
+          const endsAt = new Date()
+
+          await tx
+            .update(subscriptionsTable)
+            .set({ endsAt: endsAt })
+            .where(
+              and(
+                eq(subscriptionsTable.restaurantId, restaurantId),
+                activePlanAssignmentWhere(endsAt)
+              )
+            )
+
+          if (planId) {
+            await tx.insert(subscriptionsTable).values({
+              restaurantId,
+              planId,
+              startedAt: endsAt
+            })
+          }
+
+          return { id: restaurant.id }
         })
       }
-
-      return { id: restaurant.id }
-    })
-  })
+    )
+  )
 
 export const getDistinctCountries = adminActionClient
   .inputSchema(
@@ -226,23 +245,30 @@ export const getDistinctCountries = adminActionClient
       ...getPaginationSchema(20)
     })
   )
-  .action(async ({ parsedInput: { search, limit } }) => {
-    const where = and(
-      isNotNull(restaurantsTable.country),
-      search ? ilike(restaurantsTable.country, likeContains(search)) : undefined
+  .action(
+    withWideEvent(
+      'getDistinctCountries',
+      async ({ parsedInput: { search, limit } }) => {
+        const where = and(
+          isNotNull(restaurantsTable.country),
+          search
+            ? ilike(restaurantsTable.country, likeContains(search))
+            : undefined
+        )
+
+        const rows = await db
+          .selectDistinct({ country: restaurantsTable.country })
+          .from(restaurantsTable)
+          .where(where)
+          .orderBy(asc(restaurantsTable.country))
+          .limit(limit)
+
+        return rows
+          .filter(r => r.country !== null)
+          .map(r => ({
+            value: r.country!,
+            label: r.country!
+          }))
+      }
     )
-
-    const rows = await db
-      .selectDistinct({ country: restaurantsTable.country })
-      .from(restaurantsTable)
-      .where(where)
-      .orderBy(asc(restaurantsTable.country))
-      .limit(limit)
-
-    return rows
-      .filter(r => r.country !== null)
-      .map(r => ({
-        value: r.country!,
-        label: r.country!
-      }))
-  })
+  )

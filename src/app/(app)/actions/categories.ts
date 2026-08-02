@@ -12,7 +12,7 @@ import {
   assertCanManageRestaurant,
   assertMember
 } from '~/lib/restaurant-access'
-import { authActionClient } from '~/lib/safe-action'
+import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
 import {
   assertOwnedR2Key,
@@ -27,128 +27,138 @@ import { upsertCategorySchema } from './categories.validation'
 
 export const upsertCategoryAction = authActionClient
   .inputSchema(upsertCategorySchema)
-  .action(async ({ parsedInput, ctx: { user } }) => {
-    const { id, ...data } = parsedInput
+  .action(
+    withWideEvent(
+      'upsertCategoryAction',
+      async ({ parsedInput, ctx: { user } }) => {
+        const { id, ...data } = parsedInput
 
-    await assertCanManageRestaurant(data.restaurantId, user.id)
+        await assertCanManageRestaurant(data.restaurantId, user.id)
 
-    if (id) {
-      const existing = await db.query.menuCategoriesTable.findFirst({
-        where: and(
-          eq(menuCategoriesTable.id, id),
-          eq(menuCategoriesTable.restaurantId, data.restaurantId)
-        ),
-        columns: { imageUrl: true }
-      })
+        if (id) {
+          const existing = await db.query.menuCategoriesTable.findFirst({
+            where: and(
+              eq(menuCategoriesTable.id, id),
+              eq(menuCategoriesTable.restaurantId, data.restaurantId)
+            ),
+            columns: { imageUrl: true }
+          })
 
-      const newKey = data.imageUrl || null
-      const oldKey = existing?.imageUrl || null
-      const newIsR2Key = isR2Key(newKey)
-      const oldIsR2Key = isR2Key(oldKey)
+          const newKey = data.imageUrl || null
+          const oldKey = existing?.imageUrl || null
+          const newIsR2Key = isR2Key(newKey)
+          const oldIsR2Key = isR2Key(oldKey)
 
-      if (isR2Configured() && newIsR2Key && newKey !== oldKey) {
-        await assertOwnedR2Key(newKey, data.restaurantId)
-      }
+          if (isR2Configured() && newIsR2Key && newKey !== oldKey) {
+            await assertOwnedR2Key(newKey, data.restaurantId)
+          }
 
-      const [updated] = await db
-        .update(menuCategoriesTable)
-        .set({
-          ...data,
-          imageUrl: data.imageUrl || null,
-          description: data.description || null
-        })
-        .where(
-          and(
-            eq(menuCategoriesTable.id, id),
-            eq(menuCategoriesTable.restaurantId, data.restaurantId)
+          const [updated] = await db
+            .update(menuCategoriesTable)
+            .set({
+              ...data,
+              imageUrl: data.imageUrl || null,
+              description: data.description || null
+            })
+            .where(
+              and(
+                eq(menuCategoriesTable.id, id),
+                eq(menuCategoriesTable.restaurantId, data.restaurantId)
+              )
+            )
+            .returning()
+
+          if (!updated) {
+            throw new AppError(
+              AppErrorCode.NOT_FOUND,
+              'Category not found or failed to update.'
+            )
+          }
+
+          if (isR2Configured()) {
+            if (newIsR2Key && newKey !== oldKey) {
+              await confirmUpload(
+                newKey,
+                data.restaurantId,
+                oldIsR2Key ? oldKey : null
+              ).catch(err =>
+                console.error('confirmUpload failed (non-fatal):', err)
+              )
+            } else if (!newKey && oldIsR2Key) {
+              await deleteOwnedFile(oldKey, data.restaurantId).catch(() => {})
+            }
+          }
+
+          return updated
+        }
+
+        await assertMenuCategoriesQuota(data.restaurantId)
+
+        const newKey = data.imageUrl || null
+        const newIsR2Key = isR2Key(newKey)
+
+        if (isR2Configured() && newIsR2Key) {
+          await assertOwnedR2Key(newKey, data.restaurantId)
+        }
+
+        const [inserted] = await db
+          .insert(menuCategoriesTable)
+          .values({
+            ...data,
+            imageUrl: data.imageUrl || null,
+            description: data.description || null
+          })
+          .returning()
+
+        if (!inserted) {
+          throw new AppError(
+            AppErrorCode.INTERNAL,
+            'Failed to create category record.'
           )
-        )
-        .returning()
+        }
 
-      if (!updated) {
-        throw new AppError(
-          AppErrorCode.NOT_FOUND,
-          'Category not found or failed to update.'
-        )
-      }
-
-      if (isR2Configured()) {
-        if (newIsR2Key && newKey !== oldKey) {
-          await confirmUpload(
-            newKey,
-            data.restaurantId,
-            oldIsR2Key ? oldKey : null
-          ).catch(err =>
+        if (isR2Configured() && newIsR2Key) {
+          await confirmUpload(newKey, data.restaurantId).catch(err =>
             console.error('confirmUpload failed (non-fatal):', err)
           )
-        } else if (!newKey && oldIsR2Key) {
-          await deleteOwnedFile(oldKey, data.restaurantId).catch(() => {})
         }
+
+        return inserted
       }
-
-      return updated
-    }
-
-    await assertMenuCategoriesQuota(data.restaurantId)
-
-    const newKey = data.imageUrl || null
-    const newIsR2Key = isR2Key(newKey)
-
-    if (isR2Configured() && newIsR2Key) {
-      await assertOwnedR2Key(newKey, data.restaurantId)
-    }
-
-    const [inserted] = await db
-      .insert(menuCategoriesTable)
-      .values({
-        ...data,
-        imageUrl: data.imageUrl || null,
-        description: data.description || null
-      })
-      .returning()
-
-    if (!inserted) {
-      throw new AppError(
-        AppErrorCode.INTERNAL,
-        'Failed to create category record.'
-      )
-    }
-
-    if (isR2Configured() && newIsR2Key) {
-      await confirmUpload(newKey, data.restaurantId).catch(err =>
-        console.error('confirmUpload failed (non-fatal):', err)
-      )
-    }
-
-    return inserted
-  })
+    )
+  )
 
 export const deleteCategoryAction = authActionClient
   .inputSchema(
     z.object({ id: stringValidation, restaurantId: stringValidation })
   )
-  .action(async ({ parsedInput: { id, restaurantId }, ctx: { user } }) => {
-    await assertCanManageRestaurant(restaurantId, user.id)
+  .action(
+    withWideEvent(
+      'deleteCategoryAction',
+      async ({ parsedInput: { id, restaurantId }, ctx: { user } }) => {
+        await assertCanManageRestaurant(restaurantId, user.id)
 
-    const [deleted] = await db
-      .delete(menuCategoriesTable)
-      .where(
-        and(
-          eq(menuCategoriesTable.id, id),
-          eq(menuCategoriesTable.restaurantId, restaurantId)
-        )
-      )
-      .returning()
+        const [deleted] = await db
+          .delete(menuCategoriesTable)
+          .where(
+            and(
+              eq(menuCategoriesTable.id, id),
+              eq(menuCategoriesTable.restaurantId, restaurantId)
+            )
+          )
+          .returning()
 
-    if (!deleted) {
-      throw new AppError(
-        AppErrorCode.NOT_FOUND,
-        'Category not found or failed to delete.'
-      )
-    }
+        if (!deleted) {
+          throw new AppError(
+            AppErrorCode.NOT_FOUND,
+            'Category not found or failed to delete.'
+          )
+        }
 
-    return deleted
-  })
+        return deleted
+      }
+    )
+  )
 
 async function getCategories(restaurantId: string) {
   const categories = await db
@@ -170,53 +180,61 @@ export const getCategoriesAction = authActionClient
     })
   )
   .action(
-    async ({
-      parsedInput: { restaurantId, page, limit, sortBy, sortOrder, search },
-      ctx: { user }
-    }) => {
-      await assertMember(restaurantId, user.id)
+    withWideEvent(
+      'getCategoriesAction',
+      async ({
+        parsedInput: { restaurantId, page, limit, sortBy, sortOrder, search },
+        ctx: { user }
+      }) => {
+        await assertMember(restaurantId, user.id)
 
-      const where = and(
-        eq(menuCategoriesTable.restaurantId, restaurantId),
-        search
-          ? or(
-              ilike(menuCategoriesTable.name, likeContains(search)),
-              ilike(menuCategoriesTable.description, likeContains(search))
-            )
-          : undefined
-      )
+        const where = and(
+          eq(menuCategoriesTable.restaurantId, restaurantId),
+          search
+            ? or(
+                ilike(menuCategoriesTable.name, likeContains(search)),
+                ilike(menuCategoriesTable.description, likeContains(search))
+              )
+            : undefined
+        )
 
-      const sortColumn = menuCategoriesTable[sortBy || 'sortOrder']
+        const sortColumn = menuCategoriesTable[sortBy || 'sortOrder']
 
-      const [results, total] = await Promise.all([
-        db.query.menuCategoriesTable.findMany({
-          where,
-          limit,
-          offset: (page - 1) * limit,
-          orderBy: [
-            sortOrder === SortOrderEnum.ASC
-              ? asc(sortColumn)
-              : desc(sortColumn),
-            asc(menuCategoriesTable.name)
-          ]
-        }),
-        db.select({ count: count() }).from(menuCategoriesTable).where(where)
-      ])
+        const [results, total] = await Promise.all([
+          db.query.menuCategoriesTable.findMany({
+            where,
+            limit,
+            offset: (page - 1) * limit,
+            orderBy: [
+              sortOrder === SortOrderEnum.ASC
+                ? asc(sortColumn)
+                : desc(sortColumn),
+              asc(menuCategoriesTable.name)
+            ]
+          }),
+          db.select({ count: count() }).from(menuCategoriesTable).where(where)
+        ])
 
-      // imageUrl stays the raw stored key (for round-tripping on save);
-      // imageResolvedUrl is the renderable URL used for the dialog preview.
-      const resolved = results.map(c => ({
-        ...c,
-        imageResolvedUrl: resolveImageUrl(c.imageUrl)
-      }))
+        // imageUrl stays the raw stored key (for round-tripping on save);
+        // imageResolvedUrl is the renderable URL used for the dialog preview.
+        const resolved = results.map(c => ({
+          ...c,
+          imageResolvedUrl: resolveImageUrl(c.imageUrl)
+        }))
 
-      return [resolved, total[0]?.count || 0] as const
-    }
+        return [resolved, total[0]?.count || 0] as const
+      }
+    )
   )
 
 export const getCategoryOptionsAction = authActionClient
   .inputSchema(z.string())
-  .action(async ({ parsedInput: restaurantId, ctx: { user } }) => {
-    await assertMember(restaurantId, user.id)
-    return await getCategories(restaurantId)
-  })
+  .action(
+    withWideEvent(
+      'getCategoryOptionsAction',
+      async ({ parsedInput: restaurantId, ctx: { user } }) => {
+        await assertMember(restaurantId, user.id)
+        return await getCategories(restaurantId)
+      }
+    )
+  )
