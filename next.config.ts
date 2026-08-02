@@ -1,9 +1,11 @@
 import bundleAnalyzer from '@next/bundle-analyzer'
+import createMDX from '@next/mdx'
 import type { NextConfig } from 'next'
 import { withWorkflow } from 'workflow/next'
 import { env } from '~/env'
 
 const nextConfig: NextConfig = {
+  pageExtensions: ['js', 'jsx', 'md', 'mdx', 'ts', 'tsx'],
   reactCompiler: true,
   images: {
     qualities: [75, 100],
@@ -34,12 +36,17 @@ const nextConfig: NextConfig = {
   experimental: {
     serverActions: {
       bodySizeLimit: env.APP_ENV === 'production' ? undefined : '64mb'
+    },
+    mdxRs: {
+      mdxType: 'gfm'
     }
   }
 }
+
+const withMDX = createMDX()
 
 const withBundleAnalyzer = bundleAnalyzer({
   enabled: env.ANALYZE === 'true'
 })
 
-export default withWorkflow(withBundleAnalyzer(nextConfig))
+export default withWorkflow(withBundleAnalyzer(withMDX(nextConfig)))

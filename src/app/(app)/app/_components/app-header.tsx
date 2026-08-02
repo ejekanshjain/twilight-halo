@@ -1,6 +1,9 @@
 'use client'
 
+import { BookOpen } from 'lucide-react'
+import Link from 'next/link'
 import { DashboardHeader } from '~/components/dashboard-header'
+import { Button } from '~/components/ui/button'
 import { AppSearch } from './app-search'
 import { FeedbackDialog } from './feedback-dialog'
 
@@ -24,7 +27,17 @@ export function AppHeader({ user, restaurants }: AppHeaderProps) {
     <DashboardHeader
       user={user}
       search={<AppSearch restaurants={restaurants} />}
-      actions={<FeedbackDialog />}
+      actions={
+        <>
+          <Button asChild variant="ghost" size="sm" aria-label="Documentation">
+            <Link href="/docs">
+              <BookOpen className="size-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Documentation</span>
+            </Link>
+          </Button>
+          <FeedbackDialog />
+        </>
+      }
     />
   )
 }
