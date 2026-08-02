@@ -196,8 +196,8 @@ export function UpsertMenuItemDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-150">
-        <DialogHeader className="shrink-0">
+      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-150">
+        <DialogHeader className="border-border shrink-0 border-b px-6 pt-6 pb-4">
           <DialogTitle>{item ? 'Edit Menu Item' : 'Add Menu Item'}</DialogTitle>
           <DialogDescription>
             {item
@@ -210,7 +210,7 @@ export function UpsertMenuItemDialog({
           onSubmit={handleSubmit(onSubmit)}
           className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="grid flex-1 grid-cols-1 gap-6 overflow-y-auto py-2 sm:grid-cols-2">
+          <div className="grid flex-1 grid-cols-1 gap-6 overflow-y-auto px-6 py-5 sm:grid-cols-2">
             <div className="col-span-1 space-y-4 sm:col-span-2">
               <Field orientation="vertical">
                 <FieldContent>
@@ -516,7 +516,7 @@ export function UpsertMenuItemDialog({
             </div>
           </div>
 
-          <div className="shrink-0 pt-2">
+          <div className="border-border bg-popover shrink-0 border-t px-6 py-4">
             <DialogFooter>
               <Button type="submit" disabled={isSubmitting} className="w-full">
                 {isSubmitting ? 'Saving…' : 'Save'}

@@ -307,8 +307,8 @@ export function LiveSessionClient({
       />
 
       <Dialog open={closeDialogOpen} onOpenChange={setCloseDialogOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-md">
+          <DialogHeader className="border-border shrink-0 border-b px-6 pt-6 pb-4">
             <DialogTitle>Close this Session?</DialogTitle>
             <DialogDescription>
               This will mark {session?.table?.name ?? 'this table'} as inactive.
@@ -318,115 +318,117 @@ export function LiveSessionClient({
             </DialogDescription>
           </DialogHeader>
 
-          {isPreviewLoading ? (
-            <div className="text-muted-foreground flex items-center gap-2 text-sm">
-              <Loader2 className="size-4 animate-spin" />
-              Checking orders…
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {activeOrderCount > 0 && (
-                <div className="border-warning/25 bg-warning/10 text-warning rounded-lg border px-3 py-2 text-sm">
-                  Resolve {activeOrderCount} active order
-                  {activeOrderCount === 1 ? '' : 's'} before closing this
-                  session.
-                </div>
-              )}
-
-              {billableCount > 0 && activeOrderCount === 0 && (
-                <div className="space-y-3">
-                  <div className="bg-muted/40 rounded-lg border px-3 py-2 text-sm">
-                    <p className="font-medium">
-                      {billableCount} order
-                      {billableCount === 1 ? '' : 's'} will be invoiced
-                    </p>
-                    <p className="text-muted-foreground text-xs">
-                      Est. total{' '}
-                      {formatCurrency(
-                        closePreview?.currencyCode || currencyCode,
-                        closePreview?.estimatedTotal ?? 0
-                      )}
-                    </p>
-                    <ul className="text-muted-foreground mt-2 space-y-0.5 text-xs">
-                      {closePreview?.billableOrders.map(o => (
-                        <li key={o.id}>
-                          #{o.orderNumber} · {o.customerName} ·{' '}
-                          {formatCurrency(
-                            o.currencyCode || currencyCode,
-                            o.total
-                          )}
-                        </li>
-                      ))}
-                    </ul>
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+            {isPreviewLoading ? (
+              <div className="text-muted-foreground flex items-center gap-2 text-sm">
+                <Loader2 className="size-4 animate-spin" />
+                Checking orders…
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {activeOrderCount > 0 && (
+                  <div className="border-warning/25 bg-warning/10 text-warning rounded-lg border px-3 py-2 text-sm">
+                    Resolve {activeOrderCount} active order
+                    {activeOrderCount === 1 ? '' : 's'} before closing this
+                    session.
                   </div>
+                )}
 
-                  {closePreview?.customerDetailsDiffer && (
-                    <p className="text-warning text-xs">
-                      Customer details differ across orders. Confirm the invoice
-                      customer below.
-                    </p>
-                  )}
-
-                  {needsCustomerConfirm && (
-                    <div className="grid gap-2">
-                      <div className="space-y-1">
-                        <Label htmlFor="close-customer-name">
-                          Customer name *
-                        </Label>
-                        <Input
-                          id="close-customer-name"
-                          value={customerName}
-                          onChange={e => setCustomerName(e.target.value)}
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label htmlFor="close-customer-phone">Phone</Label>
-                        <Input
-                          id="close-customer-phone"
-                          value={customerPhone}
-                          onChange={e => setCustomerPhone(e.target.value)}
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label htmlFor="close-customer-email">Email</Label>
-                        <Input
-                          id="close-customer-email"
-                          value={customerEmail}
-                          onChange={e => setCustomerEmail(e.target.value)}
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label htmlFor="close-customer-tax">Tax number</Label>
-                        <Input
-                          id="close-customer-tax"
-                          value={customerTaxNumber}
-                          onChange={e => setCustomerTaxNumber(e.target.value)}
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label htmlFor="close-customer-notes">Notes</Label>
-                        <Textarea
-                          id="close-customer-notes"
-                          value={customerNotes}
-                          onChange={e => setCustomerNotes(e.target.value)}
-                          rows={2}
-                        />
-                      </div>
+                {billableCount > 0 && activeOrderCount === 0 && (
+                  <div className="space-y-3">
+                    <div className="bg-muted/40 rounded-lg border px-3 py-2 text-sm">
+                      <p className="font-medium">
+                        {billableCount} order
+                        {billableCount === 1 ? '' : 's'} will be invoiced
+                      </p>
+                      <p className="text-muted-foreground text-xs">
+                        Est. total{' '}
+                        {formatCurrency(
+                          closePreview?.currencyCode || currencyCode,
+                          closePreview?.estimatedTotal ?? 0
+                        )}
+                      </p>
+                      <ul className="text-muted-foreground mt-2 space-y-0.5 text-xs">
+                        {closePreview?.billableOrders.map(o => (
+                          <li key={o.id}>
+                            #{o.orderNumber} · {o.customerName} ·{' '}
+                            {formatCurrency(
+                              o.currencyCode || currencyCode,
+                              o.total
+                            )}
+                          </li>
+                        ))}
+                      </ul>
                     </div>
-                  )}
-                </div>
-              )}
 
-              {billableCount === 0 && activeOrderCount === 0 && (
-                <p className="text-muted-foreground text-sm">
-                  No uninvoiced completed orders. The session will close without
-                  creating an invoice.
-                </p>
-              )}
-            </div>
-          )}
+                    {closePreview?.customerDetailsDiffer && (
+                      <p className="text-warning text-xs">
+                        Customer details differ across orders. Confirm the
+                        invoice customer below.
+                      </p>
+                    )}
 
-          <DialogFooter>
+                    {needsCustomerConfirm && (
+                      <div className="grid gap-2">
+                        <div className="space-y-1">
+                          <Label htmlFor="close-customer-name">
+                            Customer name *
+                          </Label>
+                          <Input
+                            id="close-customer-name"
+                            value={customerName}
+                            onChange={e => setCustomerName(e.target.value)}
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="close-customer-phone">Phone</Label>
+                          <Input
+                            id="close-customer-phone"
+                            value={customerPhone}
+                            onChange={e => setCustomerPhone(e.target.value)}
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="close-customer-email">Email</Label>
+                          <Input
+                            id="close-customer-email"
+                            value={customerEmail}
+                            onChange={e => setCustomerEmail(e.target.value)}
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="close-customer-tax">Tax number</Label>
+                          <Input
+                            id="close-customer-tax"
+                            value={customerTaxNumber}
+                            onChange={e => setCustomerTaxNumber(e.target.value)}
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="close-customer-notes">Notes</Label>
+                          <Textarea
+                            id="close-customer-notes"
+                            value={customerNotes}
+                            onChange={e => setCustomerNotes(e.target.value)}
+                            rows={2}
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {billableCount === 0 && activeOrderCount === 0 && (
+                  <p className="text-muted-foreground text-sm">
+                    No uninvoiced completed orders. The session will close
+                    without creating an invoice.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="border-border bg-popover shrink-0 border-t px-6 py-4">
             <Button
               variant="outline"
               disabled={isClosingSession}

@@ -150,15 +150,15 @@ export function CreateInvoiceDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+        <DialogHeader className="border-border shrink-0 border-b px-6 pt-6 pb-4">
           <DialogTitle>Create Invoice</DialogTitle>
           <DialogDescription>
             Select completed, uninvoiced orders and confirm customer details.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
           <div className="space-y-2">
             <Label className="text-sm font-medium">Orders</Label>
             {isLoading ? (
@@ -258,7 +258,7 @@ export function CreateInvoiceDialog({
           </div>
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="border-border bg-popover shrink-0 border-t px-6 py-4">
           <Button
             variant="outline"
             disabled={isPending}
