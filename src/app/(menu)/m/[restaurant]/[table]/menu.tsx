@@ -39,6 +39,7 @@ import {
 } from '~/app/(menu)/actions/order.validation'
 import { submitOrderReviewAction } from '~/app/(menu)/actions/review'
 import { AddOnDialog } from '~/components/add-on-dialog'
+import { PoweredByBrand } from '~/components/powered-by-brand'
 import { Button } from '~/components/ui/button'
 import { Card } from '~/components/ui/card'
 import {
@@ -616,37 +617,42 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
     <div className="bg-background text-foreground min-h-dvh overflow-x-hidden">
       {/* Welcome splash screen */}
       {showSplash ? (
-        <div className="bg-background fixed inset-0 z-100 flex flex-col items-center justify-center gap-6 p-8">
-          {data.restaurant.logoUrl ? (
-            <div className="relative size-24 overflow-hidden rounded-2xl shadow-lg">
-              <Image
-                src={data.restaurant.logoUrl}
-                alt={data.restaurant.name}
-                fill
-                sizes="96px"
-                className="object-cover"
-                unoptimized={data.restaurant.logoUrl.startsWith('data:')}
-              />
+        <div className="bg-background fixed inset-0 z-100 flex flex-col">
+          <div className="flex flex-1 flex-col items-center justify-center gap-6 p-8">
+            {data.restaurant.logoUrl ? (
+              <div className="relative size-24 overflow-hidden rounded-2xl shadow-lg">
+                <Image
+                  src={data.restaurant.logoUrl}
+                  alt={data.restaurant.name}
+                  fill
+                  sizes="96px"
+                  className="object-cover"
+                  unoptimized={data.restaurant.logoUrl.startsWith('data:')}
+                />
+              </div>
+            ) : null}
+            <div className="flex flex-col items-center gap-2 text-center">
+              <p className="text-muted-foreground text-sm font-medium tracking-widest uppercase">
+                Welcome to
+              </p>
+              <h1 className="font-heading text-4xl font-bold">
+                {data.restaurant.name}
+              </h1>
             </div>
-          ) : null}
-          <div className="flex flex-col items-center gap-2 text-center">
-            <p className="text-muted-foreground text-sm font-medium tracking-widest uppercase">
-              Welcome to
-            </p>
-            <h1 className="font-heading text-4xl font-bold">
-              {data.restaurant.name}
-            </h1>
+            <Button
+              size="lg"
+              className="mt-2 min-w-40"
+              onClick={() => {
+                haptics.tap()
+                setShowSplash(false)
+              }}
+            >
+              Browse Menu
+            </Button>
           </div>
-          <Button
-            size="lg"
-            className="mt-2 min-w-40"
-            onClick={() => {
-              haptics.tap()
-              setShowSplash(false)
-            }}
-          >
-            Browse Menu
-          </Button>
+          <div className="flex justify-center pb-8">
+            <PoweredByBrand />
+          </div>
         </div>
       ) : null}
 
