@@ -1,7 +1,7 @@
 'use client'
 
 import { Check, Minus, Plus } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
 import {
@@ -37,6 +37,12 @@ const noopHaptics: Haptics = {
   error: () => {}
 }
 
+function emptySelection(groups: AddOnGroup[]): Record<string, Set<string>> {
+  const next: Record<string, Set<string>> = {}
+  for (const g of groups) next[g.id] = new Set()
+  return next
+}
+
 /**
  * Shared add-on customization dialog used by both the customer menu and the
  * staff (app) order flows. Selection rules + pricing are sourced from
@@ -70,13 +76,17 @@ export function AddOnDialog({
   const [selected, setSelected] = useState<Record<string, Set<string>>>({})
   const [quantity, setQuantity] = useState(1)
 
-  useEffect(() => {
-    if (!open) return
-    const next: Record<string, Set<string>> = {}
-    for (const g of groups) next[g.id] = new Set()
-    setSelected(next)
-    setQuantity(1)
-  }, [groups, open, item?.id])
+  // Reset selection when the dialog opens or the item changes. Adjust during
+  // render so the first paint after open has empty picks (no cascading Effect).
+  const openItemKey = open && item ? item.id : null
+  const [prevOpenItemKey, setPrevOpenItemKey] = useState(openItemKey)
+  if (openItemKey !== prevOpenItemKey) {
+    setPrevOpenItemKey(openItemKey)
+    if (openItemKey) {
+      setSelected(emptySelection(groups))
+      setQuantity(1)
+    }
+  }
 
   const allSelectedIds = useMemo(() => {
     const ids: string[] = []

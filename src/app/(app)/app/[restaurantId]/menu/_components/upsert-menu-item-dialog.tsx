@@ -153,24 +153,36 @@ export function UpsertMenuItemDialog({
         ''
     })
 
-    if (item?.id) {
-      getMenuItemImagesAction({ menuItemId: item.id, restaurantId }).then(
-        result => {
-          const images = result?.data ?? []
-          setImageSlots(
-            images.map(img => ({
-              id: `existing-${slotCounter.current++}`,
-              key: img.key,
-              currentUrl: img.resolvedUrl
-            }))
-          )
-        }
-      )
-    } else {
-      setImageSlots([])
+    if (!item?.id) return
+
+    let cancelled = false
+    getMenuItemImagesAction({ menuItemId: item.id, restaurantId }).then(
+      result => {
+        if (cancelled) return
+        const images = result?.data ?? []
+        setImageSlots(
+          images.map(img => ({
+            id: `existing-${slotCounter.current++}`,
+            key: img.key,
+            currentUrl: img.resolvedUrl
+          }))
+        )
+      }
+    )
+    return () => {
+      cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, item?.id, reset])
+
+  function handleOpenChange(next: boolean) {
+    // Clear image slots in the open/close event so create mode starts empty
+    // and edit mode does not flash stale images before the fetch returns.
+    if (!next || !item?.id) {
+      setImageSlots([])
+    }
+    setOpen(next)
+  }
 
   async function onSubmit(values: UpsertMenuItemForm) {
     try {
@@ -194,7 +206,7 @@ export function UpsertMenuItemDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-150">
         <DialogHeader className="border-border shrink-0 border-b px-6 pt-6 pb-4">

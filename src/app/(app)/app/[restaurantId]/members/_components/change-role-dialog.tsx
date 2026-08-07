@@ -1,7 +1,7 @@
 'use client'
 
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '~/components/ui/button'
 import {
   Dialog,
@@ -45,9 +45,10 @@ export function ChangeRoleDialog({
   const [role, setRole] = useState<AssignableRole>(currentRole)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  useEffect(() => {
-    if (open) setRole(currentRole)
-  }, [open, currentRole])
+  function handleOpenChange(next: boolean) {
+    if (next) setRole(currentRole)
+    setOpen(next)
+  }
 
   async function handleSubmit() {
     if (role === currentRole) {
@@ -76,7 +77,7 @@ export function ChangeRoleDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="sm:max-w-110">
         <DialogHeader>

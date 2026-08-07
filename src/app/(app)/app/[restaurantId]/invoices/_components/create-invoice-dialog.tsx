@@ -3,7 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   createInvoiceFromOrdersAction,
   getUninvoicedOrdersAction
@@ -81,8 +81,8 @@ export function CreateInvoiceDialog({
     }
   )
 
-  useEffect(() => {
-    if (!open) {
+  function handleOpenChange(next: boolean) {
+    if (!next) {
       setSelected(new Set())
       setCustomerName('')
       setCustomerPhone('')
@@ -90,20 +90,8 @@ export function CreateInvoiceDialog({
       setCustomerTaxNumber('')
       setCustomerNotes('')
     }
-  }, [open])
-
-  // Prefill customer from first selected order
-  useEffect(() => {
-    if (!orders?.length || selected.size === 0) return
-    const firstId = [...selected][0]
-    const order = orders.find(o => o.id === firstId)
-    if (!order || customerName) return
-    setCustomerName(order.customerName)
-    setCustomerPhone(order.customerPhone ?? '')
-    setCustomerEmail(order.customerEmail ?? '')
-    setCustomerTaxNumber(order.customerTaxNumber ?? '')
-    setCustomerNotes(order.customerNotes ?? '')
-  }, [selected, orders, customerName])
+    setOpen(next)
+  }
 
   const selectedOrders = useMemo(
     () => (orders ?? []).filter(o => selected.has(o.id)),
@@ -116,13 +104,29 @@ export function CreateInvoiceDialog({
       .toFixed(2)
   }, [selectedOrders])
 
+  const prefillCustomerFromOrder = (orderId: string) => {
+    if (customerName || !orders?.length) return
+    const order = orders.find(o => o.id === orderId)
+    if (!order) return
+    setCustomerName(order.customerName)
+    setCustomerPhone(order.customerPhone ?? '')
+    setCustomerEmail(order.customerEmail ?? '')
+    setCustomerTaxNumber(order.customerTaxNumber ?? '')
+    setCustomerNotes(order.customerNotes ?? '')
+  }
+
   const toggle = (id: string) => {
+    const adding = !selected.has(id)
+    const isFirstSelection = selected.size === 0
     setSelected(prev => {
       const next = new Set(prev)
       if (next.has(id)) next.delete(id)
       else next.add(id)
       return next
     })
+    if (adding && isFirstSelection) {
+      prefillCustomerFromOrder(id)
+    }
   }
 
   const handleSubmit = () => {
@@ -148,7 +152,7 @@ export function CreateInvoiceDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
         <DialogHeader className="border-border shrink-0 border-b px-6 pt-6 pb-4">

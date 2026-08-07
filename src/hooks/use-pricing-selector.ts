@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { PublicPlan, PublicPlanPrice } from '~/lib/public-pricing-client'
 
 type UsePricingSelectorResult = {
@@ -39,6 +39,11 @@ export function usePricingSelector(
     return availableCycles[0] ?? 'monthly'
   })
 
+  // Adjust selection during render when the available set no longer includes it.
+  if (availableCycles.length > 0 && !availableCycles.includes(cycle)) {
+    setCycle(availableCycles[0]!)
+  }
+
   const availableCurrencies = useMemo(() => {
     const set = new Set<string>()
     for (const plan of plans) {
@@ -53,19 +58,12 @@ export function usePricingSelector(
     () => availableCurrencies[0] ?? 'NA'
   )
 
-  useEffect(() => {
-    if (availableCycles.length === 0) return
-    if (!availableCycles.includes(cycle)) {
-      setCycle(availableCycles[0]!)
-    }
-  }, [availableCycles, cycle])
-
-  useEffect(() => {
-    if (availableCurrencies.length === 0) return
-    if (!availableCurrencies.includes(currency)) {
-      setCurrency(availableCurrencies[0]!)
-    }
-  }, [availableCurrencies, currency])
+  if (
+    availableCurrencies.length > 0 &&
+    !availableCurrencies.includes(currency)
+  ) {
+    setCurrency(availableCurrencies[0]!)
+  }
 
   const getPlanPrice = (plan: PublicPlan) =>
     plan.prices.find(p => p.currencyCode === currency && p.cycle === cycle)

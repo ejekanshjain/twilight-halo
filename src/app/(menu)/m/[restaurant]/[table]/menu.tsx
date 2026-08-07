@@ -1449,17 +1449,29 @@ function ReviewDialog({
   order: RecentGuestOrder | null
   onClose: () => void
 }) {
-  const queryClient = useQueryClient()
-  const [rating, setRating] = useState(5)
-  const [comment, setComment] = useState('')
+  return (
+    <Dialog
+      open={!!order}
+      onOpenChange={open => (!open ? onClose() : undefined)}
+    >
+      {order ? (
+        <ReviewDialogForm key={order.id} order={order} onClose={onClose} />
+      ) : null}
+    </Dialog>
+  )
+}
 
-  // Re-seed the form whenever a different order opens the dialog.
-  useEffect(() => {
-    if (order) {
-      setRating(order.review?.rating ?? 5)
-      setComment(order.review?.comment ?? '')
-    }
-  }, [order])
+/** Form body keyed by order id so rating/comment reset without an Effect. */
+function ReviewDialogForm({
+  order,
+  onClose
+}: {
+  order: RecentGuestOrder
+  onClose: () => void
+}) {
+  const queryClient = useQueryClient()
+  const [rating, setRating] = useState(order.review?.rating ?? 5)
+  const [comment, setComment] = useState(order.review?.comment ?? '')
 
   const { mutate, isPending } = useSafeActionMutation(submitOrderReviewAction, {
     onSuccess: () => {
@@ -1473,69 +1485,60 @@ function ReviewDialog({
   })
 
   return (
-    <Dialog
-      open={!!order}
-      onOpenChange={open => (!open ? onClose() : undefined)}
-    >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
-            {order?.review ? 'Edit your review' : 'Rate your order'}
-          </DialogTitle>
-          <DialogDescription>
-            {order
-              ? `How was order #${order.orderNumber}? Your rating helps the restaurant improve.`
-              : null}
-          </DialogDescription>
-        </DialogHeader>
+    <DialogContent>
+      <DialogHeader>
+        <DialogTitle>
+          {order.review ? 'Edit your review' : 'Rate your order'}
+        </DialogTitle>
+        <DialogDescription>
+          {`How was order #${order.orderNumber}? Your rating helps the restaurant improve.`}
+        </DialogDescription>
+      </DialogHeader>
 
-        <div className="flex flex-col gap-4">
-          <div className="flex justify-center gap-1">
-            {Array.from({ length: 5 }, (_, index) => {
-              const value = index + 1
-              return (
-                <Button
-                  key={value}
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setRating(value)}
-                  aria-label={`${value} star rating`}
-                >
-                  <Star
-                    className={cn(
-                      'size-7',
-                      value <= rating
-                        ? 'fill-warning text-warning'
-                        : 'text-muted-foreground/40'
-                    )}
-                  />
-                </Button>
-              )
-            })}
-          </div>
-
-          <Textarea
-            value={comment}
-            onChange={event => setComment(event.target.value)}
-            placeholder="Tell us more (optional)…"
-            className="min-h-28"
-            maxLength={3000}
-          />
+      <div className="flex flex-col gap-4">
+        <div className="flex justify-center gap-1">
+          {Array.from({ length: 5 }, (_, index) => {
+            const value = index + 1
+            return (
+              <Button
+                key={value}
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setRating(value)}
+                aria-label={`${value} star rating`}
+              >
+                <Star
+                  className={cn(
+                    'size-7',
+                    value <= rating
+                      ? 'fill-warning text-warning'
+                      : 'text-muted-foreground/40'
+                  )}
+                />
+              </Button>
+            )
+          })}
         </div>
 
-        <DialogFooter>
-          <Button
-            onClick={() =>
-              order && mutate({ orderId: order.id, rating, comment })
-            }
-            disabled={isPending}
-          >
-            {order?.review ? 'Update review' : 'Submit review'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        <Textarea
+          value={comment}
+          onChange={event => setComment(event.target.value)}
+          placeholder="Tell us more (optional)…"
+          className="min-h-28"
+          maxLength={3000}
+        />
+      </div>
+
+      <DialogFooter>
+        <Button
+          onClick={() => mutate({ orderId: order.id, rating, comment })}
+          disabled={isPending}
+        >
+          {order.review ? 'Update review' : 'Submit review'}
+        </Button>
+      </DialogFooter>
+    </DialogContent>
   )
 }
 

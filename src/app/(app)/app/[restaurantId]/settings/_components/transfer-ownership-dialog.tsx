@@ -2,7 +2,7 @@
 
 import { AlertTriangle, Loader2, ShieldAlert } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   getTransferTargetsAction,
   transferOwnershipAction
@@ -70,12 +70,13 @@ export function TransferOwnershipDialog({
     { enabled: open }
   )
 
-  useEffect(() => {
-    if (!open) {
+  function handleOpenChange(next: boolean) {
+    if (!next) {
       setSelectedUserId('')
       setConfirmation('')
     }
-  }, [open])
+    setOpen(next)
+  }
 
   const selectedCandidate = candidates?.find(c => c.userId === selectedUserId)
   const canSubmit =
@@ -109,7 +110,7 @@ export function TransferOwnershipDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="sm:max-w-130">
         <DialogHeader>
