@@ -1,9 +1,9 @@
 'use client'
 
-import { motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import { Layout, QrCode, Rocket, Sparkles, Zap } from 'lucide-react'
 import Image from 'next/image'
-import { SectionHeader } from '~/components/section-header'
+import { SectionHeader } from './section-header'
 import { cn } from '~/lib/cn'
 import { siteConfig } from '~/lib/siteConfig'
 

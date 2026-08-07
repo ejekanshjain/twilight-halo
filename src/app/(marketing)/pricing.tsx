@@ -1,8 +1,8 @@
 'use client'
 
-import { motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import { Check, Shield, Star, X, Zap } from 'lucide-react'
-import { SectionHeader } from '~/components/section-header'
+import { SectionHeader } from './section-header'
 import { Button } from '~/components/ui/button'
 import { usePricingSelector } from '~/hooks/use-pricing-selector'
 import { cn } from '~/lib/cn'

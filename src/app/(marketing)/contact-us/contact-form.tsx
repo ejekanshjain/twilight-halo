@@ -1,7 +1,7 @@
 'use client'
 
 import { zodResolver } from '@hookform/resolvers/zod'
-import { motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import {
   Loader2,
   Mail,
@@ -14,7 +14,7 @@ import {
 import Image from 'next/image'
 import { Controller, useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { SectionHeader } from '~/components/section-header'
+import { SectionHeader } from '../section-header'
 import { Button } from '~/components/ui/button'
 import { Field, FieldError } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
