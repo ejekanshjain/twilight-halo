@@ -1,6 +1,5 @@
 'use client'
 
-import { ColumnDef } from '@tanstack/react-table'
 import { Edit2, ListTree, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
 import {
   parseAsInteger,
@@ -8,7 +7,7 @@ import {
   parseAsString,
   useQueryStates
 } from 'nuqs'
-import { DataTable } from '~/components/data-table'
+import { DataTable, type DataTableColumnDef } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { PageHeading } from '~/components/page-heading'
 import { Button } from '~/components/ui/button'
@@ -77,7 +76,7 @@ export default function CategoriesPage() {
     void refetch()
   }
 
-  const columns: ColumnDef<Category>[] = [
+  const columns: DataTableColumnDef<Category>[] = [
     {
       accessorKey: 'name',
       header: 'Category',

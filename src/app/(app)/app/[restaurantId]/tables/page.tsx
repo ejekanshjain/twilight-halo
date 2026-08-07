@@ -1,6 +1,5 @@
 'use client'
 
-import { ColumnDef } from '@tanstack/react-table'
 import {
   Edit2,
   MoreHorizontal,
@@ -16,7 +15,7 @@ import {
   useQueryStates
 } from 'nuqs'
 import { useState } from 'react'
-import { DataTable } from '~/components/data-table'
+import { DataTable, type DataTableColumnDef } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { DataTableFilter } from '~/components/data-table/types'
 import { PageHeading } from '~/components/page-heading'
@@ -137,7 +136,7 @@ export default function TablesPage() {
     }
   ]
 
-  const columns: ColumnDef<Table>[] = [
+  const columns: DataTableColumnDef<Table>[] = [
     {
       accessorKey: 'name',
       header: 'Table',

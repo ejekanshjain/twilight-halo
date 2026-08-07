@@ -1,6 +1,5 @@
 'use client'
 
-import { ColumnDef } from '@tanstack/react-table'
 import { FileText, Plus } from 'lucide-react'
 import Link from 'next/link'
 import {
@@ -9,7 +8,7 @@ import {
   parseAsString,
   useQueryStates
 } from 'nuqs'
-import { DataTable } from '~/components/data-table'
+import { DataTable, type DataTableColumnDef } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { DataTableFilter } from '~/components/data-table/types'
 import { PageHeading } from '~/components/page-heading'
@@ -138,7 +137,7 @@ export function InvoicesClient() {
     }
   ]
 
-  const columns: ColumnDef<InvoiceRow>[] = [
+  const columns: DataTableColumnDef<InvoiceRow>[] = [
     {
       accessorKey: 'invoiceNumber',
       header: 'Invoice #',

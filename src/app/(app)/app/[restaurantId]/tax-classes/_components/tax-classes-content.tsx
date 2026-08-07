@@ -1,9 +1,8 @@
 'use client'
 
-import { ColumnDef } from '@tanstack/react-table'
 import { BadgePercent, Edit2, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
 import { parseAsInteger, parseAsString, useQueryStates } from 'nuqs'
-import { DataTable } from '~/components/data-table'
+import { DataTable, type DataTableColumnDef } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { PageHeading } from '~/components/page-heading'
 import { Badge } from '~/components/ui/badge'
@@ -92,7 +91,7 @@ export function TaxClassesContent() {
     void refetch()
   }
 
-  const columns: ColumnDef<TaxClass>[] = [
+  const columns: DataTableColumnDef<TaxClass>[] = [
     {
       accessorKey: 'name',
       header: 'Tax Class',

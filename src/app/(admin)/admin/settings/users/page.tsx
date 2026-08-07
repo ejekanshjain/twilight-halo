@@ -1,7 +1,6 @@
 'use client'
 
 import { useQueryClient } from '@tanstack/react-query'
-import { ColumnDef } from '@tanstack/react-table'
 import {
   Ban,
   Edit,
@@ -20,7 +19,7 @@ import {
   useQueryStates
 } from 'nuqs'
 import { FC, useState } from 'react'
-import { DataTable } from '~/components/data-table'
+import { DataTable, type DataTableColumnDef } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { DataTableFilter } from '~/components/data-table/types'
 import { PageHeading } from '~/components/page-heading'
@@ -199,7 +198,7 @@ const getInitials = (name: string) =>
     .toUpperCase()
     .slice(0, 2)
 
-const columns: ColumnDef<User, any>[] = [
+const columns: DataTableColumnDef<User>[] = [
   {
     accessorKey: 'name',
     header: 'User',

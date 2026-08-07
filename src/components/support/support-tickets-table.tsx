@@ -1,6 +1,5 @@
 'use client'
 
-import { ColumnDef } from '@tanstack/react-table'
 import { Eye, Plus, Ticket } from 'lucide-react'
 import Link from 'next/link'
 import {
@@ -15,7 +14,7 @@ import {
   getRestaurantSupportTicketsAction,
   getSupportTicketRestaurantsAction
 } from '~/app/actions/support-tickets'
-import { DataTable } from '~/components/data-table'
+import { DataTable, type DataTableColumnDef } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { DataTableFilter } from '~/components/data-table/types'
 import { PageHeading } from '~/components/page-heading'
@@ -166,7 +165,7 @@ export function SupportTicketsTable({
         ? restaurantQuery
         : accountQuery
 
-  const columns: ColumnDef<SupportTicket, any>[] = [
+  const columns: DataTableColumnDef<SupportTicket>[] = [
     {
       accessorKey: 'ticketNumber',
       header: 'Ticket #',
@@ -211,7 +210,7 @@ export function SupportTicketsTable({
               ) : (
                 <span className="text-muted-foreground text-sm">Account</span>
               )
-          } satisfies ColumnDef<SupportTicket, any>
+          } satisfies DataTableColumnDef<SupportTicket>
         ]
       : []),
     {

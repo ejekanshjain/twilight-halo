@@ -1,6 +1,5 @@
 'use client'
 
-import { ColumnDef } from '@tanstack/react-table'
 import { Store } from 'lucide-react'
 import {
   parseAsInteger,
@@ -8,7 +7,7 @@ import {
   parseAsString,
   useQueryStates
 } from 'nuqs'
-import { DataTable } from '~/components/data-table'
+import { DataTable, type DataTableColumnDef } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { DataTableFilter } from '~/components/data-table/types'
 import { PageHeading } from '~/components/page-heading'
@@ -72,7 +71,7 @@ const filters: DataTableFilter[] = [
   }
 ]
 
-const columns: ColumnDef<Restaurant, any>[] = [
+const columns: DataTableColumnDef<Restaurant>[] = [
   {
     accessorKey: 'name',
     header: 'Restaurant',

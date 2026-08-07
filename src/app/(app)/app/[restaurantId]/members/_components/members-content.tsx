@@ -1,7 +1,6 @@
 'use client'
 
 import { useQueryClient } from '@tanstack/react-query'
-import { ColumnDef } from '@tanstack/react-table'
 import {
   MoreHorizontal,
   Plus,
@@ -17,7 +16,7 @@ import {
   parseAsString,
   useQueryStates
 } from 'nuqs'
-import { DataTable } from '~/components/data-table'
+import { DataTable, type DataTableColumnDef } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { DataTableFilter } from '~/components/data-table/types'
 import { Avatar, AvatarFallback, AvatarImage } from '~/components/ui/avatar'
@@ -246,7 +245,7 @@ export function MembersContent({ restaurantId }: { restaurantId: string }) {
     }
   ]
 
-  const memberColumns: ColumnDef<MemberRow>[] = [
+  const memberColumns: DataTableColumnDef<MemberRow>[] = [
     {
       accessorKey: 'name',
       header: 'Member',
@@ -334,7 +333,7 @@ export function MembersContent({ restaurantId }: { restaurantId: string }) {
     }
   ]
 
-  const inviteColumns: ColumnDef<InvitationRow>[] = [
+  const inviteColumns: DataTableColumnDef<InvitationRow>[] = [
     {
       accessorKey: 'email',
       header: 'Email',
