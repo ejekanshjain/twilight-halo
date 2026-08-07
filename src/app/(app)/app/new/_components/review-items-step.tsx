@@ -85,8 +85,8 @@ export function ReviewItemsStep({
             </div>
             <h3 className="text-sm font-semibold">No items found</h3>
             <p className="text-muted-foreground mt-1 max-w-sm text-sm">
-              The AI couldn't extract any items, or you skipped the upload. You
-              can add items manually or create the restaurant empty.
+              The AI couldn&apos;t extract any items, or you skipped the upload.
+              You can add items manually or create the restaurant empty.
             </p>
           </div>
         ) : (

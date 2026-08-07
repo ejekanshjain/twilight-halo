@@ -91,8 +91,8 @@ export function InviteMemberDialog({
         <DialogHeader>
           <DialogTitle>Invite a Teammate</DialogTitle>
           <DialogDescription>
-            Send an email invitation to join this restaurant. They'll need to
-            sign in (or create an account) using this email to accept.
+            Send an email invitation to join this restaurant. They&apos;ll need
+            to sign in (or create an account) using this email to accept.
           </DialogDescription>
         </DialogHeader>
 

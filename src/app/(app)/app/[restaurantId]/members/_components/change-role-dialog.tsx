@@ -82,7 +82,7 @@ export function ChangeRoleDialog({
         <DialogHeader>
           <DialogTitle>Change Role</DialogTitle>
           <DialogDescription>
-            Update <strong>{memberName}</strong>'s role in this restaurant.
+            Update <strong>{memberName}</strong>&apos;s role in this restaurant.
           </DialogDescription>
         </DialogHeader>
 

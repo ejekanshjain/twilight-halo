@@ -65,7 +65,7 @@ export function Testimonials() {
 
               <blockquote className="mb-8">
                 <p className="text-[18px] leading-snug font-bold tracking-tight text-[#0A0A0A] md:text-[22px] dark:text-white">
-                  "{testimonials.featured.quote}"
+                  &ldquo;{testimonials.featured.quote}&rdquo;
                 </p>
               </blockquote>
 

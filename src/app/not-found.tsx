@@ -37,7 +37,7 @@ export default function NotFound() {
           <h1 className="text-foreground mb-2 text-6xl font-bold">404</h1>
           <p className="text-muted-foreground mb-8 text-xl">Page not found</p>
           <p className="text-muted-foreground mb-8 max-w-md text-base">
-            The page you're looking for doesn't exist.
+            The page you&apos;re looking for doesn&apos;t exist.
           </p>
           <Button asChild>
             <Link href={homeRoute}>Return to home</Link>

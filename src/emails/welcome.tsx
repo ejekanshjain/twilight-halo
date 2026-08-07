@@ -43,8 +43,8 @@ export default function WelcomeEmail({
       <Text className="mb-4 text-base text-gray-700">Hi {userName},</Text>
 
       <Text className="mb-4 text-base text-gray-700">
-        Thank you for creating an account with us. We're thrilled to have you as
-        part of our community!
+        Thank you for creating an account with us. We&apos;re thrilled to have
+        you as part of our community!
       </Text>
     </EmailLayout>
   )

@@ -137,7 +137,8 @@ export function AcceptInvitation({ token }: { token: string }) {
           </div>
           <CardTitle className="text-xl">Invitation already accepted</CardTitle>
           <CardDescription>
-            You've already joined <strong>{invitation.restaurant.name}</strong>.
+            You&apos;ve already joined{' '}
+            <strong>{invitation.restaurant.name}</strong>.
           </CardDescription>
         </CardHeader>
         <CardFooter className="flex flex-col gap-2">
@@ -213,8 +214,8 @@ export function AcceptInvitation({ token }: { token: string }) {
           </div>
         </div>
         <p className="text-muted-foreground text-center text-xs">
-          By accepting, you'll get access to {invitation.restaurant.name}'s
-          workspace.
+          By accepting, you&apos;ll get access to {invitation.restaurant.name}
+          &apos;s workspace.
         </p>
       </CardContent>
       <CardFooter className="flex flex-col gap-2">

@@ -183,7 +183,7 @@ export function TransferOwnershipDialog({
               </Select>
               <FieldDescription className="mt-1.5 text-[12px]">
                 Only existing members are listed. Invite the user first if they
-                aren't here.
+                aren&apos;t here.
               </FieldDescription>
             </FieldContent>
           </Field>

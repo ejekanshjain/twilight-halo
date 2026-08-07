@@ -25,7 +25,7 @@ export default function PrivacyPage() {
         </h2>
         <p>
           We use the information we collect to provide, maintain, and improve
-          our services, process your transactions, manage your customers'
+          our services, process your transactions, manage your customers&apos;
           orders, and send you technical notices and support messages.
         </p>
 
@@ -43,7 +43,7 @@ export default function PrivacyPage() {
         </h2>
         <p>
           We apply technical and organizational measures suited to the risk of
-          processing your data and your diners' data.
+          processing your data and your diners&apos; data.
         </p>
 
         <h2 className="text-foreground mt-8 text-2xl font-semibold">
