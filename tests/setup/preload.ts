@@ -111,7 +111,7 @@ function cookieStore() {
     getAll: () =>
       [...getCookieJar().entries()].map(([name, value]) => ({ name, value })),
     has: (name: string) => getCookieJar().has(name),
-    set: (name: string, value: string, _opts?: Record<string, unknown>) => {
+    set: (name: string, value: string) => {
       getCookieJar().set(name, value)
     },
     delete: (name: string) => {
