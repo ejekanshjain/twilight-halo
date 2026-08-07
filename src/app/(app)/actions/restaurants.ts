@@ -64,9 +64,6 @@ export const createRestaurantAction = authActionClient
       }
 
       const result = await db.transaction(async tx => {
-        let restaurantId: string
-        let restaurantRecord
-
         let taxClassId: string | undefined
 
         const [inserted] = await tx
@@ -82,8 +79,8 @@ export const createRestaurantAction = authActionClient
             AppErrorCode.INTERNAL,
             'Failed to create restaurant record.'
           )
-        restaurantId = inserted.id
-        restaurantRecord = inserted
+        const restaurantId = inserted.id
+        const restaurantRecord = inserted
 
         if (inserted.country === 'India') {
           const { GST5Id } = await setupIndiaTaxConfig(tx, restaurantId)
