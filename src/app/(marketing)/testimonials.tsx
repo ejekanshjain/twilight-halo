@@ -1,7 +1,7 @@
 'use client'
 
-import { motion } from 'motion/react'
 import { Quote, Star, User } from 'lucide-react'
+import { motion } from 'motion/react'
 import { siteConfig } from '~/lib/siteConfig'
 
 export function Testimonials() {

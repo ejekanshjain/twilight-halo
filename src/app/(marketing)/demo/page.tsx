@@ -1,7 +1,7 @@
 'use client'
 
-import { motion } from 'motion/react'
 import { ArrowLeft, CheckCircle2 } from 'lucide-react'
+import { motion } from 'motion/react'
 import Link from 'next/link'
 import { siteConfig } from '~/lib/siteConfig'
 

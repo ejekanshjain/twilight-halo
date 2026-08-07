@@ -1,8 +1,7 @@
 'use client'
 
-import { motion } from 'motion/react'
 import { Check, Shield, Star, X, Zap } from 'lucide-react'
-import { SectionHeader } from './section-header'
+import { motion } from 'motion/react'
 import { Button } from '~/components/ui/button'
 import { usePricingSelector } from '~/hooks/use-pricing-selector'
 import { cn } from '~/lib/cn'
@@ -10,6 +9,7 @@ import { features } from '~/lib/features'
 import { formatCurrency } from '~/lib/format-currency'
 import { getFeatureLabel, type PublicPlan } from '~/lib/public-pricing-client'
 import { siteConfig } from '~/lib/siteConfig'
+import { SectionHeader } from './section-header'
 
 export function PricingSection({ plans }: { plans: PublicPlan[] }) {
   const { cycle, setCycle, availableCycles, getPlanPrice } =
