@@ -2,8 +2,8 @@
 
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useAction } from 'next-safe-action/hooks'
-import { useEffect, useState, useTransition } from 'react'
-import { FormProvider, useForm } from 'react-hook-form'
+import { useEffect, useRef, useState, useTransition } from 'react'
+import { FormProvider, useForm, useWatch } from 'react-hook-form'
 import { browserTimeZone } from '~/components/timezone-picker'
 import { Badge } from '~/components/ui/badge'
 import {
@@ -38,6 +38,7 @@ export function NewRestaurantForm({
 
   const [images, setImages] = useState<File[]>([])
   const [previews, setPreviews] = useState<string[]>([])
+  const previewsRef = useRef<string[]>([])
   const [isExtracting, startExtracting] = useTransition()
 
   const form = useForm<any>({
@@ -65,17 +66,15 @@ export function NewRestaurantForm({
     }) as any
   })
 
+  // Revoke blob URLs only on unmount. Create/revoke on add/remove lives in the
+  // file handlers so we don't sync previews from images via an Effect.
   useEffect(() => {
-    if (images.length === 0) {
-      setPreviews([])
-      return
+    return () => {
+      previewsRef.current.forEach(url => URL.revokeObjectURL(url))
     }
-    const nextPreviews = images.map(file => URL.createObjectURL(file))
-    setPreviews(nextPreviews)
-    return () => nextPreviews.forEach(url => URL.revokeObjectURL(url))
-  }, [images])
+  }, [])
 
-  const name = form.watch('name')
+  const name = useWatch({ control: form.control, name: 'name' })
   useEffect(() => {
     if (name && !initialData && !form.getValues('slug')) {
       const suggestedSlug = name
@@ -111,10 +110,23 @@ export function NewRestaurantForm({
       | { target: { files: FileList | File[] } }
   ) => {
     const files = Array.from(e.target.files || [])
+    const urls = files.map(file => URL.createObjectURL(file))
     setImages(prev => [...prev, ...files])
+    setPreviews(prev => {
+      const next = [...prev, ...urls]
+      previewsRef.current = next
+      return next
+    })
   }
 
   const handleRemoveImage = (idx: number) => {
+    setPreviews(prev => {
+      const url = prev[idx]
+      if (url) URL.revokeObjectURL(url)
+      const next = prev.filter((_, i) => i !== idx)
+      previewsRef.current = next
+      return next
+    })
     setImages(prev => prev.filter((_, i) => i !== idx))
   }
 

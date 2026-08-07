@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { Button } from '~/components/ui/button'
 import {
@@ -79,6 +79,7 @@ export function UserForm({ mode, initialData }: UserFormProps) {
   }
 
   const errors = form.formState.errors
+  const role = useWatch({ control: form.control, name: 'role' })
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
@@ -112,7 +113,7 @@ export function UserForm({ mode, initialData }: UserFormProps) {
           <FieldLabel>Role</FieldLabel>
           <FieldContent>
             <Select
-              value={form.watch('role')}
+              value={role}
               onValueChange={value => form.setValue('role', value as UserRole)}
             >
               <SelectTrigger aria-invalid={!!errors.role} className="w-full">
