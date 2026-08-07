@@ -95,6 +95,7 @@ export function NewRestaurantForm({
         )
         if (onSuccess) onSuccess()
         if (!initialData && data?.id) {
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
           window.location.href = `/app/${data.id}/dashboard`
         }
       },
