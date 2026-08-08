@@ -31,7 +31,10 @@ export const getCartItems = actionClient
     withWideEvent(
       'getCartItems',
       async ({ parsedInput: { restaurantId, tableId } }) => {
-        const cartSessionId = await handleCartSession(restaurantId, tableId)
+        const cartSessionId = await handleCartSession({
+          restaurantId,
+          tableId
+        })
         if (!cartSessionId) return null
 
         return await getCartItemsHelper(cartSessionId, restaurantId)
@@ -56,7 +59,7 @@ export const addToCart = actionClient
         parsedInput: { restaurantId, tableId, itemId, quantity, addOnIds }
       }) => {
         const [cartSessionId, item] = await Promise.all([
-          handleCartSession(restaurantId, tableId),
+          handleCartSession({ restaurantId, tableId, create: true }),
           db.query.menuItemsTable.findFirst({
             where: and(
               eq(menuItemsTable.id, itemId),
@@ -216,7 +219,10 @@ export const updateCartItemQuantity = actionClient
       async ({
         parsedInput: { restaurantId, tableId, cartItemId, quantity }
       }) => {
-        const cartSessionId = await handleCartSession(restaurantId, tableId)
+        const cartSessionId = await handleCartSession({
+          restaurantId,
+          tableId
+        })
         if (!cartSessionId) return null
 
         if (!quantity) {
@@ -257,7 +263,10 @@ export const removeCartItem = actionClient
     withWideEvent(
       'removeCartItem',
       async ({ parsedInput: { restaurantId, tableId, cartItemId } }) => {
-        const cartSessionId = await handleCartSession(restaurantId, tableId)
+        const cartSessionId = await handleCartSession({
+          restaurantId,
+          tableId
+        })
         if (!cartSessionId) return null
 
         await db

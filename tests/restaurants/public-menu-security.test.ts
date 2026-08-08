@@ -255,12 +255,12 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
         stolenCartId
       )
 
+      // Forged cookie for another table is discarded; read path does not mint a cart.
       const cart = await getCartItems({
         restaurantId: ws.restaurant.id,
         tableId: t2.table.id
       })
-      expectData(cart)
-      expect(cart.data).toEqual([])
+      expect(cart?.data ?? null).toBeNull()
 
       await addToCart({
         restaurantId: ws.restaurant.id,

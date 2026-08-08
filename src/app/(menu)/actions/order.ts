@@ -112,11 +112,12 @@ export const createOrderAction = actionClient
         }
       }) => {
         const guestSessionId = await handleGuestSession(true)
-        const cartId = await handleCartSession(
+        const cartId = await handleCartSession({
           restaurantId,
           tableId,
-          guestSessionId
-        )
+          guestSessionId,
+          create: false
+        })
         if (!cartId)
           throw new AppError(AppErrorCode.NOT_FOUND, 'Cart session not found.')
 

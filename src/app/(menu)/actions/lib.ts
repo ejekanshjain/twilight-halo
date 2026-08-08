@@ -69,11 +69,26 @@ export async function handleGuestSession(create = false) {
   return guestSessionId
 }
 
-export async function handleCartSession(
-  restaurantId: string,
-  tableId: string,
+export async function handleCartSession({
+  restaurantId,
+  tableId,
+  guestSessionId,
+  create = false
+}: {
+  restaurantId: string
+  tableId: string
   guestSessionId?: string
-) {
+  create?: boolean
+}) {
+  const cookieName = `${CART_SESSION_COOKIE_NAME}_${restaurantId}_${tableId}`
+  const cookieStore = await cookies()
+
+  let cartSessionId = cookieStore.get(cookieName)?.value
+
+  if (!cartSessionId && !create) {
+    return
+  }
+
   const [restaurant, table] = await Promise.all([
     db.query.restaurantsTable.findFirst({
       where: eq(restaurantsTable.id, restaurantId),
@@ -94,16 +109,10 @@ export async function handleCartSession(
 
   if (!restaurant?.enableOrdering || !table) return
 
-  const cookieName = `${CART_SESSION_COOKIE_NAME}_${restaurantId}_${tableId}`
-  const cookieStore = await cookies()
-
-  let cartSessionId = cookieStore.get(cookieName)?.value
-
   if (cartSessionId) {
     // A cookie value that doesn't resolve to a cart owned by this
     // restaurant/table (forged, stale, or cross-tenant) is discarded rather
-    // than trusted, and a fresh cart is minted below.
-
+    // than trusted. When create is true a fresh cart is minted below.
     const existingCart = await db.query.cartsTable.findFirst({
       where: and(
         eq(cartsTable.id, cartSessionId),
@@ -121,20 +130,26 @@ export async function handleCartSession(
   }
 
   if (!cartSessionId) {
+    if (!create) {
+      // Drop a stale/forged cookie so the client does not keep replaying it.
+      cookieStore.delete(cookieName)
+      return
+    }
+
     cartSessionId = cartsTable.id.defaultFn
       ? (cartsTable.id.defaultFn() as string)
       : createId()
-  }
 
-  await db
-    .insert(cartsTable)
-    .values({
-      id: cartSessionId,
-      restaurantId,
-      tableId,
-      guestSessionId: guestSessionId ?? null
-    })
-    .onConflictDoNothing()
+    await db
+      .insert(cartsTable)
+      .values({
+        id: cartSessionId,
+        restaurantId,
+        tableId,
+        guestSessionId: guestSessionId ?? null
+      })
+      .onConflictDoNothing()
+  }
 
   if (guestSessionId) {
     await db
