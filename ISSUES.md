@@ -12,6 +12,27 @@ H-24. Menu items with no category are silently invisible to guests src/app/(menu
 
 H-25. Trial expiry takes the whole restaurant offline, including the public QR menu src/lib/plan-assignments.ts:44-54; src/app/(menu)/m/[restaurant]/[table]/page.tsx:30-31. grantTrial writes endsAt = +14 days. Nothing renews it, warns before it, or runs on expiry. At the 14-day mark, mid-service, every QR code starts returning a 404 and staff lose ordering, invoicing, and payments. Failing closed on writes is right; applying it to the public menu makes an expired trial look like a broken restaurant.
 
+M-16 Cart actions return null on failure instead of throwing, so onError never fires. A guest who misses a required add-on watches the optimistic update appear and then silently vanish 350 ms later, with the computed reason string discarded. Contradicts the documented error convention. (menu)/actions/cart.ts:95-169
+
+M-18 Read-then-write uniqueness checks turn concurrent writes into masked 500s. Confirmed by probe: a second table named "Patio 9" and a second category named "Starters" both return "Something went wrong". upsertTableAction performs no duplicate check at all, so this is deterministic rather than a race. (app)/actions/tables.ts:70, categories.ts:104
+
+M-19 Address validation permits more characters than the columns hold. city/state are varchar(100) but validated at 255 or unbounded, producing a raw Postgres error on a paste accident, then recurring at invoice time. restaurants.validation.ts:26-28
+Fix at all the places and create a common zod schema for address in lib/validations.ts
+
+M-20 Unbounded text and integer fields reach the database. Descriptions, image URLs, GSTIN, PAN, and AI-import names have no ceiling; capacity and sortOrder have no maximum. Confirmed by probe: a 200,000-character description was stored, and capacity: 9_999_999_999 returned a masked int4 overflow. menu.validation.ts:16, others
+
+M-21 Table slugs are unvalidated. Confirmed by probe: name 🍕🍕 stored slug: "" (a dead QR code), and an explicit slug of ../../admin?x=1 y was stored verbatim, then interpolated unencoded into the QR URL. A restaurant admin can print codes that send scanning guests anywhere on the trusted origin. tables.validation.ts:12
+
+M-22 updateOrderItemsAction recomputes totals from a snapshot read outside the transaction with no row lock. Two staff editing one order produce header totals reflecting one writer's quantities and the other's arithmetic. updateOrderStatusAction does this correctly with a compare-and-set. (app)/actions/orders.ts:351-480
+
+M-25 Deleting a restaurant needs one click, with no typed confirmation, while the far less destructive ownership transfer requires typing TRANSFER. restaurant-settings-form.tsx:600
+
+M-28 Changing the restaurant slug silently kills every printed QR code. A plain text field with no warning, no confirmation, and no alias for the old slug. (app)/actions/restaurants.ts:406
+
+M-33 plan_prices.effectiveFrom is never read, and there is no unique constraint on (planId, currency, cycle). The moment a second price row is staged, the public pricing page shows an arbitrary one. src/lib/public-pricing.ts:11-21
+
+M-34 Pricing cards render the -1 unlimited sentinel as "not included", showing a grey X and strikethrough for the most generous plan. The comparison table directly below handles it correctly, so one page contradicts itself. (marketing)/pricing.tsx:175-213
+
 # Rate Limiting
 
 H-2. No rate limiting exists anywhere in the application A repository-wide search for rate limiting returns nothing, and there is no src/middleware.ts. Better Auth falls back to in-memory storage (src/lib/auth.ts has no rateLimit block), so on any multi-instance or serverless deployment the effective limit is 5 × instance_count per minute and resets on cold start. Unprotected surfaces include: the public order and cart endpoints, the unauthenticated contact form, magic-link sending, invitation sending and resending, restaurant creation, and the AI endpoints. Fix: Add Redis-backed secondaryStorage for Better Auth and an IP-keyed limiter in front of every (menu) write action, the contact form, and the AI actions.
@@ -41,7 +62,7 @@ M-11 No upload quota. Any member including staff can mint unlimited presigned UR
 
 # Date
 
--2. Custom dashboard date range is shifted one day earlier for every viewer outside UTC
+C-2. Custom dashboard date range is shifted one day earlier for every viewer outside UTC
 Files: src/components/dashboard/use-dashboard-range.ts:43, :81, :84, :110
 
 The custom range round-trips through nuqs parseAsIsoDate, which parses YYYY-MM-DD as UTC midnight. calendarDateInTimeZone (src/lib/timezone.ts:167-169) then reads that Date with local getters. The two disagree for every viewer not on UTC.
@@ -66,3 +87,15 @@ H-8. Order and invoice totals are never rounded to currency minor units src/lib/
 H-9. Tax components do not sum to the invoice's total tax (CGST + SGST ≠ Tax) src/lib/calculation.ts:154-181, :291-305, :457-463. Components accumulate at full precision and round only at display, with no largest-remainder allocation. In inclusive mode there is a second drift: calculatedTax is derived as finalTotal − subtotal while the breakdown is subtotal × rate. This is the default Indian configuration: setup-india-tax-config.ts creates every GST class with includedInPrice: true and a split CGST/SGST. Three items at ₹100 inclusive GST 5% yields CGST ₹7.14 + SGST ₹7.14 against a tax line of ₹14.29. Fix: Round each component to minor units and allocate the residual so components sum exactly. Persist the resolved per-component amount on invoice_item_tax_rates so a reprint cannot re-derive a different split.
 
 H-10. A sub-cent payment creates an unrefundable, unvoidable invoice src/app/(app)/actions/invoices.validation.ts:40-44; src/app/(app)/actions/invoices.ts:1042-1065. Payment amounts accept 8 decimal places and persist unrounded, but every business comparison rounds to 2. Record 100.005 on a ₹200 invoice: it passes the overpayment guard and stores 100.00500000. The UI then prefills 100.00, which leaves the payment partially_refunded forever and blocks voiding the invoice; the computed remaining of 100.01 produces a negative amountPaid that violates a CHECK and surfaces as a masked internal error. Both branches verified numerically. Fix: Quantize on the way in and tighten the regex to 2 decimal places.
+
+M-30 A discount can drive an invoice negative, and percentage discounts stack past 100% because each applies to the same untouched base. Verified: a ₹10 line with a ₹50 flat discount yields total −47.20. Latent, since nothing writes discounts yet. src/lib/calculation.ts:238-268
+
+M-31 Tax exemptions can produce negative tax; the taxable base has no floor at zero and per-unit exemptions are not capped at the line amount. Latent. src/lib/calculation.ts:316-346
+
+# Check first
+
+M-27 Currency and country are editable after orders and invoices exist. Historical rows store bare decimals rendered with the live restaurant's currency, so flipping INR to USD reprices every historical invoice on screen and erases the GSTIN already printed on issued tax invoices. Dashboard aggregates have no currency predicate at all. (app)/actions/restaurants.ts:411-415
+
+M-32 "Revenue by category" and "Top items by revenue" include cancelled and in-flight orders while the Revenue KPI does not. The same screen shows a category breakdown summing higher than the headline, with no disclosure. (app)/actions/dashboard.ts:303, :317
+
+M-37 AddOnDialog seeds its selection from a useMemo over the record object, the exact pattern AGENTS.md forbids. Latent only because both callers happen to pass a stable item. react-hooks/set-state-in-effect is globally disabled, so lint cannot catch this class. src/components/add-on-dialog.tsx:68
