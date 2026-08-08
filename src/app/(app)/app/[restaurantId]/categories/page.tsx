@@ -18,6 +18,7 @@ import {
   DropdownMenuTrigger
 } from '~/components/ui/dropdown-menu'
 import { formatDate } from '~/lib/format-date'
+import { isManagerRole } from '~/lib/rbac'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { toastIfActionFailed, toastSuccessMessage } from '~/lib/toast-message'
 import {
@@ -38,7 +39,8 @@ type Category = {
 }
 
 export default function CategoriesPage() {
-  const { id: restaurantId, timezone } = useRestaurantContext()
+  const { id: restaurantId, timezone, role } = useRestaurantContext()
+  const canManage = isManagerRole(role)
 
   const [queryState, setQueryState] = useQueryStates({
     page: parseAsInteger.withDefault(1),
@@ -102,52 +104,64 @@ export default function CategoriesPage() {
       cell: ({ row }) =>
         formatDate(row.original.createdAt, { short: true, timeZone: timezone })
     },
-    {
-      id: 'actions',
-      cell: ({ row }) => (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-8 w-8">
-              <MoreHorizontal className="h-4 w-4" />
-              <span className="sr-only">Open actions</span>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <UpsertCategoryDialog
-              restaurantId={restaurantId}
-              category={row.original}
-            >
-              <DropdownMenuItem onSelect={event => event.preventDefault()}>
-                <Edit2 className="mr-2 h-4 w-4" />
-                Edit
-              </DropdownMenuItem>
-            </UpsertCategoryDialog>
-            <DropdownMenuItem
-              className="text-destructive"
-              onClick={() => handleDelete(row.original.id)}
-            >
-              <Trash2 className="mr-2 h-4 w-4" />
-              Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )
-    }
+    ...(canManage
+      ? [
+          {
+            id: 'actions',
+            cell: ({ row }: { row: { original: Category } }) => (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-8 w-8">
+                    <MoreHorizontal className="h-4 w-4" />
+                    <span className="sr-only">Open actions</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <UpsertCategoryDialog
+                    restaurantId={restaurantId}
+                    category={row.original}
+                  >
+                    <DropdownMenuItem
+                      onSelect={event => event.preventDefault()}
+                    >
+                      <Edit2 className="mr-2 h-4 w-4" />
+                      Edit
+                    </DropdownMenuItem>
+                  </UpsertCategoryDialog>
+                  <DropdownMenuItem
+                    className="text-destructive"
+                    onClick={() => handleDelete(row.original.id)}
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )
+          } satisfies DataTableColumnDef<Category>
+        ]
+      : [])
   ]
 
   return (
     <div className="space-y-6">
       <PageHeading
         title="Categories"
-        description="Manage your menu categories, order, and grouping."
+        description={
+          canManage
+            ? 'Manage your menu categories, order, and grouping.'
+            : 'Browse menu categories, order, and grouping.'
+        }
         icon={ListTree}
       >
-        <UpsertCategoryDialog restaurantId={restaurantId}>
-          <Button size="sm">
-            <Plus className="mr-2 h-4 w-4" />
-            Add category
-          </Button>
-        </UpsertCategoryDialog>
+        {canManage ? (
+          <UpsertCategoryDialog restaurantId={restaurantId}>
+            <Button size="sm">
+              <Plus className="mr-2 h-4 w-4" />
+              Add category
+            </Button>
+          </UpsertCategoryDialog>
+        ) : null}
       </PageHeading>
 
       <DataTable

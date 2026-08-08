@@ -37,6 +37,7 @@ import {
 } from '~/components/ui/dropdown-menu'
 import { formatCurrency } from '~/lib/format-currency'
 import { formatDate } from '~/lib/format-date'
+import { isManagerRole } from '~/lib/rbac'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { toastIfActionFailed, toastSuccessMessage } from '~/lib/toast-message'
 import { getCategoryOptionsAction } from '../../../actions/categories'
@@ -87,7 +88,13 @@ const typeColor = (type: MenuItem['type']) => {
 }
 
 export default function MenuPage() {
-  const { id: restaurantId, currencyCode, timezone } = useRestaurantContext()
+  const {
+    id: restaurantId,
+    currencyCode,
+    timezone,
+    role
+  } = useRestaurantContext()
+  const canManage = isManagerRole(role)
   const [deleteTarget, setDeleteTarget] = useState<{
     id: string
     name: string
@@ -264,66 +271,78 @@ export default function MenuPage() {
       cell: ({ row }) =>
         formatDate(row.original.createdAt, { short: true, timeZone: timezone })
     },
-    {
-      id: 'actions',
-      cell: ({ row }) => (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-8 w-8">
-              <MoreHorizontal className="h-4 w-4" />
-              <span className="sr-only">Open actions</span>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <UpsertMenuItemDialog
-              restaurantId={restaurantId}
-              item={row.original}
-              categories={categories}
-              taxClasses={taxClasses}
-            >
-              <DropdownMenuItem onSelect={event => event.preventDefault()}>
-                <Edit2 className="mr-2 h-4 w-4" />
-                Edit
-              </DropdownMenuItem>
-            </UpsertMenuItemDialog>
-            <DropdownMenuItem
-              className="text-destructive"
-              onClick={() =>
-                setDeleteTarget({
-                  id: row.original.id,
-                  name: row.original.name
-                })
-              }
-            >
-              <Trash2 className="mr-2 h-4 w-4" />
-              Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )
-    }
+    ...(canManage
+      ? [
+          {
+            id: 'actions',
+            cell: ({ row }: { row: { original: MenuItem } }) => (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-8 w-8">
+                    <MoreHorizontal className="h-4 w-4" />
+                    <span className="sr-only">Open actions</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <UpsertMenuItemDialog
+                    restaurantId={restaurantId}
+                    item={row.original}
+                    categories={categories}
+                    taxClasses={taxClasses}
+                  >
+                    <DropdownMenuItem
+                      onSelect={event => event.preventDefault()}
+                    >
+                      <Edit2 className="mr-2 h-4 w-4" />
+                      Edit
+                    </DropdownMenuItem>
+                  </UpsertMenuItemDialog>
+                  <DropdownMenuItem
+                    className="text-destructive"
+                    onClick={() =>
+                      setDeleteTarget({
+                        id: row.original.id,
+                        name: row.original.name
+                      })
+                    }
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )
+          } satisfies DataTableColumnDef<MenuItem>
+        ]
+      : [])
   ]
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeading
         title="Menu Items"
-        description="Manage menu items, categories, pricing, and availability."
+        description={
+          canManage
+            ? 'Manage menu items, categories, pricing, and availability.'
+            : 'Browse menu items, categories, pricing, and availability.'
+        }
         icon={UtensilsCrossed}
       >
-        <UpsertMenuItemDialog
-          restaurantId={restaurantId}
-          categories={categories}
-          taxClasses={taxClasses}
-        >
-          <Button
-            size="sm"
-            disabled={isCategoriesLoading || isTaxClassesLoading}
+        {canManage ? (
+          <UpsertMenuItemDialog
+            restaurantId={restaurantId}
+            categories={categories}
+            taxClasses={taxClasses}
           >
-            <Plus className="mr-2 h-4 w-4" />
-            Add item
-          </Button>
-        </UpsertMenuItemDialog>
+            <Button
+              size="sm"
+              disabled={isCategoriesLoading || isTaxClassesLoading}
+            >
+              <Plus className="mr-2 h-4 w-4" />
+              Add item
+            </Button>
+          </UpsertMenuItemDialog>
+        ) : null}
       </PageHeading>
 
       <DataTable
@@ -352,35 +371,40 @@ export default function MenuPage() {
         }
       />
 
-      <AlertDialog
-        open={deleteTarget !== null}
-        onOpenChange={open => {
-          if (!open && !isDeleting) setDeleteTarget(null)
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete Menu Item</AlertDialogTitle>
-            <AlertDialogDescription>
-              This permanently deletes{' '}
-              <span className="text-foreground font-medium">
-                {deleteTarget?.name}
-              </span>
-              . Guests will no longer see it on the menu. This cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-            <Button
-              variant="destructive"
-              disabled={isDeleting}
-              onClick={() => void handleConfirmDelete()}
-            >
-              {isDeleting ? 'Deleting…' : 'Delete item'}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {canManage ? (
+        <AlertDialog
+          open={deleteTarget !== null}
+          onOpenChange={open => {
+            if (!open && !isDeleting) setDeleteTarget(null)
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete Menu Item</AlertDialogTitle>
+              <AlertDialogDescription>
+                This permanently deletes{' '}
+                <span className="text-foreground font-medium">
+                  {deleteTarget?.name}
+                </span>
+                . Guests will no longer see it on the menu. This cannot be
+                undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={isDeleting}>
+                Cancel
+              </AlertDialogCancel>
+              <Button
+                variant="destructive"
+                disabled={isDeleting}
+                onClick={() => void handleConfirmDelete()}
+              >
+                {isDeleting ? 'Deleting…' : 'Delete item'}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
     </div>
   )
 }
