@@ -11,7 +11,12 @@ export const getGuestInfo = actionClient.action(
     const guestSessionId = await handleGuestSession()
     if (!guestSessionId) return null
     const guestInfo = await db.query.guestSessionsTable.findFirst({
-      where: eq(guestSessionsTable.id, guestSessionId)
+      where: eq(guestSessionsTable.id, guestSessionId),
+      columns: {
+        name: true,
+        email: true,
+        phone: true
+      }
     })
 
     return guestInfo
