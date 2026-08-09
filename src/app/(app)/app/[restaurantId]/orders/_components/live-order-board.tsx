@@ -30,6 +30,7 @@ export type LiveOrder = {
   customerPhone: string | null
   customerNotes: string | null
   status: LiveOrderStatus
+  currencyCode?: string
   table: { name: string } | null
   items: Array<{
     id: string
@@ -325,7 +326,10 @@ export function LiveOrderBoard({
                               {itemCount} item{itemCount !== 1 ? 's' : ''}
                               &nbsp;·&nbsp;
                               <span className="text-foreground font-semibold">
-                                {formatCurrency(currencyCode, order.total)}
+                                {formatCurrency(
+                                  order.currencyCode || currencyCode,
+                                  order.total
+                                )}
                               </span>
                             </span>
                             <div className="flex items-center gap-1">

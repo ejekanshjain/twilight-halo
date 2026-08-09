@@ -46,13 +46,6 @@ import {
   FieldTitle
 } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '~/components/ui/select'
 import { Switch } from '~/components/ui/switch'
 import { OWNERSHIP_DEMOTION_NOTICE } from '~/lib/rbac'
 import {
@@ -68,6 +61,8 @@ type RestaurantSettings = UpdateRestaurantSettingsForm & {
   role: string
   isOwner: boolean
   id: string
+  country: 'India' | 'USA'
+  currencyCode: 'INR' | 'USD'
 }
 
 type PlanCapabilities = {
@@ -78,8 +73,6 @@ type PlanCapabilities = {
 
 const inputClass =
   'h-11 rounded-lg bg-background transition-colors hover:bg-accent/30 focus-visible:ring-1'
-const selectTriggerClass =
-  'h-11 w-full rounded-lg bg-background transition-colors hover:bg-accent/30 focus-visible:ring-1'
 
 function Section({
   icon: Icon,
@@ -117,11 +110,13 @@ function TextField({
   optional,
   error,
   className,
+  description,
   ...props
 }: React.ComponentProps<typeof Input> & {
   label: string
   optional?: boolean
   error?: { message?: string }
+  description?: string
 }) {
   return (
     <Field orientation="vertical" data-invalid={!!error} className={className}>
@@ -133,45 +128,11 @@ function TextField({
           ) : null}
         </FieldTitle>
         <Input className={inputClass} aria-invalid={!!error} {...props} />
-        <FieldError errors={[error]} className="text-[13px]" />
-      </FieldContent>
-    </Field>
-  )
-}
-
-function SelectField({
-  label,
-  error,
-  value,
-  placeholder,
-  options,
-  onValueChange
-}: {
-  label: string
-  error?: { message?: string }
-  value: string
-  placeholder: string
-  options: { label: string; value: string }[]
-  onValueChange: (value: string) => void
-}) {
-  return (
-    <Field orientation="vertical" data-invalid={!!error}>
-      <FieldContent>
-        <FieldTitle className="mb-1.5 text-[13px] font-semibold">
-          {label}
-        </FieldTitle>
-        <Select value={value} onValueChange={onValueChange}>
-          <SelectTrigger className={selectTriggerClass} aria-invalid={!!error}>
-            <SelectValue placeholder={placeholder} />
-          </SelectTrigger>
-          <SelectContent>
-            {options.map(option => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {description ? (
+          <FieldDescription className="mt-1.5 text-[12px]">
+            {description}
+          </FieldDescription>
+        ) : null}
         <FieldError errors={[error]} className="text-[13px]" />
       </FieldContent>
     </Field>
@@ -212,8 +173,6 @@ export function RestaurantSettingsForm({
       city: restaurant.city,
       state: restaurant.state,
       postalCode: restaurant.postalCode,
-      country: restaurant.country,
-      currencyCode: restaurant.currencyCode,
       timezone: restaurant.timezone,
       gstin: restaurant.gstin,
       pan: restaurant.pan,
@@ -224,7 +183,7 @@ export function RestaurantSettingsForm({
     }
   })
 
-  const country = useWatch({ control, name: 'country' })
+  const country = restaurant.country
   const watchedSlug = useWatch({ control, name: 'slug' })
   const confirmSlugChange = useWatch({ control, name: 'confirmSlugChange' })
   const slugChanged =
@@ -380,7 +339,7 @@ export function RestaurantSettingsForm({
       <Section
         icon={MapPin}
         title="Location"
-        description="Address, currency, and timezone used across operations."
+        description="Address and timezone used across operations. Country and currency are set when you create the restaurant."
       >
         <TextField
           label="Address Line 1"
@@ -416,39 +375,19 @@ export function RestaurantSettingsForm({
           error={errors.postalCode}
           {...register('postalCode')}
         />
-        <Controller
-          control={control}
-          name="country"
-          render={({ field }) => (
-            <SelectField
-              label="Country"
-              placeholder="Select country"
-              value={field.value}
-              onValueChange={field.onChange}
-              error={errors.country}
-              options={[
-                { label: 'India', value: 'India' },
-                { label: 'USA', value: 'USA' }
-              ]}
-            />
-          )}
+        <TextField
+          label="Country"
+          value={restaurant.country}
+          disabled
+          readOnly
+          description="Fixed at restaurant creation. Changing it would rewrite tax rules and invoice identity."
         />
-        <Controller
-          control={control}
-          name="currencyCode"
-          render={({ field }) => (
-            <SelectField
-              label="Currency"
-              placeholder="Select currency"
-              value={field.value}
-              onValueChange={field.onChange}
-              error={errors.currencyCode}
-              options={[
-                { label: 'INR', value: 'INR' },
-                { label: 'USD', value: 'USD' }
-              ]}
-            />
-          )}
+        <TextField
+          label="Currency"
+          value={restaurant.currencyCode}
+          disabled
+          readOnly
+          description="Fixed at restaurant creation so historical orders and invoices keep their amounts."
         />
         <Controller
           control={control}

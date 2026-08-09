@@ -646,8 +646,6 @@ export function restaurantSettingsInput(
     city: string
     state: string
     postalCode: string
-    country: 'India' | 'USA'
-    currencyCode: 'INR' | 'USD'
     timezone: string
     gstin: string
     pan: string
@@ -669,10 +667,6 @@ export function restaurantSettingsInput(
     city: restaurant.city,
     state: restaurant.state ?? '',
     postalCode: restaurant.postalCode,
-    country: (restaurant.country === 'USA' ? 'USA' : 'India') as
-      'India' | 'USA',
-    currencyCode: (restaurant.currencyCode === 'USD' ? 'USD' : 'INR') as
-      'INR' | 'USD',
     timezone: restaurant.timezone,
     gstin: restaurant.gstin ?? '',
     pan: restaurant.pan ?? '',

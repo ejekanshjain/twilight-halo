@@ -33,6 +33,7 @@ import {
 import { THEME_COLOR_KEYS } from '~/lib/theme'
 import { stringValidation } from '~/lib/validations'
 import {
+  countryFieldIssues,
   createRestaurantWithMenuSchema,
   deleteRestaurantSchema,
   generateThemeFromPromptSchema,
@@ -346,7 +347,13 @@ export const updateRestaurantSettingsAction = authActionClient
       async ({ parsedInput, ctx: { user } }) => {
         const restaurant = await db.query.restaurantsTable.findFirst({
           where: eq(restaurantsTable.id, parsedInput.id),
-          columns: { id: true, ownerId: true, slug: true, logoUrl: true }
+          columns: {
+            id: true,
+            ownerId: true,
+            slug: true,
+            logoUrl: true,
+            country: true
+          }
         })
 
         if (!restaurant) {
@@ -354,6 +361,14 @@ export const updateRestaurantSettingsAction = authActionClient
         }
 
         await assertCanManageRestaurant(restaurant.id, user.id)
+
+        const countryIssue = countryFieldIssues(
+          restaurant.country,
+          parsedInput
+        )[0]
+        if (countryIssue) {
+          throw new AppError(AppErrorCode.BAD_REQUEST, countryIssue.message)
+        }
 
         if (
           parsedInput.slug !== restaurant.slug &&
@@ -404,6 +419,8 @@ export const updateRestaurantSettingsAction = authActionClient
           await assertOwnedR2Key(newLogoKey, restaurant.id)
         }
 
+        const isIndia = restaurant.country === 'India'
+
         const [updated] = await db
           .update(restaurantsTable)
           .set({
@@ -416,11 +433,9 @@ export const updateRestaurantSettingsAction = authActionClient
             city: parsedInput.city,
             state: parsedInput.state || null,
             postalCode: parsedInput.postalCode,
-            country: parsedInput.country,
-            currencyCode: parsedInput.currencyCode,
             timezone: parsedInput.timezone,
-            gstin: parsedInput.country === 'India' ? parsedInput.gstin : null,
-            pan: parsedInput.country === 'India' ? parsedInput.pan : null,
+            gstin: isIndia ? parsedInput.gstin : null,
+            pan: isIndia ? parsedInput.pan : null,
             logoUrl: parsedInput.logoUrl || null,
             enableOrdering: parsedInput.enableOrdering,
             enablePayment: parsedInput.enablePayment,

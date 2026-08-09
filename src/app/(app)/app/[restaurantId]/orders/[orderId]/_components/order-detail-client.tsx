@@ -66,7 +66,8 @@ export function OrderDetailClient({
   restaurantId,
   orderId
 }: OrderDetailClientProps) {
-  const { currencyCode, timezone } = useRestaurantContext()
+  const { currencyCode: restaurantCurrencyCode, timezone } =
+    useRestaurantContext()
   const queryClient = useQueryClient()
 
   const [isEditing, setIsEditing] = useState(false)
@@ -81,6 +82,8 @@ export function OrderDetailClient({
     getOrderByIdAction,
     { orderId, restaurantId }
   )
+
+  const currencyCode = order?.currencyCode || restaurantCurrencyCode
 
   const { mutate: updateStatus, isPending: isUpdatingStatus } =
     useSafeActionMutation(updateOrderStatusAction, {

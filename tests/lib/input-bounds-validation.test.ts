@@ -208,7 +208,7 @@ describe('text and integer ceilings', () => {
     ).toBe(false)
   })
 
-  test('settings schema accepts confirmSlugChange', () => {
+  test('settings schema accepts confirmSlugChange and omits country/currency', () => {
     const result = updateRestaurantSettingsSchema.safeParse({
       id: 'restaurant_x',
       name: 'Cafe',
@@ -218,8 +218,6 @@ describe('text and integer ceilings', () => {
       addressLine1: '1 St',
       city: 'Mumbai',
       postalCode: '400001',
-      country: 'India',
-      currencyCode: 'INR',
       timezone: 'Asia/Kolkata',
       gstin: '27AABCU9603R1ZM',
       pan: 'AABCU9603R',
@@ -228,5 +226,9 @@ describe('text and integer ceilings', () => {
       confirmSlugChange: true
     })
     expect(result.success).toBe(true)
+    if (result.success) {
+      expect('country' in result.data).toBe(false)
+      expect('currencyCode' in result.data).toBe(false)
+    }
   })
 })

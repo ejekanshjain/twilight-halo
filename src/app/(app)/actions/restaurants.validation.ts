@@ -20,6 +20,53 @@ import {
 export const countrySchema = z.enum(['India', 'USA'])
 export const currencyCodeSchema = z.enum(['INR', 'USD'])
 
+type CountryDependentFields = {
+  postalCode: string
+  gstin?: string | null
+  pan?: string | null
+}
+
+/**
+ * Postal and tax-id rules that depend on country.
+ * Used by create (Zod superRefine) and update (action, country from the row).
+ */
+export function countryFieldIssues(
+  country: string,
+  data: CountryDependentFields
+): { path: string[]; message: string }[] {
+  const issues: { path: string[]; message: string }[] = []
+
+  if (country === 'India') {
+    if (!/^[0-9]{6}$/.test(data.postalCode)) {
+      issues.push({
+        path: ['postalCode'],
+        message: 'Must be a valid 6-digit postal code'
+      })
+    }
+    if (!data.gstin?.trim()) {
+      issues.push({
+        path: ['gstin'],
+        message: 'GSTIN is required for restaurants in India'
+      })
+    }
+    if (!data.pan?.trim()) {
+      issues.push({
+        path: ['pan'],
+        message: 'PAN is required for restaurants in India'
+      })
+    }
+  }
+
+  if (country === 'USA' && !/^[0-9]{5}(-[0-9]{4})?$/.test(data.postalCode)) {
+    issues.push({
+      path: ['postalCode'],
+      message: 'Must be a valid 5-digit ZIP code'
+    })
+  }
+
+  return issues
+}
+
 export const createRestaurantSchema = z
   .object({
     name: stringValidation,
@@ -39,53 +86,35 @@ export const createRestaurantSchema = z
     billingEmail: optionalEmailValidation
   })
   .superRefine((data, ctx) => {
-    if (data.country === 'India') {
-      if (!/^[0-9]{6}$/.test(data.postalCode)) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['postalCode'],
-          message: 'Must be a valid 6-digit postal code'
-        })
-      }
-
-      if (!data.gstin?.trim()) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['gstin'],
-          message: 'GSTIN is required for restaurants in India'
-        })
-      }
-
-      if (!data.pan?.trim()) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['pan'],
-          message: 'PAN is required for restaurants in India'
-        })
-      }
-    }
-
-    if (
-      data.country === 'USA' &&
-      !/^[0-9]{5}(-[0-9]{4})?$/.test(data.postalCode)
-    ) {
+    for (const issue of countryFieldIssues(data.country, data)) {
       ctx.addIssue({
         code: 'custom',
-        path: ['postalCode'],
-        message: 'Must be a valid 5-digit ZIP code'
+        path: issue.path,
+        message: issue.message
       })
     }
   })
 
-export const updateRestaurantSettingsSchema = createRestaurantSchema.safeExtend(
-  {
-    id: stringValidation,
-    logoUrl: imageUrlValidation,
-    enableOrdering: z.boolean(),
-    enablePayment: z.boolean(),
-    confirmSlugChange: z.boolean().optional()
-  }
-)
+export const updateRestaurantSettingsSchema = z.object({
+  id: stringValidation,
+  name: stringValidation,
+  slug: slugValidation,
+  phone: phoneValidation,
+  email: emailValidation,
+  addressLine1: addressFieldsValidation.addressLine1,
+  addressLine2: addressFieldsValidation.addressLine2,
+  city: addressFieldsValidation.city,
+  state: addressFieldsValidation.state,
+  postalCode: addressFieldsValidation.postalCode,
+  timezone: timezoneValidation,
+  gstin: gstinValidation,
+  pan: panValidation,
+  billingEmail: optionalEmailValidation,
+  logoUrl: imageUrlValidation,
+  enableOrdering: z.boolean(),
+  enablePayment: z.boolean(),
+  confirmSlugChange: z.boolean().optional()
+})
 
 export const deleteRestaurantSchema = z.object({
   restaurantId: stringValidation,

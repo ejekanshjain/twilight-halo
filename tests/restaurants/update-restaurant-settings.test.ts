@@ -126,6 +126,49 @@ describe('updateRestaurantSettingsAction', () => {
     )
   })
 
+  test('update does not accept or rewrite country and currency', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: {
+        country: 'India',
+        currencyCode: 'INR',
+        gstin: '27AABCU9603R1ZM',
+        pan: 'AABCU9603R'
+      }
+    })
+
+    const result = await asUser(ws.owner, () =>
+      updateRestaurantSettingsAction(
+        restaurantSettingsInput(ws.restaurant, {
+          name: 'Currency Locked Cafe'
+        })
+      )
+    )
+    expectData<NonNullable<(typeof result)['data']>>(result)
+    expect(result.data.name).toBe('Currency Locked Cafe')
+    expect(result.data.country).toBe('India')
+    expect(result.data.currencyCode).toBe('INR')
+
+    // Extra keys on the wire are stripped; the stored country/currency stay put.
+    const withExtra = await asUser(ws.owner, () =>
+      updateRestaurantSettingsAction({
+        ...restaurantSettingsInput(ws.restaurant, {
+          name: 'Still India INR'
+        }),
+        country: 'USA',
+        currencyCode: 'USD'
+      } as ReturnType<typeof restaurantSettingsInput>)
+    )
+    expectData(withExtra)
+
+    const persisted = await getRestaurantById(ws.restaurant.id)
+    expect(persisted?.name).toBe('Still India INR')
+    expect(persisted?.country).toBe('India')
+    expect(persisted?.currencyCode).toBe('INR')
+    expect(persisted?.gstin).toBe('27AABCU9603R1ZM')
+    expect(persisted?.pan).toBe('AABCU9603R')
+  })
+
   test('admin can update restaurant settings', async () => {
     const ws = await fx.workspace({ plan: 'ultimate' })
 

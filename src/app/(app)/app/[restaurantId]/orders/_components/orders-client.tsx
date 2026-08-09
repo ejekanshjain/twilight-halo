@@ -41,6 +41,7 @@ type Order = {
   customerEmail: string | null
   customerNotes: string | null
   status: OrderStatus
+  currencyCode: string
   table: { name: string } | null
   items: OrderItem[]
   itemSubtotal: string
@@ -167,7 +168,11 @@ export function OrdersClient() {
       accessorKey: 'total',
       header: 'Total',
       enableSorting: true,
-      cell: ({ row }) => formatCurrency(currencyCode, row.original.total)
+      cell: ({ row }) =>
+        formatCurrency(
+          row.original.currencyCode || currencyCode,
+          row.original.total
+        )
     },
     {
       accessorKey: 'createdAt',
