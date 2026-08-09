@@ -1,7 +1,7 @@
 'use client'
 
 import { CalendarIcon, CheckIcon, ChevronDownIcon } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import type { DateRange } from 'react-day-picker'
 import { Button } from '~/components/ui/button'
 import { Calendar } from '~/components/ui/calendar'
@@ -15,7 +15,7 @@ import { cn } from '~/lib/cn'
 import { MAX_DASHBOARD_RANGE_DAYS } from '~/lib/constants'
 import { lastInclusiveInstant } from '~/lib/dashboard-range'
 import { formatDate } from '~/lib/format-date'
-import { formatDateKey, localDateFromDateKey } from '~/lib/timezone'
+import { localDateFromDateKey } from '~/lib/timezone'
 import {
   PRESET_LABELS,
   QUICK_PRESETS,
@@ -38,6 +38,7 @@ export function DateRangePicker({ timeZone }: { timeZone?: string }) {
     to,
     customFrom,
     customTo,
+    todayKey,
     setPreset,
     setCustom,
     timeZone: zone
@@ -56,10 +57,7 @@ export function DateRangePicker({ timeZone }: { timeZone?: string }) {
   // The calendar deals in naive dates, so the restaurant's today has to be
   // expressed as one: a viewer behind the restaurant would otherwise be unable
   // to select the day it is already trading in.
-  const localToday = useMemo(
-    () => localDateFromDateKey(formatDateKey(new Date(), zone)),
-    [zone]
-  )
+  const localToday = localDateFromDateKey(todayKey)
 
   // Custom `to` is exclusive (start of the day after the inclusive end). Label
   // the last included day so "1–3 March" does not read as "1–4 March".

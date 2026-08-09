@@ -47,6 +47,19 @@ describe('sales order numbering', () => {
     )
   })
 
+  test('the local new-year boundary is half-open to the millisecond', async () => {
+    const ws = await fx.workspace({
+      restaurant: { timezone: 'Asia/Kolkata' }
+    })
+
+    expect(
+      await nextOrderNumber(ws.restaurant.id, '2026-12-31T18:29:59.999Z')
+    ).toBe('ORD-2026-000001')
+    expect(
+      await nextOrderNumber(ws.restaurant.id, '2026-12-31T18:30:00.000Z')
+    ).toBe('ORD-2027-000001')
+  })
+
   test('the counter is scoped per restaurant and per local year', async () => {
     const ws = await fx.workspace({
       restaurant: { timezone: 'Pacific/Kiritimati' }

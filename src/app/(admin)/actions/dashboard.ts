@@ -65,6 +65,7 @@ export const getAdminDashboard = adminActionClient
       'getAdminDashboard',
       async ({ parsedInput: { from, to } }) => {
         assertDashboardDateRangeInput(from, to, PLATFORM_TIME_ZONE)
+        const now = new Date()
         const granularity = getGranularity(from, to, PLATFORM_TIME_ZONE)
         const keys = buildBucketKeys(from, to, granularity, PLATFORM_TIME_ZONE)
         const prev = getPreviousRange(from, to, PLATFORM_TIME_ZONE)
@@ -86,7 +87,7 @@ export const getAdminDashboard = adminActionClient
           db
             .select({ value: count() })
             .from(subscriptionsTable)
-            .where(activePlanAssignmentWhere()),
+            .where(activePlanAssignmentWhere(now)),
           db
             .select({ value: count() })
             .from(supportTicketsTable)
@@ -188,7 +189,7 @@ export const getAdminDashboard = adminActionClient
                 plansTable,
                 eq(subscriptionsTable.planId, plansTable.id)
               )
-              .where(activePlanAssignmentWhere())
+              .where(activePlanAssignmentWhere(now))
               .groupBy(plansTable.name),
             db
               .select({
@@ -314,7 +315,10 @@ export const getAdminDashboard = adminActionClient
             recentPlanAssignments: recentPlanAssignments.map(assignment => ({
               ...assignment,
               isActive:
-                !assignment.endsAt || assignment.endsAt.getTime() > Date.now()
+                assignment.startedAt !== null &&
+                assignment.startedAt.getTime() <= now.getTime() &&
+                (!assignment.endsAt ||
+                  assignment.endsAt.getTime() > now.getTime())
             })),
             recentTickets,
             recentLeads

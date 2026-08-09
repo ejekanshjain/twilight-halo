@@ -369,7 +369,7 @@ export function MembersContent({ restaurantId }: { restaurantId: string }) {
       cell: ({ row }) => {
         const status =
           row.original.status === 'pending' &&
-          new Date(row.original.expiresAt).getTime() < Date.now()
+          new Date(row.original.expiresAt).getTime() <= Date.now()
             ? 'expired'
             : row.original.status
         return (

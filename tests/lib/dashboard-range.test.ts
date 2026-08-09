@@ -449,8 +449,8 @@ describe('custom range across DST and midnight-shift zones', () => {
   })
 })
 
-describe('pinned now is stable across the local day', () => {
-  test('preset "Today" does not move when the wall clock ticks', () => {
+describe('preset ranges as time advances', () => {
+  test('the local start stays fixed while the upper bound advances', () => {
     // Both instants are still 10 March in Kolkata (UTC+5:30).
     setSystemTime(new Date('2026-03-10T04:00:00.000Z'))
     try {
@@ -466,6 +466,8 @@ describe('pinned now is stable across the local day', () => {
         now: new Date()
       })
       expect(morning.from.toISOString()).toBe(evening.from.toISOString())
+      expect(morning.to.toISOString()).toBe('2026-03-10T04:00:00.000Z')
+      expect(evening.to.toISOString()).toBe('2026-03-10T17:00:00.000Z')
       expect(formatDateKey(morning.from, 'Asia/Kolkata')).toBe('2026-03-10')
     } finally {
       setSystemTime()

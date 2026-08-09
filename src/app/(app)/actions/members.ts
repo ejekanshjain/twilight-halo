@@ -1,11 +1,23 @@
 'use server'
 
 import { createId } from '@paralleldrive/cuid2'
-import { and, asc, count, desc, eq, ilike, inArray, ne, or } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  ne,
+  or,
+  sql
+} from 'drizzle-orm'
 import { start } from 'workflow/api'
 import { z } from 'zod'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
+import { restaurantInvitationStatusEnum } from '~/db/enums'
 import {
   restaurantInvitationsTable,
   restaurantUsersTable,
@@ -168,7 +180,10 @@ export const getInvitationsAction = authActionClient
       search: optionalStringValidation,
       filters: z
         .object({
-          status: z.array(z.string()).max(MAX_FILTER_VALUES).optional()
+          status: z
+            .array(z.enum(restaurantInvitationStatusEnum.enumValues))
+            .max(MAX_FILTER_VALUES)
+            .optional()
         })
         .optional()
     })
@@ -189,13 +204,23 @@ export const getInvitationsAction = authActionClient
 
         await assertCanManageRestaurant(restaurantId, user.id)
 
+        const now = new Date()
+        const effectiveStatus = sql<
+          typeof restaurantInvitationsTable.$inferSelect.status
+        >`case
+          when ${restaurantInvitationsTable.status} = 'pending'
+            and ${restaurantInvitationsTable.expiresAt} <= ${now}
+          then 'expired'::restaurant_invitation_status_enum
+          else ${restaurantInvitationsTable.status}
+        end`
+
         const where = and(
           eq(restaurantInvitationsTable.restaurantId, restaurantId),
           search
             ? ilike(restaurantInvitationsTable.email, likeContains(search))
             : undefined,
           filters?.status && filters.status.length > 0
-            ? inArray(restaurantInvitationsTable.status, filters.status as any)
+            ? inArray(effectiveStatus, filters.status)
             : undefined
         )
 
@@ -217,7 +242,7 @@ export const getInvitationsAction = authActionClient
               id: restaurantInvitationsTable.id,
               email: restaurantInvitationsTable.email,
               role: restaurantInvitationsTable.role,
-              status: restaurantInvitationsTable.status,
+              status: effectiveStatus.as('status'),
               expiresAt: restaurantInvitationsTable.expiresAt,
               acceptedAt: restaurantInvitationsTable.acceptedAt,
               createdAt: restaurantInvitationsTable.createdAt,
@@ -677,7 +702,7 @@ export const getInvitationByTokenAction = authActionClient
           invitation.status
         if (
           status === 'pending' &&
-          invitation.expiresAt.getTime() < Date.now()
+          invitation.expiresAt.getTime() <= Date.now()
         ) {
           status = 'expired'
         }
@@ -729,7 +754,7 @@ export const acceptInvitationAction = authActionClient
 
         if (
           invitation.status === 'expired' ||
-          invitation.expiresAt.getTime() < Date.now()
+          invitation.expiresAt.getTime() <= Date.now()
         ) {
           await db
             .update(restaurantInvitationsTable)

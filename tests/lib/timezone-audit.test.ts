@@ -64,6 +64,30 @@ describe('resolveTimeZone', () => {
 })
 
 describe('startOfLocalDate round-trip', () => {
+  test('every runtime-supported zone returns the earliest date boundary', () => {
+    const keys = [
+      '2011-12-30',
+      '2024-02-29',
+      '2026-03-08',
+      '2026-10-04',
+      '2026-11-01',
+      '2026-12-31'
+    ]
+
+    for (const zone of Intl.supportedValuesOf('timeZone')) {
+      for (const key of keys) {
+        const start = startOfLocalDate(key, zone)
+        const previousKey = formatDateKey(new Date(start.getTime() - 1), zone)
+        const startKey = formatDateKey(start, zone)
+
+        expect(previousKey < key).toBe(true)
+        // A removed calendar day, such as 30 December 2011 in Apia, starts at
+        // the first instant after the gap. Every other key round-trips exactly.
+        expect(startKey >= key).toBe(true)
+      }
+    }
+  })
+
   test('every day of a year maps back to itself in every major zone', () => {
     for (const zone of ZONES) {
       for (let month = 1; month <= 12; month++) {
@@ -298,6 +322,17 @@ describe('formatDate family', () => {
     expect(formatDate(lateDinner, { short: true, timeZone: 'UTC' })).toBe(
       'Jan 10, 2026'
     )
+  })
+
+  test('compact date and time includes the restaurant zone label', () => {
+    expect(
+      formatDate(lateDinner, {
+        short: true,
+        noYear: true,
+        time: true,
+        timeZone: 'Asia/Kolkata'
+      })
+    ).toBe('Jan 11 at 01:30 AM GMT+5:30')
   })
 
   test('formatDateTime always names the zone it rendered in', () => {

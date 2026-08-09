@@ -1,7 +1,7 @@
 'use client'
 
 import { createParser, parseAsStringLiteral, useQueryStates } from 'nuqs'
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   PRESET_LABELS,
   QUICK_PRESETS,
@@ -9,9 +9,46 @@ import {
   resolveDashboardRange,
   type RangePreset
 } from '~/lib/dashboard-range'
-import { dateKeyFromLocalDate, formatDateKey, isDateKey } from '~/lib/timezone'
+import {
+  dateKeyFromLocalDate,
+  endOfDayInTimeZone,
+  formatDateKey,
+  isDateKey
+} from '~/lib/timezone'
 
 export { PRESET_LABELS, QUICK_PRESETS, RANGE_PRESETS, type RangePreset }
+
+const rangeRefreshCallbacks = new Set<() => void>()
+let removeRangeRefreshListeners: (() => void) | undefined
+
+/** Share one focus/visibility subscription across the picker and dashboard. */
+function subscribeToRangeRefresh(callback: () => void) {
+  rangeRefreshCallbacks.add(callback)
+
+  if (!removeRangeRefreshListeners) {
+    const refreshRanges = () => {
+      for (const refresh of rangeRefreshCallbacks) refresh()
+    }
+    const refreshVisibleRanges = () => {
+      if (document.visibilityState === 'visible') refreshRanges()
+    }
+
+    window.addEventListener('focus', refreshRanges)
+    document.addEventListener('visibilitychange', refreshVisibleRanges)
+    removeRangeRefreshListeners = () => {
+      window.removeEventListener('focus', refreshRanges)
+      document.removeEventListener('visibilitychange', refreshVisibleRanges)
+    }
+  }
+
+  return () => {
+    rangeRefreshCallbacks.delete(callback)
+    if (rangeRefreshCallbacks.size === 0) {
+      removeRangeRefreshListeners?.()
+      removeRangeRefreshListeners = undefined
+    }
+  }
+}
 
 /**
  * Plain `YYYY-MM-DD` in the URL. Never a Date: `parseAsIsoDate` stores UTC
@@ -36,8 +73,9 @@ const parseAsDateKey = createParser({
  * instants via {@link resolveDashboardRange} / `startOfLocalDate`. Never carry
  * a calendar day in a `Date`.
  *
- * The resolved range is memoised on a per-day key so the derived ISO strings
- * stay stable between renders (preventing query refetch loops).
+ * Preset ranges refresh when the window regains focus and when the restaurant's
+ * local day changes. The derived ISO strings otherwise stay stable, preventing
+ * query refetch loops while ensuring a refetch includes recent activity.
  */
 export function useDashboardRange(timeZone?: string) {
   const [state, setState] = useQueryStates({
@@ -47,17 +85,33 @@ export function useDashboardRange(timeZone?: string) {
   })
 
   const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
-  const todayKey = formatDateKey(new Date(), zone)
+  const [now, setNow] = useState(() => new Date())
+  const todayKey = formatDateKey(now, zone)
+
+  useEffect(() => {
+    const refreshRange = () => setNow(new Date())
+    const delayUntilTomorrow = Math.max(
+      endOfDayInTimeZone(new Date(), zone).getTime() - Date.now() + 1,
+      1
+    )
+    const timer = window.setTimeout(refreshRange, delayUntilTomorrow)
+    const unsubscribe = subscribeToRangeRefresh(refreshRange)
+
+    return () => {
+      window.clearTimeout(timer)
+      unsubscribe()
+    }
+  }, [todayKey, zone])
 
   const resolved = useMemo(() => {
     return resolveDashboardRange({
       preset: state.range,
       fromKey: state.from,
       toKey: state.to,
-      timeZone: zone
+      timeZone: zone,
+      now
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.range, state.from, state.to, todayKey, zone])
+  }, [state.range, state.from, state.to, now, zone])
 
   return {
     preset: state.range,
@@ -65,6 +119,7 @@ export function useDashboardRange(timeZone?: string) {
     customFrom: state.from,
     /** Inclusive custom end day key, or null when unset. */
     customTo: state.to,
+    todayKey,
     timeZone: zone,
     ...resolved,
     setPreset: (preset: RangePreset) =>

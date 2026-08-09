@@ -26,7 +26,11 @@ function asValidDate(
   return Number.isFinite(instant.getTime()) ? instant : null
 }
 
-/** Formats a date as a localized 'en-US' string. Returns '-' for no date. */
+/**
+ * Formats a date as a localized `en-US` string. Compact timestamps include the
+ * supplied zone label so a remote reader can identify the rendered clock.
+ * Returns `-` for no date.
+ */
 export const formatDate = (
   date: Date | string | number | null | undefined,
   options?: DateFormatOptions
@@ -34,15 +38,20 @@ export const formatDate = (
   const instant = asValidDate(date)
   if (!instant) return '-'
 
-  return instant.toLocaleDateString('en-US', {
+  const timeZone = options?.timeZone
+    ? resolveTimeZone(options.timeZone)
+    : undefined
+  const formatted = instant.toLocaleDateString('en-US', {
     ...(options?.noYear ? {} : { year: 'numeric' }),
     month: options?.short ? 'short' : 'long',
     day: 'numeric',
     ...(options?.time ? { hour: '2-digit', minute: '2-digit' } : {}),
-    ...(options?.timeZone
-      ? { timeZone: resolveTimeZone(options.timeZone) }
-      : {})
+    ...(timeZone ? { timeZone } : {})
   })
+
+  return options?.time && timeZone
+    ? `${formatted} ${timeZoneLabel(timeZone, instant)}`
+    : formatted
 }
 
 /**

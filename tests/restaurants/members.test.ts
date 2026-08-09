@@ -710,6 +710,96 @@ describe('members', () => {
     }
   })
 
+  test('invitation expiry is exclusive at the exact TTL boundary', async () => {
+    setSystemTime(new Date('2026-01-01T12:00:00.000Z'))
+    try {
+      const ws = await fx.workspace({ plan: 'pro' })
+      const inviteeWs = await fx.workspace({ plan: 'pro' })
+
+      const invited = await asUser(ws.owner, () =>
+        inviteMemberAction({
+          restaurantId: ws.restaurant.id,
+          email: inviteeWs.owner.email,
+          role: 'staff'
+        })
+      )
+      expectData(invited)
+
+      setSystemTime(invited.data.expiresAt)
+
+      const byToken = await asUser(inviteeWs.owner, () =>
+        getInvitationByTokenAction({ token: invited.data.token })
+      )
+      expectData(byToken)
+      expect(byToken.data.ok).toBe(true)
+      if (byToken.data.ok) {
+        expect(byToken.data.invitation.status).toBe('expired')
+      }
+
+      expectServerError(
+        await asUser(inviteeWs.owner, () =>
+          acceptInvitationAction({ token: invited.data.token })
+        ),
+        'expired'
+      )
+    } finally {
+      setSystemTime()
+    }
+  })
+
+  test('invitation status filters use the effective expiry status', async () => {
+    setSystemTime(new Date('2026-01-01T12:00:00.000Z'))
+    try {
+      const ws = await fx.workspace({ plan: 'pro' })
+      const expiredInvitee = await fx.workspace({ plan: 'pro' })
+      const pendingInvitee = await fx.workspace({ plan: 'pro' })
+
+      const expired = await asUser(ws.owner, () =>
+        inviteMemberAction({
+          restaurantId: ws.restaurant.id,
+          email: expiredInvitee.owner.email,
+          role: 'staff'
+        })
+      )
+      expectData(expired)
+
+      setSystemTime(expired.data.expiresAt)
+
+      const pending = await asUser(ws.owner, () =>
+        inviteMemberAction({
+          restaurantId: ws.restaurant.id,
+          email: pendingInvitee.owner.email,
+          role: 'staff'
+        })
+      )
+      expectData(pending)
+
+      const listByStatus = (status: 'pending' | 'expired') =>
+        asUser(ws.owner, () =>
+          getInvitationsAction({
+            restaurantId: ws.restaurant.id,
+            page: 1,
+            limit: 20,
+            filters: { status: [status] }
+          })
+        )
+
+      const pendingList = await listByStatus('pending')
+      expectData(pendingList)
+      expect(pendingList.data[1]).toBe(1)
+      expect(pendingList.data[0].map(row => row.id)).toEqual([pending.data.id])
+      expect(pendingList.data[0][0]?.status).toBe('pending')
+
+      const expiredList = await listByStatus('expired')
+      expectData(expiredList)
+      expect(expiredList.data[1]).toBe(1)
+      expect(expiredList.data[0].map(row => row.id)).toEqual([expired.data.id])
+      expect(expiredList.data[0][0]?.status).toBe('expired')
+    } finally {
+      setSystemTime()
+    }
+  })
+
   test('accept fails when staff quota is full after invite was created', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
     const inviteeWs = await fx.workspace({ plan: 'pro' })
