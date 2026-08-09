@@ -17,6 +17,13 @@ import path from 'node:path'
 // `server-only` package throws. Next.js client builds still fail on it.
 mock.module('server-only', () => ({}))
 
+// Workflow SDK needs a Next/workflow runtime transform (`use workflow` on
+// functions). Unit tests only need fire-and-forget side effects (emails) to
+// no-op instead of throwing WorkflowRuntimeError from start().
+mock.module('workflow/api', () => ({
+  start: async () => ({ runId: 'test-workflow-run' })
+}))
+
 // ---------------------------------------------------------------------------
 // Database: PGlite (default) or real Postgres (escape hatch)
 // ---------------------------------------------------------------------------
