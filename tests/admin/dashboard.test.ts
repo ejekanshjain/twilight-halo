@@ -40,13 +40,14 @@ describe('admin dashboard', () => {
       await asUser(admin, () => getAdminDashboard({ from, to }))
     )
 
-    expectValidationError(
+    expectServerError(
       await asUser(admin, () =>
         getAdminDashboard({
           from,
           to: new Date(from.getTime() + MAX_DASHBOARD_RANGE_MS + 1)
         })
-      )
+      ),
+      'This date range exceeds 366 days. Select a shorter range.'
     )
   })
 

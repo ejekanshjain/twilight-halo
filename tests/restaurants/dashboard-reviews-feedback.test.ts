@@ -243,15 +243,36 @@ describe('dashboard', () => {
       )
     )
 
-    expectValidationError(
+    expectServerError(
       await asUser(ws.owner, () =>
         getRestaurantDashboard({
           restaurantId: ws.restaurant.id,
           from,
           to: new Date(from.getTime() + MAX_DASHBOARD_RANGE_MS + 1)
         })
-      )
+      ),
+      'This date range exceeds 366 days. Select a shorter range.'
     )
+  })
+
+  test('accepts 366 restaurant days when daylight saving adds an hour', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { timezone: 'America/New_York' }
+    })
+
+    // The restaurant range contains 366 calendar days. Its instant span is
+    // 366 days and one hour because the UTC offset differs at the boundaries.
+    const dash = await asUser(ws.owner, () =>
+      getRestaurantDashboard({
+        restaurantId: ws.restaurant.id,
+        from: new Date('2020-03-09T04:00:00.000Z'),
+        to: new Date('2021-03-10T05:00:00.000Z')
+      })
+    )
+
+    expectData(dash)
+    expect(dash.data.operational.ordersOverTime).toHaveLength(53)
   })
 
   test('paymentsReceived counts by receivedAt, not createdAt', async () => {

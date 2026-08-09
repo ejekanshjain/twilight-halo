@@ -12,7 +12,13 @@ import {
   MAX_DASHBOARD_RANGE_DAYS,
   MAX_DASHBOARD_RANGE_MS
 } from '~/lib/constants'
-import { formatDateKey, resolveTimeZone, utcMidnight } from '~/lib/timezone'
+import { AppError, AppErrorCode } from '~/lib/errors'
+import {
+  formatDateKey,
+  resolveTimeZone,
+  startOfDaysAgoInTimeZone,
+  utcMidnight
+} from '~/lib/timezone'
 
 export { MAX_DASHBOARD_RANGE_DAYS, MAX_DASHBOARD_RANGE_MS }
 
@@ -20,11 +26,29 @@ const DAY_MS = 86_400_000
 
 export type Granularity = 'day' | 'week'
 
+/** Number of restaurant calendar days touched by half-open `[from, to)`. */
+function rangeDayCount(from: Date, to: Date, timeZone: string): number {
+  if (to.getTime() <= from.getTime()) return 0
+
+  const tz = resolveTimeZone(timeZone)
+  const startKey = formatDateKey(from, tz)
+  const lastInclusiveKey = formatDateKey(new Date(to.getTime() - 1), tz)
+  return (
+    Math.floor(
+      (utcMidnight(lastInclusiveKey) - utcMidnight(startKey)) / DAY_MS
+    ) + 1
+  )
+}
+
 /**
  * Reject inverted or unbounded ranges before bucket generation.
  * Action schemas enforce this at the boundary; this is the last line of defence.
  */
-export function assertDashboardDateRange(from: Date, to: Date): void {
+export function assertDashboardDateRange(
+  from: Date,
+  to: Date,
+  timeZone = 'UTC'
+): void {
   const fromMs = from.getTime()
   const toMs = to.getTime()
   if (!Number.isFinite(fromMs) || !Number.isFinite(toMs)) {
@@ -33,10 +57,28 @@ export function assertDashboardDateRange(from: Date, to: Date): void {
   if (fromMs > toMs) {
     throw new RangeError('Dashboard range start must be on or before end')
   }
-  if (toMs - fromMs > MAX_DASHBOARD_RANGE_MS) {
+  if (rangeDayCount(from, to, timeZone) > MAX_DASHBOARD_RANGE_DAYS) {
     throw new RangeError(
       `Dashboard range cannot exceed ${MAX_DASHBOARD_RANGE_DAYS} days`
     )
+  }
+}
+
+/** Enforce the range cap at an action boundary with customer-safe guidance. */
+export function assertDashboardDateRangeInput(
+  from: Date,
+  to: Date,
+  timeZone: string
+): void {
+  try {
+    assertDashboardDateRange(from, to, timeZone)
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error
+
+    const message = error.message.includes('cannot exceed')
+      ? `This date range exceeds ${MAX_DASHBOARD_RANGE_DAYS} days. Select a shorter range.`
+      : 'This date range is invalid. Select a valid start and end date.'
+    throw new AppError(AppErrorCode.BAD_REQUEST, message)
   }
 }
 
@@ -52,20 +94,32 @@ export function getGranularity(
   to: Date,
   timeZone: string
 ): Granularity {
-  const days =
-    (utcMidnight(formatDateKey(to, timeZone)) -
-      utcMidnight(formatDateKey(from, timeZone))) /
-    DAY_MS
-  return days <= 31 ? 'day' : 'week'
+  return rangeDayCount(from, to, timeZone) <= 31 ? 'day' : 'week'
 }
 
 /**
- * The equal-length window immediately preceding [from, to], used to compute
- * period-over-period deltas.
+ * The window with the same calendar-day count immediately preceding half-open
+ * `[from, to)`, used for period-over-period deltas.
+ *
+ * Length is counted in restaurant calendar days, not fixed milliseconds. A
+ * fixed-ms copy shifts by a day when the previous window crosses a spring-
+ * forward or fall-back, so "last 7 days vs the 7 before" would compare 7 days
+ * to 8 (or 6) and the delta would lie.
  */
-export function getPreviousRange(from: Date, to: Date) {
-  const span = to.getTime() - from.getTime()
-  return { from: new Date(from.getTime() - span), to: new Date(from.getTime()) }
+export function getPreviousRange(from: Date, to: Date, timeZone: string) {
+  const tz = resolveTimeZone(timeZone)
+
+  if (to.getTime() <= from.getTime()) {
+    return { from: new Date(from.getTime()), to: new Date(from.getTime()) }
+  }
+
+  const dayCount = rangeDayCount(from, to, tz)
+  const lastPreviousInstant = new Date(from.getTime() - 1)
+
+  return {
+    from: startOfDaysAgoInTimeZone(lastPreviousInstant, tz, dayCount - 1),
+    to: new Date(from.getTime())
+  }
 }
 
 /**
@@ -114,7 +168,9 @@ export function buildBucketKeys(
   granularity: Granularity,
   timeZone: string
 ): string[] {
-  assertDashboardDateRange(from, to)
+  assertDashboardDateRange(from, to, timeZone)
+
+  if (to.getTime() === from.getTime()) return []
 
   const tz = resolveTimeZone(timeZone)
   const start = utcMidnight(formatDateKey(from, tz))

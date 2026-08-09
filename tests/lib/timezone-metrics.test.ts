@@ -107,6 +107,21 @@ describe('assertDashboardDateRange', () => {
       )
     ).toThrow(new RegExp(`cannot exceed ${MAX_DASHBOARD_RANGE_DAYS} days`))
   })
+
+  test('counts the limit in local calendar days across daylight saving', () => {
+    const zone = 'America/New_York'
+    const from = new Date('2020-03-09T04:00:00.000Z')
+    const day366End = new Date('2021-03-10T05:00:00.000Z')
+
+    // These are 366 local days, but the end offset makes the instant span
+    // 366 days and one hour. A fixed-millisecond cap rejects a valid range.
+    expect(() => assertDashboardDateRange(from, day366End, zone)).not.toThrow()
+
+    const day367End = new Date('2021-03-11T05:00:00.000Z')
+    expect(() => assertDashboardDateRange(from, day367End, zone)).toThrow(
+      new RegExp(`cannot exceed ${MAX_DASHBOARD_RANGE_DAYS} days`)
+    )
+  })
 })
 
 describe('buildBucketKeys', () => {
@@ -131,6 +146,11 @@ describe('buildBucketKeys', () => {
         'UTC'
       )
     ).toThrow(RangeError)
+  })
+
+  test('returns no buckets for an empty range away from midnight', () => {
+    const boundary = new Date('2026-01-10T12:00:00.000Z')
+    expect(buildBucketKeys(boundary, boundary, 'day', 'UTC')).toEqual([])
   })
 
   test('generates day keys in the given zone', () => {

@@ -24,6 +24,7 @@ import {
   salesOrdersTable
 } from '~/db/schema'
 import {
+  assertDashboardDateRangeInput,
   bucketExpr,
   buildBucketKeys,
   getGranularity,
@@ -67,9 +68,10 @@ export const getRestaurantDashboard = authActionClient
         })
         const timeZone = restaurant?.timezone ?? 'UTC'
 
+        assertDashboardDateRangeInput(from, to, timeZone)
         const granularity = getGranularity(from, to, timeZone)
         const keys = buildBucketKeys(from, to, granularity, timeZone)
-        const prev = getPreviousRange(from, to)
+        const prev = getPreviousRange(from, to, timeZone)
         const todayStart = startOfDayInTimeZone(new Date(), timeZone)
 
         const inRestaurant = eq(salesOrdersTable.restaurantId, restaurantId)

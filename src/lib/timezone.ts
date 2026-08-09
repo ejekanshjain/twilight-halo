@@ -50,6 +50,10 @@ function partsFormatter(timeZone: string) {
 
 /** Wall-clock fields of `instant` in `timeZone`. */
 function wallClock(instant: Date, timeZone: string) {
+  if (!Number.isFinite(instant.getTime())) {
+    throw new RangeError('Date must be valid')
+  }
+
   const parts = partsFormatter(timeZone).formatToParts(instant)
   const read = (type: Intl.DateTimeFormatPartTypes) =>
     Number(parts.find(p => p.type === type)?.value ?? 0)

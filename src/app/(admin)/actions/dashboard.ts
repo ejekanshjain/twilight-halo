@@ -14,6 +14,7 @@ import {
   usersTable
 } from '~/db/schema'
 import {
+  assertDashboardDateRangeInput,
   bucketExpr,
   buildBucketKeys,
   getGranularity,
@@ -63,9 +64,10 @@ export const getAdminDashboard = adminActionClient
     withWideEvent(
       'getAdminDashboard',
       async ({ parsedInput: { from, to } }) => {
+        assertDashboardDateRangeInput(from, to, PLATFORM_TIME_ZONE)
         const granularity = getGranularity(from, to, PLATFORM_TIME_ZONE)
         const keys = buildBucketKeys(from, to, granularity, PLATFORM_TIME_ZONE)
-        const prev = getPreviousRange(from, to)
+        const prev = getPreviousRange(from, to, PLATFORM_TIME_ZONE)
 
         const [
           totalUsersRow,

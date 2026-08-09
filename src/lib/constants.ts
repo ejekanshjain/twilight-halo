@@ -219,7 +219,7 @@ export const MAX_PAYMENT_FUTURE_DAYS = 30
 // ============================================
 
 /**
- * Hard cap on dashboard `from`/`to` spans (leap year).
+ * Hard cap on dashboard calendar days (one leap year).
  */
 export const MAX_DASHBOARD_RANGE_DAYS = 366
 export const MAX_DASHBOARD_RANGE_MS = MAX_DASHBOARD_RANGE_DAYS * 86_400_000

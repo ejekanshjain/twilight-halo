@@ -387,7 +387,8 @@ export const timezoneValidation = z
 
 /**
  * Attach ordered + max-span checks to any schema that includes `from` and `to`.
- * Caps dashboard queries at 366 days so bucket generation cannot OOM the process.
+ * Applies a coarse instant-span cap before the action resolves the authoritative
+ * timezone. The action enforces the exact 366-calendar-day limit in that zone.
  */
 export function withDashboardDateRange<
   T extends z.ZodType<{ from: Date; to: Date }>
@@ -398,7 +399,9 @@ export function withDashboardDateRange<
       path: ['from']
     })
     .refine(
-      data => data.to.getTime() - data.from.getTime() <= MAX_DASHBOARD_RANGE_MS,
+      data =>
+        data.to.getTime() - data.from.getTime() <=
+        MAX_DASHBOARD_RANGE_MS + 86_400_000,
       {
         message: `Date range cannot exceed ${MAX_DASHBOARD_RANGE_DAYS} days`,
         path: ['to']

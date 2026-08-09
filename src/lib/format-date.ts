@@ -18,14 +18,23 @@ export type DateFormatOptions = {
   timeZone?: string
 }
 
+function asValidDate(
+  date: Date | string | number | null | undefined
+): Date | null {
+  if (date == null) return null
+  const instant = new Date(date)
+  return Number.isFinite(instant.getTime()) ? instant : null
+}
+
 /** Formats a date as a localized 'en-US' string. Returns '-' for no date. */
 export const formatDate = (
   date: Date | string | number | null | undefined,
   options?: DateFormatOptions
 ): string => {
-  if (date == null) return '-'
+  const instant = asValidDate(date)
+  if (!instant) return '-'
 
-  return new Date(date).toLocaleDateString('en-US', {
+  return instant.toLocaleDateString('en-US', {
     ...(options?.noYear ? {} : { year: 'numeric' }),
     month: options?.short ? 'short' : 'long',
     day: 'numeric',
@@ -45,9 +54,9 @@ export const formatDateTime = (
   date: Date | string | number | null | undefined,
   options?: { timeZone?: string; short?: boolean }
 ): string => {
-  if (date == null) return '-'
+  const instant = asValidDate(date)
+  if (!instant) return '-'
 
-  const instant = new Date(date)
   const timeZone = options?.timeZone
     ? resolveTimeZone(options.timeZone)
     : undefined
@@ -71,9 +80,10 @@ export const formatTime = (
   date: Date | string | number | null | undefined,
   options?: { timeZone?: string; seconds?: boolean }
 ): string => {
-  if (date == null) return '-'
+  const instant = asValidDate(date)
+  if (!instant) return '-'
 
-  return new Date(date).toLocaleTimeString('en-US', {
+  return instant.toLocaleTimeString('en-US', {
     hour: '2-digit',
     minute: '2-digit',
     ...(options?.seconds ? { second: '2-digit' } : {}),
