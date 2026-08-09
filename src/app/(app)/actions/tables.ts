@@ -21,6 +21,7 @@ import {
 import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
 import {
+  optionalStringValidation,
   slugifyName,
   slugValidation,
   stringValidation
@@ -204,7 +205,7 @@ export const getTablesAction = authActionClient
       restaurantId: stringValidation,
       ...getPaginationSchema(),
       ...getSortSchema(['name', 'capacity', 'createdAt']),
-      search: z.string().trim().optional(),
+      search: optionalStringValidation,
       filters: z
         .object({
           isActive: z.array(z.boolean()).max(MAX_FILTER_VALUES).optional()

@@ -21,13 +21,14 @@ import { AppError, AppErrorCode } from '~/lib/errors'
 import { activePlanAssignmentWhere } from '~/lib/plan-assignments'
 import { adminActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
+import { optionalStringValidation, stringValidation } from '~/lib/validations'
 
 export const getRestaurants = adminActionClient
   .inputSchema(
     z.object({
       ...getPaginationSchema(),
       ...getSortSchema(['name', 'email', 'createdAt']),
-      search: z.string().trim().optional(),
+      search: optionalStringValidation,
       filters: z
         .object({
           city: z.array(z.string()).max(MAX_FILTER_VALUES).optional(),
@@ -113,7 +114,7 @@ export const getRestaurants = adminActionClient
 export const getDistinctCities = adminActionClient
   .inputSchema(
     z.object({
-      search: z.string().trim().optional(),
+      search: optionalStringValidation,
       ...getPaginationSchema(20)
     })
   )
@@ -162,8 +163,8 @@ export const getAssignablePlans = adminActionClient.action(
 export const assignRestaurantPlan = adminActionClient
   .inputSchema(
     z.object({
-      restaurantId: z.string().min(1),
-      planId: z.string().min(1).nullable()
+      restaurantId: stringValidation,
+      planId: stringValidation.nullable()
     })
   )
   .action(
@@ -241,7 +242,7 @@ export const assignRestaurantPlan = adminActionClient
 export const getDistinctCountries = adminActionClient
   .inputSchema(
     z.object({
-      search: z.string().trim().optional(),
+      search: optionalStringValidation,
       ...getPaginationSchema(20)
     })
   )

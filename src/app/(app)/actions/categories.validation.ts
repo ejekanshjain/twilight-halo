@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import {
   imageUrlValidation,
+  optionalStringValidation,
   optionalTextValidation,
   sortOrderValidation,
   stringValidation
@@ -10,7 +11,7 @@ import {
  * Schema for creating or updating a menu category.
  */
 export const upsertCategorySchema = z.object({
-  id: z.string().trim().optional(),
+  id: optionalStringValidation,
   restaurantId: stringValidation,
   name: stringValidation,
   description: optionalTextValidation,

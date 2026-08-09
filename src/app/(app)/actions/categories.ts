@@ -22,7 +22,7 @@ import {
   isR2Key,
   resolveImageUrl
 } from '~/lib/storage'
-import { stringValidation } from '~/lib/validations'
+import { optionalStringValidation, stringValidation } from '~/lib/validations'
 import { upsertCategorySchema } from './categories.validation'
 
 const DUPLICATE_CATEGORY_MESSAGE =
@@ -201,7 +201,7 @@ export const getCategoriesAction = authActionClient
       restaurantId: stringValidation,
       ...getPaginationSchema(),
       ...getSortSchema(['name', 'sortOrder', 'createdAt']),
-      search: z.string().trim().optional()
+      search: optionalStringValidation
     })
   )
   .action(

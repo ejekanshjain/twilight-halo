@@ -10,7 +10,7 @@ import { MAX_FILTER_VALUES } from '~/lib/constants'
 import { assertCanManageRestaurant } from '~/lib/restaurant-access'
 import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
-import { stringValidation } from '~/lib/validations'
+import { optionalStringValidation, stringValidation } from '~/lib/validations'
 
 export const getReviews = authActionClient
   .inputSchema(
@@ -18,7 +18,7 @@ export const getReviews = authActionClient
       restaurantId: stringValidation,
       ...getPaginationSchema(),
       ...getSortSchema(['createdAt', 'rating']),
-      search: z.string().trim().optional(),
+      search: optionalStringValidation,
       filters: z
         .object({
           rating: z.array(z.string()).max(MAX_FILTER_VALUES).optional()

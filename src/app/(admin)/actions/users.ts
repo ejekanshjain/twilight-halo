@@ -20,7 +20,7 @@ import { MAX_FILTER_VALUES } from '~/lib/constants'
 import { AppError, AppErrorCode } from '~/lib/errors'
 import { superAdminActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
-import { stringValidation } from '~/lib/validations'
+import { optionalStringValidation, stringValidation } from '~/lib/validations'
 import {
   createUserSchema,
   updateUserSchema
@@ -31,7 +31,7 @@ export const getUsers = superAdminActionClient
     z.object({
       ...getPaginationSchema(),
       ...getSortSchema(['name', 'email', 'createdAt']),
-      search: z.string().trim().optional(),
+      search: optionalStringValidation,
       filters: z
         .object({
           role: z.array(z.string()).max(MAX_FILTER_VALUES).optional(),
@@ -84,7 +84,7 @@ export const getUsers = superAdminActionClient
 export const getDistinctRoles = superAdminActionClient
   .inputSchema(
     z.object({
-      search: z.string().trim().optional(),
+      search: optionalStringValidation,
       ...getPaginationSchema(20)
     })
   )

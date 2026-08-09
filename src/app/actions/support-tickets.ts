@@ -25,6 +25,7 @@ import { AppError, AppErrorCode } from '~/lib/errors'
 import { assertCanManageRestaurant } from '~/lib/restaurant-access'
 import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
+import { optionalStringValidation } from '~/lib/validations'
 import {
   ACCOUNT_TICKET_FILTER_VALUE,
   addSupportTicketMessageSchema,
@@ -296,7 +297,7 @@ export const getAdminSupportTicketsAction = authActionClient
 export const getSupportTicketRestaurantsAction = authActionClient
   .inputSchema(
     z.object({
-      search: z.string().trim().optional(),
+      search: optionalStringValidation,
       ...getPaginationSchema(20)
     })
   )

@@ -38,7 +38,12 @@ import {
   isR2Key,
   resolveImageUrl
 } from '~/lib/storage'
-import { stringValidation } from '~/lib/validations'
+import {
+  moneyAmountValidation,
+  optionalStringValidation,
+  optionalTextValidation,
+  stringValidation
+} from '~/lib/validations'
 import { upsertMenuItemSchema } from './menu.validation'
 
 export const upsertMenuItemAction = authActionClient
@@ -341,14 +346,14 @@ export async function getItemsFromImages(formData: FormData) {
           schema: z.object({
             items: z.array(
               z.object({
-                name: z.string(),
+                name: stringValidation,
                 type: z.enum(['veg', 'non_veg', 'egg', 'vegan']),
                 category: z.object({
-                  name: z.string(),
-                  description: z.string().optional()
+                  name: stringValidation,
+                  description: optionalTextValidation
                 }),
-                description: z.string().optional(),
-                price: z.number()
+                description: optionalTextValidation,
+                price: moneyAmountValidation
               })
             )
           })
@@ -429,7 +434,7 @@ export const getMenuItemsAction = authActionClient
       restaurantId: z.string(),
       ...getPaginationSchema(),
       ...getSortSchema(['name', 'price', 'sortOrder', 'createdAt']),
-      search: z.string().trim().optional(),
+      search: optionalStringValidation,
       filters: z
         .object({
           categoryId: z.array(z.string()).max(MAX_FILTER_VALUES).optional(),

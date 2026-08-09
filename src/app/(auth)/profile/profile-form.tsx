@@ -24,9 +24,10 @@ import {
   toastErrorMessage,
   toastSuccessMessage
 } from '~/lib/toast-message'
+import { stringValidation } from '~/lib/validations'
 
 const profileFormSchema = z.object({
-  name: z.string().trim().min(1, 'Name is required').max(100)
+  name: stringValidation
 })
 
 type ProfileFormValues = z.infer<typeof profileFormSchema>

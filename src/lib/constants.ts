@@ -155,6 +155,31 @@ export const MAX_TABLE_CAPACITY = 500
 export const MIN_SORT_ORDER = -1_000_000
 export const MAX_SORT_ORDER = 1_000_000
 
+/** Customer notes, payment notes, void/refund reasons */
+export const MAX_SHORT_NOTES_LENGTH = 1_000
+
+/** Guest checkout order notes (shorter than staff notes) */
+export const MAX_CHECKOUT_NOTES_LENGTH = 500
+
+/** Feedback and order-review comments */
+export const MAX_COMMENT_LENGTH = 3_000
+
+/** Support ticket bodies and marketing contact messages */
+export const MAX_MESSAGE_LENGTH = 5_000
+
+/** AI theme generator prompt */
+export const MAX_THEME_PROMPT_LENGTH = 500
+
+/** Payment reference / external id fields */
+export const MAX_PAYMENT_REFERENCE_LENGTH = 255
+
+/** Customer tax id snapshot on invoices */
+export const MAX_CUSTOMER_TAX_NUMBER_LENGTH = 50
+
+/** Star ratings on feedback and order reviews */
+export const MIN_RATING = 1
+export const MAX_RATING = 5
+
 // ============================================
 // MONEY AND TAX BOUNDS
 // ============================================

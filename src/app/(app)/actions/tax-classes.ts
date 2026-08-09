@@ -19,7 +19,7 @@ import {
 } from '~/lib/restaurant-access'
 import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
-import { stringValidation } from '~/lib/validations'
+import { optionalStringValidation, stringValidation } from '~/lib/validations'
 import { upsertTaxClassSchema } from './tax-classes.validation'
 
 export const upsertTaxClassAction = authActionClient
@@ -192,7 +192,7 @@ export const getTaxClassesAction = authActionClient
       restaurantId: stringValidation,
       ...getPaginationSchema(),
       ...getSortSchema(['name', 'isDefault', 'includedInPrice', 'createdAt']),
-      search: z.string().trim().optional()
+      search: optionalStringValidation
     })
   )
   .action(

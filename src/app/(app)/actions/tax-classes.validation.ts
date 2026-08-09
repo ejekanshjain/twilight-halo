@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  optionalStringValidation,
   optionalTextValidation,
   stringValidation,
   taxRatePercentValidation
@@ -11,7 +12,7 @@ export const upsertTaxRateSchema = z.object({
 })
 
 export const upsertTaxClassSchema = z.object({
-  id: z.string().trim().optional(),
+  id: optionalStringValidation,
   restaurantId: stringValidation,
   name: stringValidation,
   description: optionalTextValidation,

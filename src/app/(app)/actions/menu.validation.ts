@@ -1,7 +1,10 @@
 import { z } from 'zod'
-import { MAX_IMAGE_URL_LENGTH, MAX_MENU_ITEM_IMAGES } from '~/lib/constants'
+import { MAX_MENU_ITEM_IMAGES } from '~/lib/constants'
 import {
+  imageUrlStringValidation,
   moneyAmountValidation,
+  optionalIdValidation,
+  optionalStringValidation,
   optionalTextValidation,
   sortOrderValidation,
   stringValidation
@@ -12,12 +15,12 @@ import {
  */
 export const upsertMenuItemSchema = z
   .object({
-    id: z.string().trim().optional(),
+    id: optionalStringValidation,
     restaurantId: stringValidation,
     name: stringValidation,
     status: z.enum(['draft', 'active', 'archived']).default('draft'),
     type: z.enum(['veg', 'non_veg', 'egg', 'vegan']),
-    categoryId: z.string().trim().optional().or(z.literal('')),
+    categoryId: optionalIdValidation,
     description: optionalTextValidation,
     price: moneyAmountValidation,
     compareAtPrice: moneyAmountValidation.optional(),
@@ -25,9 +28,9 @@ export const upsertMenuItemSchema = z
     isFeatured: z.boolean().default(false),
     sortOrder: sortOrderValidation,
     isTaxable: z.boolean().default(true),
-    taxClassId: z.string().trim().optional().or(z.literal('')),
+    taxClassId: optionalIdValidation,
     imageUrls: z
-      .array(z.string().trim().max(MAX_IMAGE_URL_LENGTH))
+      .array(imageUrlStringValidation)
       .max(MAX_MENU_ITEM_IMAGES)
       .optional()
       .default([])

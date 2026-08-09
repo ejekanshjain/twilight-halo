@@ -31,7 +31,12 @@ import {
   assertMember
 } from '~/lib/restaurant-access'
 import { authActionClient, withWideEvent } from '~/lib/safe-action'
-import { stringValidation } from '~/lib/validations'
+import {
+  optionalNotesValidation,
+  optionalPhoneFieldValidation,
+  optionalStringValidation,
+  stringValidation
+} from '~/lib/validations'
 
 const activeOrderStatuses = ['pending', 'preparing', 'ready'] as const
 
@@ -253,9 +258,9 @@ export const createSessionOrderAction = authActionClient
     z.object({
       restaurantId: stringValidation,
       sessionId: stringValidation,
-      customerName: z.string().trim().max(255).optional(),
-      customerPhone: z.string().trim().max(20).optional(),
-      customerNotes: z.string().trim().max(1000).optional(),
+      customerName: optionalStringValidation,
+      customerPhone: optionalPhoneFieldValidation,
+      customerNotes: optionalNotesValidation,
       items: z
         .array(
           z.object({

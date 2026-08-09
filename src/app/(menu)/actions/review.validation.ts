@@ -1,12 +1,12 @@
 import { z } from 'zod'
-import { stringValidation } from '~/lib/validations'
+import {
+  optionalCommentValidation,
+  ratingCoerceValidation,
+  stringValidation
+} from '~/lib/validations'
 
 export const submitReviewSchema = z.object({
   orderId: stringValidation,
-  rating: z.coerce.number().int().min(1).max(5),
-  comment: z
-    .string()
-    .trim()
-    .max(3000, 'Comment cannot exceed 3000 characters')
-    .optional()
+  rating: ratingCoerceValidation,
+  comment: optionalCommentValidation
 })

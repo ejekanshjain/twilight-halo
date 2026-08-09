@@ -9,13 +9,14 @@ import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { MAX_FILTER_VALUES } from '~/lib/constants'
 import { adminActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
+import { optionalStringValidation } from '~/lib/validations'
 
 export const getFeedbacks = adminActionClient
   .inputSchema(
     z.object({
       ...getPaginationSchema(),
       ...getSortSchema(['createdAt', 'rating']),
-      search: z.string().trim().optional(),
+      search: optionalStringValidation,
       filters: z
         .object({
           rating: z.array(z.string()).max(MAX_FILTER_VALUES).optional()

@@ -8,13 +8,14 @@ import { contactLeadsTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { adminActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
+import { optionalStringValidation } from '~/lib/validations'
 
 export const getContactLeads = adminActionClient
   .inputSchema(
     z.object({
       ...getPaginationSchema(),
       ...getSortSchema(['createdAt', 'name', 'email']),
-      search: z.string().trim().optional()
+      search: optionalStringValidation
     })
   )
   .action(

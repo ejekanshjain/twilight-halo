@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import {
-  MAX_DESCRIPTION_LENGTH,
-  MAX_INITIAL_MENU_ITEMS,
-  MAX_INITIAL_TABLES
-} from '~/lib/constants'
+import { MAX_INITIAL_MENU_ITEMS, MAX_INITIAL_TABLES } from '~/lib/constants'
 import { THEME_COLOR_KEYS } from '~/lib/theme'
 import {
   addressFieldsValidation,
@@ -11,10 +7,13 @@ import {
   gstinValidation,
   imageUrlValidation,
   moneyAmountValidation,
+  optionalEmailValidation,
+  optionalTextValidation,
   panValidation,
   phoneValidation,
   slugValidation,
   stringValidation,
+  themePromptValidation,
   timezoneValidation
 } from '~/lib/validations'
 
@@ -37,7 +36,7 @@ export const createRestaurantSchema = z
     timezone: timezoneValidation,
     gstin: gstinValidation,
     pan: panValidation,
-    billingEmail: z.email().optional().or(z.literal(''))
+    billingEmail: optionalEmailValidation
   })
   .superRefine((data, ctx) => {
     if (data.country === 'India') {
@@ -100,9 +99,9 @@ export const menuItemSchema = z.object({
   type: z.enum(['veg', 'non_veg', 'egg', 'vegan']),
   category: z.object({
     name: stringValidation,
-    description: z.string().trim().max(MAX_DESCRIPTION_LENGTH).optional()
+    description: optionalTextValidation
   }),
-  description: z.string().trim().max(MAX_DESCRIPTION_LENGTH).optional(),
+  description: optionalTextValidation,
   price: moneyAmountValidation
 })
 
@@ -150,9 +149,5 @@ export const updateRestaurantThemeSchema = z.object({
 
 export const generateThemeFromPromptSchema = z.object({
   restaurantId: stringValidation,
-  prompt: z
-    .string()
-    .trim()
-    .min(3, 'Please describe your desired theme')
-    .max(500, 'Prompt must be under 500 characters')
+  prompt: themePromptValidation
 })

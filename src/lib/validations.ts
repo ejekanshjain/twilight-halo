@@ -1,23 +1,32 @@
 import z from 'zod'
 import {
   MAX_ADDRESS_LINE_LENGTH,
+  MAX_CHECKOUT_NOTES_LENGTH,
   MAX_CITY_LENGTH,
+  MAX_COMMENT_LENGTH,
   MAX_COUNTRY_LENGTH,
+  MAX_CUSTOMER_TAX_NUMBER_LENGTH,
   MAX_DASHBOARD_RANGE_DAYS,
   MAX_DASHBOARD_RANGE_MS,
   MAX_DESCRIPTION_LENGTH,
   MAX_GSTIN_LENGTH,
   MAX_IMAGE_URL_LENGTH,
+  MAX_MESSAGE_LENGTH,
   MAX_MONEY_AMOUNT,
   MAX_PAN_LENGTH,
   MAX_PAYMENT_BACKDATE_DAYS,
   MAX_PAYMENT_FUTURE_DAYS,
+  MAX_PAYMENT_REFERENCE_LENGTH,
   MAX_POSTAL_CODE_LENGTH,
+  MAX_RATING,
+  MAX_SHORT_NOTES_LENGTH,
   MAX_SLUG_LENGTH,
   MAX_SORT_ORDER,
   MAX_STATE_LENGTH,
   MAX_TABLE_CAPACITY,
   MAX_TAX_RATE_PERCENT,
+  MAX_THEME_PROMPT_LENGTH,
+  MIN_RATING,
   MIN_SORT_ORDER
 } from '~/lib/constants'
 
@@ -42,10 +51,56 @@ export const phoneValidation = z
 export const emailValidation = z.email().trim().toLowerCase()
 
 /**
+ * Optional email: valid address, empty string, or omitted.
+ * Use when a form field may be left blank.
+ */
+export const optionalEmailValidation = emailValidation
+  .or(z.literal(''))
+  .optional()
+
+/**
+ * Optional nullable email for API/invoice payloads that store null.
+ */
+export const optionalNullableEmailValidation = z
+  .union([emailValidation, z.literal('')])
+  .optional()
+  .nullable()
+
+/**
+ * Optional phone without the full phoneValidation min length.
+ * Use when the number may be blank; use phoneValidation when required.
+ */
+export const optionalPhoneFieldValidation = z.string().trim().max(20).optional()
+
+/**
+ * Optional nullable phone for invoice/order snapshots.
+ */
+export const optionalNullablePhoneFieldValidation = z
+  .string()
+  .trim()
+  .max(20)
+  .optional()
+  .nullable()
+
+/**
  * String validation schema
  * Accepts non-empty strings with a maximum length of 255 characters
  */
 export const stringValidation = z.string().trim().min(1).max(255)
+
+/**
+ * Optional short string (max 255). Empty string is allowed after trim.
+ */
+export const optionalStringValidation = z.string().trim().max(255).optional()
+
+/**
+ * Optional foreign-key id that may be cleared as an empty string.
+ */
+export const optionalIdValidation = z
+  .string()
+  .trim()
+  .optional()
+  .or(z.literal(''))
 
 /**
  * Optional free-text field (descriptions, notes). Empty string is allowed.
@@ -58,12 +113,133 @@ export const optionalTextValidation = z
   .or(z.literal(''))
 
 /**
- * Image URL, R2 object key, or base64 data URL stored on a resource.
+ * Required free-text body for support tickets and similar messages.
  */
-export const imageUrlValidation = z
+export const requiredMessageValidation = z
+  .string()
+  .trim()
+  .min(1, 'Message is required')
+  .max(MAX_MESSAGE_LENGTH)
+
+/**
+ * Required feedback comment.
+ */
+export const requiredCommentValidation = z
+  .string()
+  .trim()
+  .min(1, 'Feedback is required')
+  .max(MAX_COMMENT_LENGTH)
+
+/**
+ * Optional review comment.
+ */
+export const optionalCommentValidation = z
+  .string()
+  .trim()
+  .max(
+    MAX_COMMENT_LENGTH,
+    `Comment cannot exceed ${MAX_COMMENT_LENGTH.toLocaleString('en-US')} characters`
+  )
+  .optional()
+
+/**
+ * Optional staff/customer notes (orders, payments).
+ */
+export const optionalNotesValidation = z
+  .string()
+  .trim()
+  .max(MAX_SHORT_NOTES_LENGTH)
+  .optional()
+
+/**
+ * Optional nullable notes for invoice snapshots.
+ */
+export const optionalNullableNotesValidation = z
+  .string()
+  .trim()
+  .max(MAX_SHORT_NOTES_LENGTH)
+  .optional()
+  .nullable()
+
+/**
+ * Guest checkout notes (shorter ceiling than staff notes).
+ */
+export const optionalCheckoutNotesValidation = z
+  .string()
+  .trim()
+  .max(
+    MAX_CHECKOUT_NOTES_LENGTH,
+    `Notes cannot exceed ${MAX_CHECKOUT_NOTES_LENGTH} characters`
+  )
+  .optional()
+
+/**
+ * Required reason for void/refund actions.
+ */
+export const requiredReasonValidation = z
+  .string()
+  .trim()
+  .min(1)
+  .max(MAX_SHORT_NOTES_LENGTH)
+
+/**
+ * Optional payment reference or similar short external id.
+ */
+export const optionalReferenceValidation = z
+  .string()
+  .trim()
+  .max(MAX_PAYMENT_REFERENCE_LENGTH)
+  .optional()
+  .nullable()
+
+/**
+ * Optional customer tax number on invoice snapshots.
+ */
+export const optionalNullableTaxNumberValidation = z
+  .string()
+  .trim()
+  .max(MAX_CUSTOMER_TAX_NUMBER_LENGTH)
+  .optional()
+  .nullable()
+
+/**
+ * Star rating 1–5 (feedback forms that send numbers).
+ */
+export const ratingValidation = z.number().int().min(MIN_RATING).max(MAX_RATING)
+
+/**
+ * Star rating 1–5 with coerce (public review forms that may send strings).
+ */
+export const ratingCoerceValidation = z.coerce
+  .number()
+  .int()
+  .min(MIN_RATING)
+  .max(MAX_RATING)
+
+/**
+ * Short free-text prompt (AI theme generator).
+ */
+export const themePromptValidation = z
+  .string()
+  .trim()
+  .min(3, 'Please describe your desired theme')
+  .max(
+    MAX_THEME_PROMPT_LENGTH,
+    `Prompt must be under ${MAX_THEME_PROMPT_LENGTH} characters`
+  )
+
+/**
+ * Image URL, R2 object key, or base64 data URL (required non-empty).
+ */
+export const imageUrlStringValidation = z
   .string()
   .trim()
   .max(MAX_IMAGE_URL_LENGTH)
+
+/**
+ * Optional image URL, R2 object key, or base64 data URL stored on a resource.
+ */
+export const imageUrlValidation = imageUrlStringValidation
   .optional()
   .or(z.literal(''))
 

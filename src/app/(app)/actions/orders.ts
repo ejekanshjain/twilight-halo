@@ -38,7 +38,7 @@ import {
 } from '~/lib/restaurant-access'
 import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
-import { stringValidation } from '~/lib/validations'
+import { optionalStringValidation, stringValidation } from '~/lib/validations'
 
 type OrderStatus = (typeof salesOrderStatusEnum.enumValues)[number]
 
@@ -92,8 +92,8 @@ export const getOrdersAction = authActionClient
       restaurantId: stringValidation,
       ...getPaginationSchema(),
       ...getSortSchema(['orderNumber', 'createdAt', 'total']),
-      sessionId: z.string().optional(),
-      search: z.string().trim().optional(),
+      sessionId: optionalStringValidation,
+      search: optionalStringValidation,
       filters: z
         .object({
           status: z

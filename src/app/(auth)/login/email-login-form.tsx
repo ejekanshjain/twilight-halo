@@ -21,13 +21,14 @@ import {
   toastErrorMessage,
   toastSuccessMessage
 } from '~/lib/toast-message'
+import { emailValidation } from '~/lib/validations'
 
 /**
  * Email login form schema
  * Validates email format
  */
 const emailLoginFormSchema = z.object({
-  email: z.email()
+  email: emailValidation
 })
 
 /**

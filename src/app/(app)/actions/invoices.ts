@@ -52,7 +52,7 @@ import {
 } from '~/lib/restaurant-access'
 import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
-import { stringValidation } from '~/lib/validations'
+import { optionalStringValidation, stringValidation } from '~/lib/validations'
 import {
   closeSessionWithInvoiceSchema,
   createInvoiceFromOrdersSchema,
@@ -189,7 +189,7 @@ export const getInvoicesAction = authActionClient
       restaurantId: stringValidation,
       ...getPaginationSchema(),
       ...getSortSchema(['invoiceNumber', 'issuedAt', 'total', 'amountPaid']),
-      search: z.string().trim().optional(),
+      search: optionalStringValidation,
       filters: listInvoicesFiltersSchema
     })
   )
@@ -343,8 +343,8 @@ export const getUninvoicedOrdersAction = authActionClient
   .inputSchema(
     z.object({
       restaurantId: stringValidation,
-      sessionId: z.string().optional(),
-      search: z.string().trim().optional(),
+      sessionId: optionalStringValidation,
+      search: optionalStringValidation,
       limit: z.coerce.number().int().positive().max(100).optional().default(50)
     })
   )

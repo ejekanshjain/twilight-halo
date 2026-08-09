@@ -25,7 +25,7 @@ import {
 import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
 import { siteConfig } from '~/lib/siteConfig'
-import { stringValidation } from '~/lib/validations'
+import { optionalStringValidation, stringValidation } from '~/lib/validations'
 import {
   changeMemberRoleSchema,
   invitationIdSchema,
@@ -56,7 +56,7 @@ export const getMembersAction = authActionClient
       restaurantId: stringValidation,
       ...getPaginationSchema(),
       ...getSortSchema(['name', 'email', 'role', 'createdAt']),
-      search: z.string().trim().optional(),
+      search: optionalStringValidation,
       filters: z
         .object({
           role: z.array(z.string()).max(MAX_FILTER_VALUES).optional()
@@ -165,7 +165,7 @@ export const getInvitationsAction = authActionClient
       restaurantId: stringValidation,
       ...getPaginationSchema(),
       ...getSortSchema(['email', 'role', 'createdAt']),
-      search: z.string().trim().optional(),
+      search: optionalStringValidation,
       filters: z
         .object({
           status: z.array(z.string()).max(MAX_FILTER_VALUES).optional()
