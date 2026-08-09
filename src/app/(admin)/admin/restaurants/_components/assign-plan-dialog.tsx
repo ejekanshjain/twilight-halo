@@ -55,7 +55,7 @@ export function AssignPlanDialog({
     'admin-assignable-plans',
     getAssignablePlans,
     undefined,
-    { staleTime: 60_000 }
+    { staleTime: 5 * 60_000 }
   )
   const assignment = useSafeActionMutation(assignRestaurantPlan, {
     onSuccess: async () => {

@@ -36,7 +36,10 @@ export function AdminDashboard() {
     'admin-dashboard',
     getAdminDashboard,
     { from: fromISO, to: toISO },
-    { placeholderData: prev => prev }
+    {
+      staleTime: 60_000,
+      placeholderData: prev => prev
+    }
   )
 
   const hasData = data != null

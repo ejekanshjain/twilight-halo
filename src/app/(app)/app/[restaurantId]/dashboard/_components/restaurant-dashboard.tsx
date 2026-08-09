@@ -52,7 +52,10 @@ export function RestaurantDashboard() {
     `restaurant-dashboard-${restaurantId}`,
     getRestaurantDashboard,
     { restaurantId, from: fromISO, to: toISO },
-    { placeholderData: prev => prev }
+    {
+      staleTime: 60_000,
+      placeholderData: prev => prev
+    }
   )
 
   const hasData = data != null

@@ -548,6 +548,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
     { restaurantId: data.restaurant.id, tableId: data.table.id },
     {
       enabled: enableCart,
+      staleTime: 0,
       refetchInterval: 15_000,
       refetchOnWindowFocus: true
     }

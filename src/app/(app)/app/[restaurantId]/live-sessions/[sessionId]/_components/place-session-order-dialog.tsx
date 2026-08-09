@@ -100,7 +100,7 @@ export function PlaceSessionOrderDialog({
     `orderable-menu-items-${restaurantId}`,
     getOrderableMenuItemsAction,
     { restaurantId },
-    { enabled: open, staleTime: 30_000 }
+    { enabled: open, staleTime: 60_000 }
   )
 
   const filteredItems = useMemo(() => {

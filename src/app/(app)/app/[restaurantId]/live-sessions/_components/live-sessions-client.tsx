@@ -50,7 +50,10 @@ export function LiveSessionsClient() {
     queryKey,
     getLiveSessionsOverviewAction,
     { restaurantId },
-    { refetchInterval: 10_000 }
+    {
+      staleTime: 0,
+      refetchInterval: 10_000
+    }
   )
 
   const { mutate: startSession, isPending } = useSafeActionMutation(

@@ -41,7 +41,10 @@ export function LiveOrdersClient() {
     queryKey,
     getOrdersAction,
     params,
-    { refetchInterval: 15_000 }
+    {
+      staleTime: 0,
+      refetchInterval: 15_000
+    }
   )
 
   const { mutate: updateStatus } = useSafeActionMutation(

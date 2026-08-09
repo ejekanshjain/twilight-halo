@@ -87,7 +87,10 @@ export function LiveSessionClient({
     `live-session-${sessionId}`,
     getLiveSessionAction,
     { restaurantId, sessionId },
-    { refetchInterval: 15_000 }
+    {
+      staleTime: 0,
+      refetchInterval: 15_000
+    }
   )
 
   const params = useMemo(
@@ -107,7 +110,10 @@ export function LiveSessionClient({
     ordersQueryKey,
     getOrdersAction,
     params,
-    { refetchInterval: 10_000 }
+    {
+      staleTime: 0,
+      refetchInterval: 10_000
+    }
   )
 
   const { data: closePreview, isLoading: isPreviewLoading } =

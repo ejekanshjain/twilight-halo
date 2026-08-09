@@ -131,14 +131,16 @@ export default function MenuPage() {
     useSafeActionQuery(
       `menu-category-options-${restaurantId}`,
       getCategoryOptionsAction,
-      restaurantId
+      restaurantId,
+      { staleTime: 5 * 60_000 }
     )
 
   const { data: taxClasses = [], isLoading: isTaxClassesLoading } =
     useSafeActionQuery(
       `tax-class-options-${restaurantId}`,
       getTaxClassOptionsAction,
-      restaurantId
+      restaurantId,
+      { staleTime: 5 * 60_000 }
     )
 
   const handleConfirmDelete = async () => {
