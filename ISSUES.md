@@ -2,8 +2,6 @@
 
 H-17. Deleting a user from the admin panel always fails src/app/(admin)/admin/settings/users/page.tsx:141-166; src/db/schema.ts:219, :1344. restaurants.ownerId and file_uploads.uploadedBy are both onDelete: 'restrict', and nothing unlinks them first. Every user who matters is undeletable, and the failure surfaces as a masked generic error. Deletion requests cannot be honoured through the product.
 
-H-20. Both dashboards render a full page of zeros when the query fails restaurant-dashboard.tsx:50-58, admin-dashboard.tsx:34-39. Neither reads isError. Every consumer falls back to a zero literal, so a failed load renders Revenue ₹0.00, Orders 0 with empty axes and no indication of failure, indistinguishable from a dead trading day. Systemic: of 39 useSafeActionQuery call sites, exactly one reads the error.
-
 H-22. No staleTime anywhere, so every window focus re-runs the full dashboard aggregation src/components/react-query-provider.tsx:40. With staleTime: 0 and refetchOnWindowFocus on, a manager alt-tabbing back re-runs roughly 20 aggregate queries, several of them GROUP BY scans over sales_order_items. Only 3 of 39 call sites override it.
 
 # Rate Limiting
