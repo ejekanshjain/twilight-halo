@@ -6,10 +6,6 @@ H-20. Both dashboards render a full page of zeros when the query fails restauran
 
 H-22. No staleTime anywhere, so every window focus re-runs the full dashboard aggregation src/components/react-query-provider.tsx:40. With staleTime: 0 and refetchOnWindowFocus on, a manager alt-tabbing back re-runs roughly 20 aggregate queries, several of them GROUP BY scans over sales_order_items. Only 3 of 39 call sites override it.
 
-H-23. Invoice customer prefill overwrites typed input on background refetch create-invoice-dialog.tsx:96-106. The effect depends on orders, a query result whose identity changes on every refetch, guarded only by if (!order || customerName) return. Clear the name to retype it, alt-tab, and phone, email, tax number, and notes are all silently reset to the order's stored values. These fields go onto a legal invoice. The correct ref-latch pattern already exists at live-session-client.tsx:123-141.
-
-H-24. Menu items with no category are silently invisible to guests src/app/(menu)/m/[restaurant]/[table]/page.tsx:47. Items with a null categoryId are dropped from the public menu. categoryId is optional in the schema, and menu_items.category_id is onDelete: 'set null', so deleting a category behind a plain confirm() removes every one of its dishes from every QR menu instantly. The dashboard still lists them as Active and Available under "No category", so nothing looks wrong until a guest complains.
-
 # Rate Limiting
 
 H-2. No rate limiting exists anywhere in the application A repository-wide search for rate limiting returns nothing, and there is no src/middleware.ts. Better Auth falls back to in-memory storage (src/lib/auth.ts has no rateLimit block), so on any multi-instance or serverless deployment the effective limit is 5 × instance_count per minute and resets on cold start. Unprotected surfaces include: the public order and cart endpoints, the unauthenticated contact form, magic-link sending, invitation sending and resending, restaurant creation, and the AI endpoints. Fix: Add Redis-backed secondaryStorage for Better Auth and an IP-keyed limiter in front of every (menu) write action, the contact form, and the AI actions.
