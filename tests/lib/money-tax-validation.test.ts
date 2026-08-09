@@ -1,16 +1,23 @@
 import { afterEach, describe, expect, setSystemTime, test } from 'bun:test'
 import { recordPaymentSchema } from '~/app/(app)/actions/invoices.validation'
 import { upsertMenuItemSchema } from '~/app/(app)/actions/menu.validation'
+import { upsertTableSchema } from '~/app/(app)/actions/tables.validation'
 import { upsertTaxRateSchema } from '~/app/(app)/actions/tax-classes.validation'
 import {
+  MAX_CITY_LENGTH,
+  MAX_DESCRIPTION_LENGTH,
   MAX_MONEY_AMOUNT,
   MAX_PAYMENT_BACKDATE_DAYS,
   MAX_PAYMENT_FUTURE_DAYS,
+  MAX_TABLE_CAPACITY,
   MAX_TAX_RATE_PERCENT
 } from '~/lib/constants'
 import {
+  addressFieldsValidation,
   moneyAmountValidation,
+  optionalTextValidation,
   paymentReceivedAtValidation,
+  slugValidation,
   taxRatePercentValidation
 } from '~/lib/validations'
 
@@ -75,6 +82,59 @@ describe('moneyAmountValidation', () => {
 
   test('rejects negative amounts', () => {
     expect(moneyAmountValidation.safeParse(-0.01).success).toBe(false)
+  })
+})
+
+describe('address and bound field validations', () => {
+  test('city and state match column lengths', () => {
+    expect(
+      addressFieldsValidation.city.safeParse('C'.repeat(MAX_CITY_LENGTH))
+        .success
+    ).toBe(true)
+    expect(
+      addressFieldsValidation.city.safeParse('C'.repeat(MAX_CITY_LENGTH + 1))
+        .success
+    ).toBe(false)
+    expect(
+      addressFieldsValidation.state.safeParse('S'.repeat(101)).success
+    ).toBe(false)
+  })
+
+  test('optional text rejects oversized descriptions', () => {
+    expect(
+      optionalTextValidation.safeParse('x'.repeat(MAX_DESCRIPTION_LENGTH))
+        .success
+    ).toBe(true)
+    expect(
+      optionalTextValidation.safeParse('x'.repeat(MAX_DESCRIPTION_LENGTH + 1))
+        .success
+    ).toBe(false)
+  })
+
+  test('slug rejects path segments and empty values', () => {
+    expect(slugValidation.safeParse('patio-9').success).toBe(true)
+    expect(slugValidation.safeParse('../../admin').success).toBe(false)
+    expect(slugValidation.safeParse('').success).toBe(false)
+    expect(slugValidation.safeParse('🍕').success).toBe(false)
+  })
+
+  test('table capacity rejects int4-overflowing values', () => {
+    expect(
+      upsertTableSchema.safeParse({
+        restaurantId: 'restaurant_test',
+        name: 'Patio',
+        capacity: 9_999_999_999,
+        isActive: true
+      }).success
+    ).toBe(false)
+    expect(
+      upsertTableSchema.safeParse({
+        restaurantId: 'restaurant_test',
+        name: 'Patio',
+        capacity: MAX_TABLE_CAPACITY,
+        isActive: true
+      }).success
+    ).toBe(true)
   })
 })
 

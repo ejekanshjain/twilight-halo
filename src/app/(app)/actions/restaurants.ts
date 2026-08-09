@@ -34,6 +34,7 @@ import { THEME_COLOR_KEYS } from '~/lib/theme'
 import { stringValidation } from '~/lib/validations'
 import {
   createRestaurantWithMenuSchema,
+  deleteRestaurantSchema,
   generateThemeFromPromptSchema,
   updateRestaurantSettingsSchema,
   updateRestaurantThemeSchema
@@ -293,11 +294,11 @@ export const getRestaurantSettingsAction = authActionClient
   )
 
 export const deleteRestaurantAction = authActionClient
-  .inputSchema(stringValidation)
+  .inputSchema(deleteRestaurantSchema)
   .action(
     withWideEvent(
       'deleteRestaurantAction',
-      async ({ parsedInput: restaurantId, ctx: { user } }) => {
+      async ({ parsedInput: { restaurantId }, ctx: { user } }) => {
         const restaurant = await db.query.restaurantsTable.findFirst({
           where: and(
             eq(restaurantsTable.id, restaurantId),
@@ -353,6 +354,16 @@ export const updateRestaurantSettingsAction = authActionClient
         }
 
         await assertCanManageRestaurant(restaurant.id, user.id)
+
+        if (
+          parsedInput.slug !== restaurant.slug &&
+          !parsedInput.confirmSlugChange
+        ) {
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            'Changing the URL slug invalidates every printed QR code. Confirm the change and reprint your codes.'
+          )
+        }
 
         const slugExists = await db.query.restaurantsTable.findFirst({
           where: (table, { and, eq, ne }) =>

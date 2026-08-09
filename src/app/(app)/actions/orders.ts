@@ -348,49 +348,71 @@ export const updateOrderItemsAction = authActionClient
       }) => {
         await assertCanOperateRestaurant(restaurantId, user.id)
 
-        const order = await db.query.salesOrdersTable.findFirst({
-          where: and(
-            eq(salesOrdersTable.id, orderId),
-            eq(salesOrdersTable.restaurantId, restaurantId)
-          ),
-          with: {
-            items: {
-              with: { taxRates: true, discounts: true }
-            }
-          }
-        })
-
-        if (!order)
-          throw new AppError(AppErrorCode.NOT_FOUND, 'Order not found.')
-
-        if (TERMINAL_ORDER_STATUSES.has(order.status)) {
-          throw new AppError(
-            AppErrorCode.BAD_REQUEST,
-            `This order is ${order.status} and its items can no longer be edited.`
-          )
-        }
-
-        await assertNotActivelyInvoiced(orderId, order.orderNumber)
-
         const updateMap = new Map(items.map(i => [i.id, i.quantity]))
 
-        const wouldHaveNoItems = order.items.every(item => {
-          const newQty = updateMap.get(item.id)
-          return newQty !== undefined && newQty === 0
-        })
-
-        if (wouldHaveNoItems) {
-          throw new AppError(
-            AppErrorCode.BAD_REQUEST,
-            'Cannot remove all items from an order.'
-          )
-        }
-
-        const currencyCode = order.currencyCode
-
         await db.transaction(async tx => {
+          const [locked] = await tx
+            .select({
+              id: salesOrdersTable.id,
+              status: salesOrdersTable.status,
+              orderNumber: salesOrdersTable.orderNumber,
+              currencyCode: salesOrdersTable.currencyCode
+            })
+            .from(salesOrdersTable)
+            .where(
+              and(
+                eq(salesOrdersTable.id, orderId),
+                eq(salesOrdersTable.restaurantId, restaurantId)
+              )
+            )
+            .for('update')
+
+          if (!locked) {
+            throw new AppError(AppErrorCode.NOT_FOUND, 'Order not found.')
+          }
+
+          if (TERMINAL_ORDER_STATUSES.has(locked.status)) {
+            throw new AppError(
+              AppErrorCode.BAD_REQUEST,
+              `This order is ${locked.status} and its items can no longer be edited.`
+            )
+          }
+
+          const activeInvoice = await tx.query.invoiceOrdersTable.findFirst({
+            where: and(
+              eq(invoiceOrdersTable.salesOrderId, orderId),
+              isNull(invoiceOrdersTable.releasedAt)
+            ),
+            columns: { id: true }
+          })
+          if (activeInvoice) {
+            throw new AppError(
+              AppErrorCode.BAD_REQUEST,
+              `Order #${locked.orderNumber} is on an active invoice and cannot be changed. Void the invoice first to correct it.`
+            )
+          }
+
+          const orderItems = await tx.query.salesOrderItemsTable.findMany({
+            where: eq(salesOrderItemsTable.salesOrderId, orderId),
+            with: { taxRates: true, discounts: true }
+          })
+
+          const wouldHaveNoItems = orderItems.every(item => {
+            const newQty = updateMap.get(item.id)
+            return newQty !== undefined && newQty === 0
+          })
+
+          if (wouldHaveNoItems) {
+            throw new AppError(
+              AppErrorCode.BAD_REQUEST,
+              'Cannot remove all items from an order.'
+            )
+          }
+
+          const currencyCode = locked.currencyCode
+
           for (const [itemId, newQty] of updateMap) {
-            const orderItem = order.items.find(i => i.id === itemId)
+            const orderItem = orderItems.find(i => i.id === itemId)
             if (!orderItem) continue
 
             if (newQty === 0) {
@@ -464,7 +486,7 @@ export const updateOrderItemsAction = authActionClient
             .reduce((acc, i) => acc.add(toDecimal(i.total)), toDecimal(0))
             .toString()
 
-          await tx
+          const [header] = await tx
             .update(salesOrdersTable)
             .set({
               itemSubtotal,
@@ -476,7 +498,20 @@ export const updateOrderItemsAction = authActionClient
               total,
               updatedAt: new Date()
             })
-            .where(eq(salesOrdersTable.id, orderId))
+            .where(
+              and(
+                eq(salesOrdersTable.id, orderId),
+                eq(salesOrdersTable.status, locked.status)
+              )
+            )
+            .returning({ id: salesOrdersTable.id })
+
+          if (!header) {
+            throw new AppError(
+              AppErrorCode.BAD_REQUEST,
+              "This order's status changed. Refresh and try again."
+            )
+          }
         })
 
         return { success: true }

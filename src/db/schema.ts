@@ -180,6 +180,12 @@ export const planPricesTable = pgTable(
   table => [
     index().on(table.planId),
     index().on(table.effectiveFrom),
+    unique('plan_prices_plan_currency_cycle_effective_from_key').on(
+      table.planId,
+      table.currencyCode,
+      table.cycle,
+      table.effectiveFrom
+    ),
     nonNegativeCheck('plan_prices_amounts_non_negative', [
       table.amountInSmallestUnit,
       table.displayAmount

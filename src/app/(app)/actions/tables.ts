@@ -1,6 +1,6 @@
 'use server'
 
-import { and, asc, count, desc, eq, ilike, inArray, or } from 'drizzle-orm'
+import { and, asc, count, desc, eq, ilike, inArray, ne, or } from 'drizzle-orm'
 import { z } from 'zod'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
@@ -12,7 +12,7 @@ import {
 } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { MAX_FILTER_VALUES } from '~/lib/constants'
-import { AppError, AppErrorCode } from '~/lib/errors'
+import { AppError, AppErrorCode, rethrowUniqueViolation } from '~/lib/errors'
 import { assertTableQuota } from '~/lib/plan-limits'
 import {
   assertCanManageRestaurant,
@@ -20,7 +20,11 @@ import {
 } from '~/lib/restaurant-access'
 import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
-import { stringValidation } from '~/lib/validations'
+import {
+  slugifyName,
+  slugValidation,
+  stringValidation
+} from '~/lib/validations'
 import { upsertTableSchema } from './tables.validation'
 
 export const upsertTableAction = authActionClient
@@ -33,56 +37,90 @@ export const upsertTableAction = authActionClient
 
         await assertCanManageRestaurant(data.restaurantId, user.id)
 
-        const slug =
-          data.slug ||
-          data.name
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, '-')
-            .replace(/(^-|-$)/g, '')
+        const rawSlug = data.slug?.trim() || slugifyName(data.name)
+        const parsedSlug = slugValidation.safeParse(rawSlug)
+        if (!parsedSlug.success) {
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            rawSlug
+              ? 'Slug can only contain lowercase letters, numbers, and hyphens.'
+              : 'Could not build a URL slug from that table name. Enter a slug with lowercase letters, numbers, or hyphens.'
+          )
+        }
+        const slug = parsedSlug.data
+
+        const slugTaken = await db.query.restaurantTablesTable.findFirst({
+          where: and(
+            eq(restaurantTablesTable.restaurantId, data.restaurantId),
+            eq(restaurantTablesTable.slug, slug),
+            id ? ne(restaurantTablesTable.id, id) : undefined
+          ),
+          columns: { id: true }
+        })
+        if (slugTaken) {
+          throw new AppError(
+            AppErrorCode.CONFLICT,
+            'A table with this slug already exists. Choose a different slug.'
+          )
+        }
 
         if (id) {
-          const [updated] = await db
-            .update(restaurantTablesTable)
-            .set({
-              ...data,
-              slug
-            })
-            .where(
-              and(
-                eq(restaurantTablesTable.id, id),
-                eq(restaurantTablesTable.restaurantId, data.restaurantId)
+          try {
+            const [updated] = await db
+              .update(restaurantTablesTable)
+              .set({
+                ...data,
+                slug
+              })
+              .where(
+                and(
+                  eq(restaurantTablesTable.id, id),
+                  eq(restaurantTablesTable.restaurantId, data.restaurantId)
+                )
               )
-            )
-            .returning()
+              .returning()
 
-          if (!updated) {
-            throw new AppError(
-              AppErrorCode.NOT_FOUND,
-              'Table not found or failed to update.'
+            if (!updated) {
+              throw new AppError(
+                AppErrorCode.NOT_FOUND,
+                'Table not found or failed to update.'
+              )
+            }
+
+            return updated
+          } catch (error) {
+            rethrowUniqueViolation(
+              error,
+              'A table with this slug already exists. Choose a different slug.'
             )
           }
-
-          return updated
         }
 
         await assertTableQuota(data.restaurantId)
 
-        const [inserted] = await db
-          .insert(restaurantTablesTable)
-          .values({
-            ...data,
-            slug
-          })
-          .returning()
+        try {
+          const [inserted] = await db
+            .insert(restaurantTablesTable)
+            .values({
+              ...data,
+              slug
+            })
+            .returning()
 
-        if (!inserted) {
-          throw new AppError(
-            AppErrorCode.INTERNAL,
-            'Failed to create table record.'
+          if (!inserted) {
+            throw new AppError(
+              AppErrorCode.INTERNAL,
+              'Failed to create table record.'
+            )
+          }
+
+          return inserted
+        } catch (error) {
+          rethrowUniqueViolation(
+            error,
+            'A table with this slug already exists. Choose a different slug.'
           )
         }
-
-        return inserted
       }
     )
   )

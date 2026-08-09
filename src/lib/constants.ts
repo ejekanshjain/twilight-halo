@@ -108,6 +108,54 @@ export const MAX_INITIAL_TABLES = 200
 export const MAX_INITIAL_MENU_ITEMS = 500
 
 // ============================================
+// TEXT AND INTEGER INPUT BOUNDS
+// ============================================
+
+/** Long free-text fields (menu descriptions, tax class notes) */
+export const MAX_DESCRIPTION_LENGTH = 2_000
+
+/**
+ * Image URL / storage key ceiling.
+ * Covers R2 keys, https URLs, and base64 data URLs for the max upload size.
+ */
+export const MAX_IMAGE_URL_LENGTH =
+  Math.ceil(MAX_FILE_SIZE_BYTES * (4 / 3)) + 64
+
+/** Address line columns (varchar without an explicit length in schema) */
+export const MAX_ADDRESS_LINE_LENGTH = 255
+
+/** restaurants.city / restaurants.state / invoice restaurant_* mirrors */
+export const MAX_CITY_LENGTH = 100
+export const MAX_STATE_LENGTH = 100
+
+/** restaurants.postal_code */
+export const MAX_POSTAL_CODE_LENGTH = 20
+
+/** restaurants.country */
+export const MAX_COUNTRY_LENGTH = 100
+
+/** Indian GSTIN is 15 characters */
+export const MAX_GSTIN_LENGTH = 15
+
+/** Indian PAN is 10 characters */
+export const MAX_PAN_LENGTH = 10
+
+/** URL slug for restaurants and tables */
+export const MAX_SLUG_LENGTH = 64
+
+/**
+ * Seats at one table. Far below int4 max; catches paste typos such as 9999999999.
+ */
+export const MAX_TABLE_CAPACITY = 500
+
+/**
+ * sortOrder on menu items, categories, and similar ordered lists.
+ * Negative values pin a row in front; both ends stay inside int4.
+ */
+export const MIN_SORT_ORDER = -1_000_000
+export const MAX_SORT_ORDER = 1_000_000
+
+// ============================================
 // MONEY AND TAX BOUNDS
 // ============================================
 

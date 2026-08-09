@@ -39,3 +39,19 @@ export class AppError extends Error {
 export function isAppError(error: unknown): error is AppError {
   return error instanceof AppError
 }
+
+export function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code: unknown }).code === '23505'
+  )
+}
+
+export function rethrowUniqueViolation(error: unknown, message: string): never {
+  if (isUniqueViolation(error)) {
+    throw new AppError(AppErrorCode.CONFLICT, message)
+  }
+  throw error
+}

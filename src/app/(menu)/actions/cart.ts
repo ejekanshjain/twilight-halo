@@ -95,8 +95,18 @@ export const addToCart = actionClient
           })
         ])
 
-        if (!cartSessionId || !item) {
-          return null
+        if (!cartSessionId) {
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            'Could not start a cart session. Reload the page and try again.'
+          )
+        }
+
+        if (!item) {
+          throw new AppError(
+            AppErrorCode.NOT_FOUND,
+            'That menu item is unavailable. Refresh the menu and try again.'
+          )
         }
 
         return await db.transaction(async tx => {
@@ -131,7 +141,10 @@ export const addToCart = actionClient
                   Math.round(existingCartItem.quantity + quantity) >
                   MAX_CART_ITEM_QUANTITY
                 ) {
-                  return null
+                  throw new AppError(
+                    AppErrorCode.BAD_REQUEST,
+                    `You can add at most ${MAX_CART_ITEM_QUANTITY} of this item.`
+                  )
                 }
 
                 await tx
@@ -153,7 +166,7 @@ export const addToCart = actionClient
               addOnIds ?? []
             )
             if (!resolution.valid) {
-              return null
+              throw new AppError(AppErrorCode.BAD_REQUEST, resolution.reason)
             }
             resolvedAddOns = resolution.addOns.map(a => ({
               addOnId: a.addOnId
@@ -168,7 +181,10 @@ export const addToCart = actionClient
             .where(and(eq(cartItemsTable.cartId, cartSessionId)))
 
           if ((totalCartItems[0]?.count || 0) >= MAX_CART_TOTAL_ITEMS) {
-            return null
+            throw new AppError(
+              AppErrorCode.BAD_REQUEST,
+              `Your cart can hold at most ${MAX_CART_TOTAL_ITEMS} different items.`
+            )
           }
 
           const [newCartItem] = await tx
@@ -223,7 +239,12 @@ export const updateCartItemQuantity = actionClient
           restaurantId,
           tableId
         })
-        if (!cartSessionId) return null
+        if (!cartSessionId) {
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            'Your cart session expired. Reload the page and try again.'
+          )
+        }
 
         if (!quantity) {
           await db
@@ -267,7 +288,12 @@ export const removeCartItem = actionClient
           restaurantId,
           tableId
         })
-        if (!cartSessionId) return null
+        if (!cartSessionId) {
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            'Your cart session expired. Reload the page and try again.'
+          )
+        }
 
         await db
           .delete(cartItemsTable)

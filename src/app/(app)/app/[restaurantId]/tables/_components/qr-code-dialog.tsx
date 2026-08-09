@@ -43,7 +43,7 @@ export function QRCodeDialog({
 
   if (!restaurant) return <>{children}</>
 
-  const menuUrl = `${window.location.origin}/m/${restaurant.slug}/${table.slug}`
+  const menuUrl = `${window.location.origin}/m/${encodeURIComponent(restaurant.slug)}/${encodeURIComponent(table.slug)}`
 
   const handleCopy = async () => {
     await navigator.clipboard.writeText(menuUrl)

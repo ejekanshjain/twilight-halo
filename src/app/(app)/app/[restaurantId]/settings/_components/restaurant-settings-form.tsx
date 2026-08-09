@@ -2,6 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
+  AlertTriangle,
   BadgeCheck,
   Loader2,
   MapPin,
@@ -27,6 +28,7 @@ import {
 import { TimezonePicker } from '~/components/timezone-picker'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
+import { Checkbox } from '~/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -53,7 +55,11 @@ import {
 } from '~/components/ui/select'
 import { Switch } from '~/components/ui/switch'
 import { OWNERSHIP_DEMOTION_NOTICE } from '~/lib/rbac'
-import { toastActionError, toastSuccessMessage } from '~/lib/toast-message'
+import {
+  toastActionError,
+  toastErrorMessage,
+  toastSuccessMessage
+} from '~/lib/toast-message'
 import { FileUpload } from '../../../../../../components/file-upload'
 import { TransferOwnershipDialog } from './transfer-ownership-dialog'
 
@@ -183,6 +189,7 @@ export function RestaurantSettingsForm({
 }) {
   const router = useRouter()
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [deleteConfirmation, setDeleteConfirmation] = useState('')
   const canEnableOrdering = !!plan?.enableOrdering
   const canEnablePayment = !!plan?.enablePayments
 
@@ -212,11 +219,16 @@ export function RestaurantSettingsForm({
       pan: restaurant.pan,
       logoUrl: restaurant.logoUrl,
       enableOrdering: canEnableOrdering && restaurant.enableOrdering,
-      enablePayment: canEnablePayment && restaurant.enablePayment
+      enablePayment: canEnablePayment && restaurant.enablePayment,
+      confirmSlugChange: false
     }
   })
 
   const country = useWatch({ control, name: 'country' })
+  const watchedSlug = useWatch({ control, name: 'slug' })
+  const confirmSlugChange = useWatch({ control, name: 'confirmSlugChange' })
+  const slugChanged =
+    (watchedSlug ?? '').trim().toLowerCase() !== restaurant.slug
 
   const { execute: executeDelete, isExecuting: isDeleting } = useAction(
     deleteRestaurantAction,
@@ -242,11 +254,27 @@ export function RestaurantSettingsForm({
     }
   })
 
+  function handleDeleteDialogChange(open: boolean) {
+    if (!open) setDeleteConfirmation('')
+    setDeleteDialogOpen(open)
+  }
+
+  const canDelete = deleteConfirmation === 'DELETE' && !isDeleting
+
   const onSubmit = (data: UpdateRestaurantSettingsForm) => {
+    if (data.slug !== restaurant.slug && !data.confirmSlugChange) {
+      toastErrorMessage(
+        'Changing the URL slug invalidates every printed QR code. Confirm the change below before saving.'
+      )
+      return
+    }
+
     execute({
       ...data,
       enableOrdering: canEnableOrdering && data.enableOrdering,
-      enablePayment: canEnablePayment && data.enablePayment
+      enablePayment: canEnablePayment && data.enablePayment,
+      confirmSlugChange:
+        data.slug !== restaurant.slug ? !!data.confirmSlugChange : undefined
     })
   }
 
@@ -267,8 +295,47 @@ export function RestaurantSettingsForm({
           label="URL Slug"
           placeholder="moonlight-diner"
           error={errors.slug}
-          {...register('slug')}
+          {...register('slug', {
+            onChange: () => {
+              if (confirmSlugChange) setValue('confirmSlugChange', false)
+            }
+          })}
         />
+        {slugChanged ? (
+          <div className="border-destructive/30 bg-destructive/5 space-y-3 rounded-lg border p-4 sm:col-span-2">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="text-destructive mt-0.5 size-4 shrink-0" />
+              <div className="space-y-1">
+                <p className="text-sm font-medium">
+                  Changing the slug breaks printed QR codes
+                </p>
+                <p className="text-muted-foreground text-sm">
+                  Table QR codes point at{' '}
+                  <code className="text-foreground">
+                    /m/{restaurant.slug}/…
+                  </code>
+                  . After you save, those links stop working until you reprint
+                  every code with the new slug.
+                </p>
+              </div>
+            </div>
+            <label className="flex items-start gap-2 text-sm">
+              <Checkbox
+                checked={!!confirmSlugChange}
+                onCheckedChange={checked =>
+                  setValue('confirmSlugChange', checked === true, {
+                    shouldValidate: true
+                  })
+                }
+                className="mt-0.5"
+              />
+              <span>
+                I understand existing QR codes will stop working and I will
+                reprint them
+              </span>
+            </label>
+          </div>
+        ) : null}
         <Field orientation="vertical" data-invalid={!!errors.logoUrl}>
           <FieldContent>
             <FieldTitle className="mb-1.5 flex w-full justify-between text-[13px] font-semibold">
@@ -565,7 +632,7 @@ export function RestaurantSettingsForm({
                   </div>
                   <Dialog
                     open={deleteDialogOpen}
-                    onOpenChange={setDeleteDialogOpen}
+                    onOpenChange={handleDeleteDialogChange}
                   >
                     <DialogTrigger asChild>
                       <Button
@@ -588,11 +655,30 @@ export function RestaurantSettingsForm({
                           action cannot be undone.
                         </DialogDescription>
                       </DialogHeader>
+                      <Field orientation="vertical">
+                        <FieldContent>
+                          <FieldTitle className="text-[13px] font-semibold">
+                            Type DELETE to confirm
+                          </FieldTitle>
+                          <Input
+                            value={deleteConfirmation}
+                            onChange={e =>
+                              setDeleteConfirmation(e.target.value)
+                            }
+                            placeholder="DELETE"
+                            autoComplete="off"
+                            className="mt-1.5"
+                          />
+                          <FieldDescription className="mt-1.5">
+                            Deletion is permanent. Type DELETE exactly.
+                          </FieldDescription>
+                        </FieldContent>
+                      </Field>
                       <DialogFooter>
                         <Button
                           type="button"
                           variant="outline"
-                          onClick={() => setDeleteDialogOpen(false)}
+                          onClick={() => handleDeleteDialogChange(false)}
                           disabled={isDeleting}
                         >
                           Cancel
@@ -600,8 +686,13 @@ export function RestaurantSettingsForm({
                         <Button
                           type="button"
                           variant="destructive"
-                          disabled={isDeleting}
-                          onClick={() => executeDelete(restaurant.id)}
+                          disabled={!canDelete}
+                          onClick={() =>
+                            executeDelete({
+                              restaurantId: restaurant.id,
+                              confirmation: 'DELETE'
+                            })
+                          }
                         >
                           {isDeleting ? (
                             <Loader2 className="mr-2 h-4 w-4 animate-spin" />

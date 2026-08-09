@@ -1,11 +1,24 @@
 import z from 'zod'
 import {
+  MAX_ADDRESS_LINE_LENGTH,
+  MAX_CITY_LENGTH,
+  MAX_COUNTRY_LENGTH,
   MAX_DASHBOARD_RANGE_DAYS,
   MAX_DASHBOARD_RANGE_MS,
+  MAX_DESCRIPTION_LENGTH,
+  MAX_GSTIN_LENGTH,
+  MAX_IMAGE_URL_LENGTH,
   MAX_MONEY_AMOUNT,
+  MAX_PAN_LENGTH,
   MAX_PAYMENT_BACKDATE_DAYS,
   MAX_PAYMENT_FUTURE_DAYS,
-  MAX_TAX_RATE_PERCENT
+  MAX_POSTAL_CODE_LENGTH,
+  MAX_SLUG_LENGTH,
+  MAX_SORT_ORDER,
+  MAX_STATE_LENGTH,
+  MAX_TABLE_CAPACITY,
+  MAX_TAX_RATE_PERCENT,
+  MIN_SORT_ORDER
 } from '~/lib/constants'
 
 /**
@@ -33,6 +46,147 @@ export const emailValidation = z.email().trim().toLowerCase()
  * Accepts non-empty strings with a maximum length of 255 characters
  */
 export const stringValidation = z.string().trim().min(1).max(255)
+
+/**
+ * Optional free-text field (descriptions, notes). Empty string is allowed.
+ */
+export const optionalTextValidation = z
+  .string()
+  .trim()
+  .max(MAX_DESCRIPTION_LENGTH)
+  .optional()
+  .or(z.literal(''))
+
+/**
+ * Image URL, R2 object key, or base64 data URL stored on a resource.
+ */
+export const imageUrlValidation = z
+  .string()
+  .trim()
+  .max(MAX_IMAGE_URL_LENGTH)
+  .optional()
+  .or(z.literal(''))
+
+/**
+ * URL slug: lowercase letters, numbers, and single hyphens between segments.
+ * Rejects empty strings, path segments, and query characters.
+ */
+export const slugValidation = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1, 'Slug is required')
+  .max(MAX_SLUG_LENGTH)
+  .regex(
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+    'Slug can only contain lowercase letters, numbers, and hyphens'
+  )
+
+/**
+ * Optional table slug. Empty means derive from the table name on the server.
+ */
+export const optionalSlugValidation = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(MAX_SLUG_LENGTH)
+  .regex(
+    /^$|^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+    'Slug can only contain lowercase letters, numbers, and hyphens'
+  )
+  .optional()
+
+/**
+ * Build a URL slug from a display name.
+ * Returns empty string when nothing remains (emoji-only or punctuation-only names).
+ */
+export function slugifyName(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '')
+    .slice(0, MAX_SLUG_LENGTH)
+}
+
+/**
+ * Display order for menu categories, items, and similar lists.
+ * Negative values pin a row in front of the rest.
+ */
+export const sortOrderValidation = z
+  .number()
+  .int()
+  .min(MIN_SORT_ORDER)
+  .max(MAX_SORT_ORDER)
+  .default(0)
+
+/**
+ * Seats at a restaurant table.
+ */
+export const tableCapacityValidation = z
+  .number()
+  .int()
+  .min(1, 'Capacity must be at least 1')
+  .max(MAX_TABLE_CAPACITY, `Capacity cannot exceed ${MAX_TABLE_CAPACITY}`)
+  .default(4)
+
+/**
+ * Optional GSTIN. Format is checked by country rules on the restaurant schema.
+ */
+export const gstinValidation = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .max(MAX_GSTIN_LENGTH)
+  .optional()
+  .or(z.literal(''))
+
+/**
+ * Optional PAN. Format is checked by country rules on the restaurant schema.
+ */
+export const panValidation = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .max(MAX_PAN_LENGTH)
+  .optional()
+  .or(z.literal(''))
+
+/**
+ * Postal / street address fields shared by restaurant create and settings.
+ * Lengths match the restaurant and invoice snapshot columns.
+ */
+export const addressFieldsValidation = {
+  addressLine1: z
+    .string()
+    .trim()
+    .min(1, 'Address is required')
+    .max(MAX_ADDRESS_LINE_LENGTH),
+  addressLine2: z
+    .string()
+    .trim()
+    .max(MAX_ADDRESS_LINE_LENGTH)
+    .optional()
+    .or(z.literal('')),
+  city: z.string().trim().min(1, 'City is required').max(MAX_CITY_LENGTH),
+  state: z.string().trim().max(MAX_STATE_LENGTH).optional().or(z.literal('')),
+  postalCode: z
+    .string()
+    .trim()
+    .min(1, 'Postal code is required')
+    .max(MAX_POSTAL_CODE_LENGTH),
+  country: z
+    .string()
+    .trim()
+    .min(1, 'Country is required')
+    .max(MAX_COUNTRY_LENGTH)
+} as const
+
+/**
+ * Standalone address schema for forms that take the full address as one object.
+ * Restaurant create/settings compose the individual fields so country can stay
+ * as a constrained enum.
+ */
+export const addressSchema = z.object(addressFieldsValidation)
 
 /**
  * IANA time zone identifier, for example `Asia/Kolkata`.

@@ -1,12 +1,12 @@
 'use server'
 
-import { and, asc, count, desc, eq, ilike, or } from 'drizzle-orm'
+import { and, asc, count, desc, eq, ilike, ne, or } from 'drizzle-orm'
 import { z } from 'zod'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
 import { menuCategoriesTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
-import { AppError, AppErrorCode } from '~/lib/errors'
+import { AppError, AppErrorCode, rethrowUniqueViolation } from '~/lib/errors'
 import { assertMenuCategoriesQuota } from '~/lib/plan-limits'
 import {
   assertCanManageRestaurant,
@@ -25,6 +25,9 @@ import {
 import { stringValidation } from '~/lib/validations'
 import { upsertCategorySchema } from './categories.validation'
 
+const DUPLICATE_CATEGORY_MESSAGE =
+  'A category with this name already exists. Choose a different name.'
+
 export const upsertCategoryAction = authActionClient
   .inputSchema(upsertCategorySchema)
   .action(
@@ -34,6 +37,18 @@ export const upsertCategoryAction = authActionClient
         const { id, ...data } = parsedInput
 
         await assertCanManageRestaurant(data.restaurantId, user.id)
+
+        const nameTaken = await db.query.menuCategoriesTable.findFirst({
+          where: and(
+            eq(menuCategoriesTable.restaurantId, data.restaurantId),
+            eq(menuCategoriesTable.name, data.name),
+            id ? ne(menuCategoriesTable.id, id) : undefined
+          ),
+          columns: { id: true }
+        })
+        if (nameTaken) {
+          throw new AppError(AppErrorCode.CONFLICT, DUPLICATE_CATEGORY_MESSAGE)
+        }
 
         if (id) {
           const existing = await db.query.menuCategoriesTable.findFirst({
@@ -53,20 +68,25 @@ export const upsertCategoryAction = authActionClient
             await assertOwnedR2Key(newKey, data.restaurantId)
           }
 
-          const [updated] = await db
-            .update(menuCategoriesTable)
-            .set({
-              ...data,
-              imageUrl: data.imageUrl || null,
-              description: data.description || null
-            })
-            .where(
-              and(
-                eq(menuCategoriesTable.id, id),
-                eq(menuCategoriesTable.restaurantId, data.restaurantId)
+          let updated
+          try {
+            ;[updated] = await db
+              .update(menuCategoriesTable)
+              .set({
+                ...data,
+                imageUrl: data.imageUrl || null,
+                description: data.description || null
+              })
+              .where(
+                and(
+                  eq(menuCategoriesTable.id, id),
+                  eq(menuCategoriesTable.restaurantId, data.restaurantId)
+                )
               )
-            )
-            .returning()
+              .returning()
+          } catch (error) {
+            rethrowUniqueViolation(error, DUPLICATE_CATEGORY_MESSAGE)
+          }
 
           if (!updated) {
             throw new AppError(
@@ -101,14 +121,19 @@ export const upsertCategoryAction = authActionClient
           await assertOwnedR2Key(newKey, data.restaurantId)
         }
 
-        const [inserted] = await db
-          .insert(menuCategoriesTable)
-          .values({
-            ...data,
-            imageUrl: data.imageUrl || null,
-            description: data.description || null
-          })
-          .returning()
+        let inserted
+        try {
+          ;[inserted] = await db
+            .insert(menuCategoriesTable)
+            .values({
+              ...data,
+              imageUrl: data.imageUrl || null,
+              description: data.description || null
+            })
+            .returning()
+        } catch (error) {
+          rethrowUniqueViolation(error, DUPLICATE_CATEGORY_MESSAGE)
+        }
 
         if (!inserted) {
           throw new AppError(

@@ -167,7 +167,6 @@ export async function seedDatabase(database: typeof db = db) {
       }
     ])
 
-    const ultimatePlanINRPriceId = planPricesTable.id.defaultFn!()
     await tx.insert(planPricesTable).values([
       {
         planId: plan1Id,
@@ -185,22 +184,22 @@ export async function seedDatabase(database: typeof db = db) {
         displayAmount: '17999',
         effectiveFrom: today
       },
-      // {
-      //   planId: plan1Id,
-      //   currencyCode: 'USD',
-      //   cycle: 'monthly',
-      //   amountInSmallestUnit: 999,
-      //   displayAmount: '9.99',
-      //   effectiveFrom: today
-      // },
-      // {
-      //   planId: plan1Id,
-      //   currencyCode: 'USD',
-      //   cycle: 'annual',
-      //   amountInSmallestUnit: 9999,
-      //   displayAmount: '99.99',
-      //   effectiveFrom: today
-      // },
+      {
+        planId: plan1Id,
+        currencyCode: 'USD',
+        cycle: 'monthly',
+        amountInSmallestUnit: 2000,
+        displayAmount: '20.00',
+        effectiveFrom: today
+      },
+      {
+        planId: plan1Id,
+        currencyCode: 'USD',
+        cycle: 'annual',
+        amountInSmallestUnit: 20000,
+        displayAmount: '200.00',
+        effectiveFrom: today
+      },
       {
         planId: plan2Id,
         currencyCode: 'INR',
@@ -217,22 +216,22 @@ export async function seedDatabase(database: typeof db = db) {
         displayAmount: '29999',
         effectiveFrom: today
       },
-      // {
-      //   planId: plan2Id,
-      //   currencyCode: 'USD',
-      //   cycle: 'monthly',
-      //   amountInSmallestUnit: 2999,
-      //   displayAmount: '29.99',
-      //   effectiveFrom: today
-      // },
-      // {
-      //   planId: plan2Id,
-      //   currencyCode: 'USD',
-      //   cycle: 'annual',
-      //   amountInSmallestUnit: 29999,
-      //   displayAmount: '299.99',
-      //   effectiveFrom: today
-      // },
+      {
+        planId: plan2Id,
+        currencyCode: 'USD',
+        cycle: 'monthly',
+        amountInSmallestUnit: 3500,
+        displayAmount: '35.00',
+        effectiveFrom: today
+      },
+      {
+        planId: plan2Id,
+        currencyCode: 'USD',
+        cycle: 'annual',
+        amountInSmallestUnit: 35000,
+        displayAmount: '350.00',
+        effectiveFrom: today
+      },
       {
         planId: plan3Id,
         currencyCode: 'INR',
@@ -242,31 +241,29 @@ export async function seedDatabase(database: typeof db = db) {
         effectiveFrom: today
       },
       {
-        id: ultimatePlanINRPriceId,
         planId: plan3Id,
         currencyCode: 'INR',
         cycle: 'annual',
         amountInSmallestUnit: 5999900,
         displayAmount: '59999',
         effectiveFrom: today
+      },
+      {
+        planId: plan3Id,
+        currencyCode: 'USD',
+        cycle: 'monthly',
+        amountInSmallestUnit: 7500,
+        displayAmount: '75.00',
+        effectiveFrom: today
+      },
+      {
+        planId: plan3Id,
+        currencyCode: 'USD',
+        cycle: 'annual',
+        amountInSmallestUnit: 75000,
+        displayAmount: '750.00',
+        effectiveFrom: today
       }
-      // {
-      //   planId: plan3Id,
-      //   currencyCode: 'USD',
-      //   cycle: 'monthly',
-      //   amountInSmallestUnit: 9999,
-      //   displayAmount: '99.99',
-      //   effectiveFrom: today
-      // },
-      // {
-      //   id: ultimatePlanUSDPriceId,
-      //   planId: plan3Id,
-      //   currencyCode: 'USD',
-      //   cycle: 'annual',
-      //   amountInSmallestUnit: 99999,
-      //   displayAmount: '999.99',
-      //   effectiveFrom: today
-      // }
     ])
 
     // -------------------------------------------------------------------------
@@ -431,12 +428,12 @@ export async function seedDatabase(database: typeof db = db) {
      * - Indian restaurant: CGST + SGST (intrastate), IGST (interstate)
      */
     await tx.insert(taxRatesTable).values([
-      // {
-      //   taxClassId: salesTaxId,
-      //   name: 'CA Sales Tax',
-      //   rate: '8.25',
-      //   priority: 0
-      // },
+      {
+        taxClassId: salesTaxId,
+        name: 'CA Sales Tax',
+        rate: '8.25',
+        priority: 0
+      },
       {
         taxClassId: GST5Id,
         name: 'CGST',

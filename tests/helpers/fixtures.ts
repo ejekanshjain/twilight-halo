@@ -529,6 +529,11 @@ export class Fixtures {
     this.restaurantIds = this.restaurantIds.filter(r => r !== id)
   }
 
+  /** Track an externally created plan for cleanup. */
+  trackPlan(id: string) {
+    this.planIds.push(id)
+  }
+
   async cleanup() {
     clearTestCookies()
     if (this.restaurantIds.length) {
@@ -650,6 +655,7 @@ export function restaurantSettingsInput(
     logoUrl: string
     enableOrdering: boolean
     enablePayment: boolean
+    confirmSlugChange: boolean
   }> = {}
 ) {
   return {

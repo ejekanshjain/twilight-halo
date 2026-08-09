@@ -1,10 +1,19 @@
 import { z } from 'zod'
-import { MAX_INITIAL_MENU_ITEMS, MAX_INITIAL_TABLES } from '~/lib/constants'
+import {
+  MAX_DESCRIPTION_LENGTH,
+  MAX_INITIAL_MENU_ITEMS,
+  MAX_INITIAL_TABLES
+} from '~/lib/constants'
 import { THEME_COLOR_KEYS } from '~/lib/theme'
 import {
+  addressFieldsValidation,
   emailValidation,
+  gstinValidation,
+  imageUrlValidation,
   moneyAmountValidation,
+  panValidation,
   phoneValidation,
+  slugValidation,
   stringValidation,
   timezoneValidation
 } from '~/lib/validations'
@@ -15,22 +24,19 @@ export const currencyCodeSchema = z.enum(['INR', 'USD'])
 export const createRestaurantSchema = z
   .object({
     name: stringValidation,
-    slug: stringValidation.regex(
-      /^[a-z0-9-]+$/,
-      'Slug can only contain lowercase letters, numbers, and hyphens'
-    ),
+    slug: slugValidation,
     phone: phoneValidation,
     email: emailValidation,
-    addressLine1: stringValidation,
-    addressLine2: z.string().trim().optional().or(z.literal('')),
-    city: stringValidation,
-    state: z.string().trim().optional().or(z.literal('')),
-    postalCode: stringValidation,
+    addressLine1: addressFieldsValidation.addressLine1,
+    addressLine2: addressFieldsValidation.addressLine2,
+    city: addressFieldsValidation.city,
+    state: addressFieldsValidation.state,
+    postalCode: addressFieldsValidation.postalCode,
     country: countrySchema,
     currencyCode: currencyCodeSchema,
     timezone: timezoneValidation,
-    gstin: z.string().trim().optional().or(z.literal('')),
-    pan: z.string().trim().optional().or(z.literal('')),
+    gstin: gstinValidation,
+    pan: panValidation,
     billingEmail: z.email().optional().or(z.literal(''))
   })
   .superRefine((data, ctx) => {
@@ -75,20 +81,28 @@ export const createRestaurantSchema = z
 export const updateRestaurantSettingsSchema = createRestaurantSchema.safeExtend(
   {
     id: stringValidation,
-    logoUrl: z.string().optional(),
+    logoUrl: imageUrlValidation,
     enableOrdering: z.boolean(),
-    enablePayment: z.boolean()
+    enablePayment: z.boolean(),
+    confirmSlugChange: z.boolean().optional()
   }
 )
 
+export const deleteRestaurantSchema = z.object({
+  restaurantId: stringValidation,
+  confirmation: z.literal('DELETE', {
+    error: 'Type DELETE to confirm.'
+  })
+})
+
 export const menuItemSchema = z.object({
-  name: z.string().min(1, 'Name is required'),
+  name: stringValidation,
   type: z.enum(['veg', 'non_veg', 'egg', 'vegan']),
   category: z.object({
-    name: z.string().min(1, 'Category name is required'),
-    description: z.string().optional()
+    name: stringValidation,
+    description: z.string().trim().max(MAX_DESCRIPTION_LENGTH).optional()
   }),
-  description: z.string().optional(),
+  description: z.string().trim().max(MAX_DESCRIPTION_LENGTH).optional(),
   price: moneyAmountValidation
 })
 

@@ -154,16 +154,38 @@ describe('restaurant lifecycle', () => {
   test('only owner can delete restaurant', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
 
-    expectServerError(
-      await asUser(ws.admin, () => deleteRestaurantAction(ws.restaurant.id))
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        deleteRestaurantAction({
+          restaurantId: ws.restaurant.id,
+          confirmation: 'delete' as 'DELETE'
+        })
+      )
     )
 
     expectServerError(
-      await asUser(ws.staff, () => deleteRestaurantAction(ws.restaurant.id))
+      await asUser(ws.admin, () =>
+        deleteRestaurantAction({
+          restaurantId: ws.restaurant.id,
+          confirmation: 'DELETE'
+        })
+      )
+    )
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        deleteRestaurantAction({
+          restaurantId: ws.restaurant.id,
+          confirmation: 'DELETE'
+        })
+      )
     )
 
     const deleted = await asUser(ws.owner, () =>
-      deleteRestaurantAction(ws.restaurant.id)
+      deleteRestaurantAction({
+        restaurantId: ws.restaurant.id,
+        confirmation: 'DELETE'
+      })
     )
     expect(deleted?.serverError).toBeUndefined()
     fx.untrackRestaurant(ws.restaurant.id)
@@ -369,7 +391,10 @@ describe('restaurant lifecycle', () => {
     if (!ticket) throw new Error('Failed to seed support ticket')
 
     const deleted = await asUser(ws.owner, () =>
-      deleteRestaurantAction(ws.restaurant.id)
+      deleteRestaurantAction({
+        restaurantId: ws.restaurant.id,
+        confirmation: 'DELETE'
+      })
     )
     expect(deleted?.serverError).toBeUndefined()
     fx.untrackRestaurant(ws.restaurant.id)
@@ -510,7 +535,10 @@ describe('restaurant lifecycle security (auth, RBAC)', () => {
     )
     expectServerError(
       await asUser(outsider.owner, () =>
-        deleteRestaurantAction(victim.restaurant.id)
+        deleteRestaurantAction({
+          restaurantId: victim.restaurant.id,
+          confirmation: 'DELETE'
+        })
       )
     )
   })
@@ -532,7 +560,12 @@ describe('restaurant lifecycle security (auth, RBAC)', () => {
       )
     )
     expectServerError(
-      await asUser(ws.admin, () => deleteRestaurantAction(ws.restaurant.id))
+      await asUser(ws.admin, () =>
+        deleteRestaurantAction({
+          restaurantId: ws.restaurant.id,
+          confirmation: 'DELETE'
+        })
+      )
     )
     expectServerError(
       await asUser(ws.admin, () =>

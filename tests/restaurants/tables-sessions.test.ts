@@ -1103,6 +1103,54 @@ describe('tables validation and uniqueness', () => {
           capacity: 2,
           isActive: true
         })
+      ),
+      'slug already exists'
+    )
+  })
+
+  test('emoji-only table name without slug is rejected', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        upsertTableAction({
+          restaurantId: ws.restaurant.id,
+          name: '🍕🍕',
+          capacity: 2,
+          isActive: true
+        })
+      ),
+      'slug'
+    )
+  })
+
+  test('path-like table slug is rejected at validation', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertTableAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Patio',
+          slug: '../../admin?x=1 y',
+          capacity: 2,
+          isActive: true
+        })
+      )
+    )
+  })
+
+  test('oversized capacity is rejected at validation', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertTableAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Huge',
+          capacity: 9_999_999_999,
+          isActive: true
+        })
       )
     )
   })

@@ -33,7 +33,6 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
           accentColor="green"
           className="mb-2"
         />
-
         {/* Pricing Selectors */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
@@ -74,7 +73,6 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
             )}
           </div>
         </motion.div>
-
         {/* Pricing Cards Grid */}
         <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:gap-8">
           {plans.map((plan, index) => {
@@ -170,12 +168,14 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
                     {features.map(f => {
                       const hasFeature = plan.features[f.key] ?? false
                       let displayValue = hasFeature?.toString()
-                      let isCheck = hasFeature === true
+                      // -1 is the unlimited sentinel used by plan limits.
+                      const isCheck =
+                        hasFeature === true ||
+                        (typeof hasFeature === 'number' && hasFeature !== 0)
 
                       if (typeof hasFeature === 'number') {
                         if (hasFeature === -1) displayValue = 'Unlimited'
                         else displayValue = `${hasFeature}`
-                        isCheck = hasFeature > 0
                       }
 
                       return (
@@ -206,7 +206,7 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
                               {getFeatureLabel(f.key)}
                             </span>
                             {typeof hasFeature === 'number' &&
-                              hasFeature > 0 && (
+                              hasFeature !== 0 && (
                                 <span className="text-[9px] font-bold text-[#22C55E]">
                                   {displayValue} included
                                 </span>

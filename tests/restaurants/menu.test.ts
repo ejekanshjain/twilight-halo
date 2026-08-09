@@ -993,7 +993,8 @@ describe('menu and category validation', () => {
           name: 'Starters',
           sortOrder: 1
         })
-      )
+      ),
+      'name already exists'
     )
   })
 
