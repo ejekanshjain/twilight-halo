@@ -3,7 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
@@ -87,11 +87,6 @@ export function UpsertTaxClassDialog({
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
 
-  const defaultValues = useMemo(
-    () => toFormDefaults(restaurantId, taxClass),
-    [restaurantId, taxClass]
-  )
-
   const {
     register,
     handleSubmit,
@@ -101,7 +96,7 @@ export function UpsertTaxClassDialog({
     control
   } = useForm<UpsertTaxClassForm>({
     resolver: zodResolver(upsertTaxClassSchema) as any,
-    defaultValues
+    defaultValues: toFormDefaults(restaurantId, taxClass)
   })
 
   const { fields, append, remove } = useFieldArray({
@@ -113,16 +108,14 @@ export function UpsertTaxClassDialog({
   const isDefault = useWatch({ control, name: 'isDefault' })
   const isActive = useWatch({ control, name: 'isActive' })
 
-  // Seed the form once per open. `taxClass` is a fresh identity on every
-  // background refetch, which rebuilds `defaultValues`, so depending on it
-  // would reset each field back to the stored values while the user is still
-  // typing.
+  // Seed the form once per open. Depend on taxClass?.id only
+  // the record object is a fresh identity on every background refetch.
   useEffect(() => {
     if (!open) return
 
-    reset(defaultValues)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, taxClass?.id, reset])
+    reset(toFormDefaults(restaurantId, taxClass))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seed on open/id only
+  }, [open, taxClass?.id, restaurantId, reset])
 
   async function onSubmit(values: UpsertTaxClassForm) {
     try {

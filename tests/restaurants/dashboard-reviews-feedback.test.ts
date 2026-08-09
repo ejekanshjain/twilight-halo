@@ -121,6 +121,57 @@ describe('dashboard', () => {
     }
   })
 
+  test('revenue breakdowns only count completed orders, like the Revenue KPI', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+
+    await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00',
+        categoryName: 'Starters'
+      },
+      total: '100.00',
+      status: 'completed'
+    })
+    await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00',
+        categoryName: 'Starters'
+      },
+      total: '100.00',
+      status: 'pending'
+    })
+    await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00',
+        categoryName: 'Starters'
+      },
+      total: '100.00',
+      status: 'cancelled'
+    })
+
+    const from = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+    const to = new Date(Date.now() + 24 * 60 * 60 * 1000)
+    const range = { restaurantId: ws.restaurant.id, from, to }
+
+    const dash = await asUser(ws.owner, () => getRestaurantDashboard(range))
+    expectData(dash)
+    expect(dash.data.financial?.revenue).toBe(100)
+    expect(dash.data.financial?.revenueByCategory).toEqual([
+      { category: 'Starters', revenue: 100 }
+    ])
+    expect(dash.data.financial?.topItemsByRevenue).toEqual([
+      { name: ops.menuItem.name, revenue: 100 }
+    ])
+    expect(dash.data.financial?.orders).toBe(3)
+  })
+
   test('revenue by category reads the order snapshot, not live menu data', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
     const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })

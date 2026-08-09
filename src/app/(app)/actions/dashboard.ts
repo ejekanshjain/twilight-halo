@@ -300,7 +300,7 @@ export const getRestaurantDashboard = authActionClient
               salesOrdersTable,
               eq(salesOrderItemsTable.salesOrderId, salesOrdersTable.id)
             )
-            .where(inRange)
+            .where(and(inRange, completed))
             .groupBy(salesOrderItemsTable.itemName)
             .orderBy(desc(sql`sum(${salesOrderItemsTable.total})`))
             .limit(8),
@@ -314,7 +314,7 @@ export const getRestaurantDashboard = authActionClient
               salesOrdersTable,
               eq(salesOrderItemsTable.salesOrderId, salesOrdersTable.id)
             )
-            .where(inRange)
+            .where(and(inRange, completed))
             .groupBy(salesOrderItemsTable.categoryName)
             .orderBy(desc(sql`sum(${salesOrderItemsTable.total})`)),
           db

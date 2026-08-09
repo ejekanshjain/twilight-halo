@@ -37,6 +37,8 @@ const noopHaptics: Haptics = {
   error: () => {}
 }
 
+const EMPTY_GROUPS: AddOnGroup[] = []
+
 function emptySelection(groups: AddOnGroup[]): Record<string, Set<string>> {
   const next: Record<string, Set<string>> = {}
   for (const g of groups) next[g.id] = new Set()
@@ -71,19 +73,19 @@ export function AddOnDialog({
   confirmLabel?: string
   maxQuantity?: number
 }) {
-  const groups = useMemo(() => item?.addOnGroups ?? [], [item])
+  const groups = item?.addOnGroups ?? EMPTY_GROUPS
 
   const [selected, setSelected] = useState<Record<string, Set<string>>>({})
   const [quantity, setQuantity] = useState(1)
 
-  // Reset selection when the dialog opens or the item changes. Adjust during
-  // render so the first paint after open has empty picks (no cascading Effect).
+  // Seed once per open + item id. Depend on the id, never the item object.
+  // Adjust during render so the first paint after open has empty picks.
   const openItemKey = open && item ? item.id : null
   const [prevOpenItemKey, setPrevOpenItemKey] = useState(openItemKey)
   if (openItemKey !== prevOpenItemKey) {
     setPrevOpenItemKey(openItemKey)
-    if (openItemKey) {
-      setSelected(emptySelection(groups))
+    if (openItemKey && item) {
+      setSelected(emptySelection(item.addOnGroups ?? EMPTY_GROUPS))
       setQuantity(1)
     }
   }
