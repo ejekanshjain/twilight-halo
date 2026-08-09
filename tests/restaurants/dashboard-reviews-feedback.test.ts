@@ -20,7 +20,7 @@ import {
   salesOrdersTable
 } from '~/db/schema'
 import { MAX_DASHBOARD_RANGE_MS } from '~/lib/dashboard-metrics'
-import { startOfDayInTimeZone } from '~/lib/timezone'
+import { endOfDayInTimeZone, startOfDayInTimeZone } from '~/lib/timezone'
 import {
   asAnonymous,
   asUser,
@@ -1022,6 +1022,34 @@ describe('dashboard timezone', () => {
     const series = dash.data.operational.ordersOverTime
     expect(seriesValue(series, '2026-03-07')).toBe(1)
     expect(seriesValue(series, '2026-03-08')).toBe(1)
+  })
+
+  test('a range includes the first hour after a midnight offset change', async () => {
+    const timeZone = 'America/Godthab'
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { timezone: timeZone }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+    const firstHour = new Date('2026-03-29T01:30:00.000Z')
+
+    await seedOrderAt(
+      ws.restaurant,
+      { id: ops.menuItem.id, name: ops.menuItem.name, price: '100.00' },
+      firstHour
+    )
+
+    const dash = await asUser(ws.owner, () =>
+      getRestaurantDashboard({
+        restaurantId: ws.restaurant.id,
+        from: startOfDayInTimeZone(firstHour, timeZone),
+        to: endOfDayInTimeZone(firstHour, timeZone)
+      })
+    )
+    expectData(dash)
+    expect(
+      seriesValue(dash.data.operational.ordersOverTime, '2026-03-29')
+    ).toBe(1)
   })
 
   test('peak hours read the local clock across a transition', async () => {

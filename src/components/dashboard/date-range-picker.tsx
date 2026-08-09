@@ -12,6 +12,7 @@ import {
 } from '~/components/ui/popover'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
 import { cn } from '~/lib/cn'
+import { MAX_DASHBOARD_RANGE_DAYS } from '~/lib/constants'
 import { lastInclusiveInstant } from '~/lib/dashboard-range'
 import { formatDate } from '~/lib/format-date'
 import { formatDateKey, localDateFromDateKey } from '~/lib/timezone'
@@ -122,6 +123,7 @@ export function DateRangePicker({ timeZone }: { timeZone?: string }) {
           <TabsContent value="custom" className="p-0">
             <Calendar
               mode="range"
+              max={MAX_DASHBOARD_RANGE_DAYS - 1}
               numberOfMonths={1}
               defaultMonth={draft?.from ?? from}
               selected={draft}

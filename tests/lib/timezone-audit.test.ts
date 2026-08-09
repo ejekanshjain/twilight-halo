@@ -507,4 +507,21 @@ describe('invalid instants', () => {
   test('formatDateKey rejects an invalid instant instead of inventing a day', () => {
     expect(() => formatDateKey(new Date(Number.NaN), 'UTC')).toThrow(RangeError)
   })
+
+  test('calendar helpers reject invalid dates instead of normalizing them', () => {
+    expect(() => utcMidnight('2026-02-30')).toThrow(RangeError)
+    expect(() => startOfLocalDate('not-a-day', 'UTC')).toThrow(RangeError)
+    expect(() => localDateFromDateKey('2026-13-01')).toThrow(RangeError)
+    expect(() => dateKeyFromLocalDate(new Date(Number.NaN))).toThrow(RangeError)
+  })
+
+  test('day offsets must be non-negative whole calendar days', () => {
+    const instant = new Date('2026-03-01T00:00:00.000Z')
+    expect(() => startOfDaysAgoInTimeZone(instant, 'UTC', -1)).toThrow(
+      RangeError
+    )
+    expect(() => startOfDaysAgoInTimeZone(instant, 'UTC', 1.5)).toThrow(
+      RangeError
+    )
+  })
 })

@@ -78,12 +78,20 @@ function offsetMs(instant: Date, timeZone: string): number {
 
 /** Calendar date of `instant` in `timeZone`, as `YYYY-MM-DD`. */
 export function formatDateKey(instant: Date, timeZone: string): string {
-  const w = wallClock(instant, resolveTimeZone(timeZone))
+  return formatDateKeyInResolvedZone(instant, resolveTimeZone(timeZone))
+}
+
+function formatDateKeyInResolvedZone(instant: Date, timeZone: string): string {
+  const w = wallClock(instant, timeZone)
   return `${w.year}-${String(w.month).padStart(2, '0')}-${String(w.day).padStart(2, '0')}`
 }
 
 /** Parse a `YYYY-MM-DD` key into the matching UTC midnight, in milliseconds. */
 export function utcMidnight(key: string): number {
+  if (!isDateKey(key)) {
+    throw new RangeError('Date key must be a valid YYYY-MM-DD calendar day')
+  }
+
   const [year = 1970, month = 1, day = 1] = key.split('-').map(Number)
   return Date.UTC(year, month - 1, day)
 }
@@ -105,16 +113,49 @@ export function startOfLocalDate(key: string, timeZone: string): Date {
   const tz = resolveTimeZone(timeZone)
   const localMidnight = utcMidnight(key)
 
-  // Two candidates, using the offset either side of a transition. They agree on
-  // an ordinary day. On the day clocks go forward they differ, and the later
-  // one is right: where a zone shifts at midnight the hour 00:00 never happens,
-  // and taking the earlier candidate would put the start of the day inside the
-  // previous one. Where clocks go back and midnight happens twice, both land on
-  // the first occurrence, which is the longer and more useful day.
-  const first = localMidnight - offsetMs(new Date(localMidnight), tz)
-  const second = localMidnight - offsetMs(new Date(first), tz)
+  // Probe both sides of the named day because the offset can change at local
+  // midnight. Each offset yields a possible instant for wall-clock 00:00. Keep
+  // only candidates that fall on the requested local day, then choose the
+  // earliest. This handles all three cases: ordinary midnight, a skipped
+  // midnight whose day starts later, and a repeated midnight whose first
+  // occurrence starts the day.
+  const offsets = new Set<number>()
+  for (const daysFromMidnight of [-2, -1, 0, 1, 2]) {
+    offsets.add(
+      offsetMs(new Date(localMidnight + daysFromMidnight * DAY_MS), tz)
+    )
+  }
 
-  return new Date(Math.max(first, second))
+  // An offset candidate can sit on the far side of the transition. Sampling it
+  // once captures the other offset without assuming transitions are one hour.
+  for (const offset of [...offsets]) {
+    offsets.add(offsetMs(new Date(localMidnight - offset), tz))
+  }
+
+  const candidates = [...offsets]
+    .map(offset => localMidnight - offset)
+    .filter(
+      candidate => formatDateKeyInResolvedZone(new Date(candidate), tz) === key
+    )
+
+  if (candidates.length > 0) {
+    return new Date(Math.min(...candidates))
+  }
+
+  // A political offset change can remove an entire calendar day. Match the
+  // platform's compatible behavior by returning the first instant after that
+  // gap instead of inventing an instant inside a day that never existed.
+  let low = localMidnight - 3 * DAY_MS
+  let high = localMidnight + 3 * DAY_MS
+  while (low + 1 < high) {
+    const middle = Math.floor((low + high) / 2)
+    if (formatDateKeyInResolvedZone(new Date(middle), tz) < key) {
+      low = middle
+    } else {
+      high = middle
+    }
+  }
+  return new Date(high)
 }
 
 /** True when `value` is a real Gregorian `YYYY-MM-DD` calendar day. */
@@ -137,6 +178,10 @@ export function isDateKey(value: string): boolean {
  * the day for every zone ahead of UTC.
  */
 export function dateKeyFromLocalDate(date: Date): string {
+  if (!Number.isFinite(date.getTime())) {
+    throw new RangeError('Date must be valid')
+  }
+
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
@@ -145,6 +190,10 @@ export function dateKeyFromLocalDate(date: Date): string {
  * The clock is midnight in the viewer's zone; only the Y/M/D matter.
  */
 export function localDateFromDateKey(key: string): Date {
+  if (!isDateKey(key)) {
+    throw new RangeError('Date key must be a valid YYYY-MM-DD calendar day')
+  }
+
   const [year = 1970, month = 1, day = 1] = key.split('-').map(Number)
   return new Date(year, month - 1, day)
 }
@@ -174,6 +223,10 @@ export function startOfDaysAgoInTimeZone(
   timeZone: string,
   days: number
 ): Date {
+  if (!Number.isInteger(days) || days < 0) {
+    throw new RangeError('Days must be a non-negative integer')
+  }
+
   const key = shiftDateKey(formatDateKey(instant, timeZone), -days)
   return startOfLocalDate(key, timeZone)
 }
