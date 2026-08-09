@@ -473,6 +473,10 @@ export const menuItemsTable = pgTable(
       'menu_items_compare_at_price_gte_price',
       sql`${table.compareAtPrice} IS NULL OR ${table.compareAtPrice} >= ${table.price}`
     ),
+    check(
+      'menu_items_active_requires_category',
+      sql`${table.status} <> 'active' OR ${table.categoryId} IS NOT NULL`
+    ),
     taxClassMatchesTaxableCheck('menu_items_taxable_has_tax_class', table)
   ]
 )

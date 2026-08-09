@@ -143,7 +143,8 @@ describe('upsertMenuItemSchema price bounds', () => {
     restaurantId: 'restaurant_test',
     name: 'Paneer Tikka',
     type: 'veg' as const,
-    status: 'active' as const
+    status: 'active' as const,
+    categoryId: 'menu_category_test'
   }
 
   test('rejects prices above the money ceiling', () => {

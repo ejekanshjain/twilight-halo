@@ -74,6 +74,12 @@ export const upsertMenuItemAction = authActionClient
       }
 
       const categoryId = data.categoryId || null
+      if (data.status === 'active' && !categoryId) {
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
+          'Select a category before setting this item to Active.'
+        )
+      }
       if (categoryId) {
         const category = await db.query.menuCategoriesTable.findFirst({
           where: and(

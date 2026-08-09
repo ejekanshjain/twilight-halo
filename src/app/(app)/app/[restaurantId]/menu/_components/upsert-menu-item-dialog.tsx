@@ -329,11 +329,13 @@ export function UpsertMenuItemDialog({
             <Field orientation="vertical">
               <FieldContent>
                 <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
-                  Category
+                  Category{status === 'active' ? ' *' : ''}
                 </FieldTitle>
                 <Select
                   value={categoryId || undefined}
-                  onValueChange={val => setValue('categoryId', val)}
+                  onValueChange={val =>
+                    setValue('categoryId', val, { shouldValidate: true })
+                  }
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue placeholder="Select category" />
@@ -387,7 +389,9 @@ export function UpsertMenuItemDialog({
                 </FieldTitle>
                 <Select
                   value={status}
-                  onValueChange={(val: any) => setValue('status', val)}
+                  onValueChange={(val: any) =>
+                    setValue('status', val, { shouldValidate: true })
+                  }
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue />

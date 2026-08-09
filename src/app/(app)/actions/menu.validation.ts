@@ -43,5 +43,9 @@ export const upsertMenuItemSchema = z
       path: ['compareAtPrice']
     }
   )
+  .refine(data => data.status !== 'active' || Boolean(data.categoryId), {
+    message: 'Select a category before setting this item to Active.',
+    path: ['categoryId']
+  })
 
 export type UpsertMenuItemForm = z.infer<typeof upsertMenuItemSchema>

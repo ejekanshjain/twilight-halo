@@ -198,6 +198,7 @@ describe('tax classes', () => {
 
   test('a tax class a menu item uses cannot be deleted', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
 
     const tax = await asUser(ws.owner, () =>
       upsertTaxClassAction({
@@ -216,6 +217,7 @@ describe('tax classes', () => {
         name: 'Paneer Tikka',
         type: 'veg',
         status: 'active',
+        categoryId: ops.category.id,
         price: 200,
         isAvailable: true,
         isTaxable: true,
@@ -273,6 +275,7 @@ describe('tax classes', () => {
 
   test('an in-use tax class can be deactivated and drops out of the default fallback', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
 
     const tax = await asUser(ws.owner, () =>
       upsertTaxClassAction({
@@ -311,6 +314,7 @@ describe('tax classes', () => {
         name: 'Filter Coffee',
         type: 'veg',
         status: 'active',
+        categoryId: ops.category.id,
         price: 60,
         isAvailable: true,
         isTaxable: true
@@ -323,6 +327,7 @@ describe('tax classes', () => {
 
   test('a retired tax class keeps its items but takes no new ones', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
 
     const tax = await asUser(ws.owner, () =>
       upsertTaxClassAction({
@@ -341,6 +346,7 @@ describe('tax classes', () => {
         name: 'Masala Dosa',
         type: 'veg',
         status: 'active',
+        categoryId: ops.category.id,
         price: 120,
         isAvailable: true,
         isTaxable: true,
@@ -370,6 +376,7 @@ describe('tax classes', () => {
         name: 'Masala Dosa (large)',
         type: 'veg',
         status: 'active',
+        categoryId: ops.category.id,
         price: 150,
         isAvailable: true,
         isTaxable: true,
@@ -386,6 +393,7 @@ describe('tax classes', () => {
           name: 'Idli',
           type: 'veg',
           status: 'active',
+          categoryId: ops.category.id,
           price: 80,
           isAvailable: true,
           isTaxable: true,

@@ -4,7 +4,7 @@ import { and, asc, count, desc, eq, ilike, ne, or } from 'drizzle-orm'
 import { z } from 'zod'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
-import { menuCategoriesTable } from '~/db/schema'
+import { menuCategoriesTable, menuItemsTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { AppError, AppErrorCode, rethrowUniqueViolation } from '~/lib/errors'
 import { assertMenuCategoriesQuota } from '~/lib/plan-limits'
@@ -162,6 +162,27 @@ export const deleteCategoryAction = authActionClient
       'deleteCategoryAction',
       async ({ parsedInput: { id, restaurantId }, ctx: { user } }) => {
         await assertCanManageRestaurant(restaurantId, user.id)
+
+        const [activeItems] = await db
+          .select({ count: count() })
+          .from(menuItemsTable)
+          .where(
+            and(
+              eq(menuItemsTable.categoryId, id),
+              eq(menuItemsTable.restaurantId, restaurantId),
+              eq(menuItemsTable.status, 'active')
+            )
+          )
+
+        const activeCount = activeItems?.count ?? 0
+        if (activeCount > 0) {
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            activeCount === 1
+              ? 'This category still has 1 active menu item. Assign it another category on the Menu page, then delete this category.'
+              : `This category still has ${activeCount} active menu items. Assign them another category on the Menu page, then delete this category.`
+          )
+        }
 
         const [deleted] = await db
           .delete(menuCategoriesTable)
