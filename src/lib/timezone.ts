@@ -91,8 +91,13 @@ export function utcMidnight(key: string): number {
  * Converting a calendar date to an instant has to start from the date itself.
  * Reading it as a UTC instant first and asking which local day that lands in
  * lands a day early for every zone behind UTC.
+ *
+ * Calendar days in URLs and pickers must stay as plain `YYYY-MM-DD` strings and
+ * enter the system through this function. Never carry a calendar day in a
+ * `Date` (for example via `parseAsIsoDate`): UTC midnight plus local getters
+ * shifts the day for every viewer outside UTC.
  */
-function startOfLocalDate(key: string, timeZone: string): Date {
+export function startOfLocalDate(key: string, timeZone: string): Date {
   const tz = resolveTimeZone(timeZone)
   const localMidnight = utcMidnight(key)
 
@@ -106,6 +111,38 @@ function startOfLocalDate(key: string, timeZone: string): Date {
   const second = localMidnight - offsetMs(new Date(first), tz)
 
   return new Date(Math.max(first, second))
+}
+
+/** True when `value` is a real Gregorian `YYYY-MM-DD` calendar day. */
+export function isDateKey(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const [year = 0, month = 0, day = 0] = value.split('-').map(Number)
+  const probe = new Date(Date.UTC(year, month - 1, day))
+  return (
+    probe.getUTCFullYear() === year &&
+    probe.getUTCMonth() === month - 1 &&
+    probe.getUTCDate() === day
+  )
+}
+
+/**
+ * Read the calendar day a date picker produced.
+ *
+ * Pickers hand back a naive local `Date` (year/month/day only). The day the
+ * user tapped is in the local getters, not in `toISOString()`, which rewrites
+ * the day for every zone ahead of UTC.
+ */
+export function dateKeyFromLocalDate(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+/**
+ * Build a naive local `Date` for a calendar day key, suitable for date pickers.
+ * The clock is midnight in the viewer's zone; only the Y/M/D matter.
+ */
+export function localDateFromDateKey(key: string): Date {
+  const [year = 1970, month = 1, day = 1] = key.split('-').map(Number)
+  return new Date(year, month - 1, day)
 }
 
 /**
@@ -163,10 +200,13 @@ export function startOfMonthInTimeZone(instant: Date, timeZone: string): Date {
  *
  * A picker hands back "3 March" as local midnight for whoever is looking at it.
  * What the user meant is the restaurant's 3 March, which is a different instant.
+ *
+ * Only call this with a true picker `Date` (local Y/M/D). Do not pass a Date
+ * that came from parsing a URL as UTC midnight; keep the URL day as a string
+ * and use {@link startOfLocalDate} instead.
  */
 export function calendarDateInTimeZone(date: Date, timeZone: string): Date {
-  const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-  return startOfLocalDate(key, timeZone)
+  return startOfLocalDate(dateKeyFromLocalDate(date), timeZone)
 }
 
 /**

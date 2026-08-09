@@ -12,8 +12,9 @@ import {
 } from '~/components/ui/popover'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
 import { cn } from '~/lib/cn'
+import { lastInclusiveInstant } from '~/lib/dashboard-range'
 import { formatDate } from '~/lib/format-date'
-import { formatDateKey } from '~/lib/timezone'
+import { formatDateKey, localDateFromDateKey } from '~/lib/timezone'
 import {
   PRESET_LABELS,
   QUICK_PRESETS,
@@ -41,23 +42,29 @@ export function DateRangePicker({ timeZone }: { timeZone?: string }) {
     timeZone: zone
   } = useDashboardRange(timeZone)
   const [open, setOpen] = useState(false)
+  // customFrom/customTo are plain YYYY-MM-DD keys; the calendar needs naive Dates.
   const [draft, setDraft] = useState<DateRange | undefined>(
-    customFrom && customTo ? { from: customFrom, to: customTo } : undefined
+    customFrom && customTo
+      ? {
+          from: localDateFromDateKey(customFrom),
+          to: localDateFromDateKey(customTo)
+        }
+      : undefined
   )
 
   // The calendar deals in naive dates, so the restaurant's today has to be
   // expressed as one: a viewer behind the restaurant would otherwise be unable
   // to select the day it is already trading in.
-  const localToday = useMemo(() => {
-    const [year = 1970, month = 1, day = 1] = formatDateKey(new Date(), zone)
-      .split('-')
-      .map(Number)
-    return new Date(year, month - 1, day)
-  }, [zone])
+  const localToday = useMemo(
+    () => localDateFromDateKey(formatDateKey(new Date(), zone)),
+    [zone]
+  )
 
+  // Custom `to` is exclusive (start of the day after the inclusive end). Label
+  // the last included day so "1–3 March" does not read as "1–4 March".
   const label =
     preset === 'custom'
-      ? `${formatDate(from, { short: true, noYear: true, timeZone: zone })} - ${formatDate(to, { short: true, timeZone: zone })}`
+      ? `${formatDate(from, { short: true, noYear: true, timeZone: zone })} - ${formatDate(lastInclusiveInstant(to), { short: true, timeZone: zone })}`
       : PRESET_LABELS[preset]
 
   return (

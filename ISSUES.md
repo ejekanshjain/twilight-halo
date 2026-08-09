@@ -39,26 +39,6 @@ M-10 Base64 dev fallback returns success before assertMember, so with R2 unconfi
 
 M-11 No upload quota. Any member including staff can mint unlimited presigned URLs with no plan check, storage cap, or rate limit. Combined with H-15, storage grows without bound. src/app/actions/uploads.ts:8-31
 
-# Date
-
-C-2. Custom dashboard date range is shifted one day earlier for every viewer outside UTC
-Files: src/components/dashboard/use-dashboard-range.ts:43, :81, :84, :110
-
-The custom range round-trips through nuqs parseAsIsoDate, which parses YYYY-MM-DD as UTC midnight. calendarDateInTimeZone (src/lib/timezone.ts:167-169) then reads that Date with local getters. The two disagree for every viewer not on UTC.
-
-Reproduced at runtime against the project's own helpers:
-
-TZ=UTC url=2026-03-01 -> restaurant day = 2026-03-01
-TZ=America/Los_Angeles url=2026-03-01 -> restaurant day = 2026-02-28
-TZ=Etc/GMT+12 url=2026-03-01 -> restaurant day = 2026-02-28
-TZ=Asia/Kolkata url=2026-03-01 -> restaurant day = 2026-03-01
-
-Zones ahead of UTC break at the other end: toISOString() writes the previous calendar day into the URL, so picking 1 March in Asia/Kolkata stores from=2026-02-28.
-
-Impact: A manager picks 1-3 March to reconcile a weekend's takings and the dashboard reports 28 Feb-2 March. It includes a day that is not theirs and drops 3 March entirely. Revenue, orders, top items, and every chart are wrong with no error. The picker label shows the shifted dates too, so the range looks internally consistent. This is exactly the rule AGENTS.md flags as having already cost a bug.
-
-Fix: Keep the calendar day as a plain YYYY-MM-DD string in the URL and convert straight to an instant via the existing startOfLocalDate(key, zone). Never use a Date as a carrier for a calendar date. Add a test driving picker → URL → resolved instant under three zones.
-
 # Money
 
 H-8. Order and invoice totals are never rounded to currency minor units src/lib/calculation.ts:490, :499, :506; persisted at src/app/(menu)/actions/order.ts:254-260 and src/lib/invoices.ts:392. Only display and the payment/balance layer round to 2 decimal places. An order of ₹33.33 at 18% GST stores total = 117.9882 while the customer pays ₹117.99. Across 1,000 such orders the revenue tile reports ₹117,988.20 and the payments tile ₹117,990.00: a growing gap with no explanation on any screen. For INR the stored value is not expressible in legal tender. Fix: Quantize line and invoice totals at the point of write, allocating the per-line residual so lines sum to the invoice.
