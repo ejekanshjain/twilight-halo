@@ -64,7 +64,7 @@ export const upsertCategoryAction = authActionClient
           const newIsR2Key = isR2Key(newKey)
           const oldIsR2Key = isR2Key(oldKey)
 
-          if (isR2Configured() && newIsR2Key && newKey !== oldKey) {
+          if (newIsR2Key && newKey !== oldKey) {
             await assertOwnedR2Key(newKey, data.restaurantId)
           }
 
@@ -95,18 +95,16 @@ export const upsertCategoryAction = authActionClient
             )
           }
 
-          if (isR2Configured()) {
-            if (newIsR2Key && newKey !== oldKey) {
-              await confirmUpload(
-                newKey,
-                data.restaurantId,
-                oldIsR2Key ? oldKey : null
-              ).catch(err =>
-                console.error('confirmUpload failed (non-fatal):', err)
-              )
-            } else if (!newKey && oldIsR2Key) {
-              await deleteOwnedFile(oldKey, data.restaurantId).catch(() => {})
-            }
+          if (newIsR2Key && newKey !== oldKey) {
+            await confirmUpload(
+              newKey,
+              data.restaurantId,
+              oldIsR2Key ? oldKey : null
+            ).catch(err =>
+              console.error('confirmUpload failed (non-fatal):', err)
+            )
+          } else if (!newKey && oldIsR2Key && isR2Configured()) {
+            await deleteOwnedFile(oldKey, data.restaurantId).catch(() => {})
           }
 
           return updated
@@ -117,7 +115,7 @@ export const upsertCategoryAction = authActionClient
         const newKey = data.imageUrl || null
         const newIsR2Key = isR2Key(newKey)
 
-        if (isR2Configured() && newIsR2Key) {
+        if (newIsR2Key) {
           await assertOwnedR2Key(newKey, data.restaurantId)
         }
 
@@ -142,7 +140,7 @@ export const upsertCategoryAction = authActionClient
           )
         }
 
-        if (isR2Configured() && newIsR2Key) {
+        if (newIsR2Key) {
           await confirmUpload(newKey, data.restaurantId).catch(err =>
             console.error('confirmUpload failed (non-fatal):', err)
           )

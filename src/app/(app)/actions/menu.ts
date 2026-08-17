@@ -55,9 +55,9 @@ export const upsertMenuItemAction = authActionClient
 
       await assertCanManageRestaurant(data.restaurantId, user.id)
 
-      // Fetch old image keys before the transaction deletes them (update path only)
+      const newR2Keys = imageUrls.filter(isR2Key)
       let oldImageKeys: string[] = []
-      if (id && isR2Configured()) {
+      if (id && (isR2Configured() || newR2Keys.length > 0)) {
         const existing = await db
           .select({ url: menuItemImagesTable.url })
           .from(menuItemImagesTable)
@@ -65,11 +65,9 @@ export const upsertMenuItemAction = authActionClient
         oldImageKeys = existing.map(r => r.url).filter(Boolean)
       }
 
-      if (isR2Configured()) {
-        for (const key of imageUrls.filter(isR2Key)) {
-          if (!oldImageKeys.includes(key)) {
-            await assertOwnedR2Key(key, data.restaurantId)
-          }
+      for (const key of newR2Keys) {
+        if (!oldImageKeys.includes(key)) {
+          await assertOwnedR2Key(key, data.restaurantId)
         }
       }
 
@@ -217,19 +215,19 @@ export const upsertMenuItemAction = authActionClient
         return menuItem
       })
 
-      if (isR2Configured()) {
-        const newR2Keys = imageUrls.filter(isR2Key)
-        const oldR2Keys = oldImageKeys.filter(isR2Key)
+      const confirmedR2Keys = imageUrls.filter(isR2Key)
+      const oldR2Keys = oldImageKeys.filter(isR2Key)
 
-        for (const key of newR2Keys) {
-          if (!oldR2Keys.includes(key)) {
-            await confirmUpload(key, data.restaurantId).catch(err =>
-              console.error('confirmUpload failed (non-fatal):', err)
-            )
-          }
+      for (const key of confirmedR2Keys) {
+        if (!oldR2Keys.includes(key)) {
+          await confirmUpload(key, data.restaurantId).catch(err =>
+            console.error('confirmUpload failed (non-fatal):', err)
+          )
         }
+      }
+      if (isR2Configured()) {
         for (const key of oldR2Keys) {
-          if (!newR2Keys.includes(key)) {
+          if (!confirmedR2Keys.includes(key)) {
             await deleteOwnedFile(key, data.restaurantId).catch(() => {})
           }
         }

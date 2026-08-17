@@ -415,7 +415,7 @@ export const updateRestaurantSettingsAction = authActionClient
         const newLogoIsR2Key = isR2Key(newLogoKey)
         const oldLogoIsR2Key = isR2Key(oldLogoKey)
 
-        if (isR2Configured() && newLogoIsR2Key && newLogoKey !== oldLogoKey) {
+        if (newLogoIsR2Key && newLogoKey !== oldLogoKey) {
           await assertOwnedR2Key(newLogoKey, restaurant.id)
         }
 
@@ -444,18 +444,14 @@ export const updateRestaurantSettingsAction = authActionClient
           .where(eq(restaurantsTable.id, parsedInput.id))
           .returning()
 
-        if (isR2Configured()) {
-          if (newLogoIsR2Key && newLogoKey !== oldLogoKey) {
-            // Confirm the new upload and delete the old R2 file if any
-            await confirmUpload(
-              newLogoKey,
-              restaurant.id,
-              oldLogoIsR2Key ? oldLogoKey : null
-            )
-          } else if (!newLogoKey && oldLogoIsR2Key) {
-            // The logo was cleared, so delete the old R2 file.
-            await deleteOwnedFile(oldLogoKey, restaurant.id).catch(() => {})
-          }
+        if (newLogoIsR2Key && newLogoKey !== oldLogoKey) {
+          await confirmUpload(
+            newLogoKey,
+            restaurant.id,
+            oldLogoIsR2Key ? oldLogoKey : null
+          )
+        } else if (!newLogoKey && oldLogoIsR2Key && isR2Configured()) {
+          await deleteOwnedFile(oldLogoKey, restaurant.id).catch(() => {})
         }
 
         return updated
