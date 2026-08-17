@@ -50,21 +50,72 @@ export function isR2Configured(): boolean {
 
 let _r2Client: S3Client | null = null
 
+/**
+ * Builds the R2 S3 client. Exported so presign contract tests use the same
+ * checksum settings as production.
+ *
+ * `requestChecksumCalculation: 'WHEN_REQUIRED'` avoids signing
+ * `x-amz-checksum-crc32=AAAAAA==` (empty body) into presigned PUTs, which
+ * breaks non-empty uploads on backends that validate the header.
+ */
+export function createR2Client(config: {
+  accountId: string
+  accessKeyId: string
+  secretAccessKey: string
+}): S3Client {
+  return new S3Client({
+    region: 'auto',
+    endpoint: `https://${config.accountId}.r2.cloudflarestorage.com`,
+    credentials: {
+      accessKeyId: config.accessKeyId,
+      secretAccessKey: config.secretAccessKey
+    },
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED'
+  })
+}
+
+/**
+ * Presigns a PUT that pins Content-Type in the signature. Without
+ * `signableHeaders`, the AWS presigner leaves content-type unsigned so a
+ * client can upload `text/html` under an image key.
+ */
+export async function presignPutObjectUrl(
+  client: S3Client,
+  params: {
+    bucket: string
+    key: string
+    contentType: string
+    contentLength: number
+    expiresIn: number
+  }
+): Promise<string> {
+  return getSignedUrl(
+    client,
+    new PutObjectCommand({
+      Bucket: params.bucket,
+      Key: params.key,
+      ContentType: params.contentType,
+      ContentLength: params.contentLength
+    }),
+    {
+      expiresIn: params.expiresIn,
+      signableHeaders: new Set(['content-type'])
+    }
+  )
+}
+
 function getR2Client(): S3Client {
   if (_r2Client) return _r2Client
 
-  const configured = isR2Configured()
-  if (!configured) {
+  if (!isR2Configured()) {
     throw new AppError(AppErrorCode.INTERNAL, 'R2 storage is not configured.')
   }
 
-  _r2Client = new S3Client({
-    region: 'auto',
-    endpoint: `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-    credentials: {
-      accessKeyId: env.R2_ACCESS_KEY_ID!,
-      secretAccessKey: env.R2_SECRET_ACCESS_KEY!
-    }
+  _r2Client = createR2Client({
+    accountId: env.R2_ACCOUNT_ID!,
+    accessKeyId: env.R2_ACCESS_KEY_ID!,
+    secretAccessKey: env.R2_SECRET_ACCESS_KEY!
   })
 
   return _r2Client
@@ -167,17 +218,13 @@ export async function generateUploadUrl(params: {
   const fileId = createId()
   const key = `${folder}/${fileId}.${ext}`
 
-  const client = getR2Client()
-  const uploadUrl = await getSignedUrl(
-    client,
-    new PutObjectCommand({
-      Bucket: env.R2_BUCKET_NAME!,
-      Key: key,
-      ContentType: params.mimeType,
-      ContentLength: params.size
-    }),
-    { expiresIn: PRESIGNED_URL_TTL_SECONDS }
-  )
+  const uploadUrl = await presignPutObjectUrl(getR2Client(), {
+    bucket: env.R2_BUCKET_NAME!,
+    key,
+    contentType: params.mimeType,
+    contentLength: params.size,
+    expiresIn: PRESIGNED_URL_TTL_SECONDS
+  })
 
   await db.insert(fileUploadsTable).values({
     id: `file_upload_${fileId}`,

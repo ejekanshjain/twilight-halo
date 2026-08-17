@@ -36,9 +36,9 @@ import {
 } from '../setup/preload'
 
 /**
- * Remove file_uploads rows for the given filter, deleting R2 objects first when
- * storage is configured. Tests can create only the tracking row (presign) and
- * never PUT the object. R2 delete failures are ignored and database rows are always removed.
+ * Remove file_uploads rows for the given filter. Best-effort R2 object delete
+ * first when storage is configured; the database rows are always removed so the
+ * restaurant `restrict` FK cannot block fixture cleanup.
  */
 async function cleanupFileUploads(
   where: ReturnType<typeof inArray>
@@ -52,16 +52,11 @@ async function cleanupFileUploads(
 
   if (isR2Configured()) {
     for (const row of rows) {
-      try {
-        await deleteFile(row.key)
-      } catch {
-        // The object may not exist in presign-only tests. Still delete the database row.
-        await db
-          .delete(fileUploadsTable)
-          .where(eq(fileUploadsTable.key, row.key))
-      }
+      // May throw when the object was never uploaded (presign-only tests).
+      // deleteFile also removes the row on success; the bulk delete below
+      // covers failures and keeps cleanup independent of that side effect.
+      await deleteFile(row.key).catch(() => {})
     }
-    return
   }
 
   await db.delete(fileUploadsTable).where(where)
