@@ -1,25 +1,6 @@
 # Rate Limiting
 
-H-2. No rate limiting exists anywhere in the application A repository-wide search for rate limiting returns nothing, and there is no src/middleware.ts. Better Auth falls back to in-memory storage (src/lib/auth.ts has no rateLimit block), so on any multi-instance or serverless deployment the effective limit is 5 × instance_count per minute and resets on cold start. Unprotected surfaces include: the public order and cart endpoints, the unauthenticated contact form, magic-link sending, invitation sending and resending, restaurant creation, and the AI endpoints. Fix: Add Redis-backed secondaryStorage for Better Auth and an IP-keyed limiter in front of every (menu) write action, the contact form, and the AI actions.
-
-H-4. Unauthenticated contact form has no rate limiting or bot defense src/app/(marketing)/contact-us/actions.ts:8-22. No captcha, honeypot, IP throttle, or dedupe. A script fills contact_leads without bound, and the admin list runs an unindexed ILIKE '%…%' over message, so a large table also makes the admin panel slow.
-
 H-7. Unbounded restaurant creation and unlimited AI spend per account src/app/(app)/actions/restaurants.ts:42, src/app/(app)/actions/menu.ts:267. No cap on restaurants per user, and each creation grants a fresh trial. getItemsFromImages is a raw server action gated only by getAuthSession(): any signed-in account can post 10 images of 5 MB each to Gemini, unlimited times, with no restaurant scope and no plan check. Because the trial out-features the cheapest paid plan and deleteRestaurantAction erases the subscription history, the trial is farmable indefinitely.
-
-# Storage
-
-C-3. Presigned PUT does not pin Content-Type, allowing stored XSS on the storage domain
-File: src/lib/storage.ts:170-180
-
-getSignedUrl is called without signableHeaders. The AWS presigner explicitly places content-type in unsignableHeaders, so the ContentType passed to PutObjectCommand is advisory. Verified by generating a URL with this exact code shape: the result is X-Amz-SignedHeaders=content-length;host. Size is enforced; type is not.
-
-Exploit: Any restaurant member (including staff, who cannot attach an image anywhere in the product) calls generateUploadUrlAction with mimeType: 'image/png', receives a .png key, then performs the PUT with Content-Type: text/html and an HTML body. R2 serves it as HTML. If R2_PUBLIC_URL is a subdomain of the app domain, that is stored XSS on a trusted origin. The existing test asserting that the extension derives from the MIME type gives false confidence: the extension is not what the browser dispatches on.
-
-Fix: Pass signableHeaders: new Set(['content-type']). Confirmed to produce X-Amz-SignedHeaders=content-length;content-type;host. Add X-Content-Type-Options: nosniff at the bucket edge, and a test asserting content-type appears in the signed headers.
-
-H-6. Presigned URL carries an empty-body CRC32 checksum src/lib/storage.ts:61-68. The generated URL includes x-amz-checksum-crc32=AAAAAA%3D%3D, the CRC32 of zero bytes, because the SDK computed it at presign time with no body. On any backend honouring the header, every non-empty PUT fails with BadDigest: uploads broken in production while working in the base64 dev fallback. Fix: Construct the client with requestChecksumCalculation: 'WHEN_REQUIRED'.
-
-H-19. A security regression test is flaky, and the test suite writes to production storage tests/helpers/fixtures.ts:53-64. Independently diagnosed. cleanupFileUploads has inverted logic: it deletes the file_uploads row only when the R2 delete throws. On success the row survives, and the restrict FK then blocks the fixture's restaurant delete, so cleanup() fails and restaurantIds is never cleared, cascading into later tests. Because .env carries all five R2 variables and tests/setup/preload.ts does not mock ~/lib/storage, isR2Configured() is true during bun test: the suite issues real DELETE calls against the production bucket. bunfig.toml retry = 1 usually masks the failure. Observed once in six runs, on the test named cannot set logo to another restaurant's uploaded image key. Fix: Delete the row unconditionally, mock storage in the preload, and unset R2 variables for the test environment.
 
 # Money
 
