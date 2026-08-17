@@ -83,6 +83,7 @@ const PLAN_FEATURES: Record<
     | 'maxMenuItems'
     | 'maxStaffUsers'
     | 'maxOrdersPerMonth'
+    | 'maxStorageMb'
     | 'enableTheme'
     | 'enableOrdering'
     | 'enableInvoicing'
@@ -94,6 +95,7 @@ const PLAN_FEATURES: Record<
     maxMenuItems: 100,
     maxStaffUsers: 5,
     maxOrdersPerMonth: 0,
+    maxStorageMb: 100,
     enableTheme: false,
     enableOrdering: false,
     enableInvoicing: false,
@@ -104,6 +106,7 @@ const PLAN_FEATURES: Record<
     maxMenuItems: 200,
     maxStaffUsers: 20,
     maxOrdersPerMonth: 10000,
+    maxStorageMb: 500,
     enableTheme: true,
     enableOrdering: true,
     enableInvoicing: true,
@@ -114,6 +117,7 @@ const PLAN_FEATURES: Record<
     maxMenuItems: 500,
     maxStaffUsers: 50,
     maxOrdersPerMonth: 100000,
+    maxStorageMb: 2000,
     enableTheme: true,
     enableOrdering: true,
     enableInvoicing: true,

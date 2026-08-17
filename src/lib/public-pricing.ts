@@ -54,6 +54,7 @@ export async function getPublicPlans(): Promise<PublicPlan[]> {
         enable_reviews: true,
         enable_analytics: true,
         max_orders_per_month: plan.maxOrdersPerMonth,
+        max_storage_mb: plan.maxStorageMb,
         enable_theme: plan.enableTheme,
         enable_ordering: plan.enableOrdering,
         enable_invoice_generation: plan.enableInvoicing,

@@ -4,9 +4,11 @@ import { upsertCategoryAction } from '~/app/(app)/actions/categories'
 import { inviteMemberAction } from '~/app/(app)/actions/members'
 import { upsertMenuItemAction } from '~/app/(app)/actions/menu'
 import { upsertTableAction } from '~/app/(app)/actions/tables'
+import { generateUploadUrlAction } from '~/app/actions/uploads'
 import { db } from '~/db'
-import { salesOrdersTable } from '~/db/schema'
-import { assertOrderQuota } from '~/lib/plan-limits'
+import { fileUploadsTable, salesOrdersTable } from '~/db/schema'
+import { assertOrderQuota, assertStorageQuota } from '~/lib/plan-limits'
+import { isR2Configured } from '~/lib/storage'
 import { asUser, expectData, expectServerError, Fixtures } from '../helpers'
 
 describe('plan quotas', () => {
@@ -124,6 +126,99 @@ describe('plan quotas', () => {
       })
     )
     expectData(invite)
+  })
+})
+
+describe('storage quota', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  /** Seeds a tracked upload row that counts toward storage usage. */
+  const seedUpload = async (
+    ws: Awaited<ReturnType<Fixtures['workspace']>>,
+    size: number,
+    opts: { isTemp?: boolean } = {}
+  ) => {
+    const [row] = await db
+      .insert(fileUploadsTable)
+      .values({
+        key: `uploads/restaurants/${ws.restaurant.id}/quota-${size}-${Math.random().toString(36).slice(2, 8)}.png`,
+        originalName: 'quota.png',
+        mimeType: 'image/png',
+        size,
+        isTemp: opts.isTemp ?? false,
+        uploadedBy: ws.owner.id,
+        restaurantId: ws.restaurant.id
+      })
+      .returning()
+    if (!row) throw new Error('Failed to seed file upload')
+    return row
+  }
+
+  test('blocks when confirmed usage plus new bytes exceeds plan storage', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    // 1 MB plan; seed 900 KB confirmed so a 200 KB upload fails.
+    await fx.updatePlan(ws.plan.id, { maxStorageMb: 1 })
+    await seedUpload(ws, 900 * 1024)
+
+    await expect(
+      assertStorageQuota(ws.restaurant.id, 200 * 1024)
+    ).rejects.toThrow('file storage')
+  })
+
+  test('counts temporary uploads toward the cap', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    await fx.updatePlan(ws.plan.id, { maxStorageMb: 1 })
+    await seedUpload(ws, 900 * 1024, { isTemp: true })
+
+    await expect(
+      assertStorageQuota(ws.restaurant.id, 200 * 1024)
+    ).rejects.toThrow('file storage')
+  })
+
+  test('allows uploads that fit under the remaining budget', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    await fx.updatePlan(ws.plan.id, { maxStorageMb: 1 })
+    await seedUpload(ws, 500 * 1024)
+
+    await assertStorageQuota(ws.restaurant.id, 400 * 1024)
+  })
+
+  test('unlimited plan skips the storage sum', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    await fx.updatePlan(ws.plan.id, { maxStorageMb: -1 })
+    await seedUpload(ws, 50 * 1024 * 1024)
+
+    await assertStorageQuota(ws.restaurant.id, 50 * 1024 * 1024)
+  })
+
+  test('scopes usage to one restaurant', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const neighbour = await fx.workspace({ plan: 'pro' })
+    await fx.updatePlan(ws.plan.id, { maxStorageMb: 1 })
+    await seedUpload(neighbour, 5 * 1024 * 1024)
+
+    await assertStorageQuota(ws.restaurant.id, 512 * 1024)
+  })
+
+  test('minting a presigned URL rejects when the restaurant is over quota', async () => {
+    if (!isR2Configured()) return
+
+    const ws = await fx.workspace({ plan: 'pro' })
+    await fx.updatePlan(ws.plan.id, { maxStorageMb: 1 })
+    await seedUpload(ws, 900 * 1024)
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        generateUploadUrlAction({
+          filename: 'overflow.png',
+          mimeType: 'image/png',
+          size: 200 * 1024,
+          restaurantId: ws.restaurant.id
+        })
+      ),
+      'file storage'
+    )
   })
 })
 

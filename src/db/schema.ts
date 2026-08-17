@@ -134,6 +134,7 @@ export const plansTable = pgTable(
     maxMenuItems: integer('max_menu_items').notNull().default(50),
     maxStaffUsers: integer('max_staff_users').notNull().default(5),
     maxOrdersPerMonth: integer('max_orders_per_month').notNull().default(0),
+    maxStorageMb: integer('max_storage_mb').notNull().default(100),
 
     enableTheme: boolean('enable_theme').notNull().default(false),
     enableOrdering: boolean('enable_ordering').notNull().default(false),
@@ -153,7 +154,8 @@ export const plansTable = pgTable(
         table.maxTables,
         table.maxMenuItems,
         table.maxStaffUsers,
-        table.maxOrdersPerMonth
+        table.maxOrdersPerMonth,
+        table.maxStorageMb
       ],
       -1
     )

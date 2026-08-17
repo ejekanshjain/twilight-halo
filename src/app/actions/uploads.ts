@@ -1,5 +1,6 @@
 'use server'
 
+import { assertStorageQuota } from '~/lib/plan-limits'
 import { assertMember } from '~/lib/restaurant-access'
 import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { generateUploadUrl, isR2Configured } from '~/lib/storage'
@@ -11,11 +12,13 @@ export const generateUploadUrlAction = authActionClient
     withWideEvent(
       'generateUploadUrlAction',
       async ({ parsedInput, ctx: { user } }) => {
+        await assertMember(parsedInput.restaurantId, user.id)
+
         if (!isR2Configured()) {
           return { mode: 'base64' as const }
         }
 
-        await assertMember(parsedInput.restaurantId, user.id)
+        await assertStorageQuota(parsedInput.restaurantId, parsedInput.size)
 
         const { uploadUrl, key } = await generateUploadUrl({
           filename: parsedInput.filename,

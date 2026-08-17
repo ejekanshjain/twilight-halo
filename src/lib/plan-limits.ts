@@ -1,9 +1,10 @@
 import 'server-only'
 
-import { and, count, eq, gte, inArray, lt } from 'drizzle-orm'
+import { and, count, eq, gte, inArray, lt, sum } from 'drizzle-orm'
 import { cache } from 'react'
 import { db } from '~/db'
 import {
+  fileUploadsTable,
   menuCategoriesTable,
   menuItemsTable,
   plansTable,
@@ -16,6 +17,8 @@ import {
 import { AppError, AppErrorCode } from '~/lib/errors'
 import { activePlanAssignmentWhere } from '~/lib/plan-assignments'
 import { startOfMonthInTimeZone } from '~/lib/timezone'
+
+const BYTES_PER_MB = 1024 * 1024
 
 type Plan = typeof plansTable.$inferSelect
 
@@ -70,6 +73,21 @@ const getStaffCount = async (restaurantId: string) => {
       )
     )
   return row?.count || 0
+}
+
+const getStorageUsageBytes = async (restaurantId: string) => {
+  const [row] = await db
+    .select({ total: sum(fileUploadsTable.size) })
+    .from(fileUploadsTable)
+    .where(eq(fileUploadsTable.restaurantId, restaurantId))
+  return Number(row?.total ?? 0)
+}
+
+function formatStorageLimit(mb: number): string {
+  if (mb >= 1024 && mb % 1024 === 0) {
+    return `${mb / 1024} GB`
+  }
+  return `${mb} MB`
 }
 
 /**
@@ -199,6 +217,30 @@ export async function assertOrderQuota(restaurantId: string, adding = 1) {
       AppErrorCode.QUOTA_EXCEEDED,
       `This restaurant hit its monthly limit of ${plan.maxOrdersPerMonth} orders. Upgrade your plan to raise it.`,
       { resource: 'orders', limit: plan.maxOrdersPerMonth }
+    )
+  }
+}
+
+/**
+ * Ensures the restaurant has room for `addingBytes` under its plan storage cap.
+ *
+ * Call before minting a presigned upload URL. Usage includes temp uploads.
+ */
+export async function assertStorageQuota(
+  restaurantId: string,
+  addingBytes = 0
+) {
+  const plan = await getRestaurantPlanCached(restaurantId)
+  planRequired(plan)
+  if (plan.maxStorageMb < 0) return
+
+  const limitBytes = plan.maxStorageMb * BYTES_PER_MB
+  const current = await getStorageUsageBytes(restaurantId)
+  if (current + addingBytes > limitBytes) {
+    throw new AppError(
+      AppErrorCode.QUOTA_EXCEEDED,
+      `Your ${plan.name} plan allows up to ${formatStorageLimit(plan.maxStorageMb)} of file storage. Upgrade your plan to add more.`,
+      { resource: 'storage', limit: plan.maxStorageMb }
     )
   }
 }

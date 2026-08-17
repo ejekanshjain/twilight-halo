@@ -27,6 +27,7 @@ describe('getPublicPlans', () => {
         maxMenuItems: 10,
         maxStaffUsers: 2,
         maxOrdersPerMonth: 100,
+        maxStorageMb: 250,
         enableTheme: false,
         enableOrdering: true,
         enableInvoicing: false,
@@ -73,5 +74,6 @@ describe('getPublicPlans', () => {
     expect(found!.prices).toHaveLength(1)
     expect(found!.prices[0]!.displayAmount).toBe('200')
     expect(found!.features.max_tables).toBe(-1)
+    expect(found!.features.max_storage_mb).toBe(250)
   })
 })

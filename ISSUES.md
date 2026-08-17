@@ -21,10 +21,6 @@ H-6. Presigned URL carries an empty-body CRC32 checksum src/lib/storage.ts:61-68
 
 H-19. A security regression test is flaky, and the test suite writes to production storage tests/helpers/fixtures.ts:53-64. Independently diagnosed. cleanupFileUploads has inverted logic: it deletes the file_uploads row only when the R2 delete throws. On success the row survives, and the restrict FK then blocks the fixture's restaurant delete, so cleanup() fails and restaurantIds is never cleared, cascading into later tests. Because .env carries all five R2 variables and tests/setup/preload.ts does not mock ~/lib/storage, isR2Configured() is true during bun test: the suite issues real DELETE calls against the production bucket. bunfig.toml retry = 1 usually masks the failure. Observed once in six runs, on the test named cannot set logo to another restaurant's uploaded image key. Fix: Delete the row unconditionally, mock storage in the preload, and unset R2 variables for the test environment.
 
-M-10 Base64 dev fallback returns success before assertMember, so with R2 unconfigured any authenticated user gets a positive response for a restaurant they do not belong to. Dev and prod diverge in authorization behaviour. src/app/actions/uploads.ts:14-18
-
-M-11 No upload quota. Any member including staff can mint unlimited presigned URLs with no plan check, storage cap, or rate limit. Combined with H-15, storage grows without bound. src/app/actions/uploads.ts:8-31
-
 # Money
 
 H-8. Order and invoice totals are never rounded to currency minor units src/lib/calculation.ts:490, :499, :506; persisted at src/app/(menu)/actions/order.ts:254-260 and src/lib/invoices.ts:392. Only display and the payment/balance layer round to 2 decimal places. An order of ₹33.33 at 18% GST stores total = 117.9882 while the customer pays ₹117.99. Across 1,000 such orders the revenue tile reports ₹117,988.20 and the payments tile ₹117,990.00: a growing gap with no explanation on any screen. For INR the stored value is not expressible in legal tender. Fix: Quantize line and invoice totals at the point of write, allocating the per-line residual so lines sum to the invoice.

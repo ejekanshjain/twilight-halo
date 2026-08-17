@@ -36,6 +36,11 @@ export const features: {
       'Provides restaurants with insights and analytics on customer behavior, order patterns, and sales performance to help them make informed business decisions.'
   },
   {
+    key: 'max_storage_mb',
+    description:
+      'Maximum file storage in megabytes for restaurant logos, category images, and menu photos.'
+  },
+  {
     key: 'enable_theme',
     description:
       'Allows restaurants to customize the appearance of their digital menu enhancing the visual appeal and user experience.'
