@@ -321,28 +321,41 @@ export function PlaceSessionOrderDialog({
                               size="icon"
                               variant="outline"
                               className="size-8"
+                              aria-label={
+                                quantity === 1
+                                  ? `Remove ${item.name}`
+                                  : `Decrease quantity of ${item.name}`
+                              }
                               onClick={() =>
                                 setSimpleQuantity(item, quantity - 1)
                               }
                             >
                               {quantity === 1 ? (
-                                <Trash2 className="text-destructive size-3.5" />
+                                <Trash2
+                                  className="text-destructive size-3.5"
+                                  aria-hidden
+                                />
                               ) : (
-                                <Minus className="size-3.5" />
+                                <Minus className="size-3.5" aria-hidden />
                               )}
                             </Button>
-                            <span className="w-7 text-center font-mono text-sm">
+                            <span
+                              className="w-7 text-center font-mono text-sm"
+                              aria-live="polite"
+                              aria-atomic="true"
+                            >
                               {quantity}
                             </span>
                             <Button
                               size="icon"
                               variant="outline"
                               className="size-8"
+                              aria-label={`Increase quantity of ${item.name}`}
                               onClick={() =>
                                 setSimpleQuantity(item, quantity + 1)
                               }
                             >
-                              <Plus className="size-3.5" />
+                              <Plus className="size-3.5" aria-hidden />
                             </Button>
                           </div>
                         ) : (
@@ -401,28 +414,41 @@ export function PlaceSessionOrderDialog({
                           size="icon"
                           variant="outline"
                           className="size-6"
+                          aria-label={
+                            line.quantity === 1
+                              ? `Remove ${line.name}`
+                              : `Decrease quantity of ${line.name}`
+                          }
                           onClick={() =>
                             setLineQuantity(line.id, line.quantity - 1)
                           }
                         >
                           {line.quantity === 1 ? (
-                            <Trash2 className="text-destructive size-3" />
+                            <Trash2
+                              className="text-destructive size-3"
+                              aria-hidden
+                            />
                           ) : (
-                            <Minus className="size-3" />
+                            <Minus className="size-3" aria-hidden />
                           )}
                         </Button>
-                        <span className="w-6 text-center font-mono text-xs">
+                        <span
+                          className="w-6 text-center font-mono text-xs"
+                          aria-live="polite"
+                          aria-atomic="true"
+                        >
                           {line.quantity}
                         </span>
                         <Button
                           size="icon"
                           variant="outline"
                           className="size-6"
+                          aria-label={`Increase quantity of ${line.name}`}
                           onClick={() =>
                             setLineQuantity(line.id, line.quantity + 1)
                           }
                         >
-                          <Plus className="size-3" />
+                          <Plus className="size-3" aria-hidden />
                         </Button>
                       </div>
                     </div>

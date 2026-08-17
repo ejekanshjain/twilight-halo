@@ -376,6 +376,11 @@ export function OrderDetailClient({
                             size="icon"
                             variant="outline"
                             className="h-7 w-7"
+                            aria-label={
+                              qty <= 1
+                                ? `Remove ${item.itemName}`
+                                : `Decrease quantity of ${item.itemName}`
+                            }
                             onClick={() =>
                               setEditQuantities(prev => ({
                                 ...prev,
@@ -384,18 +389,26 @@ export function OrderDetailClient({
                             }
                           >
                             {qty <= 1 ? (
-                              <Trash2 className="text-destructive h-3 w-3" />
+                              <Trash2
+                                className="text-destructive h-3 w-3"
+                                aria-hidden
+                              />
                             ) : (
-                              <Minus className="h-3 w-3" />
+                              <Minus className="h-3 w-3" aria-hidden />
                             )}
                           </Button>
-                          <span className="w-6 text-center font-mono text-sm">
+                          <span
+                            className="w-6 text-center font-mono text-sm"
+                            aria-live="polite"
+                            aria-atomic="true"
+                          >
                             {qty}
                           </span>
                           <Button
                             size="icon"
                             variant="outline"
                             className="h-7 w-7"
+                            aria-label={`Increase quantity of ${item.itemName}`}
                             onClick={() =>
                               setEditQuantities(prev => ({
                                 ...prev,
@@ -404,7 +417,7 @@ export function OrderDetailClient({
                             }
                             disabled={isRemoved}
                           >
-                            <Plus className="h-3 w-3" />
+                            <Plus className="h-3 w-3" aria-hidden />
                           </Button>
                         </div>
                       )}
@@ -432,6 +445,7 @@ export function OrderDetailClient({
                           size="icon"
                           variant="ghost"
                           className="text-destructive hover:text-destructive hover:bg-destructive/10 h-7 w-7 shrink-0"
+                          aria-label={`Remove ${item.itemName}`}
                           onClick={() =>
                             setEditQuantities(prev => ({
                               ...prev,
@@ -439,7 +453,7 @@ export function OrderDetailClient({
                             }))
                           }
                         >
-                          <Trash2 className="h-3 w-3" />
+                          <Trash2 className="h-3 w-3" aria-hidden />
                         </Button>
                       )}
                       {isEditing && isRemoved && (
@@ -447,6 +461,7 @@ export function OrderDetailClient({
                           size="icon"
                           variant="ghost"
                           className="h-7 w-7 shrink-0"
+                          aria-label={`Restore ${item.itemName}`}
                           onClick={() =>
                             setEditQuantities(prev => ({
                               ...prev,
@@ -454,7 +469,7 @@ export function OrderDetailClient({
                             }))
                           }
                         >
-                          <RotateCcw className="h-3 w-3" />
+                          <RotateCcw className="h-3 w-3" aria-hidden />
                         </Button>
                       )}
                     </div>
