@@ -2,6 +2,7 @@
  * Bun test preload (runs before every test file / worker).
  *
  * - In-memory PGlite Postgres (Electric WASM) via `~/db` mock
+ * - R2 env cleared so storage stays in base64/dev mode (no real bucket I/O)
  * - `react.cache` → identity
  * - `getAuthSession` → AsyncLocalStorage (parallel-safe)
  * - `next/headers` cookies → ALS-scoped cookie jar (parallel-safe guest cart)
@@ -12,6 +13,22 @@ import { mock } from 'bun:test'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+
+// ---------------------------------------------------------------------------
+// Storage: force base64/dev mode (never hit a real R2 bucket from tests)
+// ---------------------------------------------------------------------------
+// Bun loads `.env` before preload. Unsetting these vars is not enough: values
+// come back from the file. Empty strings become undefined via
+// emptyStringAsUndefined in ~/env, so isR2Configured() is false for the suite.
+for (const key of [
+  'R2_ACCOUNT_ID',
+  'R2_ACCESS_KEY_ID',
+  'R2_SECRET_ACCESS_KEY',
+  'R2_BUCKET_NAME',
+  'R2_PUBLIC_URL'
+] as const) {
+  process.env[key] = ''
+}
 
 // Bun does not set the `react-server` export condition, so the real
 // `server-only` package throws. Next.js client builds still fail on it.
