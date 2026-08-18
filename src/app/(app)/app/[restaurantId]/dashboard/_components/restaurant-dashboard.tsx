@@ -26,14 +26,11 @@ import {
 } from '~/components/dashboard/charts'
 import { DashboardLoadError } from '~/components/dashboard/dashboard-load-error'
 import { DateRangePicker } from '~/components/dashboard/date-range-picker'
-import {
-  formatCurrency,
-  formatCurrencyCompact,
-  formatNumber
-} from '~/components/dashboard/format'
+import { formatNumber } from '~/components/dashboard/format'
 import { StatCard } from '~/components/dashboard/stat-card'
 import { useDashboardRange } from '~/components/dashboard/use-dashboard-range'
 import { Badge } from '~/components/ui/badge'
+import { formatCurrency, formatCurrencyCompact } from '~/lib/format-currency'
 import { formatDate } from '~/lib/format-date'
 import { isManagerRole } from '~/lib/rbac'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
@@ -70,8 +67,8 @@ export function RestaurantDashboard() {
   const op = data?.operational
   const fin = data?.financial
 
-  const money = (v: number) => formatCurrency(v, currencyCode)
-  const moneyCompact = (v: number) => formatCurrencyCompact(v, currencyCode)
+  const money = (v: number) => formatCurrency(currencyCode, v)
+  const moneyCompact = (v: number) => formatCurrencyCompact(currencyCode, v)
 
   return (
     <div className="flex flex-col gap-6">
@@ -319,7 +316,7 @@ export function RestaurantDashboard() {
                   title="Customer ratings"
                   description={
                     fin?.rating.count
-                      ? `${fin.rating.average.toFixed(1)} average from ${formatNumber(fin.rating.count)} ratings`
+                      ? `${fin.rating.average.toFixed(1)} all-time average from ${formatNumber(fin.rating.count)} ratings`
                       : 'No ratings yet'
                   }
                   action={
