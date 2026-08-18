@@ -465,6 +465,7 @@ export class Fixtures {
       tableId?: string
       sessionId?: string
       status?: 'pending' | 'preparing' | 'ready' | 'completed' | 'cancelled'
+      source?: 'qr' | 'staff'
       customerName?: string
       customerPhone?: string | null
       customerEmail?: string | null
@@ -485,6 +486,7 @@ export class Fixtures {
         tableId: placement.tableId,
         sessionId: placement.sessionId,
         status: options.status ?? 'completed',
+        source: options.source ?? 'qr',
         customerName: options.customerName ?? 'Test Guest',
         customerPhone: options.customerPhone ?? null,
         customerEmail: options.customerEmail ?? null,

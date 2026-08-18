@@ -17,6 +17,7 @@ import { db } from '~/db'
 import {
   invoiceOrdersTable,
   salesOrderItemsTable,
+  salesOrderSourceEnum,
   salesOrdersTable,
   salesOrderStatusEnum
 } from '~/db/schema'
@@ -99,6 +100,10 @@ export const getOrdersAction = authActionClient
           status: z
             .array(z.enum(salesOrderStatusEnum.enumValues))
             .max(MAX_FILTER_VALUES)
+            .optional(),
+          source: z
+            .array(z.enum(salesOrderSourceEnum.enumValues))
+            .max(MAX_FILTER_VALUES)
             .optional()
         })
         .optional()
@@ -131,6 +136,9 @@ export const getOrdersAction = authActionClient
           : undefined,
         filters?.status && filters.status.length > 0
           ? inArray(salesOrdersTable.status, filters.status)
+          : undefined,
+        filters?.source && filters.source.length > 0
+          ? inArray(salesOrdersTable.source, filters.source)
           : undefined
       )
 

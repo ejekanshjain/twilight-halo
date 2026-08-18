@@ -459,6 +459,7 @@ export const createSessionOrderAction = authActionClient
               restaurantId,
               tableId: session.tableId,
               sessionId,
+              source: 'staff',
               customerName:
                 parsedInput.customerName?.trim() ||
                 `${session.table.name} guest`,

@@ -247,6 +247,7 @@ export const createOrderAction = actionClient
               sessionId,
               cartId,
               guestSessionId,
+              source: 'qr',
               customerName,
               customerPhone,
               customerEmail,

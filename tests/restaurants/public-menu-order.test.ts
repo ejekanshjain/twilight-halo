@@ -70,6 +70,15 @@ describe('public menu ordering (guest checkout)', () => {
     expectData(order)
     expect(order.data.orderNumber).toBeTruthy()
     expect(order.data.id).toBeTruthy()
+
+    const detail = await asUser(ws.owner, () =>
+      getOrderByIdAction({
+        orderId: order.data.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(detail)
+    expect(detail.data.source).toBe('qr')
   })
 
   test('successful checkout clears cart in the same transaction', async () => {

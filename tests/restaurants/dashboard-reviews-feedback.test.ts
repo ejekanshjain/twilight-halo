@@ -104,6 +104,7 @@ describe('dashboard', () => {
     expect(staffDash.data.operational.needsAttention.length).toBeGreaterThan(0)
     for (const item of staffDash.data.operational.needsAttention) {
       expect(item.total).toBeNull()
+      expect(item.source).toBeTruthy()
     }
 
     for (const manager of [ws.owner, ws.admin] as const) {
@@ -119,6 +120,45 @@ describe('dashboard', () => {
         expect(item.total).toBe(75)
       }
     }
+  })
+
+  test('operational dashboard breaks orders down by source', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '40.00' })
+    const menuItem = {
+      id: ops.menuItem.id,
+      name: ops.menuItem.name,
+      price: '40.00'
+    }
+
+    await fx.seedOrder(ws.restaurant, {
+      menuItem,
+      total: '40.00',
+      source: 'qr',
+      status: 'completed'
+    })
+    await fx.seedOrder(ws.restaurant, {
+      menuItem,
+      total: '40.00',
+      source: 'staff',
+      status: 'pending'
+    })
+
+    const from = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+    const to = new Date(Date.now() + 24 * 60 * 60 * 1000)
+    const dash = await asUser(ws.owner, () =>
+      getRestaurantDashboard({ restaurantId: ws.restaurant.id, from, to })
+    )
+    expectData(dash)
+
+    const bySource = new Map(
+      dash.data.operational.orderSourceBreakdown.map(row => [
+        row.source,
+        row.count
+      ])
+    )
+    expect(bySource.get('qr')).toBe(1)
+    expect(bySource.get('staff')).toBe(1)
   })
 
   test('revenue breakdowns only count completed orders, like the Revenue KPI', async () => {

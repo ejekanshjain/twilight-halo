@@ -27,6 +27,7 @@ import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
+import { salesOrderSourceLabel } from '~/lib/sales-order-source'
 import {
   toastActionError,
   toastErrorMessage,
@@ -201,6 +202,7 @@ export function CreateInvoiceDialog({
                       <p className="text-muted-foreground truncate text-xs">
                         {order.customerName}
                         {order.table?.name ? ` · ${order.table.name}` : ''}
+                        {` · ${salesOrderSourceLabel(order.source)}`}
                       </p>
                     </div>
                   </label>

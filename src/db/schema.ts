@@ -40,6 +40,7 @@ import {
   paymentStatusEnum,
   restaurantInvitationStatusEnum,
   restaurantUserRoleEnum,
+  salesOrderSourceEnum,
   salesOrderStatusEnum,
   supportTicketPriorityEnum,
   supportTicketStatusEnum,
@@ -690,6 +691,7 @@ export const salesOrdersTable = pgTable(
       }
     ),
     status: salesOrderStatusEnum('status').default('pending').notNull(),
+    source: salesOrderSourceEnum('source').default('qr').notNull(),
     cancelledAt: commonFieldDefs.date('cancelled_at'),
     cancelledByUserId: varchar('cancelled_by_user_id').references(
       () => usersTable.id,
@@ -721,6 +723,7 @@ export const salesOrdersTable = pgTable(
     index().on(table.restaurantId),
     index().on(table.restaurantId, table.createdAt),
     index().on(table.restaurantId, table.status),
+    index().on(table.restaurantId, table.source),
     index().on(table.sessionId),
     index().on(table.guestSessionId),
     index().on(table.tableId),

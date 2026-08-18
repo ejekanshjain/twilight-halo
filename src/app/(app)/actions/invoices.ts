@@ -299,6 +299,7 @@ export const getInvoiceByIdAction = authActionClient
                   columns: {
                     id: true,
                     orderNumber: true,
+                    source: true,
                     status: true,
                     total: true,
                     currencyCode: true
@@ -374,6 +375,7 @@ export const getUninvoicedOrdersAction = authActionClient
           columns: {
             id: true,
             orderNumber: true,
+            source: true,
             customerName: true,
             customerPhone: true,
             customerEmail: true,

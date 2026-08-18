@@ -89,6 +89,7 @@ export const getRestaurantDashboard = authActionClient
         /* ---------------- Operational (all roles) ---------------- */
         const [
           statusRows,
+          sourceRows,
           todayRow,
           activeSessionsRow,
           activeTablesRow,
@@ -102,6 +103,11 @@ export const getRestaurantDashboard = authActionClient
             .from(salesOrdersTable)
             .where(inRange)
             .groupBy(salesOrdersTable.status),
+          db
+            .select({ source: salesOrdersTable.source, value: count() })
+            .from(salesOrdersTable)
+            .where(inRange)
+            .groupBy(salesOrdersTable.source),
           db
             .select({ value: count() })
             .from(salesOrdersTable)
@@ -154,6 +160,7 @@ export const getRestaurantDashboard = authActionClient
               orderNumber: salesOrdersTable.orderNumber,
               customerName: salesOrdersTable.customerName,
               status: salesOrdersTable.status,
+              source: salesOrdersTable.source,
               total: salesOrdersTable.total,
               createdAt: salesOrdersTable.createdAt,
               tableName: restaurantTablesTable.name
@@ -204,6 +211,10 @@ export const getRestaurantDashboard = authActionClient
             status: r.status,
             count: r.value
           })),
+          orderSourceBreakdown: sourceRows.map(r => ({
+            source: r.source,
+            count: r.value
+          })),
           peakHours: Array.from({ length: 24 }, (_, hour) => ({
             hour,
             orders: peakMap.get(hour) ?? 0
@@ -217,6 +228,7 @@ export const getRestaurantDashboard = authActionClient
             orderNumber: o.orderNumber,
             customerName: o.customerName,
             status: o.status,
+            source: o.source,
             tableName: o.tableName,
             createdAt: o.createdAt,
             total: canSeeFinancials ? toNumber(o.total) : null

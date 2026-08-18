@@ -49,6 +49,7 @@ import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
+import { salesOrderSourceLabel } from '~/lib/sales-order-source'
 import { toastActionError, toastSuccessMessage } from '~/lib/toast-message'
 import { useRestaurantContext } from '../../../../_components/restaurant-context'
 
@@ -399,12 +400,17 @@ export function InvoiceDetailClient({
                     key={link.id}
                     className="flex items-center justify-between gap-2"
                   >
-                    <Link
-                      href={`/app/${restaurantId}/orders/${link.salesOrder.id}`}
-                      className="text-primary font-mono hover:underline"
-                    >
-                      #{link.salesOrder.orderNumber}
-                    </Link>
+                    <div className="min-w-0">
+                      <Link
+                        href={`/app/${restaurantId}/orders/${link.salesOrder.id}`}
+                        className="text-primary font-mono hover:underline"
+                      >
+                        #{link.salesOrder.orderNumber}
+                      </Link>
+                      <p className="text-muted-foreground text-xs">
+                        {salesOrderSourceLabel(link.salesOrder.source)}
+                      </p>
+                    </div>
                     <span className="text-muted-foreground text-xs">
                       {link.releasedAt ? 'Released' : 'Active'}
                     </span>

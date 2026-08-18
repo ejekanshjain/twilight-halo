@@ -719,6 +719,7 @@ describe('session order add-ons and menu availability', () => {
       })
     )
     expectData(detail)
+    expect(detail.data.source).toBe('staff')
     // unit (100 + 40 + 20) * qty 2 = 320
     expect(Number(detail.data.total)).toBe(320)
     expect(detail.data.items).toHaveLength(1)

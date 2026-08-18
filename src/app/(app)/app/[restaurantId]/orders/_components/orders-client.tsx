@@ -16,6 +16,12 @@ import { Badge } from '~/components/ui/badge'
 import { formatCurrency } from '~/lib/format-currency'
 import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
+import {
+  SALES_ORDER_SOURCES,
+  SALES_ORDER_SOURCE_LABELS,
+  type SalesOrderSource,
+  salesOrderSourceLabel
+} from '~/lib/sales-order-source'
 import { getOrdersAction } from '../../../../actions/orders'
 import { useRestaurantContext } from '../../../_components/restaurant-context'
 
@@ -41,6 +47,7 @@ type Order = {
   customerEmail: string | null
   customerNotes: string | null
   status: OrderStatus
+  source: SalesOrderSource
   currencyCode: string
   table: { name: string } | null
   items: OrderItem[]
@@ -104,6 +111,14 @@ export function OrdersClient() {
         { label: 'Completed', value: 'completed' },
         { label: 'Cancelled', value: 'cancelled' }
       ]
+    },
+    {
+      id: 'source',
+      label: 'Source',
+      options: SALES_ORDER_SOURCES.map(source => ({
+        label: SALES_ORDER_SOURCE_LABELS[source],
+        value: source
+      }))
     }
   ]
 
@@ -141,6 +156,16 @@ export function OrdersClient() {
       header: 'Table',
       enableSorting: false,
       cell: ({ row }) => row.original.table?.name || 'N/A'
+    },
+    {
+      accessorKey: 'source',
+      header: 'Source',
+      enableSorting: false,
+      cell: ({ row }) => (
+        <Badge variant="outline">
+          {salesOrderSourceLabel(row.original.source)}
+        </Badge>
+      )
     },
     {
       accessorKey: 'status',
@@ -192,7 +217,7 @@ export function OrdersClient() {
     <div className="space-y-6">
       <PageHeading
         title="Orders"
-        description="Track incoming orders, customer details, and fulfillment status."
+        description="Track incoming orders, customer details, source, and fulfillment status."
         icon={ShoppingBag}
       />
 

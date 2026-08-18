@@ -88,6 +88,11 @@ export const salesOrderStatusEnum = pgEnum('sales_order_status_enum', [
   'cancelled'
 ])
 
+export const salesOrderSourceEnum = pgEnum('sales_order_source_enum', [
+  'qr',
+  'staff'
+])
+
 // ─── Invoice & payment enums ────────────────────────────────────────────────────
 
 export const invoiceStatusEnum = pgEnum('invoice_status_enum', [

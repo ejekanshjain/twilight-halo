@@ -358,6 +358,51 @@ describe('orders', () => {
     expect(pending.data[1]).toBe(1)
   })
 
+  test('list orders filters by source', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+    const menuItem = {
+      id: ops.menuItem.id,
+      name: ops.menuItem.name,
+      price: ops.menuItem.price
+    }
+
+    await fx.seedOrder(ws.restaurant, {
+      menuItem,
+      source: 'qr',
+      status: 'pending'
+    })
+    await fx.seedOrder(ws.restaurant, {
+      menuItem,
+      source: 'staff',
+      status: 'pending'
+    })
+
+    const qrOnly = await asUser(ws.staff, () =>
+      getOrdersAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 10,
+        filters: { source: ['qr'] }
+      })
+    )
+    expectData(qrOnly)
+    expect(qrOnly.data[0]).toHaveLength(1)
+    expect(qrOnly.data[0].every(o => o.source === 'qr')).toBe(true)
+
+    const staffOnly = await asUser(ws.staff, () =>
+      getOrdersAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 10,
+        filters: { source: ['staff'] }
+      })
+    )
+    expectData(staffOnly)
+    expect(staffOnly.data[0]).toHaveLength(1)
+    expect(staffOnly.data[0][0]!.source).toBe('staff')
+  })
+
   test('unauthenticated cannot fetch orders', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
     const result = await asAnonymous(() =>
@@ -1198,6 +1243,26 @@ describe('orders search, filters, and invoice locks', () => {
           orderId: order.id,
           restaurantId: ws.restaurant.id,
           status: 'preparing'
+        })
+      )
+    )
+  })
+
+  test('source filter rejects more than MAX_FILTER_VALUES entries', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectValidationError(
+      await asUser(ws.staff, () =>
+        getOrdersAction({
+          restaurantId: ws.restaurant.id,
+          page: 1,
+          limit: 20,
+          filters: {
+            source: Array.from(
+              { length: MAX_FILTER_VALUES + 1 },
+              () => 'qr' as const
+            )
+          }
         })
       )
     )

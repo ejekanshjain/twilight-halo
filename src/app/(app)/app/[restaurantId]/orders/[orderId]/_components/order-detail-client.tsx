@@ -33,6 +33,7 @@ import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
+import { salesOrderSourceLabel } from '~/lib/sales-order-source'
 import type { SalesOrderStatus } from '~/lib/sales-order-status'
 import {
   toastActionError,
@@ -205,6 +206,7 @@ export function OrderDetailClient({
           >
             {order.status.toUpperCase()}
           </Badge>
+          <Badge variant="outline">{salesOrderSourceLabel(order.source)}</Badge>
           {order.table && (
             <Badge variant="outline" className="font-mono">
               {order.table.name}
@@ -517,6 +519,10 @@ export function OrderDetailClient({
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
+              <div className="text-muted-foreground flex justify-between">
+                <span>Source</span>
+                <span>{salesOrderSourceLabel(order.source)}</span>
+              </div>
               <div className="text-muted-foreground flex justify-between">
                 <span>Subtotal</span>
                 <span>{formatCurrency(currencyCode, order.itemSubtotal)}</span>

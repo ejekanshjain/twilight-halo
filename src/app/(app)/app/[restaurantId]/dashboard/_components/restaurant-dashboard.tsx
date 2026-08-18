@@ -37,6 +37,7 @@ import { Badge } from '~/components/ui/badge'
 import { formatDate } from '~/lib/format-date'
 import { isManagerRole } from '~/lib/rbac'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
+import { salesOrderSourceLabel } from '~/lib/sales-order-source'
 import { useRestaurantContext } from '../../../_components/restaurant-context'
 
 export function RestaurantDashboard() {
@@ -227,6 +228,22 @@ export function RestaurantDashboard() {
               )}
             </ChartCard>
 
+            <ChartCard
+              title="Order source"
+              description="QR menu versus staff-placed orders"
+            >
+              {loading ? (
+                <ChartSkeleton />
+              ) : (
+                <CategoryDonut
+                  data={(op?.orderSourceBreakdown ?? []).map(s => ({
+                    label: salesOrderSourceLabel(s.source),
+                    value: s.count
+                  }))}
+                />
+              )}
+            </ChartCard>
+
             <ChartCard title="Peak hours" description="Orders by hour of day">
               {loading ? (
                 <ChartSkeleton />
@@ -356,8 +373,16 @@ export function RestaurantDashboard() {
               empty="No open orders right now"
               head={
                 canSeeFinancials
-                  ? ['Order', 'Customer', 'Table', 'Status', 'Total', 'Time']
-                  : ['Order', 'Customer', 'Table', 'Status', 'Time']
+                  ? [
+                      'Order',
+                      'Customer',
+                      'Table',
+                      'Source',
+                      'Status',
+                      'Total',
+                      'Time'
+                    ]
+                  : ['Order', 'Customer', 'Table', 'Source', 'Status', 'Time']
               }
               rows={(op?.needsAttention ?? []).map(o => {
                 const cells = [
@@ -370,6 +395,7 @@ export function RestaurantDashboard() {
                   </Link>,
                   o.customerName,
                   o.tableName ?? '-',
+                  salesOrderSourceLabel(o.source),
                   <Badge key={`${o.id}-s`} variant="secondary">
                     {prettyLabel(o.status)}
                   </Badge>,
