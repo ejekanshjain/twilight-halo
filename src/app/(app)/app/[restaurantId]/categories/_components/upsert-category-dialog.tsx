@@ -98,6 +98,9 @@ export function UpsertCategoryDialog({
       queryClient.invalidateQueries({
         queryKey: [`categories-${restaurantId}`]
       })
+      queryClient.invalidateQueries({
+        queryKey: [`menu-category-options-${restaurantId}`]
+      })
     } catch {
       toastErrorMessage()
     }

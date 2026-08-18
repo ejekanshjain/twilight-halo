@@ -1,5 +1,6 @@
 'use client'
 
+import { useQueryClient } from '@tanstack/react-query'
 import { Edit2, ListTree, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
 import {
   parseAsInteger,
@@ -41,6 +42,7 @@ type Category = {
 export default function CategoriesPage() {
   const { id: restaurantId, timezone, role } = useRestaurantContext()
   const canManage = isManagerRole(role)
+  const queryClient = useQueryClient()
 
   const [queryState, setQueryState] = useQueryStates({
     page: parseAsInteger.withDefault(1),
@@ -76,6 +78,9 @@ export default function CategoriesPage() {
 
     toastSuccessMessage('Category deleted successfully')
     void refetch()
+    queryClient.invalidateQueries({
+      queryKey: [`menu-category-options-${restaurantId}`]
+    })
   }
 
   const columns: DataTableColumnDef<Category>[] = [
