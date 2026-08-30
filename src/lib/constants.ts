@@ -198,6 +198,12 @@ export const MAX_TAX_RATE_PERCENT = 100
  */
 export const MAX_MONEY_AMOUNT = 9_999_999_999.99
 
+/**
+ * ISO 4217 allows at most 4 fraction digits (CLF). Payment strings may not
+ * carry more than this; the invoice currency may require fewer.
+ */
+export const MAX_CURRENCY_FRACTION_DIGITS = 4
+
 // ============================================
 // PAYMENT DATE BOUNDS
 // ============================================

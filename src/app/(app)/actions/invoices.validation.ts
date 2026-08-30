@@ -5,7 +5,7 @@ import {
   INVOICE_STATUSES,
   PAYMENT_METHODS
 } from '~/lib/billing-domain'
-import { MAX_ORDER_ITEMS } from '~/lib/constants'
+import { MAX_CURRENCY_FRACTION_DIGITS, MAX_ORDER_ITEMS } from '~/lib/constants'
 import {
   optionalNullableEmailValidation,
   optionalNullableNotesValidation,
@@ -40,7 +40,10 @@ export const closeSessionWithInvoiceSchema = z.object({
 const paymentAmountValidation = z
   .string()
   .trim()
-  .regex(/^\d+(\.\d{1,8})?$/, 'Enter a valid amount')
+  .regex(
+    new RegExp(`^\\d+(\\.\\d{1,${MAX_CURRENCY_FRACTION_DIGITS}})?$`),
+    'Enter a valid amount'
+  )
   .refine(v => Number(v) > 0, 'Amount must be greater than zero')
 
 export const recordPaymentSchema = z.object({

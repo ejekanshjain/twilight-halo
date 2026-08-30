@@ -89,6 +89,7 @@ export const accountsTable = pgTable(
   'accounts',
   {
     id: commonFieldDefs.id('account'),
+    issuer: text('issuer').notNull(),
     accountId: text('account_id').notNull(),
     providerId: text('provider_id').notNull(),
     userId: text('user_id')
@@ -103,7 +104,13 @@ export const accountsTable = pgTable(
     password: text('password'),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.userId)]
+  table => [
+    uniqueIndex('accounts_issuer_accountId_unique_idx').on(
+      table.issuer,
+      table.accountId
+    ),
+    index().on(table.userId)
+  ]
 )
 
 export const verificationsTable = pgTable(
@@ -847,13 +854,15 @@ export const salesOrderItemTaxRatesTable = pgTable(
     rate: commonFieldDefs.priceRequired('rate'),
     exemptionType: taxExemptionTypeEnum('exemption_type').notNull(),
     exemptionValue: commonFieldDefs.priceRequired('exemption_value'),
+    amount: commonFieldDefs.priceOptional('amount'),
     ...commonFieldDefs.dates
   },
   table => [
     index().on(table.salesOrderItemId),
     nonNegativeCheck('sales_order_item_tax_rates_amounts_non_negative', [
       table.rate,
-      table.exemptionValue
+      table.exemptionValue,
+      table.amount
     ])
   ]
 )
@@ -1108,13 +1117,15 @@ export const invoiceItemTaxRatesTable = pgTable(
     rate: commonFieldDefs.priceRequired('rate'),
     exemptionType: taxExemptionTypeEnum('exemption_type').notNull(),
     exemptionValue: commonFieldDefs.priceRequired('exemption_value'),
+    amount: commonFieldDefs.priceOptional('amount'),
     ...commonFieldDefs.dates
   },
   table => [
     index().on(table.invoiceItemId),
     nonNegativeCheck('invoice_item_tax_rates_amounts_non_negative', [
       table.rate,
-      table.exemptionValue
+      table.exemptionValue,
+      table.amount
     ])
   ]
 )
