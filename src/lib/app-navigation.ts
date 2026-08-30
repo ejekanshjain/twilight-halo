@@ -1,6 +1,7 @@
 import {
   Activity,
   BadgePercent,
+  BarChart3,
   FileText,
   Home,
   ListTree,
@@ -84,6 +85,11 @@ export function getAppNavigation(
                 title: 'Reviews',
                 url: `/app/${restaurantId}/reviews`,
                 icon: Star
+              },
+              {
+                title: 'Reports',
+                url: `/app/${restaurantId}/reports`,
+                icon: BarChart3
               }
             ]
           : [])
