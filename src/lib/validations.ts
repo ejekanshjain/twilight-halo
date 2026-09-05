@@ -30,13 +30,10 @@ import {
   MIN_SORT_ORDER
 } from '~/lib/constants'
 import { COUNTRY_CODES } from '~/lib/country'
-import { CURRENCY_CODES, getCurrency } from '~/lib/currency'
+import { getCurrency } from '~/lib/currency'
 import { AppError, AppErrorCode } from '~/lib/errors'
 import { isStoredImageValue } from '~/lib/image-url'
 import { isAtScale } from '~/lib/money'
-
-/** Currency the restaurant bills in. Derived from the country on the server. */
-export const currencyCodeValidation = z.enum(CURRENCY_CODES)
 
 /** ISO 3166-1 alpha-2 code from the country registry. */
 export const countryCodeValidation = z.enum(COUNTRY_CODES)

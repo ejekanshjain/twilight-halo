@@ -9,5 +9,3 @@ export const reportRangeSchema = withDashboardDateRange(
     to: z.coerce.date()
   })
 )
-
-export type ReportRangeInput = z.infer<typeof reportRangeSchema>
