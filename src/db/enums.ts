@@ -65,6 +65,16 @@ export const taxExemptionTypeEnum = pgEnum('tax_exemption_type_enum', [
   'amount'
 ])
 
+/** Where tax rounding happens: per line, or once per rate per invoice. */
+export const taxRoundingEnum = pgEnum('tax_rounding_enum', ['line', 'invoice'])
+
+/** Rounding mode for tax components and discounts. */
+export const roundingModeEnum = pgEnum('rounding_mode_enum', [
+  'half_up',
+  'down',
+  'up'
+])
+
 // ─── Support ticket enums ────────────────────────────────────────────────────
 
 export const supportTicketStatusEnum = pgEnum('support_ticket_status_enum', [
@@ -86,6 +96,11 @@ export const salesOrderStatusEnum = pgEnum('sales_order_status_enum', [
   'ready',
   'completed',
   'cancelled'
+])
+
+export const salesOrderSourceEnum = pgEnum('sales_order_source_enum', [
+  'qr',
+  'staff'
 ])
 
 // ─── Invoice & payment enums ────────────────────────────────────────────────────

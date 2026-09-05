@@ -1,6 +1,5 @@
 'use client'
 
-import { ColumnDef } from '@tanstack/react-table'
 import { Store } from 'lucide-react'
 import {
   parseAsInteger,
@@ -8,11 +7,12 @@ import {
   parseAsString,
   useQueryStates
 } from 'nuqs'
-import { DataTable } from '~/components/data-table'
+import { DataTable, type DataTableColumnDef } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { DataTableFilter } from '~/components/data-table/types'
 import { PageHeading } from '~/components/page-heading'
 import { Badge } from '~/components/ui/badge'
+import { getCountry, isCountryCode } from '~/lib/country'
 import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 import {
@@ -72,7 +72,7 @@ const filters: DataTableFilter[] = [
   }
 ]
 
-const columns: ColumnDef<Restaurant, any>[] = [
+const columns: DataTableColumnDef<Restaurant>[] = [
   {
     accessorKey: 'name',
     header: 'Restaurant',
@@ -112,7 +112,9 @@ const columns: ColumnDef<Restaurant, any>[] = [
         <span className="text-sm">{row.original.city}</span>
         <span className="text-muted-foreground text-xs">
           {row.original.state ? `${row.original.state}, ` : ''}
-          {row.original.country}
+          {isCountryCode(row.original.country)
+            ? getCountry(row.original.country).name
+            : row.original.country}
         </span>
       </div>
     )

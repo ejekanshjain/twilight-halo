@@ -1,0 +1,83 @@
+import { Access } from '../_components/access'
+import { Callout } from '../_components/callout'
+import { DocsRestaurantLink } from '../_components/restaurant-link'
+
+export const metadata = {
+  title: 'Team Access',
+  description:
+    'Invite staff and managers, choose their role, change roles, and remove people who leave.'
+}
+
+# Team Access
+
+Invite the people who work at your restaurant and give each one a role. A role decides which pages they see and what they can change.
+
+<Access roles={['owner', 'admin']} />
+
+Open <DocsRestaurantLink href="/app/[restaurantId]/members">Members</DocsRestaurantLink> under **Configuration** in the sidebar.
+
+## Roles
+
+| Role  | Best for                              | Can do                                                                                                                                                                          |
+| ----- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Owner | The person who created the restaurant | Everything, including transferring ownership and deleting the restaurant                                                                                                        |
+| Admin | Managers                              | Everything an owner can do except transferring ownership and deleting the restaurant                                                                                            |
+| Staff | Waiters, kitchen, counter             | Live sessions, orders, tables, and recording payments on invoices. Staff can view the menu and categories but cannot change them, and do not see money figures on the dashboard |
+
+There is exactly one owner per restaurant. Give people the smallest role that lets them do their job.
+
+## Invite a Team Member
+
+1. Select **Invite member**.
+2. Enter the person's **Email Address**. They must sign in with this exact address to accept.
+3. Choose the **Role**: **Admin** or **Staff**.
+4. Select **Send invitation**.
+
+The person receives an email with a link. When they select it and sign in, they join your restaurant. See [Sign In and Your Account](/docs/account) for what they see.
+
+<Callout variant="note">
+  Invitations expire after 7 days. Your plan limits how many admins and staff a
+  restaurant can have. See [Plans and Limits](/docs/plans-pricing).
+</Callout>
+
+## Track Invitations
+
+The **Invitations** table at the bottom of the page lists every invitation with its status:
+
+| Status   | What it means                    |
+| -------- | -------------------------------- |
+| Pending  | Sent, not accepted yet           |
+| Accepted | The person joined                |
+| Revoked  | You cancelled it                 |
+| Expired  | 7 days passed without acceptance |
+
+For a pending invitation, open the three-dot menu to:
+
+- **Resend invitation**: sends a new email and restarts the 7 days.
+- **Cancel invitation**: the link stops working.
+
+Expired invitations cannot be resent. Send a new invitation instead.
+
+## Change Someone's Role
+
+1. In **Active members**, open the three-dot menu on the person's row.
+2. Select **Change role**, pick the new role, and select **Save**.
+
+The change applies the next time the person loads a page. The owner's role cannot be changed here. To make someone else the owner, transfer ownership. See below.
+
+## Remove a Team Member
+
+Open the three-dot menu on the person's row and select **Remove from restaurant**. They lose access at once. Their past actions, such as orders they placed or payments they recorded, stay in your records.
+
+You cannot remove yourself or the owner.
+
+## Transfer Ownership
+
+Only the owner can do this, from the **Settings** page:
+
+1. Open <DocsRestaurantLink href="/app/[restaurantId]/settings">Settings</DocsRestaurantLink> and scroll to **Ownership**.
+2. Select **Transfer**.
+3. Choose the **New owner** from your current members. If the person is not listed, invite them first and wait for them to accept.
+4. Type `TRANSFER` in the confirmation box and select **Transfer ownership**.
+
+The transfer takes effect at once and cannot be undone by you. You become an admin of the restaurant: you keep every permission except transferring ownership and deleting the restaurant.

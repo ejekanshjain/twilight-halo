@@ -1,7 +1,7 @@
 'use client'
 
-import { motion } from 'framer-motion'
 import { ArrowLeft, CheckCircle2 } from 'lucide-react'
+import { motion } from 'motion/react'
 import Link from 'next/link'
 import { siteConfig } from '~/lib/siteConfig'
 
@@ -68,7 +68,7 @@ export default function DemoPage() {
 
                 <div className="space-y-6">
                   <h4 className="text-[12px] font-black tracking-[0.2em] text-[#0A0A0A] uppercase dark:text-white">
-                    What you'll see:
+                    What you&apos;ll see:
                   </h4>
 
                   <ul className="space-y-5">

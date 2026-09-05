@@ -16,14 +16,10 @@ import {
   salesOrdersTable,
   taxRatesTable
 } from '~/db/schema'
-import {
-  Calc_TaxCalculationType,
-  Calc_TaxExemptionType,
-  Calc_TransactionItem,
-  calculate
-} from '~/lib/calculation'
+import { calculate, type CalcItem } from '~/lib/calculation'
+import { AppError, AppErrorCode } from '~/lib/errors'
 import { assertOrderQuota, getRestaurantPlanCached } from '~/lib/plan-limits'
-import { actionClient } from '~/lib/safe-action'
+import { actionClient, withWideEvent } from '~/lib/safe-action'
 import { stringValidation } from '~/lib/validations'
 import {
   getCartItemsHelper,
@@ -89,7 +85,7 @@ async function getOrCreateActiveTableSession(
     })
 
   if (!created) {
-    throw new Error('Failed to create table session.')
+    throw new AppError(AppErrorCode.INTERNAL, 'Failed to create table session.')
   }
 
   return created.id
@@ -98,24 +94,27 @@ async function getOrCreateActiveTableSession(
 export const createOrderAction = actionClient
   .inputSchema(checkoutSchema)
   .action(
-    async ({
-      parsedInput: {
-        restaurantId,
-        tableId,
-        customerName,
-        customerPhone,
-        customerEmail,
-        customerNotes
-      }
-    }) => {
-      try {
-        const guestSessionId = await handleGuestSession(true)
-        const cartId = await handleCartSession(
+    withWideEvent(
+      'createOrderAction',
+      async ({
+        parsedInput: {
           restaurantId,
           tableId,
-          guestSessionId
-        )
-        if (!cartId) throw new Error('Cart session not found.')
+          customerName,
+          customerPhone,
+          customerEmail,
+          customerNotes
+        }
+      }) => {
+        const guestSessionId = await handleGuestSession(true)
+        const cartId = await handleCartSession({
+          restaurantId,
+          tableId,
+          guestSessionId,
+          create: false
+        })
+        if (!cartId)
+          throw new AppError(AppErrorCode.NOT_FOUND, 'Cart session not found.')
 
         const [restaurant, plan, cartItems, , tableExists] = await Promise.all([
           db.query.restaurantsTable.findFirst({
@@ -123,7 +122,9 @@ export const createOrderAction = actionClient
             columns: {
               id: true,
               enableOrdering: true,
-              currencyCode: true
+              currencyCode: true,
+              taxRounding: true,
+              roundingMode: true
             }
           }),
           getRestaurantPlanCached(restaurantId),
@@ -145,19 +146,23 @@ export const createOrderAction = actionClient
         ])
 
         if (!plan?.enableOrdering || !restaurant?.enableOrdering) {
-          throw new Error('Ordering is currently disabled for this restaurant.')
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            'Ordering is currently disabled for this restaurant.'
+          )
         }
 
         if (!tableExists) {
-          throw new Error('Table not found.')
+          throw new AppError(AppErrorCode.NOT_FOUND, 'Table not found.')
         }
 
         if (!cartItems?.length) {
-          throw new Error('Your cart is empty.')
+          throw new AppError(AppErrorCode.BAD_REQUEST, 'Your cart is empty.')
         }
 
         if (cartItems.some(item => item.error)) {
-          throw new Error(
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
             'Some items in your cart are unavailable or mis-configured. Please review your cart before placing the order.'
           )
         }
@@ -190,7 +195,7 @@ export const createOrderAction = actionClient
           {} as Record<string, typeof allTaxRates>
         )
 
-        const calcItems: Calc_TransactionItem[] = cartItems.map(item => {
+        const calcItems: CalcItem[] = cartItems.map(item => {
           const rates =
             item.isTaxable && item.taxClassId
               ? taxRatesByClassId[item.taxClassId] || []
@@ -200,26 +205,27 @@ export const createOrderAction = actionClient
 
           return {
             id: item.itemId,
-            price: item.priceWithAddOns.toString(),
+            price: item.priceWithAddOns,
             quantity: item.quantity,
             discounts: [],
-            taxCalculationType: isInclusive
-              ? Calc_TaxCalculationType.inclusive
-              : Calc_TaxCalculationType.exclusive,
+            taxCalculationType: isInclusive ? 'inclusive' : 'exclusive',
             taxRates: rates.map(r => ({
               sortOrder: r.priority,
               name: r.name,
               rate: r.rate,
-              exemptionType: Calc_TaxExemptionType.none,
+              exemptionType: 'none' as const,
               exemptionValue: '0'
             }))
           }
         })
 
-        const { overall, itemsWithTotal } = calculate(
-          calcItems,
-          restaurant.currencyCode
-        )
+        // Prices are validated at the currency scale by the engine, so a
+        // mis-scaled menu or add-on price fails here instead of persisting.
+        const { overall, itemsWithTotal } = calculate(calcItems, {
+          currencyCode: restaurant.currencyCode,
+          taxRounding: restaurant.taxRounding,
+          roundingMode: restaurant.roundingMode
+        })
 
         const result = await db.transaction(async tx => {
           const sessionId = await getOrCreateActiveTableSession(tx, {
@@ -239,11 +245,14 @@ export const createOrderAction = actionClient
               sessionId,
               cartId,
               guestSessionId,
+              source: 'qr',
               customerName,
               customerPhone,
               customerEmail,
               customerNotes,
               currencyCode: restaurant.currencyCode,
+              taxRounding: restaurant.taxRounding,
+              roundingMode: restaurant.roundingMode,
               itemSubtotal: overall.item.subtotal,
               itemTotalDiscount: overall.item.totalDiscount,
               itemTotalTax: overall.item.totalTax,
@@ -258,7 +267,7 @@ export const createOrderAction = actionClient
             })
 
           if (!order) {
-            throw new Error('Failed to create order.')
+            throw new AppError(AppErrorCode.INTERNAL, 'Failed to create order.')
           }
 
           for (let i = 0; i < cartItems.length; i++) {
@@ -266,7 +275,8 @@ export const createOrderAction = actionClient
             const calcItem = itemsWithTotal[i]
 
             if (!calcItem || !cartItem) {
-              throw new Error(
+              throw new AppError(
+                AppErrorCode.BAD_REQUEST,
                 'Calculation error: Mismatch between cart items and calculated items'
               )
             }
@@ -279,7 +289,7 @@ export const createOrderAction = actionClient
                 itemName: cartItem.name,
                 categoryName: cartItem.categoryName ?? null,
                 quantity: cartItem.quantity,
-                unitPrice: cartItem.priceWithAddOns.toString(),
+                unitPrice: cartItem.priceWithAddOns,
                 isTaxable: cartItem.isTaxable,
                 taxClassId: cartItem.taxClassId,
                 taxCalculationType: calcItem.taxCalculationType,
@@ -298,15 +308,15 @@ export const createOrderAction = actionClient
                   salesOrderItemId: orderItem!.id,
                   addOnId: addOn.addOnId,
                   addOnName: addOn.name,
-                  unitPrice: addOn.price.toString()
+                  unitPrice: addOn.price
                 }))
               )
             }
 
-            if (calcItem.taxRates?.length) {
+            if (calcItem.taxComponents.length) {
               await tx.insert(salesOrderItemTaxRatesTable).values(
-                calcItem.taxRates.map(r => ({
-                  ...r,
+                calcItem.taxComponents.map(component => ({
+                  ...component,
                   salesOrderItemId: orderItem!.id
                 }))
               )
@@ -321,65 +331,66 @@ export const createOrderAction = actionClient
         })
 
         return result
-      } catch (err) {
-        console.error('Actions Error: createOrderAction', err)
-        throw err instanceof Error ? err : new Error('Failed to place order')
       }
-    }
+    )
   )
 
 export const getRecentGuestOrdersAction = actionClient
   .inputSchema(
     z.object({ restaurantId: stringValidation, tableId: stringValidation })
   )
-  .action(async ({ parsedInput: { restaurantId, tableId } }) => {
-    const activeSession = await db.query.restaurantTableSessionsTable.findFirst(
-      {
-        where: and(
-          eq(restaurantTableSessionsTable.restaurantId, restaurantId),
-          eq(restaurantTableSessionsTable.tableId, tableId),
-          isNull(restaurantTableSessionsTable.endedAt)
-        ),
-        columns: {
-          id: true
-        }
+  .action(
+    withWideEvent(
+      'getRecentGuestOrdersAction',
+      async ({ parsedInput: { restaurantId, tableId } }) => {
+        const activeSession =
+          await db.query.restaurantTableSessionsTable.findFirst({
+            where: and(
+              eq(restaurantTableSessionsTable.restaurantId, restaurantId),
+              eq(restaurantTableSessionsTable.tableId, tableId),
+              isNull(restaurantTableSessionsTable.endedAt)
+            ),
+            columns: {
+              id: true
+            }
+          })
+
+        if (!activeSession) return []
+
+        const guestSessionId = await handleGuestSession()
+
+        if (!guestSessionId) return []
+
+        return await db.query.salesOrdersTable.findMany({
+          where: and(
+            eq(salesOrdersTable.restaurantId, restaurantId),
+            eq(salesOrdersTable.guestSessionId, guestSessionId),
+            eq(salesOrdersTable.sessionId, activeSession.id)
+          ),
+          columns: {
+            id: true,
+            orderNumber: true,
+            status: true,
+            createdAt: true,
+            total: true
+          },
+          with: {
+            items: {
+              columns: {
+                itemName: true,
+                quantity: true
+              }
+            },
+            review: {
+              columns: {
+                rating: true,
+                comment: true
+              }
+            }
+          },
+          orderBy: desc(salesOrdersTable.createdAt),
+          limit: 100
+        })
       }
     )
-
-    if (!activeSession) return []
-
-    const guestSessionId = await handleGuestSession()
-
-    if (!guestSessionId) return []
-
-    return await db.query.salesOrdersTable.findMany({
-      where: and(
-        eq(salesOrdersTable.restaurantId, restaurantId),
-        eq(salesOrdersTable.guestSessionId, guestSessionId),
-        eq(salesOrdersTable.sessionId, activeSession.id)
-      ),
-      columns: {
-        id: true,
-        orderNumber: true,
-        status: true,
-        createdAt: true,
-        total: true
-      },
-      with: {
-        items: {
-          columns: {
-            itemName: true,
-            quantity: true
-          }
-        },
-        review: {
-          columns: {
-            rating: true,
-            comment: true
-          }
-        }
-      },
-      orderBy: desc(salesOrdersTable.createdAt),
-      limit: 100
-    })
-  })
+  )

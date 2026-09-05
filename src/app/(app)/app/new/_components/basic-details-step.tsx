@@ -1,7 +1,9 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import { useEffect, useRef } from 'react'
 import { Controller, useFormContext, useWatch } from 'react-hook-form'
+import { CountryPicker } from '~/components/country-picker'
 import { TimezonePicker } from '~/components/timezone-picker'
 import { Button } from '~/components/ui/button'
 import {
@@ -11,13 +13,7 @@ import {
   FieldTitle
 } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '~/components/ui/select'
+import { getCountry, isCountryCode } from '~/lib/country'
 import type { CreateRestaurantWithMenuForm } from '../../../actions/restaurants.validation'
 
 export function BasicDetailsStep({
@@ -32,9 +28,22 @@ export function BasicDetailsStep({
     register,
     control,
     formState: { errors },
+    getFieldState,
+    setValue,
     trigger
   } = useFormContext<CreateRestaurantWithMenuForm>()
   const country = useWatch({ control, name: 'country' })
+  const countryInfo = isCountryCode(country) ? getCountry(country) : null
+
+  // Follow the country's default timezone until you pick one by hand. The
+  // initial country keeps the browser zone, which is closer for a local owner.
+  const previousCountry = useRef(country)
+  useEffect(() => {
+    if (previousCountry.current === country) return
+    previousCountry.current = country
+    if (!countryInfo || getFieldState('timezone').isDirty) return
+    setValue('timezone', countryInfo.defaultTimeZone, { shouldValidate: true })
+  }, [country, countryInfo, getFieldState, setValue])
 
   const handleContinue = async () => {
     const isStepValid = await trigger([
@@ -48,10 +57,10 @@ export function BasicDetailsStep({
       'state',
       'postalCode',
       'country',
-      'currencyCode',
       'timezone',
       'gstin',
       'pan',
+      'taxNumber',
       'numberOfTables'
     ])
     if (isStepValid) onNext()
@@ -209,17 +218,19 @@ export function BasicDetailsStep({
               </FieldContent>
             </Field>
 
-            <Field orientation="vertical" data-invalid={!!errors.postalCode}>
-              <FieldContent>
-                <FieldTitle>Postal Code</FieldTitle>
-                <Input
-                  placeholder={country === 'USA' ? '10001' : '400001'}
-                  {...register('postalCode')}
-                  aria-invalid={!!errors.postalCode}
-                />
-                <FieldError errors={[errors.postalCode]} />
-              </FieldContent>
-            </Field>
+            {countryInfo?.postalCode ? (
+              <Field orientation="vertical" data-invalid={!!errors.postalCode}>
+                <FieldContent>
+                  <FieldTitle>{countryInfo.postalCode.label}</FieldTitle>
+                  <Input
+                    placeholder={countryInfo.postalCode.example}
+                    {...register('postalCode')}
+                    aria-invalid={!!errors.postalCode}
+                  />
+                  <FieldError errors={[errors.postalCode]} />
+                </FieldContent>
+              </Field>
+            ) : null}
 
             <Field orientation="vertical" data-invalid={!!errors.country}>
               <FieldContent>
@@ -228,18 +239,11 @@ export function BasicDetailsStep({
                   control={control}
                   name="country"
                   render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger
-                        className="w-full"
-                        aria-invalid={!!errors.country}
-                      >
-                        <SelectValue placeholder="Select country" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="India">India</SelectItem>
-                        <SelectItem value="USA">USA</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <CountryPicker
+                      value={field.value}
+                      onChange={field.onChange}
+                      invalid={!!errors.country}
+                    />
                   )}
                 />
                 <FieldError errors={[errors.country]} />
@@ -248,28 +252,18 @@ export function BasicDetailsStep({
 
             <div className="border-border border-t border-dashed sm:col-span-2" />
 
-            <Field orientation="vertical" data-invalid={!!errors.currencyCode}>
+            <Field orientation="vertical">
               <FieldContent>
                 <FieldTitle>Currency</FieldTitle>
-                <Controller
-                  control={control}
-                  name="currencyCode"
-                  render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger
-                        className="w-full"
-                        aria-invalid={!!errors.currencyCode}
-                      >
-                        <SelectValue placeholder="Select currency" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="INR">INR</SelectItem>
-                        <SelectItem value="USD">USD</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  )}
+                <Input
+                  value={countryInfo?.currencyCode ?? ''}
+                  readOnly
+                  disabled
+                  aria-label="Currency, set by the country"
                 />
-                <FieldError errors={[errors.currencyCode]} />
+                <p className="text-muted-foreground text-xs">
+                  Follows the country and cannot change later.
+                </p>
               </FieldContent>
             </Field>
 
@@ -291,35 +285,31 @@ export function BasicDetailsStep({
               </FieldContent>
             </Field>
 
-            {country === 'India' ? (
-              <>
-                <Field orientation="vertical" data-invalid={!!errors.gstin}>
-                  <FieldContent>
-                    <FieldTitle>GSTIN</FieldTitle>
-                    <Input
-                      className="uppercase"
-                      placeholder="e.g. 22AAAAA0000A1Z5"
-                      {...register('gstin')}
-                      aria-invalid={!!errors.gstin}
-                    />
-                    <FieldError errors={[errors.gstin]} />
-                  </FieldContent>
-                </Field>
-
-                <Field orientation="vertical" data-invalid={!!errors.pan}>
-                  <FieldContent>
-                    <FieldTitle>PAN</FieldTitle>
-                    <Input
-                      className="uppercase"
-                      placeholder="e.g. ABCDE1234F"
-                      {...register('pan')}
-                      aria-invalid={!!errors.pan}
-                    />
-                    <FieldError errors={[errors.pan]} />
-                  </FieldContent>
-                </Field>
-              </>
-            ) : null}
+            {countryInfo?.taxIds.map(field => (
+              <Field
+                key={field.key}
+                orientation="vertical"
+                data-invalid={!!errors[field.key]}
+              >
+                <FieldContent>
+                  <FieldTitle className="flex w-full justify-between">
+                    <span>{field.label}</span>
+                    {!field.required ? (
+                      <span className="text-muted-foreground font-normal">
+                        Optional
+                      </span>
+                    ) : null}
+                  </FieldTitle>
+                  <Input
+                    className="uppercase"
+                    placeholder={`e.g. ${field.example}`}
+                    {...register(field.key)}
+                    aria-invalid={!!errors[field.key]}
+                  />
+                  <FieldError errors={[errors[field.key]]} />
+                </FieldContent>
+              </Field>
+            ))}
 
             <Field
               orientation="vertical"

@@ -50,6 +50,10 @@ function partsFormatter(timeZone: string) {
 
 /** Wall-clock fields of `instant` in `timeZone`. */
 function wallClock(instant: Date, timeZone: string) {
+  if (!Number.isFinite(instant.getTime())) {
+    throw new RangeError('Date must be valid')
+  }
+
   const parts = partsFormatter(timeZone).formatToParts(instant)
   const read = (type: Intl.DateTimeFormatPartTypes) =>
     Number(parts.find(p => p.type === type)?.value ?? 0)
@@ -74,12 +78,20 @@ function offsetMs(instant: Date, timeZone: string): number {
 
 /** Calendar date of `instant` in `timeZone`, as `YYYY-MM-DD`. */
 export function formatDateKey(instant: Date, timeZone: string): string {
-  const w = wallClock(instant, resolveTimeZone(timeZone))
+  return formatDateKeyInResolvedZone(instant, resolveTimeZone(timeZone))
+}
+
+function formatDateKeyInResolvedZone(instant: Date, timeZone: string): string {
+  const w = wallClock(instant, timeZone)
   return `${w.year}-${String(w.month).padStart(2, '0')}-${String(w.day).padStart(2, '0')}`
 }
 
 /** Parse a `YYYY-MM-DD` key into the matching UTC midnight, in milliseconds. */
 export function utcMidnight(key: string): number {
+  if (!isDateKey(key)) {
+    throw new RangeError('Date key must be a valid YYYY-MM-DD calendar day')
+  }
+
   const [year = 1970, month = 1, day = 1] = key.split('-').map(Number)
   return Date.UTC(year, month - 1, day)
 }
@@ -91,21 +103,99 @@ export function utcMidnight(key: string): number {
  * Converting a calendar date to an instant has to start from the date itself.
  * Reading it as a UTC instant first and asking which local day that lands in
  * lands a day early for every zone behind UTC.
+ *
+ * Calendar days in URLs and pickers must stay as plain `YYYY-MM-DD` strings and
+ * enter the system through this function. Never carry a calendar day in a
+ * `Date` (for example via `parseAsIsoDate`): UTC midnight plus local getters
+ * shifts the day for every viewer outside UTC.
  */
-function startOfLocalDate(key: string, timeZone: string): Date {
+export function startOfLocalDate(key: string, timeZone: string): Date {
   const tz = resolveTimeZone(timeZone)
   const localMidnight = utcMidnight(key)
 
-  // Two candidates, using the offset either side of a transition. They agree on
-  // an ordinary day. On the day clocks go forward they differ, and the later
-  // one is right: where a zone shifts at midnight the hour 00:00 never happens,
-  // and taking the earlier candidate would put the start of the day inside the
-  // previous one. Where clocks go back and midnight happens twice, both land on
-  // the first occurrence, which is the longer and more useful day.
-  const first = localMidnight - offsetMs(new Date(localMidnight), tz)
-  const second = localMidnight - offsetMs(new Date(first), tz)
+  // Probe both sides of the named day because the offset can change at local
+  // midnight. Each offset yields a possible instant for wall-clock 00:00. Keep
+  // only candidates that fall on the requested local day, then choose the
+  // earliest. This handles all three cases: ordinary midnight, a skipped
+  // midnight whose day starts later, and a repeated midnight whose first
+  // occurrence starts the day.
+  const offsets = new Set<number>()
+  for (const daysFromMidnight of [-2, -1, 0, 1, 2]) {
+    offsets.add(
+      offsetMs(new Date(localMidnight + daysFromMidnight * DAY_MS), tz)
+    )
+  }
 
-  return new Date(Math.max(first, second))
+  // An offset candidate can sit on the far side of the transition. Sampling it
+  // once captures the other offset without assuming transitions are one hour.
+  for (const offset of [...offsets]) {
+    offsets.add(offsetMs(new Date(localMidnight - offset), tz))
+  }
+
+  const candidates = [...offsets]
+    .map(offset => localMidnight - offset)
+    .filter(
+      candidate => formatDateKeyInResolvedZone(new Date(candidate), tz) === key
+    )
+
+  if (candidates.length > 0) {
+    return new Date(Math.min(...candidates))
+  }
+
+  // A political offset change can remove an entire calendar day. Match the
+  // platform's compatible behavior by returning the first instant after that
+  // gap instead of inventing an instant inside a day that never existed.
+  let low = localMidnight - 3 * DAY_MS
+  let high = localMidnight + 3 * DAY_MS
+  while (low + 1 < high) {
+    const middle = Math.floor((low + high) / 2)
+    if (formatDateKeyInResolvedZone(new Date(middle), tz) < key) {
+      low = middle
+    } else {
+      high = middle
+    }
+  }
+  return new Date(high)
+}
+
+/** True when `value` is a real Gregorian `YYYY-MM-DD` calendar day. */
+export function isDateKey(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const [year = 0, month = 0, day = 0] = value.split('-').map(Number)
+  const probe = new Date(Date.UTC(year, month - 1, day))
+  return (
+    probe.getUTCFullYear() === year &&
+    probe.getUTCMonth() === month - 1 &&
+    probe.getUTCDate() === day
+  )
+}
+
+/**
+ * Read the calendar day a date picker produced.
+ *
+ * Pickers hand back a naive local `Date` (year/month/day only). The day the
+ * user tapped is in the local getters, not in `toISOString()`, which rewrites
+ * the day for every zone ahead of UTC.
+ */
+export function dateKeyFromLocalDate(date: Date): string {
+  if (!Number.isFinite(date.getTime())) {
+    throw new RangeError('Date must be valid')
+  }
+
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+/**
+ * Build a naive local `Date` for a calendar day key, suitable for date pickers.
+ * The clock is midnight in the viewer's zone; only the Y/M/D matter.
+ */
+export function localDateFromDateKey(key: string): Date {
+  if (!isDateKey(key)) {
+    throw new RangeError('Date key must be a valid YYYY-MM-DD calendar day')
+  }
+
+  const [year = 1970, month = 1, day = 1] = key.split('-').map(Number)
+  return new Date(year, month - 1, day)
 }
 
 /**
@@ -133,6 +223,10 @@ export function startOfDaysAgoInTimeZone(
   timeZone: string,
   days: number
 ): Date {
+  if (!Number.isInteger(days) || days < 0) {
+    throw new RangeError('Days must be a non-negative integer')
+  }
+
   const key = shiftDateKey(formatDateKey(instant, timeZone), -days)
   return startOfLocalDate(key, timeZone)
 }
@@ -163,10 +257,13 @@ export function startOfMonthInTimeZone(instant: Date, timeZone: string): Date {
  *
  * A picker hands back "3 March" as local midnight for whoever is looking at it.
  * What the user meant is the restaurant's 3 March, which is a different instant.
+ *
+ * Only call this with a true picker `Date` (local Y/M/D). Do not pass a Date
+ * that came from parsing a URL as UTC midnight; keep the URL day as a string
+ * and use {@link startOfLocalDate} instead.
  */
 export function calendarDateInTimeZone(date: Date, timeZone: string): Date {
-  const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-  return startOfLocalDate(key, timeZone)
+  return startOfLocalDate(dateKeyFromLocalDate(date), timeZone)
 }
 
 /**

@@ -40,11 +40,14 @@ import {
   paymentStatusEnum,
   restaurantInvitationStatusEnum,
   restaurantUserRoleEnum,
+  roundingModeEnum,
+  salesOrderSourceEnum,
   salesOrderStatusEnum,
   supportTicketPriorityEnum,
   supportTicketStatusEnum,
   taxCalculationTypeEnum,
-  taxExemptionTypeEnum
+  taxExemptionTypeEnum,
+  taxRoundingEnum
 } from './enums'
 
 export * from './enums'
@@ -88,6 +91,7 @@ export const accountsTable = pgTable(
   'accounts',
   {
     id: commonFieldDefs.id('account'),
+    issuer: text('issuer').notNull(),
     accountId: text('account_id').notNull(),
     providerId: text('provider_id').notNull(),
     userId: text('user_id')
@@ -102,7 +106,13 @@ export const accountsTable = pgTable(
     password: text('password'),
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.userId)]
+  table => [
+    uniqueIndex('accounts_issuer_accountId_unique_idx').on(
+      table.issuer,
+      table.accountId
+    ),
+    index().on(table.userId)
+  ]
 )
 
 export const verificationsTable = pgTable(
@@ -134,6 +144,7 @@ export const plansTable = pgTable(
     maxMenuItems: integer('max_menu_items').notNull().default(50),
     maxStaffUsers: integer('max_staff_users').notNull().default(5),
     maxOrdersPerMonth: integer('max_orders_per_month').notNull().default(0),
+    maxStorageMb: integer('max_storage_mb').notNull().default(100),
 
     enableTheme: boolean('enable_theme').notNull().default(false),
     enableOrdering: boolean('enable_ordering').notNull().default(false),
@@ -153,7 +164,8 @@ export const plansTable = pgTable(
         table.maxTables,
         table.maxMenuItems,
         table.maxStaffUsers,
-        table.maxOrdersPerMonth
+        table.maxOrdersPerMonth,
+        table.maxStorageMb
       ],
       -1
     )
@@ -169,21 +181,21 @@ export const planPricesTable = pgTable(
       .references(() => plansTable.id, { onDelete: 'cascade' }),
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
     cycle: billingCycleEnum('cycle').notNull().default('monthly'),
-    amountInSmallestUnit: integer('amount_in_smallest_unit').notNull(),
-    displayAmount: decimal('display_amount', {
-      precision: 10,
-      scale: 2
-    }).notNull(),
+    /** Plan price at the currency scale, for the pricing page. */
+    displayAmount: commonFieldDefs.priceRequired('display_amount'),
     effectiveFrom: commonFieldDefs.date('effective_from').notNull(),
     ...commonFieldDefs.dates
   },
   table => [
     index().on(table.planId),
     index().on(table.effectiveFrom),
-    nonNegativeCheck('plan_prices_amounts_non_negative', [
-      table.amountInSmallestUnit,
-      table.displayAmount
-    ])
+    unique('plan_prices_plan_currency_cycle_effective_from_key').on(
+      table.planId,
+      table.currencyCode,
+      table.cycle,
+      table.effectiveFrom
+    ),
+    nonNegativeCheck('plan_prices_amounts_non_negative', [table.displayAmount])
   ]
 )
 
@@ -201,18 +213,32 @@ export const restaurantsTable = pgTable(
     addressLine2: varchar('address_line2'),
     city: varchar('city', { length: 100 }).notNull(),
     state: varchar('state', { length: 100 }),
+    /** Empty for countries without postal codes (see `~/lib/country`). */
     postalCode: varchar('postal_code', { length: 20 }).notNull(),
-    country: varchar('country', { length: 100 }).notNull(),
+    /** ISO 3166-1 alpha-2 code from the country registry. */
+    country: varchar('country', { length: 2 }).notNull(),
 
+    /** Derived from the country at creation; immutable. */
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
     timezone: varchar('timezone').notNull(),
+
+    /**
+     * Tax rounding policy and mode, defaulted from the country registry and
+     * snapshotted onto every order and invoice this restaurant creates.
+     */
+    taxRounding: taxRoundingEnum('tax_rounding').notNull().default('line'),
+    roundingMode: roundingModeEnum('rounding_mode')
+      .notNull()
+      .default('half_up'),
 
     enableOrdering: boolean('enable_ordering').notNull().default(false),
     enablePayment: boolean('enable_payment').notNull().default(false),
 
-    // India Tax Fields
+    // India tax ids
     gstin: varchar('gstin'),
     pan: varchar('pan'),
+    /** VAT number, TRN, or registration number for countries that use one. */
+    taxNumber: varchar('tax_number', { length: 50 }),
 
     ownerId: varchar('owner_id')
       .notNull()
@@ -467,6 +493,10 @@ export const menuItemsTable = pgTable(
       'menu_items_compare_at_price_gte_price',
       sql`${table.compareAtPrice} IS NULL OR ${table.compareAtPrice} >= ${table.price}`
     ),
+    check(
+      'menu_items_active_requires_category',
+      sql`${table.status} <> 'active' OR ${table.categoryId} IS NOT NULL`
+    ),
     taxClassMatchesTaxableCheck('menu_items_taxable_has_tax_class', table)
   ]
 )
@@ -678,6 +708,7 @@ export const salesOrdersTable = pgTable(
       }
     ),
     status: salesOrderStatusEnum('status').default('pending').notNull(),
+    source: salesOrderSourceEnum('source').default('qr').notNull(),
     cancelledAt: commonFieldDefs.date('cancelled_at'),
     cancelledByUserId: varchar('cancelled_by_user_id').references(
       () => usersTable.id,
@@ -692,6 +723,11 @@ export const salesOrdersTable = pgTable(
     customerNotes: text('customer_notes'),
 
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
+    /** Rounding policy and mode used to compute this order; audit snapshot. */
+    taxRounding: taxRoundingEnum('tax_rounding').notNull().default('line'),
+    roundingMode: roundingModeEnum('rounding_mode')
+      .notNull()
+      .default('half_up'),
 
     itemSubtotal: commonFieldDefs.priceRequired('item_subtotal'),
     itemTotalDiscount: commonFieldDefs.priceRequired('item_total_discount'),
@@ -709,6 +745,7 @@ export const salesOrdersTable = pgTable(
     index().on(table.restaurantId),
     index().on(table.restaurantId, table.createdAt),
     index().on(table.restaurantId, table.status),
+    index().on(table.restaurantId, table.source),
     index().on(table.sessionId),
     index().on(table.guestSessionId),
     index().on(table.tableId),
@@ -829,16 +866,21 @@ export const salesOrderItemTaxRatesTable = pgTable(
       .references(() => salesOrderItemsTable.id, { onDelete: 'cascade' }),
     sortOrder: integer('sort_order').notNull(),
     name: varchar('name').notNull(),
-    rate: commonFieldDefs.priceRequired('rate'),
+    rate: decimal('rate', { precision: 10, scale: 4 }).notNull(),
     exemptionType: taxExemptionTypeEnum('exemption_type').notNull(),
     exemptionValue: commonFieldDefs.priceRequired('exemption_value'),
+    /** Taxable base and tax amount for this rate on this line, at scale. */
+    taxable: commonFieldDefs.priceRequired('taxable'),
+    amount: commonFieldDefs.priceRequired('amount'),
     ...commonFieldDefs.dates
   },
   table => [
     index().on(table.salesOrderItemId),
     nonNegativeCheck('sales_order_item_tax_rates_amounts_non_negative', [
       table.rate,
-      table.exemptionValue
+      table.exemptionValue,
+      table.taxable,
+      table.amount
     ])
   ]
 )
@@ -914,11 +956,18 @@ export const invoicesTable = pgTable(
     restaurantPostalCode: varchar('restaurant_postal_code', {
       length: 20
     }).notNull(),
+    /** ISO country code at issue time. */
     restaurantCountry: varchar('restaurant_country', {
-      length: 100
+      length: 2
     }).notNull(),
+    restaurantTaxNumber: varchar('restaurant_tax_number', { length: 50 }),
 
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
+    /** Rounding policy and mode used to compute this invoice; audit snapshot. */
+    taxRounding: taxRoundingEnum('tax_rounding').notNull().default('line'),
+    roundingMode: roundingModeEnum('rounding_mode')
+      .notNull()
+      .default('half_up'),
 
     itemSubtotal: commonFieldDefs.priceRequired('item_subtotal'),
     itemTotalDiscount: commonFieldDefs.priceRequired('item_total_discount'),
@@ -1090,16 +1139,51 @@ export const invoiceItemTaxRatesTable = pgTable(
       .references(() => invoiceItemsTable.id, { onDelete: 'cascade' }),
     sortOrder: integer('sort_order').notNull(),
     name: varchar('name').notNull(),
-    rate: commonFieldDefs.priceRequired('rate'),
+    rate: decimal('rate', { precision: 10, scale: 4 }).notNull(),
     exemptionType: taxExemptionTypeEnum('exemption_type').notNull(),
     exemptionValue: commonFieldDefs.priceRequired('exemption_value'),
+    /** Taxable base and tax amount for this rate on this line, at scale. */
+    taxable: commonFieldDefs.priceRequired('taxable'),
+    amount: commonFieldDefs.priceRequired('amount'),
     ...commonFieldDefs.dates
   },
   table => [
     index().on(table.invoiceItemId),
     nonNegativeCheck('invoice_item_tax_rates_amounts_non_negative', [
       table.rate,
-      table.exemptionValue
+      table.exemptionValue,
+      table.taxable,
+      table.amount
+    ])
+  ]
+)
+
+/**
+ * Per-invoice tax table: one row per (name, rate) with the taxable base and
+ * the tax amount as the invoice prints them. Exact under both rounding
+ * policies, whereas summing item rows is only exact under `line`. Future
+ * reports aggregate this table.
+ */
+export const invoiceTaxSummaryTable = pgTable(
+  'invoice_tax_summary',
+  {
+    id: commonFieldDefs.id('invoice_tax_summary'),
+    invoiceId: varchar('invoice_id')
+      .notNull()
+      .references(() => invoicesTable.id, { onDelete: 'cascade' }),
+    sortOrder: integer('sort_order').notNull(),
+    name: varchar('name').notNull(),
+    rate: decimal('rate', { precision: 10, scale: 4 }).notNull(),
+    taxable: commonFieldDefs.priceRequired('taxable'),
+    amount: commonFieldDefs.priceRequired('amount'),
+    ...commonFieldDefs.dates
+  },
+  table => [
+    index().on(table.invoiceId),
+    nonNegativeCheck('invoice_tax_summary_amounts_non_negative', [
+      table.rate,
+      table.taxable,
+      table.amount
     ])
   ]
 )

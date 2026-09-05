@@ -3,7 +3,6 @@
 import { useAction } from 'next-safe-action/hooks'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { createSupportTicketAction } from '~/app/actions/support-tickets'
 import { Button } from '~/components/ui/button'
 import {
@@ -24,6 +23,7 @@ import {
   SelectValue
 } from '~/components/ui/select'
 import { Textarea } from '~/components/ui/textarea'
+import { toastActionError, toastSuccessMessage } from '~/lib/toast-message'
 import {
   supportPriorityOptions,
   type SupportTicketPriority
@@ -47,7 +47,7 @@ export function CreateSupportTicketDialog({
 
   const { execute, isExecuting } = useAction(createSupportTicketAction, {
     onSuccess: ({ data }) => {
-      toast.success('Support ticket created')
+      toastSuccessMessage('Support ticket created')
       setOpen(false)
       setSubject('')
       setMessage('')
@@ -58,7 +58,7 @@ export function CreateSupportTicketDialog({
       }
     },
     onError: ({ error }) => {
-      toast.error(error.serverError || 'Failed to create support ticket')
+      toastActionError(error, 'Failed to create support ticket')
     }
   })
 

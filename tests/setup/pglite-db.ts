@@ -20,6 +20,12 @@ type TestDatabase = PgliteDatabase<typeof fullSchema>
 let initPromise: Promise<TestDatabase> | null = null
 
 async function bootstrap(): Promise<TestDatabase> {
+  // PGlite's Emscripten runtime sets process.exitCode to 99 via proc_exit on
+  // the first WASM query. bun test then exits with that code even when every
+  // assertion passed. Snapshot first, restore only the spurious 99, and leave
+  // any real non-zero code alone.
+  const exitCodeBeforePglite = process.exitCode
+
   const client = new PGlite()
   const db = drizzle({ client, schema: fullSchema })
 
@@ -38,6 +44,13 @@ async function bootstrap(): Promise<TestDatabase> {
   await apply()
 
   await setupDatabase(db as unknown as Parameters<typeof setupDatabase>[0])
+
+  if (process.exitCode === 99) {
+    process.exitCode =
+      exitCodeBeforePglite !== undefined && exitCodeBeforePglite !== 99
+        ? exitCodeBeforePglite
+        : 0
+  }
 
   return db
 }

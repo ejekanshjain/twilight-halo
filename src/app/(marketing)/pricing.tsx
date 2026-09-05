@@ -1,20 +1,30 @@
 'use client'
 
-import { motion } from 'framer-motion'
 import { Check, Shield, Star, X, Zap } from 'lucide-react'
-import { SectionHeader } from '~/components/section-header'
+import { motion } from 'motion/react'
+import Link from 'next/link'
 import { Button } from '~/components/ui/button'
 import { usePricingSelector } from '~/hooks/use-pricing-selector'
 import { cn } from '~/lib/cn'
 import { features } from '~/lib/features'
 import { formatCurrency } from '~/lib/format-currency'
+import { money } from '~/lib/money'
 import { getFeatureLabel, type PublicPlan } from '~/lib/public-pricing-client'
 import { siteConfig } from '~/lib/siteConfig'
+import { SectionHeader } from './section-header'
 
 export function PricingSection({ plans }: { plans: PublicPlan[] }) {
-  const { cycle, setCycle, availableCycles, getPlanPrice } =
-    usePricingSelector(plans)
+  const {
+    cycle,
+    setCycle,
+    currency,
+    setCurrency,
+    availableCycles,
+    availableCurrencies,
+    getPlanPrice
+  } = usePricingSelector(plans)
   const { section } = siteConfig.pricing
+  const showCurrencySelector = availableCurrencies.length > 1
 
   return (
     <section
@@ -33,47 +43,56 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
           accentColor="green"
           className="mb-2"
         />
-
-        {/* Pricing Selectors */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ delay: 0.1, duration: 0.5 }}
-          className="mb-12 flex flex-col items-center gap-4 sm:flex-row sm:justify-center"
-        >
-          <div className="relative flex items-center rounded-xl border border-zinc-200 bg-[#FAFAFA] p-1 dark:border-zinc-800 dark:bg-zinc-900">
-            {availableCycles.includes('monthly') && (
-              <button
-                onClick={() => setCycle('monthly')}
-                className={cn(
-                  'relative z-10 rounded-lg px-5 py-1.5 text-[11px] font-bold transition-all',
-                  cycle === 'monthly'
-                    ? 'bg-white text-[#0A0A0A] shadow-sm dark:bg-zinc-800 dark:text-white'
-                    : 'text-[#71717A]'
-                )}
-              >
-                {section.billing.monthly}
-              </button>
-            )}
-            {availableCycles.includes('annual') && (
-              <button
-                onClick={() => setCycle('annual')}
-                className={cn(
-                  'relative z-10 rounded-lg px-5 py-1.5 text-[11px] font-bold transition-all',
-                  cycle === 'annual'
-                    ? 'bg-white text-[#0A0A0A] shadow-sm dark:bg-zinc-800 dark:text-white'
-                    : 'text-[#71717A]'
-                )}
-              >
-                {section.billing.annual}{' '}
-                <span className="ml-1 text-[9px] text-[#22C55E]">
-                  {section.billing.discount}
-                </span>
-              </button>
-            )}
-          </div>
-        </motion.div>
+        {/* Billing cycle selector */}
+        {availableCycles.length > 1 && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: 0.1, duration: 0.5 }}
+            className="mb-12 flex justify-center"
+          >
+            <div
+              role="group"
+              aria-label="Billing cycle"
+              className="relative flex items-center rounded-xl border border-zinc-200 bg-[#FAFAFA] p-1 dark:border-zinc-800 dark:bg-zinc-900"
+            >
+              {availableCycles.includes('monthly') && (
+                <button
+                  type="button"
+                  onClick={() => setCycle('monthly')}
+                  aria-pressed={cycle === 'monthly'}
+                  className={cn(
+                    'relative z-10 rounded-lg px-5 py-1.5 text-[11px] font-bold transition-all',
+                    cycle === 'monthly'
+                      ? 'bg-white text-[#0A0A0A] shadow-sm dark:bg-zinc-800 dark:text-white'
+                      : 'text-[#71717A]'
+                  )}
+                >
+                  {section.billing.monthly}
+                </button>
+              )}
+              {availableCycles.includes('annual') && (
+                <button
+                  type="button"
+                  onClick={() => setCycle('annual')}
+                  aria-pressed={cycle === 'annual'}
+                  className={cn(
+                    'relative z-10 rounded-lg px-5 py-1.5 text-[11px] font-bold transition-all',
+                    cycle === 'annual'
+                      ? 'bg-white text-[#0A0A0A] shadow-sm dark:bg-zinc-800 dark:text-white'
+                      : 'text-[#71717A]'
+                  )}
+                >
+                  {section.billing.annual}{' '}
+                  <span className="ml-1 text-[9px] text-[#22C55E]">
+                    {section.billing.discount}
+                  </span>
+                </button>
+              )}
+            </div>
+          </motion.div>
+        )}
 
         {/* Pricing Cards Grid */}
         <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:gap-8">
@@ -129,9 +148,7 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
 
                 <div className="mb-4">
                   <div className="flex items-baseline gap-1">
-                    {price &&
-                    price.displayAmount !== '0' &&
-                    price.displayAmount !== '0.00' ? (
+                    {price && !money(price.displayAmount).isZero() ? (
                       <>
                         <span className="text-[32px] font-bold tracking-tighter text-[#0A0A0A] dark:text-white">
                           {formatCurrency(
@@ -152,6 +169,7 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
                 </div>
 
                 <Button
+                  asChild
                   className={cn(
                     'mb-6 h-9 w-full rounded-full text-[12px] font-bold transition-all hover:-translate-y-0.5',
                     isPopular
@@ -159,7 +177,7 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
                       : 'border border-zinc-200 bg-zinc-50 text-[#0A0A0A] hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-white dark:hover:bg-zinc-800'
                   )}
                 >
-                  Get started
+                  <Link href="/login">Get started</Link>
                 </Button>
 
                 <div className="flex-1 space-y-3">
@@ -170,12 +188,14 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
                     {features.map(f => {
                       const hasFeature = plan.features[f.key] ?? false
                       let displayValue = hasFeature?.toString()
-                      let isCheck = hasFeature === true
+                      // -1 is the unlimited sentinel used by plan limits.
+                      const isCheck =
+                        hasFeature === true ||
+                        (typeof hasFeature === 'number' && hasFeature !== 0)
 
                       if (typeof hasFeature === 'number') {
                         if (hasFeature === -1) displayValue = 'Unlimited'
                         else displayValue = `${hasFeature}`
-                        isCheck = hasFeature > 0
                       }
 
                       return (
@@ -206,7 +226,7 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
                               {getFeatureLabel(f.key)}
                             </span>
                             {typeof hasFeature === 'number' &&
-                              hasFeature > 0 && (
+                              hasFeature !== 0 && (
                                 <span className="text-[9px] font-bold text-[#22C55E]">
                                   {displayValue} included
                                 </span>
@@ -221,6 +241,33 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
             )
           })}
         </div>
+
+        {showCurrencySelector && (
+          <div className="mt-10 flex justify-end">
+            <div
+              role="group"
+              aria-label="Currency"
+              className="relative flex items-center rounded-xl border border-zinc-200 bg-[#FAFAFA] p-1 dark:border-zinc-800 dark:bg-zinc-900"
+            >
+              {availableCurrencies.map(code => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => setCurrency(code)}
+                  aria-pressed={currency === code}
+                  className={cn(
+                    'relative z-10 rounded-lg px-4 py-1.5 text-[11px] font-bold transition-all',
+                    currency === code
+                      ? 'bg-white text-[#0A0A0A] shadow-sm dark:bg-zinc-800 dark:text-white'
+                      : 'text-[#71717A]'
+                  )}
+                >
+                  {code}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </section>
   )

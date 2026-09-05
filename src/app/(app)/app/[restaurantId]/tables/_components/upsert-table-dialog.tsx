@@ -4,7 +4,6 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
-import { toast } from 'sonner'
 import { Button } from '~/components/ui/button'
 import {
   Dialog,
@@ -23,6 +22,11 @@ import {
 } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { Switch } from '~/components/ui/switch'
+import {
+  toastErrorMessage,
+  toastIfActionFailed,
+  toastSuccessMessage
+} from '~/lib/toast-message'
 import { upsertTableAction } from '../../../../actions/tables'
 import {
   upsertTableSchema,
@@ -89,23 +93,15 @@ export function UpsertTableDialog({
     try {
       const result = await upsertTableAction(values)
 
-      if (result?.validationErrors) {
-        toast.error('Please check your input.')
-        return
-      }
+      if (toastIfActionFailed(result)) return
 
-      if (result?.serverError) {
-        toast.error(result.serverError)
-        return
-      }
-
-      toast.success(
+      toastSuccessMessage(
         table ? 'Table updated successfully' : 'Table created successfully'
       )
       setOpen(false)
       queryClient.invalidateQueries({ queryKey: [`tables-${restaurantId}`] })
-    } catch (error) {
-      toast.error('An unexpected error occurred.')
+    } catch {
+      toastErrorMessage()
     }
   }
 
@@ -188,7 +184,7 @@ export function UpsertTableDialog({
                 Active Status
               </FieldTitle>
               <p className="text-muted-foreground text-[12px]">
-                Enable or disable this table for bookings.
+                Turn this table on or off for guest ordering.
               </p>
             </div>
             <Switch

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { sanitizeCallbackUrl } from '~/lib/callback-url'
+import { sanitizeAppReturnPath, sanitizeCallbackUrl } from '~/lib/callback-url'
 
 // Everything sanitizeCallbackUrl rejects must be something a browser would
 // resolve off-origin, so each case is checked against URL resolution too.
@@ -42,5 +42,19 @@ describe('sanitizeCallbackUrl', () => {
     // These stay same-origin, so they are safe to honour.
     expect(sanitizeCallbackUrl('/@evil.com')).toBe('/@evil.com')
     expect(sanitizeCallbackUrl('/%5Cevil.com')).toBe('/%5Cevil.com')
+  })
+})
+
+describe('sanitizeAppReturnPath', () => {
+  test('keeps app routes and their query state', () => {
+    expect(sanitizeAppReturnPath('/app/rest_123/orders?status=open')).toBe(
+      '/app/rest_123/orders?status=open'
+    )
+  })
+
+  test('rejects routes outside the app and external URLs', () => {
+    expect(sanitizeAppReturnPath('/docs')).toBeNull()
+    expect(sanitizeAppReturnPath('https://evil.com')).toBeNull()
+    expect(sanitizeAppReturnPath('/app-evasion')).toBeNull()
   })
 })

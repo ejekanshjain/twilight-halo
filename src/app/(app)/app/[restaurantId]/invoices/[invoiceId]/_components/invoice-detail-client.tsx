@@ -11,7 +11,6 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import {
   getInvoiceByIdAction,
   recordPaymentAction,
@@ -43,13 +42,18 @@ import {
 import { Separator } from '~/components/ui/separator'
 import { Textarea } from '~/components/ui/textarea'
 import { PAYMENT_METHOD_LABELS, type PaymentMethod } from '~/lib/billing-domain'
+import { getCountry, isCountryCode } from '~/lib/country'
+import { moneyInputStep } from '~/lib/currency'
 import { formatCurrency } from '~/lib/format-currency'
 import { formatDate, formatDateTime } from '~/lib/format-date'
+import { money } from '~/lib/money'
 import { canManageBilling } from '~/lib/rbac'
 import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
+import { salesOrderSourceLabel } from '~/lib/sales-order-source'
+import { toastActionError, toastSuccessMessage } from '~/lib/toast-message'
 import { useRestaurantContext } from '../../../../_components/restaurant-context'
 
 const METHODS = Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]
@@ -111,50 +115,50 @@ export function InvoiceDetailClient({
     recordPaymentAction,
     {
       onSuccess: () => {
-        toast.success('Payment recorded')
+        toastSuccessMessage('Payment recorded')
         setPayOpen(false)
         setPayAmount('')
         setPayRef('')
         setPayNotes('')
         invalidate()
       },
-      onError: err => toast.error(err.message || 'Failed to record payment')
+      onError: err => toastActionError(err, 'Failed to record payment')
     }
   )
 
   const { mutate: voidPayment, isPending: isVoidingPayment } =
     useSafeActionMutation(voidPaymentAction, {
       onSuccess: () => {
-        toast.success('Payment voided')
+        toastSuccessMessage('Payment voided')
         setVoidPaymentId(null)
         setVoidPaymentReason('')
         invalidate()
       },
-      onError: err => toast.error(err.message || 'Failed to void payment')
+      onError: err => toastActionError(err, 'Failed to void payment')
     })
 
   const { mutate: refundPayment, isPending: isRefunding } =
     useSafeActionMutation(refundPaymentAction, {
       onSuccess: () => {
-        toast.success('Refund recorded')
+        toastSuccessMessage('Refund recorded')
         setRefundPaymentId(null)
         setRefundAmount('')
         setRefundReason('')
         setRefundRef('')
         invalidate()
       },
-      onError: err => toast.error(err.message || 'Failed to record refund')
+      onError: err => toastActionError(err, 'Failed to record refund')
     })
 
   const { mutate: voidInvoice, isPending: isVoidingInvoice } =
     useSafeActionMutation(voidInvoiceAction, {
       onSuccess: () => {
-        toast.success('Invoice voided')
+        toastSuccessMessage('Invoice voided')
         setVoidInvoiceOpen(false)
         setVoidReason('')
         invalidate()
       },
-      onError: err => toast.error(err.message || 'Failed to void invoice')
+      onError: err => toastActionError(err, 'Failed to void invoice')
     })
 
   if (isLoading) {
@@ -180,6 +184,12 @@ export function InvoiceDetailClient({
   }
 
   const currency = invoice.currencyCode
+  const taxNumberLabel =
+    (isCountryCode(invoice.restaurantCountry)
+      ? getCountry(invoice.restaurantCountry).taxIds.find(
+          field => field.key === 'taxNumber'
+        )?.label
+      : undefined) ?? 'Tax number'
   const isIssued = invoice.status === 'issued'
   const canPay =
     isIssued &&
@@ -188,7 +198,7 @@ export function InvoiceDetailClient({
   const canVoidInvoice =
     canReverse &&
     isIssued &&
-    Number(invoice.amountPaid) === 0 &&
+    money(invoice.amountPaid).isZero() &&
     invoice.payments.every(
       p => p.status === 'voided' || p.status === 'refunded'
     )
@@ -242,7 +252,7 @@ export function InvoiceDetailClient({
             <Button
               size="sm"
               onClick={() => {
-                setPayAmount(Number(invoice.balanceDue).toFixed(2))
+                setPayAmount(invoice.balanceDue)
                 setPayOpen(true)
               }}
             >
@@ -297,7 +307,7 @@ export function InvoiceDetailClient({
                 <span className="text-muted-foreground">Subtotal</span>
                 <span>{formatCurrency(currency, invoice.subTotal)}</span>
               </div>
-              {Number(invoice.totalDiscount) > 0 && (
+              {money(invoice.totalDiscount).gt(0) && (
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Discount</span>
                   <span>
@@ -305,12 +315,32 @@ export function InvoiceDetailClient({
                   </span>
                 </div>
               )}
-              {Number(invoice.totalTax) > 0 && (
+              {money(invoice.totalTax).gt(0) && (
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Tax</span>
                   <span>{formatCurrency(currency, invoice.totalTax)}</span>
                 </div>
               )}
+              {invoice.taxSummary.map(row => (
+                <div
+                  key={row.id}
+                  className="text-muted-foreground flex justify-between text-xs"
+                >
+                  <span>
+                    {row.name} {money(row.rate).toString()}% on{' '}
+                    {formatCurrency(currency, row.taxable)}
+                  </span>
+                  <span>{formatCurrency(currency, row.amount)}</span>
+                </div>
+              ))}
+              {invoice.taxRounding === 'invoice' &&
+                invoice.taxSummary.length > 0 && (
+                  <p className="text-muted-foreground text-xs">
+                    Tax is rounded once per rate for the whole invoice. These
+                    rows are the tax figures that count; per-line tax is
+                    informational.
+                  </p>
+                )}
               <div className="flex justify-between text-base font-semibold">
                 <span>Total</span>
                 <span>{formatCurrency(currency, invoice.total)}</span>
@@ -319,7 +349,7 @@ export function InvoiceDetailClient({
                 <span className="text-muted-foreground">Paid (net)</span>
                 <span>{formatCurrency(currency, invoice.amountPaid)}</span>
               </div>
-              {Number(invoice.amountRefunded) > 0 && (
+              {money(invoice.amountRefunded).gt(0) && (
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Refunded</span>
                   <span>
@@ -385,6 +415,16 @@ export function InvoiceDetailClient({
                   GSTIN: {invoice.restaurantGstin}
                 </p>
               )}
+              {invoice.restaurantPan && (
+                <p className="text-muted-foreground">
+                  PAN: {invoice.restaurantPan}
+                </p>
+              )}
+              {invoice.restaurantTaxNumber && (
+                <p className="text-muted-foreground">
+                  {taxNumberLabel}: {invoice.restaurantTaxNumber}
+                </p>
+              )}
             </CardContent>
           </Card>
 
@@ -399,12 +439,17 @@ export function InvoiceDetailClient({
                     key={link.id}
                     className="flex items-center justify-between gap-2"
                   >
-                    <Link
-                      href={`/app/${restaurantId}/orders/${link.salesOrder.id}`}
-                      className="text-primary font-mono hover:underline"
-                    >
-                      #{link.salesOrder.orderNumber}
-                    </Link>
+                    <div className="min-w-0">
+                      <Link
+                        href={`/app/${restaurantId}/orders/${link.salesOrder.id}`}
+                        className="text-primary font-mono hover:underline"
+                      >
+                        #{link.salesOrder.orderNumber}
+                      </Link>
+                      <p className="text-muted-foreground text-xs">
+                        {salesOrderSourceLabel(link.salesOrder.source)}
+                      </p>
+                    </div>
                     <span className="text-muted-foreground text-xs">
                       {link.releasedAt ? 'Released' : 'Active'}
                     </span>
@@ -426,19 +471,18 @@ export function InvoiceDetailClient({
           ) : (
             <div className="space-y-4">
               {invoice.payments.map(payment => {
-                const remaining =
-                  Number(payment.amount) - Number(payment.refundedAmount)
+                const remaining = payment.refundableAmount
                 const canVoidPayment =
                   canReverse &&
                   isIssued &&
                   payment.status === 'completed' &&
-                  Number(payment.refundedAmount) === 0
+                  money(payment.refundedAmount).isZero()
                 const canRefund =
                   canReverse &&
                   isIssued &&
                   payment.status !== 'voided' &&
                   payment.status !== 'refunded' &&
-                  remaining > 0
+                  money(remaining).gt(0)
 
                 return (
                   <div key={payment.id} className="rounded-lg border px-4 py-3">
@@ -490,7 +534,7 @@ export function InvoiceDetailClient({
                         <p className="font-mono font-semibold">
                           {formatCurrency(currency, payment.amount)}
                         </p>
-                        {Number(payment.refundedAmount) > 0 && (
+                        {money(payment.refundedAmount).gt(0) && (
                           <p className="text-muted-foreground text-xs">
                             Refunded{' '}
                             {formatCurrency(currency, payment.refundedAmount)}
@@ -529,7 +573,7 @@ export function InvoiceDetailClient({
                             variant="outline"
                             onClick={() => {
                               setRefundPaymentId(payment.id)
-                              setRefundAmount(remaining.toFixed(2))
+                              setRefundAmount(remaining)
                               setRefundMethod(payment.method as PaymentMethod)
                             }}
                           >
@@ -604,7 +648,9 @@ export function InvoiceDetailClient({
               <Label htmlFor="pay-amount">Amount</Label>
               <Input
                 id="pay-amount"
+                type="number"
                 inputMode="decimal"
+                step={moneyInputStep(currency)}
                 value={payAmount}
                 onChange={e => setPayAmount(e.target.value)}
               />
@@ -731,10 +777,7 @@ export function InvoiceDetailClient({
               {refundTarget
                 ? `Refundable remaining: ${formatCurrency(
                     currency,
-                    (
-                      Number(refundTarget.amount) -
-                      Number(refundTarget.refundedAmount)
-                    ).toFixed(2)
+                    refundTarget.refundableAmount
                   )}`
                 : 'Money returned against this payment.'}
             </DialogDescription>
@@ -762,7 +805,9 @@ export function InvoiceDetailClient({
               <Label htmlFor="refund-amount">Amount</Label>
               <Input
                 id="refund-amount"
+                type="number"
                 inputMode="decimal"
+                step={moneyInputStep(currency)}
                 value={refundAmount}
                 onChange={e => setRefundAmount(e.target.value)}
               />

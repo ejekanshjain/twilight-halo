@@ -9,6 +9,70 @@ import { cartsTable, guestSessionsTable } from '~/db/schema'
 import { GUEST_SESSION_COOKIE_NAME } from '~/lib/constants'
 import { asAnonymous, expectData, Fixtures } from '../helpers'
 
+describe('cart session creation', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('getCartItems does not insert a cart when there is no cookie', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '50.00' })
+
+    await asAnonymous(async () => {
+      const result = await getCartItems({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id
+      })
+      expect(result?.data ?? null).toBeNull()
+
+      const rows = await db.query.cartsTable.findMany({
+        where: eq(cartsTable.restaurantId, ws.restaurant.id),
+        columns: { id: true }
+      })
+      expect(rows).toEqual([])
+    })
+  })
+
+  test('addToCart mints a cart; later getCartItems reuses it without a second insert', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '50.00' })
+
+    await asAnonymous(async () => {
+      await addToCart({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        itemId: ops.menuItem.id,
+        quantity: 1
+      })
+
+      const before = await db.query.cartsTable.findMany({
+        where: eq(cartsTable.restaurantId, ws.restaurant.id),
+        columns: { id: true }
+      })
+      expect(before).toHaveLength(1)
+
+      const cart = await getCartItems({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id
+      })
+      expectData(cart)
+      expect(cart.data).toHaveLength(1)
+
+      const after = await db.query.cartsTable.findMany({
+        where: eq(cartsTable.restaurantId, ws.restaurant.id),
+        columns: { id: true }
+      })
+      expect(after).toHaveLength(1)
+      expect(after[0]!.id).toBe(before[0]!.id)
+    })
+  })
+})
+
 describe('cart guestSessionId claim', () => {
   const fx = new Fixtures()
   afterEach(() => fx.cleanup())
@@ -63,11 +127,20 @@ describe('cart guestSessionId claim', () => {
     const ops = await fx.ops(ws.restaurant, { menuPrice: '50.00' })
 
     await asAnonymous(async () => {
-      const cartId = await handleCartSession(ws.restaurant.id, ops.table.id)
+      const cartId = await handleCartSession({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        create: true
+      })
       expect(cartId).toBeTruthy()
 
       const guestId = await handleGuestSession(true)
-      await handleCartSession(ws.restaurant.id, ops.table.id, guestId)
+      await handleCartSession({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        guestSessionId: guestId,
+        create: false
+      })
 
       const cart = await db.query.cartsTable.findFirst({
         where: eq(cartsTable.id, cartId!),
@@ -86,11 +159,12 @@ describe('cart guestSessionId claim', () => {
 
     await asAnonymous(async () => {
       const firstGuest = await handleGuestSession(true)
-      const cartId = await handleCartSession(
-        ws.restaurant.id,
-        ops.table.id,
-        firstGuest
-      )
+      const cartId = await handleCartSession({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        guestSessionId: firstGuest,
+        create: true
+      })
       expect(cartId).toBeTruthy()
 
       // A distinct guest row (not the cookie-backed session) must not steal the cart
@@ -101,7 +175,12 @@ describe('cart guestSessionId claim', () => {
       expect(secondGuest?.id).toBeTruthy()
       expect(secondGuest!.id).not.toBe(firstGuest)
 
-      await handleCartSession(ws.restaurant.id, ops.table.id, secondGuest!.id)
+      await handleCartSession({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        guestSessionId: secondGuest!.id,
+        create: false
+      })
 
       const cart = await db.query.cartsTable.findFirst({
         where: eq(cartsTable.id, cartId!),

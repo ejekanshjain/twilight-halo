@@ -1,7 +1,6 @@
 'use client'
 
 import { useQueryClient } from '@tanstack/react-query'
-import { ColumnDef } from '@tanstack/react-table'
 import {
   Ban,
   Edit,
@@ -20,7 +19,7 @@ import {
   useQueryStates
 } from 'nuqs'
 import { FC, useState } from 'react'
-import { DataTable } from '~/components/data-table'
+import { DataTable, type DataTableColumnDef } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { DataTableFilter } from '~/components/data-table/types'
 import { PageHeading } from '~/components/page-heading'
@@ -37,7 +36,11 @@ import {
 import { admin } from '~/lib/auth-client'
 import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
-import { toastErrorMessage, toastSuccessMessage } from '~/lib/toast-message'
+import {
+  toastActionError,
+  toastErrorMessage,
+  toastSuccessMessage
+} from '~/lib/toast-message'
 import { getDistinctRoles, getUsers } from '../../../actions/users'
 
 type User = {
@@ -149,14 +152,14 @@ const UserActionsCell: FC<{
               const { error } = await admin.removeUser({ userId })
 
               if (error) {
-                toastErrorMessage(error.message || 'Failed to delete user')
+                toastActionError(error, 'Failed to delete user')
               } else {
                 toastSuccessMessage('User deleted successfully')
                 queryClient.invalidateQueries({ queryKey: ['admin-users'] })
               }
             } catch (error) {
               console.error('Failed to delete user:', error)
-              toastErrorMessage('Failed to delete user')
+              toastActionError(error, 'Failed to delete user')
             } finally {
               setIsLoading(false)
             }
@@ -195,7 +198,7 @@ const getInitials = (name: string) =>
     .toUpperCase()
     .slice(0, 2)
 
-const columns: ColumnDef<User, any>[] = [
+const columns: DataTableColumnDef<User>[] = [
   {
     accessorKey: 'name',
     header: 'User',

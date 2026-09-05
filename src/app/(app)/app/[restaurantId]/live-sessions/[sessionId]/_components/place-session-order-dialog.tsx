@@ -11,7 +11,6 @@ import {
   Trash2
 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
-import { toast } from 'sonner'
 import {
   createSessionOrderAction,
   getOrderableMenuItemsAction
@@ -36,11 +35,18 @@ import {
 } from '~/components/ui/input-group'
 import { Textarea } from '~/components/ui/textarea'
 import { resolveAddOnSelection } from '~/lib/add-ons'
+import { currencyDigits } from '~/lib/currency'
 import { formatCurrency } from '~/lib/format-currency'
+import { money } from '~/lib/money'
 import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
+import {
+  toastActionError,
+  toastErrorMessage,
+  toastSuccessMessage
+} from '~/lib/toast-message'
 
 type OrderableItem = NonNullable<
   Awaited<ReturnType<typeof getOrderableMenuItemsAction>>['data']
@@ -50,13 +56,17 @@ type OrderLine = {
   id: string
   menuItemId: string
   name: string
-  basePrice: number
+  basePrice: string
   quantity: number
-  addOns: { addOnId: string; name: string; price: number }[]
+  addOns: { addOnId: string; name: string; price: string }[]
 }
 
+/** Exact unit price, the same sum the server stores on the order line. */
 const lineUnitPrice = (line: OrderLine) =>
-  line.basePrice + line.addOns.reduce((acc, a) => acc + a.price, 0)
+  line.addOns.reduce(
+    (acc, addOn) => acc.add(money(addOn.price)),
+    money(line.basePrice)
+  )
 
 // Stable key for an item + its add-on selection, so the same item with the
 // same add-ons collapses into a single line (order-agnostic).
@@ -96,7 +106,7 @@ export function PlaceSessionOrderDialog({
     `orderable-menu-items-${restaurantId}`,
     getOrderableMenuItemsAction,
     { restaurantId },
-    { enabled: open, staleTime: 30_000 }
+    { enabled: open, staleTime: 60_000 }
   )
 
   const filteredItems = useMemo(() => {
@@ -110,10 +120,12 @@ export function PlaceSessionOrderDialog({
     })
   }, [menuItems, search])
 
-  const total = lines.reduce(
-    (acc, line) => acc + lineUnitPrice(line) * line.quantity,
-    0
-  )
+  const total = lines
+    .reduce(
+      (acc, line) => acc.add(lineUnitPrice(line).mul(line.quantity)),
+      money(0)
+    )
+    .toString()
 
   const reset = () => {
     setSearch('')
@@ -128,7 +140,7 @@ export function PlaceSessionOrderDialog({
     createSessionOrderAction,
     {
       onSuccess: order => {
-        toast.success(`Order #${order?.orderNumber ?? ''} placed`)
+        toastSuccessMessage(`Order #${order?.orderNumber ?? ''} placed`)
         queryClient.invalidateQueries({
           queryKey: [`orderable-menu-items-${restaurantId}`]
         })
@@ -136,7 +148,7 @@ export function PlaceSessionOrderDialog({
         onOpenChange(false)
         onSuccess()
       },
-      onError: err => toast.error(err.message || 'Failed to place order')
+      onError: err => toastActionError(err, 'Failed to place order')
     }
   )
 
@@ -159,7 +171,7 @@ export function PlaceSessionOrderDialog({
             id: nextLineId(),
             menuItemId: item.id,
             name: item.name,
-            basePrice: Number(item.price),
+            basePrice: item.price,
             quantity: clamped,
             addOns: []
           }
@@ -185,10 +197,11 @@ export function PlaceSessionOrderDialog({
     // Validate + resolve add-ons with the same rules the server enforces.
     const resolution = resolveAddOnSelection(
       item.addOnGroups ?? [],
-      addOnIds ?? []
+      addOnIds ?? [],
+      currencyDigits(currencyCode)
     )
     if (!resolution.valid) {
-      toast.error(resolution.reason)
+      toastErrorMessage(resolution.reason)
       return
     }
 
@@ -220,7 +233,7 @@ export function PlaceSessionOrderDialog({
           id: nextLineId(),
           menuItemId: item.id,
           name: item.name,
-          basePrice: Number(item.price),
+          basePrice: item.price,
           quantity,
           addOns: resolvedAddOns
         }
@@ -317,28 +330,41 @@ export function PlaceSessionOrderDialog({
                               size="icon"
                               variant="outline"
                               className="size-8"
+                              aria-label={
+                                quantity === 1
+                                  ? `Remove ${item.name}`
+                                  : `Decrease quantity of ${item.name}`
+                              }
                               onClick={() =>
                                 setSimpleQuantity(item, quantity - 1)
                               }
                             >
                               {quantity === 1 ? (
-                                <Trash2 className="text-destructive size-3.5" />
+                                <Trash2
+                                  className="text-destructive size-3.5"
+                                  aria-hidden
+                                />
                               ) : (
-                                <Minus className="size-3.5" />
+                                <Minus className="size-3.5" aria-hidden />
                               )}
                             </Button>
-                            <span className="w-7 text-center font-mono text-sm">
+                            <span
+                              className="w-7 text-center font-mono text-sm"
+                              aria-live="polite"
+                              aria-atomic="true"
+                            >
                               {quantity}
                             </span>
                             <Button
                               size="icon"
                               variant="outline"
                               className="size-8"
+                              aria-label={`Increase quantity of ${item.name}`}
                               onClick={() =>
                                 setSimpleQuantity(item, quantity + 1)
                               }
                             >
-                              <Plus className="size-3.5" />
+                              <Plus className="size-3.5" aria-hidden />
                             </Button>
                           </div>
                         ) : (
@@ -381,7 +407,7 @@ export function PlaceSessionOrderDialog({
                         <span className="shrink-0 font-medium">
                           {formatCurrency(
                             currencyCode,
-                            lineUnitPrice(line) * line.quantity
+                            lineUnitPrice(line).mul(line.quantity).toString()
                           )}
                         </span>
                       </div>
@@ -397,28 +423,41 @@ export function PlaceSessionOrderDialog({
                           size="icon"
                           variant="outline"
                           className="size-6"
+                          aria-label={
+                            line.quantity === 1
+                              ? `Remove ${line.name}`
+                              : `Decrease quantity of ${line.name}`
+                          }
                           onClick={() =>
                             setLineQuantity(line.id, line.quantity - 1)
                           }
                         >
                           {line.quantity === 1 ? (
-                            <Trash2 className="text-destructive size-3" />
+                            <Trash2
+                              className="text-destructive size-3"
+                              aria-hidden
+                            />
                           ) : (
-                            <Minus className="size-3" />
+                            <Minus className="size-3" aria-hidden />
                           )}
                         </Button>
-                        <span className="w-6 text-center font-mono text-xs">
+                        <span
+                          className="w-6 text-center font-mono text-xs"
+                          aria-live="polite"
+                          aria-atomic="true"
+                        >
                           {line.quantity}
                         </span>
                         <Button
                           size="icon"
                           variant="outline"
                           className="size-6"
+                          aria-label={`Increase quantity of ${line.name}`}
                           onClick={() =>
                             setLineQuantity(line.id, line.quantity + 1)
                           }
                         >
-                          <Plus className="size-3" />
+                          <Plus className="size-3" aria-hidden />
                         </Button>
                       </div>
                     </div>

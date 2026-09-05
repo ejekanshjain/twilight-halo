@@ -10,7 +10,7 @@ import {
   menuItemImagesTable,
   menuItemsTable
 } from '~/db/schema'
-import { actionClient } from '~/lib/safe-action'
+import { actionClient, withWideEvent } from '~/lib/safe-action'
 import { resolveImageUrl } from '~/lib/storage'
 import { stringValidation } from '~/lib/validations'
 
@@ -20,8 +20,8 @@ const getMenuItems = actionClient
       restaurantId: stringValidation
     })
   )
-  .action(async ({ parsedInput: { restaurantId } }) => {
-    try {
+  .action(
+    withWideEvent('getMenuItems', async ({ parsedInput: { restaurantId } }) => {
       const menuItems = await db.query.menuItemsTable.findMany({
         where: and(
           eq(menuItemsTable.restaurantId, restaurantId),
@@ -93,10 +93,7 @@ const getMenuItems = actionClient
             }
           : null
       }))
-    } catch (err) {
-      console.error('Actions Error: getMenuItems', err)
-      return null
-    }
-  })
+    })
+  )
 
 export const getMenuItemsCached = cache(getMenuItems)

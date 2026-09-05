@@ -5,7 +5,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
-import { toast } from 'sonner'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
 import {
@@ -20,6 +19,7 @@ import {
 import {
   Field,
   FieldContent,
+  FieldDescription,
   FieldError,
   FieldTitle
 } from '~/components/ui/field'
@@ -33,6 +33,14 @@ import {
   SelectValue
 } from '~/components/ui/select'
 import { Textarea } from '~/components/ui/textarea'
+import { MAX_MENU_ITEM_IMAGES } from '~/lib/constants'
+import { currencyDigits, moneyInputStep } from '~/lib/currency'
+import { moneyString } from '~/lib/money'
+import {
+  toastErrorMessage,
+  toastIfActionFailed,
+  toastSuccessMessage
+} from '~/lib/toast-message'
 import { FileUpload } from '../../../../../../components/file-upload'
 import {
   getMenuItemImagesAction,
@@ -84,8 +92,7 @@ export function UpsertMenuItemDialog({
   >([])
   const slotCounter = useRef(0)
   const { currencyCode } = useRestaurantContext()
-
-  const MAX_IMAGES = 5
+  const digits = currencyDigits(currencyCode)
 
   const {
     register,
@@ -101,7 +108,7 @@ export function UpsertMenuItemDialog({
       restaurantId: restaurantId,
       name: item?.name || '',
       description: item?.description || '',
-      price: item?.price ? parseFloat(item.price) : 0,
+      price: item?.price ? moneyString(item.price, digits) : '',
       type: (item?.type as any) || 'veg',
       status: (item?.status as any) || 'draft',
       categoryId: item?.categoryId || '',
@@ -135,7 +142,7 @@ export function UpsertMenuItemDialog({
       restaurantId: restaurantId,
       name: item?.name || '',
       description: item?.description || '',
-      price: item?.price ? parseFloat(item.price) : 0,
+      price: item?.price ? moneyString(item.price, digits) : '',
       type: (item?.type as any) || 'veg',
       status: (item?.status as any) || 'draft',
       categoryId: item?.categoryId || '',
@@ -149,24 +156,36 @@ export function UpsertMenuItemDialog({
         ''
     })
 
-    if (item?.id) {
-      getMenuItemImagesAction({ menuItemId: item.id, restaurantId }).then(
-        result => {
-          const images = result?.data ?? []
-          setImageSlots(
-            images.map(img => ({
-              id: `existing-${slotCounter.current++}`,
-              key: img.key,
-              currentUrl: img.resolvedUrl
-            }))
-          )
-        }
-      )
-    } else {
-      setImageSlots([])
+    if (!item?.id) return
+
+    let cancelled = false
+    getMenuItemImagesAction({ menuItemId: item.id, restaurantId }).then(
+      result => {
+        if (cancelled) return
+        const images = result?.data ?? []
+        setImageSlots(
+          images.map(img => ({
+            id: `existing-${slotCounter.current++}`,
+            key: img.key,
+            currentUrl: img.resolvedUrl
+          }))
+        )
+      }
+    )
+    return () => {
+      cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, item?.id, reset])
+
+  function handleOpenChange(next: boolean) {
+    // Clear image slots in the open/close event so create mode starts empty
+    // and edit mode does not flash stale images before the fetch returns.
+    if (!next || !item?.id) {
+      setImageSlots([])
+    }
+    setOpen(next)
+  }
 
   async function onSubmit(values: UpsertMenuItemForm) {
     try {
@@ -175,33 +194,25 @@ export function UpsertMenuItemDialog({
         imageUrls: imageSlots.filter(s => s.key).map(s => s.key!)
       })
 
-      if (result?.validationErrors) {
-        toast.error('Please check your input.')
-        return
-      }
+      if (toastIfActionFailed(result)) return
 
-      if (result?.serverError) {
-        toast.error(result.serverError)
-        return
-      }
-
-      toast.success(
+      toastSuccessMessage(
         item ? 'Item updated successfully' : 'Item created successfully'
       )
       setOpen(false)
       queryClient.invalidateQueries({
         queryKey: [`menu-items-${restaurantId}`]
       })
-    } catch (error) {
-      toast.error('An unexpected error occurred.')
+    } catch {
+      toastErrorMessage()
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-150">
-        <DialogHeader className="shrink-0">
+      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-150">
+        <DialogHeader className="border-border shrink-0 border-b px-6 pt-6 pb-4">
           <DialogTitle>{item ? 'Edit Menu Item' : 'Add Menu Item'}</DialogTitle>
           <DialogDescription>
             {item
@@ -214,7 +225,7 @@ export function UpsertMenuItemDialog({
           onSubmit={handleSubmit(onSubmit)}
           className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="grid flex-1 grid-cols-1 gap-6 overflow-y-auto py-2 sm:grid-cols-2">
+          <div className="grid flex-1 grid-cols-1 gap-6 overflow-y-auto px-6 py-5 sm:grid-cols-2">
             <div className="col-span-1 space-y-4 sm:col-span-2">
               <Field orientation="vertical">
                 <FieldContent>
@@ -280,7 +291,7 @@ export function UpsertMenuItemDialog({
                     />
                   ))}
                 </div>
-                {imageSlots.length < MAX_IMAGES && (
+                {imageSlots.length < MAX_MENU_ITEM_IMAGES && (
                   <Button
                     type="button"
                     variant="outline"
@@ -307,10 +318,16 @@ export function UpsertMenuItemDialog({
                 </FieldTitle>
                 <Input
                   type="number"
-                  step="0.01"
-                  {...register('price', { valueAsNumber: true })}
+                  inputMode="decimal"
+                  step={moneyInputStep(currencyCode)}
+                  {...register('price')}
                   aria-invalid={!!errors.price}
                 />
+                <FieldDescription className="mt-1.5 text-[12px]">
+                  {digits === 0
+                    ? `${currencyCode} prices have no decimal places.`
+                    : `${currencyCode} prices use up to ${digits} decimal places.`}
+                </FieldDescription>
                 <FieldError
                   errors={[errors.price]}
                   className="mt-1.5 text-[13px]"
@@ -321,11 +338,13 @@ export function UpsertMenuItemDialog({
             <Field orientation="vertical">
               <FieldContent>
                 <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
-                  Category
+                  Category{status === 'active' ? ' *' : ''}
                 </FieldTitle>
                 <Select
                   value={categoryId || undefined}
-                  onValueChange={val => setValue('categoryId', val)}
+                  onValueChange={val =>
+                    setValue('categoryId', val, { shouldValidate: true })
+                  }
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue placeholder="Select category" />
@@ -379,7 +398,9 @@ export function UpsertMenuItemDialog({
                 </FieldTitle>
                 <Select
                   value={status}
-                  onValueChange={(val: any) => setValue('status', val)}
+                  onValueChange={(val: any) =>
+                    setValue('status', val, { shouldValidate: true })
+                  }
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue />
@@ -520,7 +541,7 @@ export function UpsertMenuItemDialog({
             </div>
           </div>
 
-          <div className="shrink-0 pt-2">
+          <div className="border-border bg-popover shrink-0 border-t px-6 py-4">
             <DialogFooter>
               <Button type="submit" disabled={isSubmitting} className="w-full">
                 {isSubmitting ? 'Saving…' : 'Save'}

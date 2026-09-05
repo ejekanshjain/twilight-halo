@@ -1,7 +1,7 @@
 'use client'
 
-import { motion } from 'framer-motion'
 import { ChefHat, QrCode } from 'lucide-react'
+import { motion } from 'motion/react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { siteConfig } from '~/lib/siteConfig'
@@ -63,7 +63,7 @@ export function HeroSection() {
             <p className="mt-5 max-w-sm text-[15px] leading-relaxed font-medium text-[#71717A] dark:text-[#A1A1AA]">
               Scan, order, and eat. {siteConfig.name} simplifies the dining
               experience by bringing the menu directly to your phone. Order when
-              you're ready.
+              you&apos;re ready.
             </p>
 
             <div className="mt-8 flex w-full flex-col gap-4 sm:w-auto sm:flex-row">

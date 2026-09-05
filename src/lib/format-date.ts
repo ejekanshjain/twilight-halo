@@ -18,22 +18,74 @@ export type DateFormatOptions = {
   timeZone?: string
 }
 
-/** Formats a date as a localized 'en-US' string. Returns '-' for no date. */
+function asValidDate(
+  date: Date | string | number | null | undefined
+): Date | null {
+  if (date == null) return null
+  const instant = new Date(date)
+  return Number.isFinite(instant.getTime()) ? instant : null
+}
+
+/**
+ * Date and time are formatted as separate parts and joined with a fixed
+ * " at ", because the connector ICU inserts between them changed across
+ * versions (", " in ICU 72 and later, " at " before that). Bun, Node, and each
+ * browser ship different ICU data, so a single `toLocaleString` call renders
+ * differently per viewer.
+ */
+function joinDateAndTime(
+  instant: Date,
+  dateOptions: Intl.DateTimeFormatOptions,
+  timeOptions: Intl.DateTimeFormatOptions,
+  timeZone: string | undefined
+): string {
+  const zone = timeZone ? { timeZone } : {}
+  const datePart = instant.toLocaleDateString('en-US', {
+    ...dateOptions,
+    ...zone
+  })
+  const timePart = instant.toLocaleTimeString('en-US', {
+    ...timeOptions,
+    ...zone
+  })
+  const joined = `${datePart} at ${timePart}`
+  return timeZone ? `${joined} ${timeZoneLabel(timeZone, instant)}` : joined
+}
+
+/**
+ * Formats a date as a localized `en-US` string. Compact timestamps include the
+ * supplied zone label so a remote reader can identify the rendered clock.
+ * Returns `-` for no date.
+ */
 export const formatDate = (
   date: Date | string | number | null | undefined,
   options?: DateFormatOptions
 ): string => {
-  if (date == null) return '-'
+  const instant = asValidDate(date)
+  if (!instant) return '-'
 
-  return new Date(date).toLocaleDateString('en-US', {
+  const timeZone = options?.timeZone
+    ? resolveTimeZone(options.timeZone)
+    : undefined
+  const dateOptions: Intl.DateTimeFormatOptions = {
     ...(options?.noYear ? {} : { year: 'numeric' }),
     month: options?.short ? 'short' : 'long',
-    day: 'numeric',
-    ...(options?.time ? { hour: '2-digit', minute: '2-digit' } : {}),
-    ...(options?.timeZone
-      ? { timeZone: resolveTimeZone(options.timeZone) }
-      : {})
-  })
+    day: 'numeric'
+  }
+
+  if (!options?.time) {
+    return instant.toLocaleDateString('en-US', {
+      ...dateOptions,
+      ...(timeZone ? { timeZone } : {})
+    })
+  }
+
+  return joinDateAndTime(
+    instant,
+    dateOptions,
+    { hour: '2-digit', minute: '2-digit' },
+    timeZone
+  )
 }
 
 /**
@@ -45,25 +97,23 @@ export const formatDateTime = (
   date: Date | string | number | null | undefined,
   options?: { timeZone?: string; short?: boolean }
 ): string => {
-  if (date == null) return '-'
+  const instant = asValidDate(date)
+  if (!instant) return '-'
 
-  const instant = new Date(date)
   const timeZone = options?.timeZone
     ? resolveTimeZone(options.timeZone)
     : undefined
 
-  const formatted = instant.toLocaleString('en-US', {
-    year: 'numeric',
-    month: options?.short ? 'short' : 'long',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    ...(timeZone ? { timeZone } : {})
-  })
-
-  return timeZone
-    ? `${formatted} ${timeZoneLabel(timeZone, instant)}`
-    : formatted
+  return joinDateAndTime(
+    instant,
+    {
+      year: 'numeric',
+      month: options?.short ? 'short' : 'long',
+      day: 'numeric'
+    },
+    { hour: 'numeric', minute: '2-digit' },
+    timeZone
+  )
 }
 
 /** Time of day only, for dense rows and live tickers. */
@@ -71,9 +121,10 @@ export const formatTime = (
   date: Date | string | number | null | undefined,
   options?: { timeZone?: string; seconds?: boolean }
 ): string => {
-  if (date == null) return '-'
+  const instant = asValidDate(date)
+  if (!instant) return '-'
 
-  return new Date(date).toLocaleTimeString('en-US', {
+  return instant.toLocaleTimeString('en-US', {
     hour: '2-digit',
     minute: '2-digit',
     ...(options?.seconds ? { second: '2-digit' } : {}),

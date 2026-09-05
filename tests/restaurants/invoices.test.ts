@@ -5,6 +5,7 @@ import {
   getInvoiceByIdAction,
   getInvoicesAction,
   getUninvoicedOrdersAction,
+  previewSessionCloseAction,
   recordPaymentAction,
   refundPaymentAction,
   voidInvoiceAction,
@@ -1186,6 +1187,115 @@ describe('invoices', () => {
     expect(second.data.id).not.toBe(first.data.id)
     expect(second.data.invoiceNumber).toBeTruthy()
   })
+
+  test('previewSessionClose reports activeOrderCount for non-completed orders', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '40.00' })
+    await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '40.00'
+      },
+      sessionId: ops.session.id,
+      status: 'preparing',
+      total: '40.00'
+    })
+    await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '40.00'
+      },
+      sessionId: ops.session.id,
+      status: 'completed',
+      total: '40.00'
+    })
+
+    const preview = await asUser(ws.staff, () =>
+      previewSessionCloseAction({
+        restaurantId: ws.restaurant.id,
+        sessionId: ops.session.id
+      })
+    )
+    expectData(preview)
+    expect(preview.data.activeOrderCount).toBeGreaterThan(0)
+    expect(preview.data.billableOrders.length).toBe(1)
+  })
+
+  test('previewSessionClose sets customerDetailsDiffer when orders disagree', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '25.00' })
+    await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '25.00'
+      },
+      sessionId: ops.session.id,
+      total: '25.00',
+      customerName: 'Alice',
+      customerPhone: '1111111111'
+    })
+    await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '25.00'
+      },
+      sessionId: ops.session.id,
+      total: '25.00',
+      customerName: 'Bob',
+      customerPhone: '2222222222'
+    })
+
+    const preview = await asUser(ws.staff, () =>
+      previewSessionCloseAction({
+        restaurantId: ws.restaurant.id,
+        sessionId: ops.session.id
+      })
+    )
+    expectData(preview)
+    expect(preview.data.customerDetailsDiffer).toBe(true)
+    expect(preview.data.billableOrders.length).toBe(2)
+    expect(preview.data.activeOrderCount).toBe(0)
+  })
+
+  test('cannot double-close an already-ended session', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '15.00' })
+    await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '15.00'
+      },
+      sessionId: ops.session.id,
+      total: '15.00',
+      customerName: 'Guest'
+    })
+
+    const first = await asUser(ws.staff, () =>
+      closeTableSessionWithInvoiceAction({
+        restaurantId: ws.restaurant.id,
+        sessionId: ops.session.id,
+        customer: { customerName: 'Guest' }
+      })
+    )
+    expectData(first)
+    expect(first.data.session.endedAt).toBeTruthy()
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        closeTableSessionWithInvoiceAction({
+          restaurantId: ws.restaurant.id,
+          sessionId: ops.session.id,
+          customer: { customerName: 'Guest' }
+        })
+      ),
+      'Active session not found'
+    )
+  })
 })
 
 describe('invoices security (IDOR, auth, scoping)', () => {
@@ -1470,5 +1580,171 @@ describe('invoices security (IDOR, auth, scoping)', () => {
     expectData(list)
     expect(list.data[0].some(i => i.id === aInv.data.id)).toBe(true)
     expect(list.data[0].some(i => i.id === bInv.data.id)).toBe(false)
+  })
+
+  test('outsider and anonymous cannot list uninvoiced orders', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const other = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '30.00' })
+    await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '30.00'
+      },
+      total: '30.00'
+    })
+
+    expectServerError(
+      await asAnonymous(() =>
+        getUninvoicedOrdersAction({ restaurantId: ws.restaurant.id })
+      ),
+      'Unauthorized'
+    )
+
+    expectServerError(
+      await asUser(other.staff, () =>
+        getUninvoicedOrdersAction({ restaurantId: ws.restaurant.id })
+      )
+    )
+
+    // Own restaurantId with no membership on the victim still cannot leak
+    // completed orders by probing the uninvoiced list alone.
+    const outsiderList = await asUser(other.staff, () =>
+      getUninvoicedOrdersAction({ restaurantId: other.restaurant.id })
+    )
+    expectData(outsiderList)
+    expect(outsiderList.data.length).toBe(0)
+  })
+})
+
+describe('invoice input validation', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('empty and oversized salesOrderIds arrays are rejected', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectValidationError(
+      await asUser(ws.staff, () =>
+        createInvoiceFromOrdersAction({
+          restaurantId: ws.restaurant.id,
+          salesOrderIds: [],
+          customer: { customerName: 'Nobody' }
+        })
+      )
+    )
+    expectValidationError(
+      await asUser(ws.staff, () =>
+        createInvoiceFromOrdersAction({
+          restaurantId: ws.restaurant.id,
+          salesOrderIds: Array.from({ length: 101 }, (_, i) => `order_${i}`),
+          customer: { customerName: 'Flood' }
+        })
+      )
+    )
+  })
+
+  test('empty void and refund reasons are rejected', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '40.00' })
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '40.00'
+      },
+      total: '40.00'
+    })
+    const inv = await asUser(ws.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [order.id],
+        customer: { customerName: 'Pay' }
+      })
+    )
+    expectData(inv)
+    const pay = await asUser(ws.staff, () =>
+      recordPaymentAction({
+        restaurantId: ws.restaurant.id,
+        invoiceId: inv.data.id,
+        method: 'cash',
+        amount: '40.00'
+      })
+    )
+    expectData(pay)
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        voidPaymentAction({
+          restaurantId: ws.restaurant.id,
+          paymentId: pay.data.payment.id,
+          voidReason: ''
+        })
+      )
+    )
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        voidPaymentAction({
+          restaurantId: ws.restaurant.id,
+          paymentId: pay.data.payment.id,
+          voidReason: '   '
+        })
+      )
+    )
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        refundPaymentAction({
+          restaurantId: ws.restaurant.id,
+          paymentId: pay.data.payment.id,
+          method: 'cash',
+          amount: '10.00',
+          reason: ''
+        })
+      )
+    )
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        voidInvoiceAction({
+          restaurantId: ws.restaurant.id,
+          invoiceId: inv.data.id,
+          voidReason: ''
+        })
+      )
+    )
+  })
+
+  test('payment amount rejects scientific notation and non-numeric junk', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '10.00' })
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '10.00'
+      },
+      total: '10.00'
+    })
+    const inv = await asUser(ws.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [order.id],
+        customer: { customerName: 'Amt' }
+      })
+    )
+    expectData(inv)
+
+    for (const amount of ['1e2', '-5', 'abc', '10.123456789', '']) {
+      expectValidationError(
+        await asUser(ws.staff, () =>
+          recordPaymentAction({
+            restaurantId: ws.restaurant.id,
+            invoiceId: inv.data.id,
+            method: 'cash',
+            amount
+          })
+        )
+      )
+    }
   })
 })

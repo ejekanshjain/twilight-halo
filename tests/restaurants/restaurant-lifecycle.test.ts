@@ -4,7 +4,11 @@ import { getMenuItemsAction } from '~/app/(app)/actions/menu'
 import {
   createRestaurantAction,
   deleteRestaurantAction,
-  getRestaurantSettingsAction
+  getRestaurantById as getRestaurantByIdAction,
+  getRestaurants,
+  getRestaurantSettingsAction,
+  updateRestaurantSettingsAction,
+  updateRestaurantThemeAction
 } from '~/app/(app)/actions/restaurants'
 import { getTablesAction } from '~/app/(app)/actions/tables'
 import { getTaxClassOptionsAction } from '~/app/(app)/actions/tax-classes'
@@ -19,6 +23,7 @@ import {
   orderReviewsTable,
   paymentRefundsTable,
   paymentsTable,
+  restaurantsTable,
   restaurantTableSessionsTable,
   restaurantTablesTable,
   restaurantUsersTable,
@@ -33,8 +38,10 @@ import {
   asUser,
   expectData,
   expectServerError,
+  expectValidationError,
   Fixtures,
-  getRestaurantById
+  getRestaurantById,
+  restaurantSettingsInput
 } from '../helpers'
 
 describe('restaurant lifecycle', () => {
@@ -56,8 +63,7 @@ describe('restaurant lifecycle', () => {
         city: 'Mumbai',
         state: 'MH',
         postalCode: '400001',
-        country: 'India',
-        currencyCode: 'INR',
+        country: 'IN',
         timezone: 'Asia/Kolkata',
         gstin: '27AABCU9603R1ZM',
         pan: 'AABCU9603R',
@@ -68,7 +74,7 @@ describe('restaurant lifecycle', () => {
             name: 'Chai',
             type: 'veg',
             category: { name: 'Drinks' },
-            price: 30
+            price: '30'
           }
         ]
       })
@@ -86,6 +92,72 @@ describe('restaurant lifecycle', () => {
     expect(settings.data.restaurant.isOwner).toBe(true)
   })
 
+  test('billing email is stored on create and editable from settings', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const slug = `billing-rest-${Date.now().toString(36)}`
+
+    const created = await asUser(ws.owner, () =>
+      createRestaurantAction({
+        name: 'Billing Cafe',
+        slug,
+        phone: '9876543210',
+        email: 'hello@example.com',
+        addressLine1: '1 Main St',
+        addressLine2: '',
+        city: 'Mumbai',
+        state: 'MH',
+        postalCode: '400001',
+        country: 'IN',
+        timezone: 'Asia/Kolkata',
+        gstin: '27AABCU9603R1ZM',
+        pan: 'AABCU9603R',
+        billingEmail: 'Accounts@Example.com',
+        numberOfTables: 1,
+        menuItems: []
+      })
+    )
+    expectData<NonNullable<(typeof created)['data']>>(created)
+    fx.trackRestaurant(created.data.id)
+
+    const afterCreate = await asUser(ws.owner, () =>
+      getRestaurantSettingsAction(created.data.id)
+    )
+    expectData(afterCreate)
+    expect(afterCreate.data.restaurant.billingEmail).toBe(
+      'accounts@example.com'
+    )
+
+    // The fixture workspace carries a plan, which settings updates require.
+    const updated = await asUser(ws.owner, () =>
+      updateRestaurantSettingsAction(
+        restaurantSettingsInput(ws.restaurant, {
+          billingEmail: 'finance@example.com'
+        })
+      )
+    )
+    expectData(updated)
+
+    const afterUpdate = await asUser(ws.owner, () =>
+      getRestaurantSettingsAction(ws.restaurant.id)
+    )
+    expectData(afterUpdate)
+    expect(afterUpdate.data.restaurant.billingEmail).toBe('finance@example.com')
+
+    // Clearing the field stores no address rather than an empty string.
+    expectData(
+      await asUser(ws.owner, () =>
+        updateRestaurantSettingsAction(
+          restaurantSettingsInput(ws.restaurant, { billingEmail: '' })
+        )
+      )
+    )
+    const [row] = await db
+      .select({ billingEmail: restaurantsTable.billingEmail })
+      .from(restaurantsTable)
+      .where(eq(restaurantsTable.id, ws.restaurant.id))
+    expect(row?.billingEmail).toBeNull()
+  })
+
   test('creation commits the trial plan together with the restaurant', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
     await fx.updatePlan(ws.plan.id, { trial: true })
@@ -101,8 +173,7 @@ describe('restaurant lifecycle', () => {
         city: 'Mumbai',
         state: 'MH',
         postalCode: '400001',
-        country: 'India',
-        currencyCode: 'INR',
+        country: 'IN',
         timezone: 'Asia/Kolkata',
         gstin: '27AABCU9603R1ZM',
         pan: 'AABCU9603R',
@@ -133,8 +204,7 @@ describe('restaurant lifecycle', () => {
         city: 'Mumbai',
         state: 'MH',
         postalCode: '400001',
-        country: 'India',
-        currencyCode: 'INR',
+        country: 'IN',
         timezone: 'Asia/Kolkata',
         gstin: '27AABCU9603R1ZM',
         pan: 'AABCU9603R',
@@ -148,16 +218,38 @@ describe('restaurant lifecycle', () => {
   test('only owner can delete restaurant', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
 
-    expectServerError(
-      await asUser(ws.admin, () => deleteRestaurantAction(ws.restaurant.id))
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        deleteRestaurantAction({
+          restaurantId: ws.restaurant.id,
+          confirmation: 'delete' as 'DELETE'
+        })
+      )
     )
 
     expectServerError(
-      await asUser(ws.staff, () => deleteRestaurantAction(ws.restaurant.id))
+      await asUser(ws.admin, () =>
+        deleteRestaurantAction({
+          restaurantId: ws.restaurant.id,
+          confirmation: 'DELETE'
+        })
+      )
+    )
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        deleteRestaurantAction({
+          restaurantId: ws.restaurant.id,
+          confirmation: 'DELETE'
+        })
+      )
     )
 
     const deleted = await asUser(ws.owner, () =>
-      deleteRestaurantAction(ws.restaurant.id)
+      deleteRestaurantAction({
+        restaurantId: ws.restaurant.id,
+        confirmation: 'DELETE'
+      })
     )
     expect(deleted?.serverError).toBeUndefined()
     fx.untrackRestaurant(ws.restaurant.id)
@@ -174,8 +266,7 @@ describe('restaurant lifecycle', () => {
         city: 'Mumbai',
         state: 'MH',
         postalCode: '400001',
-        country: 'India',
-        currencyCode: 'INR',
+        country: 'IN',
         timezone: 'Asia/Kolkata',
         gstin: '27AABCU9603R1ZM',
         pan: 'AABCU9603R',
@@ -200,8 +291,7 @@ describe('restaurant lifecycle', () => {
         city: 'Mumbai',
         state: 'MH',
         postalCode: '400001',
-        country: 'India',
-        currencyCode: 'INR',
+        country: 'IN',
         timezone: 'Asia/Kolkata',
         gstin: '27AABCU9603R1ZM',
         pan: 'AABCU9603R',
@@ -212,19 +302,19 @@ describe('restaurant lifecycle', () => {
             name: 'Idli',
             type: 'veg',
             category: { name: 'Breakfast' },
-            price: 40
+            price: '40'
           },
           {
             name: 'Dosa',
             type: 'veg',
             category: { name: 'Breakfast' },
-            price: 60
+            price: '60'
           },
           {
             name: 'Coffee',
             type: 'veg',
             category: { name: 'Drinks' },
-            price: 25
+            price: '25'
           }
         ]
       })
@@ -363,7 +453,10 @@ describe('restaurant lifecycle', () => {
     if (!ticket) throw new Error('Failed to seed support ticket')
 
     const deleted = await asUser(ws.owner, () =>
-      deleteRestaurantAction(ws.restaurant.id)
+      deleteRestaurantAction({
+        restaurantId: ws.restaurant.id,
+        confirmation: 'DELETE'
+      })
     )
     expect(deleted?.serverError).toBeUndefined()
     fx.untrackRestaurant(ws.restaurant.id)
@@ -504,7 +597,10 @@ describe('restaurant lifecycle security (auth, RBAC)', () => {
     )
     expectServerError(
       await asUser(outsider.owner, () =>
-        deleteRestaurantAction(victim.restaurant.id)
+        deleteRestaurantAction({
+          restaurantId: victim.restaurant.id,
+          confirmation: 'DELETE'
+        })
       )
     )
   })
@@ -526,7 +622,12 @@ describe('restaurant lifecycle security (auth, RBAC)', () => {
       )
     )
     expectServerError(
-      await asUser(ws.admin, () => deleteRestaurantAction(ws.restaurant.id))
+      await asUser(ws.admin, () =>
+        deleteRestaurantAction({
+          restaurantId: ws.restaurant.id,
+          confirmation: 'DELETE'
+        })
+      )
     )
     expectServerError(
       await asUser(ws.admin, () =>
@@ -534,6 +635,100 @@ describe('restaurant lifecycle security (auth, RBAC)', () => {
           restaurantId: ws.restaurant.id,
           newOwnerUserId: ws.staff.id,
           confirmation: 'TRANSFER'
+        })
+      )
+    )
+  })
+})
+
+describe('restaurant listing and create validation', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('getRestaurants only returns restaurants the caller belongs to', async () => {
+    const a = await fx.workspace({ plan: 'pro' })
+    const b = await fx.workspace({ plan: 'pro' })
+
+    const list = await asUser(a.owner, () => getRestaurants())
+    expectData(list)
+    // getRestaurants returns null on unexpected DB errors; success path is an array.
+    expect(list.data).not.toBeNull()
+    expect(list.data!.some(r => r.id === a.restaurant.id)).toBe(true)
+    expect(list.data!.some(r => r.id === b.restaurant.id)).toBe(false)
+  })
+
+  test('platform superadmin without membership cannot load or mutate a restaurant', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const superadmin = await fx.platformUser('superadmin')
+
+    const byId = await asUser(superadmin, () =>
+      getRestaurantByIdAction(ws.restaurant.id)
+    )
+    expect(byId?.data ?? null).toBeNull()
+
+    expect(
+      (
+        await asUser(superadmin, () =>
+          updateRestaurantSettingsAction(
+            restaurantSettingsInput(ws.restaurant, { name: 'Hijacked' })
+          )
+        )
+      )?.data ?? null
+    ).toBeNull()
+
+    expectServerError(
+      await asUser(superadmin, () =>
+        updateRestaurantThemeAction({
+          restaurantId: ws.restaurant.id,
+          theme: {
+            light: { primary: '#000000' },
+            dark: { primary: '#111111' }
+          }
+        })
+      )
+    )
+  })
+
+  test('createRestaurant rejects missing India GSTIN and bad slug', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const slug = `bad-create-${Date.now().toString(36)}`
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        createRestaurantAction({
+          name: 'No GSTIN',
+          slug: `${slug}-gst`,
+          phone: '9876543210',
+          email: `${slug}-gst@example.com`,
+          addressLine1: '1 Main',
+          city: 'Mumbai',
+          state: 'MH',
+          postalCode: '400001',
+          country: 'IN',
+          timezone: 'Asia/Kolkata',
+          gstin: '',
+          pan: 'AABCU9603R',
+          numberOfTables: 1
+        })
+      )
+    )
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        createRestaurantAction({
+          name: 'Bad Slug',
+          slug: 'Not Valid!',
+          phone: '9876543210',
+          email: `${slug}-slug@example.com`,
+          addressLine1: '1 Main',
+          city: 'Mumbai',
+          state: 'MH',
+          postalCode: '400001',
+          country: 'IN',
+          timezone: 'Asia/Kolkata',
+          gstin: '27AABCU9603R1ZM',
+          pan: 'AABCU9603R',
+          numberOfTables: 1
         })
       )
     )

@@ -1,0 +1,48 @@
+import { siteConfig } from '~/lib/siteConfig'
+import { Access } from '../_components/access'
+import { Callout } from '../_components/callout'
+import { DocsRestaurantLink } from '../_components/restaurant-link'
+
+export const metadata = {
+  title: 'Reviews and Feedback',
+  description:
+    'Read the star ratings guests leave on their orders, and send feedback about the app to us.'
+}
+
+# Reviews and Feedback
+
+Two kinds of feedback exist: **reviews** that guests leave on their orders, and **feedback** that you send to the {siteConfig.name} team about the app.
+
+## Guest Reviews
+
+<Access roles={['owner', 'admin']} />
+
+After an order is marked **Completed**, the guest's phone asks them to rate it from 1 to 5 stars and add a comment. Guests can also rate later from the **Orders** tab of the menu, and change their rating. Each order has one review at most.
+
+Open <DocsRestaurantLink href="/app/[restaurantId]/reviews">Reviews</DocsRestaurantLink> under **Operations** in the sidebar to read them. Each row shows the order number, the guest's name, the stars, the comment, and the date.
+
+- Use the **Rating** filter to see only 1-star or 5-star reviews.
+- Search by comment text, order number, or guest name.
+- Select the order number to open the order and see exactly what was served.
+
+The **Customer ratings** chart on the dashboard shows the spread of ratings and the all-time average. See [Dashboard](/docs/dashboard).
+
+<Callout variant="tip" title="Act on low ratings">
+  Open the order behind a low rating and check the items, the time it took to
+  serve, and the notes. If the guest left a phone number, you can call to make
+  it right.
+</Callout>
+
+There is no reply feature. Reviews are private to your team and are not shown to other guests.
+
+## Send Us Feedback
+
+<Access roles={['owner', 'admin', 'staff']} />
+
+Tell us what works and what should be better:
+
+1. Select **Feedback** in the top bar of any restaurant page.
+2. Pick a star rating and write your message.
+3. Select **Submit feedback**.
+
+The {siteConfig.name} team reads every message. For a problem that needs an answer, open a support ticket instead. See [Support Tickets](/docs/support-tickets).

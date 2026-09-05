@@ -16,14 +16,19 @@ import { Button } from '~/components/ui/button'
 import { Field, FieldError, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { signIn } from '~/lib/auth-client'
-import { toastErrorMessage, toastSuccessMessage } from '~/lib/toast-message'
+import {
+  toastActionError,
+  toastErrorMessage,
+  toastSuccessMessage
+} from '~/lib/toast-message'
+import { emailValidation } from '~/lib/validations'
 
 /**
  * Email login form schema
  * Validates email format
  */
 const emailLoginFormSchema = z.object({
-  email: z.email()
+  email: emailValidation
 })
 
 /**
@@ -76,7 +81,7 @@ export const EmailLoginForm = ({
         'message' in err &&
         typeof err.message === 'string'
       )
-        toastErrorMessage(err.message)
+        toastActionError(err)
       else toastErrorMessage('Something went wrong. Please try again.')
     } finally {
       setIsLoading(false)

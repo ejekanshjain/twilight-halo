@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test'
+import { eq } from 'drizzle-orm'
 import {
   closeTableSessionWithInvoiceAction,
   previewSessionCloseAction
@@ -17,11 +18,14 @@ import {
   getTablesAction,
   upsertTableAction
 } from '~/app/(app)/actions/tables'
+import { db } from '~/db'
+import { menuItemsTable, salesOrdersTable } from '~/db/schema'
 import {
   asAnonymous,
   asUser,
   expectData,
   expectServerError,
+  expectValidationError,
   Fixtures
 } from '../helpers'
 
@@ -272,6 +276,31 @@ describe('table sessions', () => {
     expectServerError(order, 'session')
   })
 
+  test('double-close of an already-ended session fails safely', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+
+    const first = await asUser(ws.staff, () =>
+      closeTableSessionWithInvoiceAction({
+        restaurantId: ws.restaurant.id,
+        sessionId: ops.session.id
+      })
+    )
+    expectData(first)
+    expect(first.data.session.endedAt).toBeTruthy()
+
+    // Second close looks for an open session and must fail without a second invoice.
+    expectServerError(
+      await asUser(ws.staff, () =>
+        closeTableSessionWithInvoiceAction({
+          restaurantId: ws.restaurant.id,
+          sessionId: ops.session.id
+        })
+      ),
+      'session'
+    )
+  })
+
   test('session close preview reports billable orders', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
     const ops = await fx.ops(ws.restaurant, { menuPrice: '200.00' })
@@ -406,7 +435,7 @@ describe('table sessions', () => {
         status: 'active',
         type: 'veg',
         categoryId: ops.category.id,
-        price: 60,
+        price: '60',
         isAvailable: false,
         isFeatured: false,
         sortOrder: 0,
@@ -631,5 +660,722 @@ describe('tables & sessions security (IDOR, auth)', () => {
     expectData(list)
     expect(list.data[0].some(t => t.id === aOps.table.id)).toBe(true)
     expect(list.data[0].some(t => t.id === bOps.table.id)).toBe(false)
+  })
+})
+
+describe('session order add-ons and menu availability', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('required add-on selection prices the order and snapshots add-ons', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+    const groups = await fx.addOnGroups(ops.menuItem.id, [
+      {
+        name: 'Size',
+        isRequired: true,
+        minSelections: 1,
+        maxSelections: 1,
+        options: [
+          { name: 'Regular', price: '0' },
+          { name: 'Large', price: '40' }
+        ]
+      },
+      {
+        name: 'Extras',
+        maxSelections: 2,
+        options: [
+          { name: 'Egg', price: '20' },
+          { name: 'Avocado', price: '35' }
+        ]
+      }
+    ])
+    const large = groups[0]!.options.find(o => o.name === 'Large')!
+    const egg = groups[1]!.options.find(o => o.name === 'Egg')!
+
+    const order = await asUser(ws.staff, () =>
+      createSessionOrderAction({
+        restaurantId: ws.restaurant.id,
+        sessionId: ops.session.id,
+        customerName: 'POS Add-On Guest',
+        items: [
+          {
+            menuItemId: ops.menuItem.id,
+            quantity: 2,
+            addOnIds: [large.id, egg.id]
+          }
+        ]
+      })
+    )
+    expectData(order)
+
+    const detail = await asUser(ws.staff, () =>
+      getOrderByIdAction({
+        orderId: order.data.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(detail)
+    expect(detail.data.source).toBe('staff')
+    // unit (100 + 40 + 20) * qty 2 = 320
+    expect(Number(detail.data.total)).toBe(320)
+    expect(detail.data.items).toHaveLength(1)
+    expect(detail.data.items[0]!.quantity).toBe(2)
+    expect(Number(detail.data.items[0]!.unitPrice)).toBe(160)
+    expect(detail.data.items[0]!.addOns).toHaveLength(2)
+    expect(detail.data.items[0]!.addOns.map(a => a.addOnName).sort()).toEqual([
+      'Egg',
+      'Large'
+    ])
+    expect(
+      detail.data.items[0]!.addOns.map(a => Number(a.unitPrice)).sort()
+    ).toEqual([20, 40])
+  })
+
+  test('missing required add-on group is rejected', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '80.00' })
+    await fx.addOnGroups(ops.menuItem.id, [
+      {
+        name: 'Protein',
+        isRequired: true,
+        minSelections: 1,
+        maxSelections: 1,
+        options: [
+          { name: 'Tofu', price: '0' },
+          { name: 'Chicken', price: '30' }
+        ]
+      }
+    ])
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        createSessionOrderAction({
+          restaurantId: ws.restaurant.id,
+          sessionId: ops.session.id,
+          items: [{ menuItemId: ops.menuItem.id, quantity: 1 }]
+        })
+      ),
+      'Select options'
+    )
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        createSessionOrderAction({
+          restaurantId: ws.restaurant.id,
+          sessionId: ops.session.id,
+          items: [{ menuItemId: ops.menuItem.id, quantity: 1, addOnIds: [] }]
+        })
+      ),
+      'Select options'
+    )
+
+    const orders = await db
+      .select({ id: salesOrdersTable.id })
+      .from(salesOrdersTable)
+      .where(eq(salesOrdersTable.sessionId, ops.session.id))
+    expect(orders).toHaveLength(0)
+  })
+
+  test('foreign and cross-item add-on ids are rejected', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const other = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '50.00' })
+    const otherItem = await fx.ops(ws.restaurant, {
+      itemName: 'Sibling Dish',
+      menuPrice: '40.00'
+    })
+    const otherWs = await fx.ops(other.restaurant)
+
+    const [own] = await fx.addOnGroups(ops.menuItem.id, [
+      {
+        name: 'Extras',
+        isRequired: false,
+        options: [
+          { name: 'Sauce', price: '10' },
+          { name: 'Sold Out', price: '5', isAvailable: false }
+        ]
+      }
+    ])
+    const [sibling] = await fx.addOnGroups(otherItem.menuItem.id, [
+      {
+        name: 'Sibling Extras',
+        options: [{ name: 'Wrong Item Option', price: '1' }]
+      }
+    ])
+    const [foreign] = await fx.addOnGroups(otherWs.menuItem.id, [
+      {
+        name: 'Other Restaurant Extras',
+        options: [{ name: 'Steal', price: '1' }]
+      }
+    ])
+    const sauce = own!.options.find(o => o.name === 'Sauce')!
+    const soldOut = own!.options.find(o => o.name === 'Sold Out')!
+    const crossItem = sibling!.options[0]!
+    const steal = foreign!.options[0]!
+
+    for (const addOnIds of [
+      [steal.id],
+      [crossItem.id],
+      [soldOut.id],
+      [sauce.id, 'menu_item_add_on_forged']
+    ]) {
+      expectServerError(
+        await asUser(ws.staff, () =>
+          createSessionOrderAction({
+            restaurantId: ws.restaurant.id,
+            sessionId: ops.session.id,
+            items: [
+              {
+                menuItemId: ops.menuItem.id,
+                quantity: 1,
+                addOnIds
+              }
+            ]
+          })
+        ),
+        'add-on'
+      )
+    }
+
+    // Valid selection still works so the fixture is not misconfigured.
+    const ok = await asUser(ws.staff, () =>
+      createSessionOrderAction({
+        restaurantId: ws.restaurant.id,
+        sessionId: ops.session.id,
+        items: [
+          {
+            menuItemId: ops.menuItem.id,
+            quantity: 1,
+            addOnIds: [sauce.id]
+          }
+        ]
+      })
+    )
+    expectData(ok)
+
+    const detail = await asUser(ws.staff, () =>
+      getOrderByIdAction({
+        orderId: ok.data.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(detail)
+    expect(Number(detail.data.total)).toBe(60)
+    expect(detail.data.items[0]!.addOns.map(a => a.addOnName)).toEqual([
+      'Sauce'
+    ])
+  })
+
+  test('IDOR: foreign menu item id cannot be ordered on own session', async () => {
+    const victim = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const attacker = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const vOps = await fx.ops(victim.restaurant, { menuPrice: '999.00' })
+    const aOps = await fx.ops(attacker.restaurant, { menuPrice: '10.00' })
+
+    expectServerError(
+      await asUser(attacker.staff, () =>
+        createSessionOrderAction({
+          restaurantId: attacker.restaurant.id,
+          sessionId: aOps.session.id,
+          items: [{ menuItemId: vOps.menuItem.id, quantity: 1 }]
+        })
+      ),
+      'no longer available'
+    )
+
+    const attackerOrders = await db
+      .select({ id: salesOrdersTable.id })
+      .from(salesOrdersTable)
+      .where(eq(salesOrdersTable.sessionId, aOps.session.id))
+    expect(attackerOrders).toHaveLength(0)
+
+    const victimOrders = await db
+      .select({ id: salesOrdersTable.id })
+      .from(salesOrdersTable)
+      .where(eq(salesOrdersTable.restaurantId, victim.restaurant.id))
+    expect(victimOrders).toHaveLength(0)
+  })
+
+  test('draft, archived, and unavailable menu items cannot be ordered', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const draftOps = await fx.ops(ws.restaurant, {
+      itemName: 'Draft Dish',
+      menuPrice: '20.00'
+    })
+    const archivedOps = await fx.ops(ws.restaurant, {
+      itemName: 'Archived Dish',
+      menuPrice: '25.00'
+    })
+    const unavailableOps = await fx.ops(ws.restaurant, {
+      itemName: 'Unavailable Dish',
+      menuPrice: '30.00'
+    })
+    // Reuse the first open session for every order attempt.
+    const sessionId = draftOps.session.id
+
+    await db
+      .update(menuItemsTable)
+      .set({ status: 'draft' })
+      .where(eq(menuItemsTable.id, draftOps.menuItem.id))
+    await db
+      .update(menuItemsTable)
+      .set({ status: 'archived' })
+      .where(eq(menuItemsTable.id, archivedOps.menuItem.id))
+    await db
+      .update(menuItemsTable)
+      .set({ isAvailable: false })
+      .where(eq(menuItemsTable.id, unavailableOps.menuItem.id))
+
+    for (const menuItemId of [
+      draftOps.menuItem.id,
+      archivedOps.menuItem.id,
+      unavailableOps.menuItem.id
+    ]) {
+      expectServerError(
+        await asUser(ws.staff, () =>
+          createSessionOrderAction({
+            restaurantId: ws.restaurant.id,
+            sessionId,
+            items: [{ menuItemId, quantity: 1 }]
+          })
+        ),
+        'no longer available'
+      )
+    }
+
+    const orders = await db
+      .select({ id: salesOrdersTable.id })
+      .from(salesOrdersTable)
+      .where(eq(salesOrdersTable.sessionId, sessionId))
+    expect(orders).toHaveLength(0)
+  })
+
+  test('getOrderableMenuItemsAction returns only active available items with add-ons', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const activeOps = await fx.ops(ws.restaurant, {
+      itemName: 'Active Bowl',
+      menuPrice: '100.00'
+    })
+    const draftOps = await fx.ops(ws.restaurant, { itemName: 'Draft Bowl' })
+    const archivedOps = await fx.ops(ws.restaurant, {
+      itemName: 'Archived Bowl'
+    })
+    const unavailableOps = await fx.ops(ws.restaurant, {
+      itemName: 'Unavailable Bowl'
+    })
+
+    const groups = await fx.addOnGroups(activeOps.menuItem.id, [
+      {
+        name: 'Size',
+        isRequired: true,
+        minSelections: 1,
+        maxSelections: 1,
+        options: [
+          { name: 'Regular', price: '0' },
+          { name: 'Large', price: '25' }
+        ]
+      }
+    ])
+
+    await db
+      .update(menuItemsTable)
+      .set({ status: 'draft' })
+      .where(eq(menuItemsTable.id, draftOps.menuItem.id))
+    await db
+      .update(menuItemsTable)
+      .set({ status: 'archived' })
+      .where(eq(menuItemsTable.id, archivedOps.menuItem.id))
+    await db
+      .update(menuItemsTable)
+      .set({ isAvailable: false })
+      .where(eq(menuItemsTable.id, unavailableOps.menuItem.id))
+
+    const menu = await asUser(ws.staff, () =>
+      getOrderableMenuItemsAction({ restaurantId: ws.restaurant.id })
+    )
+    expectData(menu)
+
+    const ids = menu.data.map(i => i.id)
+    expect(ids).toContain(activeOps.menuItem.id)
+    expect(ids).not.toContain(draftOps.menuItem.id)
+    expect(ids).not.toContain(archivedOps.menuItem.id)
+    expect(ids).not.toContain(unavailableOps.menuItem.id)
+
+    const active = menu.data.find(i => i.id === activeOps.menuItem.id)!
+    expect(active.addOnGroups).toHaveLength(1)
+    expect(active.addOnGroups[0]!.name).toBe('Size')
+    expect(active.addOnGroups[0]!.isRequired).toBe(true)
+    expect(active.addOnGroups[0]!.addOns.map(a => a.id).sort()).toEqual(
+      groups[0]!.options.map(o => o.id).sort()
+    )
+  })
+})
+
+describe('tables validation and uniqueness', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('capacity below 1 is rejected by the schema', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertTableAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Zero Seats',
+          capacity: 0,
+          isActive: true
+        })
+      )
+    )
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertTableAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Negative',
+          capacity: -3,
+          isActive: true
+        })
+      )
+    )
+  })
+
+  test('slug is derived from the name when omitted', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const created = await asUser(ws.owner, () =>
+      upsertTableAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Patio North!',
+        capacity: 4,
+        isActive: true
+      })
+    )
+    expectData(created)
+    expect(created.data.slug).toBe('patio-north')
+  })
+
+  test('duplicate slug within a restaurant is rejected', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectData(
+      await asUser(ws.owner, () =>
+        upsertTableAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Booth 1',
+          slug: 'booth-1',
+          capacity: 4,
+          isActive: true
+        })
+      )
+    )
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        upsertTableAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Booth 1 Copy',
+          slug: 'booth-1',
+          capacity: 2,
+          isActive: true
+        })
+      ),
+      'slug already exists'
+    )
+  })
+
+  test('emoji-only table name without slug is rejected', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        upsertTableAction({
+          restaurantId: ws.restaurant.id,
+          name: '🍕🍕',
+          capacity: 2,
+          isActive: true
+        })
+      ),
+      'slug'
+    )
+  })
+
+  test('path-like table slug is rejected at validation', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertTableAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Patio',
+          slug: '../../admin?x=1 y',
+          capacity: 2,
+          isActive: true
+        })
+      )
+    )
+  })
+
+  test('oversized capacity is rejected at validation', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertTableAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Huge',
+          capacity: 9_999_999_999,
+          isActive: true
+        })
+      )
+    )
+  })
+
+  test('same slug is allowed across restaurants', async () => {
+    const a = await fx.workspace({ plan: 'pro' })
+    const b = await fx.workspace({ plan: 'pro' })
+
+    expectData(
+      await asUser(a.owner, () =>
+        upsertTableAction({
+          restaurantId: a.restaurant.id,
+          name: 'Shared Slug',
+          slug: 'shared-slug',
+          capacity: 2,
+          isActive: true
+        })
+      )
+    )
+    expectData(
+      await asUser(b.owner, () =>
+        upsertTableAction({
+          restaurantId: b.restaurant.id,
+          name: 'Shared Slug',
+          slug: 'shared-slug',
+          capacity: 2,
+          isActive: true
+        })
+      )
+    )
+  })
+
+  test('delete and update of a missing table fail cleanly', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        deleteTableAction({
+          id: 'restaurant_table_does_not_exist',
+          restaurantId: ws.restaurant.id
+        })
+      ),
+      'not found'
+    )
+    expectServerError(
+      await asUser(ws.owner, () =>
+        upsertTableAction({
+          id: 'restaurant_table_does_not_exist',
+          restaurantId: ws.restaurant.id,
+          name: 'Ghost',
+          capacity: 2,
+          isActive: true
+        })
+      ),
+      'not found'
+    )
+  })
+
+  test('isActive filter only returns matching tables', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const active = await asUser(ws.owner, () =>
+      upsertTableAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Live',
+        capacity: 2,
+        isActive: true
+      })
+    )
+    expectData(active)
+    const inactive = await asUser(ws.owner, () =>
+      upsertTableAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Retired',
+        capacity: 2,
+        isActive: false
+      })
+    )
+    expectData(inactive)
+
+    const onlyActive = await asUser(ws.staff, () =>
+      getTablesAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 50,
+        filters: { isActive: [true] }
+      })
+    )
+    expectData(onlyActive)
+    expect(onlyActive.data[0].every(t => t.isActive)).toBe(true)
+    expect(onlyActive.data[0].some(t => t.id === inactive.data.id)).toBe(false)
+  })
+})
+
+describe('live sessions validation and access', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('empty items array and out-of-range quantities are rejected', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant)
+
+    expectValidationError(
+      await asUser(ws.staff, () =>
+        createSessionOrderAction({
+          restaurantId: ws.restaurant.id,
+          sessionId: ops.session.id,
+          items: []
+        })
+      )
+    )
+    expectValidationError(
+      await asUser(ws.staff, () =>
+        createSessionOrderAction({
+          restaurantId: ws.restaurant.id,
+          sessionId: ops.session.id,
+          items: [{ menuItemId: ops.menuItem.id, quantity: 0 }]
+        })
+      )
+    )
+    expectValidationError(
+      await asUser(ws.staff, () =>
+        createSessionOrderAction({
+          restaurantId: ws.restaurant.id,
+          sessionId: ops.session.id,
+          items: [{ menuItemId: ops.menuItem.id, quantity: 100 }]
+        })
+      )
+    )
+  })
+
+  test('overlong customer fields are rejected before any write', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant)
+
+    expectValidationError(
+      await asUser(ws.staff, () =>
+        createSessionOrderAction({
+          restaurantId: ws.restaurant.id,
+          sessionId: ops.session.id,
+          customerName: 'x'.repeat(256),
+          items: [{ menuItemId: ops.menuItem.id, quantity: 1 }]
+        })
+      )
+    )
+    expectValidationError(
+      await asUser(ws.staff, () =>
+        createSessionOrderAction({
+          restaurantId: ws.restaurant.id,
+          sessionId: ops.session.id,
+          customerPhone: '1'.repeat(21),
+          items: [{ menuItemId: ops.menuItem.id, quantity: 1 }]
+        })
+      )
+    )
+    expectValidationError(
+      await asUser(ws.staff, () =>
+        createSessionOrderAction({
+          restaurantId: ws.restaurant.id,
+          sessionId: ops.session.id,
+          customerNotes: 'n'.repeat(1001),
+          items: [{ menuItemId: ops.menuItem.id, quantity: 1 }]
+        })
+      )
+    )
+  })
+
+  test('staff can load live overview; outsider and anonymous cannot', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const outsider = await fx.workspace({ plan: 'pro' })
+    await fx.ops(ws.restaurant)
+
+    const overview = await asUser(ws.staff, () =>
+      getLiveSessionsOverviewAction({ restaurantId: ws.restaurant.id })
+    )
+    expectData(overview)
+    expect(Array.isArray(overview.data)).toBe(true)
+
+    expectServerError(
+      await asUser(outsider.staff, () =>
+        getLiveSessionsOverviewAction({ restaurantId: ws.restaurant.id })
+      )
+    )
+    expectServerError(
+      await asAnonymous(() =>
+        getLiveSessionsOverviewAction({ restaurantId: ws.restaurant.id })
+      ),
+      'Unauthorized'
+    )
+  })
+
+  test('getLiveSession rejects a foreign session under the caller restaurantId', async () => {
+    const victim = await fx.workspace({ plan: 'pro' })
+    const attacker = await fx.workspace({ plan: 'pro' })
+    const vOps = await fx.ops(victim.restaurant)
+
+    expectServerError(
+      await asUser(attacker.staff, () =>
+        getLiveSessionAction({
+          restaurantId: attacker.restaurant.id,
+          sessionId: vOps.session.id
+        })
+      ),
+      'not found'
+    )
+  })
+
+  test('starting a session on a missing table fails without creating a row', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        startTableSessionAction({
+          restaurantId: ws.restaurant.id,
+          tableId: 'restaurant_table_missing'
+        })
+      ),
+      'not found'
+    )
   })
 })

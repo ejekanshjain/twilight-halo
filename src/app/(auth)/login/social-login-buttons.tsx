@@ -6,12 +6,14 @@
 
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { Button } from '~/components/ui/button'
 import { getLastUsedLoginMethod, signIn } from '~/lib/auth-client'
-import { toastErrorMessage } from '~/lib/toast-message'
+import { toastActionError, toastErrorMessage } from '~/lib/toast-message'
 
 type OAuthProvider = 'google' | 'github'
+
+const emptySubscribe = () => () => {}
 
 /**
  * Social Login Buttons Component
@@ -26,16 +28,15 @@ export const SocialLoginButtons = ({
 }: {
   callbackUrl?: string | null
 }) => {
-  const [lastUsedLoginMethod, setLastUsedLoginMethod] = useState<string | null>(
-    null
+  // Cookie/local storage is only available on the client; server snapshot is null.
+  const lastUsedLoginMethod = useSyncExternalStore(
+    emptySubscribe,
+    () => getLastUsedLoginMethod() ?? null,
+    () => null
   )
   const [pendingProvider, setPendingProvider] = useState<OAuthProvider | null>(
     null
   )
-
-  useEffect(() => {
-    setLastUsedLoginMethod(getLastUsedLoginMethod())
-  }, [])
 
   const target = callbackUrl || '/login'
   const isPending = pendingProvider !== null
@@ -58,7 +59,7 @@ export const SocialLoginButtons = ({
         'message' in err &&
         typeof err.message === 'string'
       ) {
-        toastErrorMessage(err.message)
+        toastActionError(err)
       } else {
         toastErrorMessage('Something went wrong. Please try again.')
       }

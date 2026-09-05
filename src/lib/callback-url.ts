@@ -26,3 +26,9 @@ export function sanitizeCallbackUrl(
     return null
   }
 }
+
+export function sanitizeAppReturnPath(value: string | null): string | null {
+  const path = sanitizeCallbackUrl(value ?? undefined)
+
+  return path && /^\/app(?:\/|$)/.test(path) ? path : null
+}

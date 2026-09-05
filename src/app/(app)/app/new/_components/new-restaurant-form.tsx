@@ -2,11 +2,15 @@
 
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useAction } from 'next-safe-action/hooks'
-import { useEffect, useState, useTransition } from 'react'
-import { FormProvider, useForm } from 'react-hook-form'
-import { toast } from 'sonner'
+import { useEffect, useRef, useState, useTransition } from 'react'
+import { FormProvider, useForm, useWatch } from 'react-hook-form'
 import { browserTimeZone } from '~/components/timezone-picker'
 import { Badge } from '~/components/ui/badge'
+import {
+  toastActionError,
+  toastErrorMessage,
+  toastSuccessMessage
+} from '~/lib/toast-message'
 
 import { createRestaurantAction } from '../../../actions/restaurants'
 import {
@@ -34,6 +38,7 @@ export function NewRestaurantForm({
 
   const [images, setImages] = useState<File[]>([])
   const [previews, setPreviews] = useState<string[]>([])
+  const previewsRef = useRef<string[]>([])
   const [isExtracting, startExtracting] = useTransition()
 
   const form = useForm<any>({
@@ -50,28 +55,26 @@ export function NewRestaurantForm({
       city: '',
       state: '',
       postalCode: '',
-      country: 'India',
-      currencyCode: 'INR',
+      country: 'IN',
       timezone: browserTimeZone(),
       gstin: '',
       pan: '',
+      taxNumber: '',
       billingEmail: '',
       menuItems: [],
       numberOfTables: 10
     }) as any
   })
 
+  // Revoke blob URLs only on unmount. Create/revoke on add/remove lives in the
+  // file handlers so we don't sync previews from images via an Effect.
   useEffect(() => {
-    if (images.length === 0) {
-      setPreviews([])
-      return
+    return () => {
+      previewsRef.current.forEach(url => URL.revokeObjectURL(url))
     }
-    const nextPreviews = images.map(file => URL.createObjectURL(file))
-    setPreviews(nextPreviews)
-    return () => nextPreviews.forEach(url => URL.revokeObjectURL(url))
-  }, [images])
+  }, [])
 
-  const name = form.watch('name')
+  const name = useWatch({ control: form.control, name: 'name' })
   useEffect(() => {
     if (name && !initialData && !form.getValues('slug')) {
       const suggestedSlug = name
@@ -86,16 +89,17 @@ export function NewRestaurantForm({
     createRestaurantAction,
     {
       onSuccess: ({ data }) => {
-        toast.success(
+        toastSuccessMessage(
           initialData ? 'Restaurant updated' : 'Restaurant created with menu!'
         )
         if (onSuccess) onSuccess()
         if (!initialData && data?.id) {
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
           window.location.href = `/app/${data.id}/dashboard`
         }
       },
       onError: ({ error }) => {
-        toast.error(error.serverError || 'Failed to save restaurant')
+        toastActionError(error, 'Failed to save restaurant')
       }
     }
   )
@@ -106,32 +110,46 @@ export function NewRestaurantForm({
       | { target: { files: FileList | File[] } }
   ) => {
     const files = Array.from(e.target.files || [])
+    const urls = files.map(file => URL.createObjectURL(file))
     setImages(prev => [...prev, ...files])
+    setPreviews(prev => {
+      const next = [...prev, ...urls]
+      previewsRef.current = next
+      return next
+    })
   }
 
   const handleRemoveImage = (idx: number) => {
+    setPreviews(prev => {
+      const url = prev[idx]
+      if (url) URL.revokeObjectURL(url)
+      const next = prev.filter((_, i) => i !== idx)
+      previewsRef.current = next
+      return next
+    })
     setImages(prev => prev.filter((_, i) => i !== idx))
   }
 
   const handleExtract = () => {
     if (images.length === 0) {
-      toast.error('Please upload at least one image.')
+      toastErrorMessage('Please upload at least one image.')
       return
     }
     startExtracting(async () => {
       try {
         const formData = new FormData()
+        formData.append('country', form.getValues('country'))
         images.forEach(img => formData.append('images', img))
         const data = await getItemsFromImages(formData)
         if (data && data.length > 0) {
           form.setValue('menuItems', data)
           setStep(3)
-          toast.success(`Successfully extracted ${data.length} items!`)
+          toastSuccessMessage(`Successfully extracted ${data.length} items!`)
         } else {
-          toast.error('No items could be extracted.')
+          toastErrorMessage('No items could be extracted.')
         }
-      } catch (err: any) {
-        toast.error(err.message || 'Failed to extract items')
+      } catch (err) {
+        toastActionError(err, 'Failed to extract items')
       }
     })
   }
@@ -160,7 +178,7 @@ export function NewRestaurantForm({
             console.error('Onboarding Validation Errors:', errors)
             const errorCount = Object.keys(errors).length
             if (errorCount > 0) {
-              toast.error(
+              toastErrorMessage(
                 `Please fix ${errorCount} error${errorCount > 1 ? 's' : ''} in the form before submitting.`
               )
             }

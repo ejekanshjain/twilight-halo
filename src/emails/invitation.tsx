@@ -23,7 +23,7 @@ export default function InvitationEmail({
   return (
     <EmailLayout previewText={previewText} companyName={companyName}>
       <Heading className="mb-4 text-2xl font-bold text-gray-900">
-        You're invited to join {restaurantName}
+        You&apos;re invited to join {restaurantName}
       </Heading>
 
       <Text className="mb-4 text-base text-gray-700">
@@ -32,8 +32,8 @@ export default function InvitationEmail({
       </Text>
 
       <Text className="mb-4 text-base text-gray-700">
-        Click the button below to accept the invitation. You'll be asked to sign
-        in (or create an account) using this email address before joining.
+        Click the button below to accept the invitation. You&apos;ll be asked to
+        sign in (or create an account) using this email address before joining.
       </Text>
 
       <Button
@@ -50,8 +50,8 @@ export default function InvitationEmail({
       <Text className="mb-4 text-sm break-all text-blue-600">{inviteUrl}</Text>
 
       <Text className="text-sm text-gray-500">
-        This invitation will expire in 7 days. If you weren't expecting this
-        email, you can safely ignore it.
+        This invitation will expire in 7 days. If you weren&apos;t expecting
+        this email, you can safely ignore it.
       </Text>
     </EmailLayout>
   )

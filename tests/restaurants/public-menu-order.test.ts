@@ -70,6 +70,15 @@ describe('public menu ordering (guest checkout)', () => {
     expectData(order)
     expect(order.data.orderNumber).toBeTruthy()
     expect(order.data.id).toBeTruthy()
+
+    const detail = await asUser(ws.owner, () =>
+      getOrderByIdAction({
+        orderId: order.data.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(detail)
+    expect(detail.data.source).toBe('qr')
   })
 
   test('successful checkout clears cart in the same transaction', async () => {
@@ -249,7 +258,7 @@ describe('public menu ordering (guest checkout)', () => {
         customerPhone: '9876543211'
       })
     })
-    expectServerError(second, 'monthly order')
+    expectServerError(second, 'monthly limit')
   })
 
   test('empty cart cannot checkout', async () => {
@@ -259,10 +268,34 @@ describe('public menu ordering (guest checkout)', () => {
     })
     const ops = await fx.ops(ws.restaurant)
 
+    // No cart cookie yet: checkout must not mint one just to fail.
+    const missing = await asAnonymous(() =>
+      createOrderAction({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        customerName: 'Empty',
+        customerPhone: '9876543210'
+      })
+    )
+    expectServerError(missing, 'cart session')
+
+    // Cart exists but has no lines after remove.
     const order = await asAnonymous(async () => {
-      await getCartItems({
+      await addToCart({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        itemId: ops.menuItem.id,
+        quantity: 1
+      })
+      const cart = await getCartItems({
         restaurantId: ws.restaurant.id,
         tableId: ops.table.id
+      })
+      expectData(cart)
+      await removeCartItem({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        cartItemId: cart.data![0]!.id
       })
       return createOrderAction({
         restaurantId: ws.restaurant.id,
@@ -560,12 +593,12 @@ describe('public menu ordering (guest checkout)', () => {
       )
 
       // The forged cookie must not resolve to restaurant A's cart/items.
+      // Read path discards it without minting a replacement cart.
       const cart = await getCartItems({
         restaurantId: b.restaurant.id,
         tableId: opsB.table.id
       })
-      expectData(cart)
-      expect(cart.data).toEqual([])
+      expect(cart?.data ?? null).toBeNull()
 
       // Checking out from B must only ever charge for B's own items.
       await addToCart({
@@ -608,7 +641,11 @@ describe('public menu ordering (guest checkout)', () => {
     const opsB = await fx.ops(b.restaurant)
 
     const cartId = await asAnonymous(() =>
-      handleCartSession(b.restaurant.id, opsB.table.id)
+      handleCartSession({
+        restaurantId: b.restaurant.id,
+        tableId: opsB.table.id,
+        create: true
+      })
     )
     expect(cartId).toBeTruthy()
 
@@ -651,7 +688,7 @@ describe('public menu ordering (guest checkout)', () => {
         tableId: ops.table.id
       })
       expectData(cart)
-      expect(cart.data![0]!.price).toBe(50)
+      expect(cart.data![0]!.price).toBe('50.00')
       expect(cart.data![0]!.error).toBe(false)
 
       return createOrderAction({

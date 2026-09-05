@@ -6,8 +6,8 @@
  *           Can transfer ownership and delete the restaurant.
  *   - admin: restaurant manager. Same powers as owner *except* ownership
  *           transfer and restaurant deletion.
- *   - staff: operational only. Can use menu/tables/orders but not settings,
- *           billing, or member management.
+ *   - staff: operational only. Can view menu and tables, and work orders;
+ *           cannot change menu setup, settings, billing, or members.
  */
 
 export type RestaurantRole = 'owner' | 'admin' | 'staff'
@@ -29,7 +29,7 @@ export const canManageSettings = isManagerRole
 /** Human-readable role descriptions shown when assigning a restaurant role. */
 export const ROLE_DESCRIPTIONS: Record<'admin' | 'staff', string> = {
   admin: 'Admin: manage settings, billing, and members',
-  staff: 'Staff: manage menu, tables, and orders'
+  staff: 'Staff: view menu and tables, and handle orders'
 }
 
 /** Shown to an owner before they transfer ownership to another member. */

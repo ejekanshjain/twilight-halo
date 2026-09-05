@@ -2,6 +2,7 @@ import 'server-only'
 
 import nodemailer, { SentMessageInfo } from 'nodemailer'
 import { env } from '~/env'
+import { AppError, AppErrorCode } from './errors'
 
 /**
  * Configure the email transporter using environment variables.
@@ -58,6 +59,6 @@ export const sendEmail = async ({
     return info
   } catch (error) {
     console.error('Error sending email:', error)
-    throw new Error('Failed to send email.')
+    throw new AppError(AppErrorCode.INTERNAL, 'Failed to send email.')
   }
 }

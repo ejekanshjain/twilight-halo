@@ -1,9 +1,8 @@
 'use client'
 
-import { ColumnDef } from '@tanstack/react-table'
 import { MessageSquare } from 'lucide-react'
 import { parseAsInteger, parseAsString, useQueryStates } from 'nuqs'
-import { DataTable } from '~/components/data-table'
+import { DataTable, type DataTableColumnDef } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { PageHeading } from '~/components/page-heading'
 import { formatDate } from '~/lib/format-date'
@@ -20,7 +19,7 @@ type ContactLead = {
   createdAt: Date
 }
 
-const columns: ColumnDef<ContactLead, any>[] = [
+const columns: DataTableColumnDef<ContactLead>[] = [
   {
     accessorKey: 'name',
     header: 'Name',

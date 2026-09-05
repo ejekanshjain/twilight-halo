@@ -3,7 +3,6 @@
 import { Check, Copy, Download, Printer, QrCode } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useRef, useState } from 'react'
-import { toast } from 'sonner'
 import { Button } from '~/components/ui/button'
 import {
   Dialog,
@@ -14,6 +13,7 @@ import {
   DialogTrigger
 } from '~/components/ui/dialog'
 import { Input } from '~/components/ui/input'
+import { toastSuccessMessage } from '~/lib/toast-message'
 
 const PRINT_STYLES = `
   body {
@@ -43,11 +43,11 @@ export function QRCodeDialog({
 
   if (!restaurant) return <>{children}</>
 
-  const menuUrl = `${window.location.origin}/m/${restaurant.slug}/${table.slug}`
+  const menuUrl = `${window.location.origin}/m/${encodeURIComponent(restaurant.slug)}/${encodeURIComponent(table.slug)}`
 
   const handleCopy = async () => {
     await navigator.clipboard.writeText(menuUrl)
-    toast.success('Link copied')
+    toastSuccessMessage('Link copied')
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }

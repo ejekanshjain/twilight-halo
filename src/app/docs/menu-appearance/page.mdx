@@ -1,0 +1,76 @@
+import { Access } from '../_components/access'
+import { Callout } from '../_components/callout'
+import { DocsRestaurantLink } from '../_components/restaurant-link'
+
+export const metadata = {
+  title: 'Menu Appearance',
+  description:
+    'Match the colors and corner style of your guest menu to your brand, or let AI suggest a palette.'
+}
+
+# Menu Appearance
+
+Change the colors and corner roundness of the menu your guests see. The dashboard your team uses is not affected.
+
+<Access roles={['owner', 'admin']} />
+
+Open <DocsRestaurantLink href="/app/[restaurantId]/menu-appearance">Menu Appearance</DocsRestaurantLink> under **Configuration** in the sidebar.
+
+<Callout variant="note" title="Plan feature">
+  Menu appearance is included in some plans only. If your plan does not include
+  it, the page shows a lock and a message to upgrade. See [Plans and
+  Limits](/docs/plans-pricing).
+</Callout>
+
+## Generate a Theme With AI
+
+The fastest way to get a matching palette:
+
+1. Under **Generate with AI**, describe your restaurant in the text box. Mention the cuisine, the mood, and any colors you like. For example: `Cozy candlelit Italian trattoria with warm terracotta walls`.
+2. Or select one of the example prompts to fill the box.
+3. Select **Generate theme**.
+4. A full palette for both light and dark mode is applied to the preview on the page. Nothing is saved yet.
+5. Adjust any color below, then select **Save Theme**.
+
+You can generate as many times as you like until you find a palette you like.
+
+## Set the Corner Roundness
+
+The **Border Radius** section controls how rounded buttons, cards, and inputs look:
+
+- Drag the **Radius** slider, or select a preset: **Sharp**, **Subtle**, **Default**, **Rounded**, or **Pill**.
+- The row of small boxes under the presets shows each option.
+
+The radius applies to both light and dark mode.
+
+## Edit Colors
+
+The guest menu follows the guest's phone setting for light or dark mode, so you set both:
+
+1. Select the **Light Mode** or **Dark Mode** tab.
+2. Check the **Live Preview** at the top. It shows a sample menu with your current colors.
+3. In each section, select a color swatch to open a color picker, or type a hex value such as `#c2410c` in the box next to it.
+4. Leave a box empty to use the default color. Empty boxes show **default**.
+
+The sections and what they change:
+
+| Section         | What it colors                                                 |
+| --------------- | -------------------------------------------------------------- |
+| Base            | Page background and main text                                  |
+| Card            | Item cards and the text on them                                |
+| Primary         | Buttons, the active category tab, and the cart button          |
+| Secondary       | Other buttons and inactive category tabs                       |
+| Muted           | Subtle backgrounds and hint text such as item descriptions     |
+| Accent          | Hover and highlight states                                     |
+| Borders & Focus | Card borders, input borders, and the outline on focused fields |
+
+<Callout variant="tip" title="Keep text readable">
+  Pair each background with a text color that stands out against it. For
+  example, if you set **Primary** to a dark color, set **On Primary** to white.
+  Check both the light and dark previews before you save.
+</Callout>
+
+## Save or Reset
+
+- **Save Theme** saves both modes and the radius. Guests see the new look the next time they open or refresh the menu.
+- **Reset Light to Defaults** or **Reset Dark to Defaults** clears the colors of the mode you are viewing. Select **Save Theme** afterwards to apply the reset.

@@ -1,6 +1,5 @@
 'use client'
 
-import { ColumnDef } from '@tanstack/react-table'
 import { ShoppingBag } from 'lucide-react'
 import Link from 'next/link'
 import {
@@ -9,7 +8,7 @@ import {
   parseAsString,
   useQueryStates
 } from 'nuqs'
-import { DataTable } from '~/components/data-table'
+import { DataTable, type DataTableColumnDef } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { DataTableFilter } from '~/components/data-table/types'
 import { PageHeading } from '~/components/page-heading'
@@ -17,6 +16,12 @@ import { Badge } from '~/components/ui/badge'
 import { formatCurrency } from '~/lib/format-currency'
 import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
+import {
+  SALES_ORDER_SOURCES,
+  SALES_ORDER_SOURCE_LABELS,
+  type SalesOrderSource,
+  salesOrderSourceLabel
+} from '~/lib/sales-order-source'
 import { getOrdersAction } from '../../../../actions/orders'
 import { useRestaurantContext } from '../../../_components/restaurant-context'
 
@@ -42,6 +47,8 @@ type Order = {
   customerEmail: string | null
   customerNotes: string | null
   status: OrderStatus
+  source: SalesOrderSource
+  currencyCode: string
   table: { name: string } | null
   items: OrderItem[]
   itemSubtotal: string
@@ -104,10 +111,18 @@ export function OrdersClient() {
         { label: 'Completed', value: 'completed' },
         { label: 'Cancelled', value: 'cancelled' }
       ]
+    },
+    {
+      id: 'source',
+      label: 'Source',
+      options: SALES_ORDER_SOURCES.map(source => ({
+        label: SALES_ORDER_SOURCE_LABELS[source],
+        value: source
+      }))
     }
   ]
 
-  const columns: ColumnDef<Order>[] = [
+  const columns: DataTableColumnDef<Order>[] = [
     {
       accessorKey: 'orderNumber',
       header: 'Order #',
@@ -143,6 +158,16 @@ export function OrdersClient() {
       cell: ({ row }) => row.original.table?.name || 'N/A'
     },
     {
+      accessorKey: 'source',
+      header: 'Source',
+      enableSorting: false,
+      cell: ({ row }) => (
+        <Badge variant="outline">
+          {salesOrderSourceLabel(row.original.source)}
+        </Badge>
+      )
+    },
+    {
       accessorKey: 'status',
       header: 'Status',
       enableSorting: false,
@@ -168,7 +193,11 @@ export function OrdersClient() {
       accessorKey: 'total',
       header: 'Total',
       enableSorting: true,
-      cell: ({ row }) => formatCurrency(currencyCode, row.original.total)
+      cell: ({ row }) =>
+        formatCurrency(
+          row.original.currencyCode || currencyCode,
+          row.original.total
+        )
     },
     {
       accessorKey: 'createdAt',
@@ -188,7 +217,7 @@ export function OrdersClient() {
     <div className="space-y-6">
       <PageHeading
         title="Orders"
-        description="Track incoming orders, customer details, and fulfillment status."
+        description="Track incoming orders, customer details, source, and fulfillment status."
         icon={ShoppingBag}
       />
 

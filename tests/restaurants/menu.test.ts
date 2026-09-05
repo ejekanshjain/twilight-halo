@@ -16,7 +16,11 @@ import {
 import { upsertTaxClassAction } from '~/app/(app)/actions/tax-classes'
 import { db } from '~/db'
 import { fileUploadsTable, menuItemImagesTable } from '~/db/schema'
-import { MAX_FILE_SIZE_BYTES, MAX_MENU_IMPORT_IMAGES } from '~/lib/constants'
+import {
+  MAX_FILE_SIZE_BYTES,
+  MAX_MENU_IMPORT_IMAGES,
+  MAX_MENU_ITEM_IMAGES
+} from '~/lib/constants'
 import {
   asAnonymous,
   asUser,
@@ -72,33 +76,141 @@ describe('categories', () => {
     expectServerError(result, 'permission')
   })
 
-  test('cannot delete category that still has menu items', async () => {
+  test('owner can update an existing category name and description', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const created = await asUser(ws.owner, () =>
+      upsertCategoryAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Starters',
+        description: 'Begin here',
+        sortOrder: 1
+      })
+    )
+    expectData(created)
+
+    const updated = await asUser(ws.owner, () =>
+      upsertCategoryAction({
+        id: created.data.id,
+        restaurantId: ws.restaurant.id,
+        name: 'Small Plates',
+        description: 'Shareable first courses',
+        sortOrder: 2
+      })
+    )
+    expectData(updated)
+    expect(updated.data.id).toBe(created.data.id)
+    expect(updated.data.name).toBe('Small Plates')
+    expect(updated.data.description).toBe('Shareable first courses')
+    expect(updated.data.sortOrder).toBe(2)
+
+    const list = await asUser(ws.owner, () =>
+      getCategoriesAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 10
+      })
+    )
+    expectData(list)
+    const row = list.data[0].find(c => c.id === created.data.id)
+    expect(row?.name).toBe('Small Plates')
+    expect(row?.description).toBe('Shareable first courses')
+  })
+
+  test('anonymous cannot upsert a category', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectServerError(
+      await asAnonymous(() =>
+        upsertCategoryAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Anon',
+          sortOrder: 0
+        })
+      ),
+      'Unauthorized'
+    )
+  })
+
+  test('cannot delete a category that still has active menu items', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
     const ops = await fx.ops(ws.restaurant)
 
-    const result = await asUser(ws.owner, () =>
+    expectServerError(
+      await asUser(ws.owner, () =>
+        deleteCategoryAction({
+          id: ops.category.id,
+          restaurantId: ws.restaurant.id
+        })
+      ),
+      'active menu item'
+    )
+
+    const categories = await asUser(ws.owner, () =>
+      getCategoriesAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 20
+      })
+    )
+    expectData(categories)
+    expect(categories.data[0].some(c => c.id === ops.category.id)).toBe(true)
+
+    const items = await asUser(ws.owner, () =>
+      getMenuItemsAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 10
+      })
+    )
+    expectData(items)
+    const item = items.data[0].find(i => i.id === ops.menuItem.id)
+    expect(item).toBeTruthy()
+    expect(item!.categoryId).toBe(ops.category.id)
+  })
+
+  test('deleting a category unlinks non-active menu items via set null', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+
+    const drafted = await asUser(ws.owner, () =>
+      upsertMenuItemAction({
+        id: ops.menuItem.id,
+        restaurantId: ws.restaurant.id,
+        name: ops.menuItem.name,
+        status: 'draft',
+        type: 'veg',
+        categoryId: ops.category.id,
+        price: ops.menuItem.price,
+        isAvailable: true,
+        isFeatured: false,
+        sortOrder: 0,
+        isTaxable: false,
+        imageUrls: []
+      })
+    )
+    expectData(drafted)
+
+    const deleted = await asUser(ws.owner, () =>
       deleteCategoryAction({
         id: ops.category.id,
         restaurantId: ws.restaurant.id
       })
     )
-    // delete may throw or return error depending on implementation
-    if (result?.serverError) {
-      expect(result.serverError.toLowerCase()).toMatch(
-        /item|cannot|in use|menu/
-      )
-    } else {
-      // If deletion is soft-allowed, the category can retain its items. Assert that the items remain.
-      const items = await asUser(ws.owner, () =>
-        getMenuItemsAction({
-          restaurantId: ws.restaurant.id,
-          page: 1,
-          limit: 10
-        })
-      )
-      expectData(items)
-      expect(items.data[0].length).toBeGreaterThan(0)
-    }
+    expectData(deleted)
+    expect(deleted.data.id).toBe(ops.category.id)
+
+    const items = await asUser(ws.owner, () =>
+      getMenuItemsAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 10
+      })
+    )
+    expectData(items)
+    const item = items.data[0].find(i => i.id === ops.menuItem.id)
+    expect(item).toBeTruthy()
+    expect(item!.categoryId).toBeNull()
   })
 })
 
@@ -124,7 +236,7 @@ describe('menu items', () => {
         status: 'active',
         type: 'non_veg',
         categoryId: cat.data.id,
-        price: 250,
+        price: '250',
         isAvailable: true,
         isFeatured: false,
         sortOrder: 0,
@@ -149,6 +261,7 @@ describe('menu items', () => {
 
   test('staff cannot create menu items', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
 
     const result = await asUser(ws.staff, () =>
       upsertMenuItemAction({
@@ -156,7 +269,8 @@ describe('menu items', () => {
         name: 'Nope',
         status: 'active',
         type: 'veg',
-        price: 10,
+        categoryId: ops.category.id,
+        price: '10',
         isAvailable: true,
         isFeatured: false,
         sortOrder: 0,
@@ -165,6 +279,44 @@ describe('menu items', () => {
       })
     )
     expectServerError(result, 'permission')
+  })
+
+  test('active menu item requires a category', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertMenuItemAction({
+          restaurantId: ws.restaurant.id,
+          name: 'No Category Dish',
+          status: 'active',
+          type: 'veg',
+          price: '10',
+          isAvailable: true,
+          isFeatured: false,
+          sortOrder: 0,
+          isTaxable: false,
+          imageUrls: []
+        })
+      )
+    )
+
+    const draft = await asUser(ws.owner, () =>
+      upsertMenuItemAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Draft No Category',
+        status: 'draft',
+        type: 'veg',
+        price: '10',
+        isAvailable: true,
+        isFeatured: false,
+        sortOrder: 0,
+        isTaxable: false,
+        imageUrls: []
+      })
+    )
+    expectData(draft)
+    expect(draft.data.categoryId).toBeNull()
   })
 
   test('rejects prices that would overflow decimal(18,8)', async () => {
@@ -177,7 +329,7 @@ describe('menu items', () => {
           name: 'Astronomical',
           status: 'draft',
           type: 'veg',
-          price: 1e21,
+          price: '10000000000',
           isAvailable: true,
           isFeatured: false,
           sortOrder: 0,
@@ -198,8 +350,8 @@ describe('menu items', () => {
           name: 'Bad Discount',
           status: 'draft',
           type: 'veg',
-          price: 200,
-          compareAtPrice: 150,
+          price: '200',
+          compareAtPrice: '150',
           isAvailable: true,
           isFeatured: false,
           sortOrder: 0,
@@ -215,8 +367,8 @@ describe('menu items', () => {
         name: 'Good Discount',
         status: 'draft',
         type: 'veg',
-        price: 200,
-        compareAtPrice: 250,
+        price: '200',
+        compareAtPrice: '250',
         isAvailable: true,
         isFeatured: false,
         sortOrder: 0,
@@ -240,7 +392,7 @@ describe('menu items', () => {
         status: 'active',
         type: 'veg',
         categoryId: ops.category.id,
-        price: 120,
+        price: '120',
         isAvailable: true,
         isFeatured: true,
         sortOrder: 0,
@@ -281,7 +433,7 @@ describe('menu items', () => {
         status: 'active',
         type: 'veg',
         categoryId: cat.data.id,
-        price: 99,
+        price: '99',
         isAvailable: true,
         isFeatured: false,
         sortOrder: 0,
@@ -308,7 +460,8 @@ describe('menu items', () => {
           name: 'Intruder',
           status: 'active',
           type: 'veg',
-          price: 1,
+          categoryId: cat.data.id,
+          price: '1',
           isAvailable: true,
           isFeatured: false,
           sortOrder: 0,
@@ -368,7 +521,7 @@ describe('menu items', () => {
         status: 'active',
         type: 'veg',
         categoryId: cat.data.id,
-        price: 200,
+        price: '200',
         isAvailable: true,
         isFeatured: false,
         sortOrder: 0,
@@ -400,7 +553,8 @@ describe('menu security (IDOR, auth, scoping)', () => {
           name: 'Stolen dish',
           status: 'active',
           type: 'veg',
-          price: 1,
+          categoryId: vOps.category.id,
+          price: '1',
           isAvailable: true,
           isFeatured: false,
           sortOrder: 0,
@@ -415,6 +569,18 @@ describe('menu security (IDOR, auth, scoping)', () => {
         deleteMenuItemAction({
           id: vOps.menuItem.id,
           restaurantId: attacker.restaurant.id
+        })
+      ),
+      'not found'
+    )
+    expectServerError(
+      await asUser(attacker.owner, () =>
+        upsertCategoryAction({
+          id: vOps.category.id,
+          restaurantId: attacker.restaurant.id,
+          name: 'Hijacked category',
+          description: 'should not stick',
+          sortOrder: 0
         })
       ),
       'not found'
@@ -438,6 +604,45 @@ describe('menu security (IDOR, auth, scoping)', () => {
     )
     expectData(items)
     expect(items.data[0].some(i => i.id === vOps.menuItem.id)).toBe(true)
+
+    const categories = await asUser(victim.owner, () =>
+      getCategoriesAction({
+        restaurantId: victim.restaurant.id,
+        page: 1,
+        limit: 20
+      })
+    )
+    expectData(categories)
+    const victimCategory = categories.data[0].find(
+      c => c.id === vOps.category.id
+    )
+    expect(victimCategory?.name).not.toBe('Hijacked category')
+  })
+
+  test('outsider cannot list categories', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    await fx.ops(ws.restaurant)
+    const outsider = await fx.workspace({ plan: 'pro' })
+
+    expectServerError(
+      await asUser(outsider.owner, () =>
+        getCategoriesAction({
+          restaurantId: ws.restaurant.id,
+          page: 1,
+          limit: 10
+        })
+      )
+    )
+    expectServerError(
+      await asAnonymous(() =>
+        getCategoriesAction({
+          restaurantId: ws.restaurant.id,
+          page: 1,
+          limit: 10
+        })
+      ),
+      'Unauthorized'
+    )
   })
 
   test('menu list is restaurant-scoped; outsider cannot list', async () => {
@@ -536,7 +741,8 @@ describe('menu security (IDOR, auth, scoping)', () => {
           name: aOps.menuItem.name,
           status: 'active',
           type: 'veg',
-          price: 1,
+          categoryId: aOps.category.id,
+          price: '1',
           isAvailable: true,
           isFeatured: false,
           sortOrder: 0,
@@ -597,6 +803,15 @@ describe('menu security (IDOR, auth, scoping)', () => {
     const attacker = await fx.workspace({ plan: 'pro' })
     const vOps = await fx.ops(victim.restaurant)
 
+    const attackerCategory = await asUser(attacker.owner, () =>
+      upsertCategoryAction({
+        restaurantId: attacker.restaurant.id,
+        name: 'Attacker Mains',
+        sortOrder: 0
+      })
+    )
+    expectData(attackerCategory)
+
     const victimTaxClass = await asUser(victim.owner, () =>
       upsertTaxClassAction({
         restaurantId: victim.restaurant.id,
@@ -613,7 +828,7 @@ describe('menu security (IDOR, auth, scoping)', () => {
       name: 'Cross-tenant dish',
       status: 'active' as const,
       type: 'veg' as const,
-      price: 100,
+      price: '100',
       isAvailable: true,
       isFeatured: false,
       sortOrder: 0,
@@ -636,6 +851,7 @@ describe('menu security (IDOR, auth, scoping)', () => {
         upsertMenuItemAction({
           ...base,
           isTaxable: true,
+          categoryId: attackerCategory.data.id,
           taxClassId: victimTaxClass.data.id
         })
       ),
@@ -786,5 +1002,200 @@ describe('getItemsFromImages', () => {
 
     const result = await asUser(ws.owner, () => getItemsFromImages(formData))
     expect(result).toEqual([])
+  })
+})
+
+describe('menu and category validation', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('empty and overlong names fail schema validation', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertCategoryAction({
+          restaurantId: ws.restaurant.id,
+          name: '',
+          sortOrder: 0
+        })
+      )
+    )
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertCategoryAction({
+          restaurantId: ws.restaurant.id,
+          name: 'x'.repeat(256),
+          sortOrder: 0
+        })
+      )
+    )
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertMenuItemAction({
+          restaurantId: ws.restaurant.id,
+          name: '',
+          status: 'active',
+          type: 'veg',
+          price: '10',
+          isAvailable: true,
+          isFeatured: false,
+          sortOrder: 0,
+          isTaxable: false,
+          imageUrls: []
+        })
+      )
+    )
+  })
+
+  test('more than MAX_MENU_ITEM_IMAGES image urls is rejected', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertMenuItemAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Too Many Photos',
+          status: 'draft',
+          type: 'veg',
+          price: '10',
+          isAvailable: true,
+          isFeatured: false,
+          sortOrder: 0,
+          isTaxable: false,
+          imageUrls: Array.from(
+            { length: MAX_MENU_ITEM_IMAGES + 1 },
+            (_, i) => `https://cdn.example.com/img-${i}.jpg`
+          )
+        })
+      )
+    )
+  })
+
+  test('duplicate category name in the same restaurant is rejected', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectData(
+      await asUser(ws.owner, () =>
+        upsertCategoryAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Starters',
+          sortOrder: 0
+        })
+      )
+    )
+    expectServerError(
+      await asUser(ws.owner, () =>
+        upsertCategoryAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Starters',
+          sortOrder: 1
+        })
+      ),
+      'name already exists'
+    )
+  })
+
+  test('delete non-existent category or menu item fails cleanly', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        deleteCategoryAction({
+          id: 'menu_category_missing',
+          restaurantId: ws.restaurant.id
+        })
+      ),
+      'not found'
+    )
+    expectServerError(
+      await asUser(ws.owner, () =>
+        deleteMenuItemAction({
+          id: 'menu_item_missing',
+          restaurantId: ws.restaurant.id
+        })
+      ),
+      'not found'
+    )
+  })
+
+  test('new menu item cannot attach an inactive tax class', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const tax = await asUser(ws.owner, () =>
+      upsertTaxClassAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Retired VAT',
+        isDefault: false,
+        includedInPrice: false,
+        isActive: false,
+        rates: [{ name: 'VAT', rate: 5 }]
+      })
+    )
+    expectData(tax)
+
+    const cat = await asUser(ws.owner, () =>
+      upsertCategoryAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Tax Trap',
+        sortOrder: 0
+      })
+    )
+    expectData(cat)
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        upsertMenuItemAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Should Fail',
+          status: 'active',
+          type: 'veg',
+          categoryId: cat.data.id,
+          price: '50',
+          isAvailable: true,
+          isFeatured: false,
+          sortOrder: 0,
+          isTaxable: true,
+          taxClassId: tax.data.id,
+          imageUrls: []
+        })
+      ),
+      'inactive'
+    )
+  })
+
+  test('category list search treats % as a literal character', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectData(
+      await asUser(ws.owner, () =>
+        upsertCategoryAction({
+          restaurantId: ws.restaurant.id,
+          name: '50% Off Deals',
+          sortOrder: 0
+        })
+      )
+    )
+    expectData(
+      await asUser(ws.owner, () =>
+        upsertCategoryAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Mains',
+          sortOrder: 1
+        })
+      )
+    )
+
+    const result = await asUser(ws.staff, () =>
+      getCategoriesAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 20,
+        search: '%'
+      })
+    )
+    expectData(result)
+    expect(result.data[0].every(c => c.name.includes('%'))).toBe(true)
+    expect(result.data[0].some(c => c.name === 'Mains')).toBe(false)
   })
 })

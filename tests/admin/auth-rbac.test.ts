@@ -223,7 +223,7 @@ describe('admin panel auth & RBAC', () => {
           status: 'in_progress'
         })
       ),
-      'Forbidden'
+      'permission'
     )
 
     const updated = await asUser(admin, () =>

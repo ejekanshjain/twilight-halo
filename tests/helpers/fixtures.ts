@@ -11,6 +11,7 @@ import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { db } from '~/db'
 import {
   fileUploadsTable,
+  invoicesTable,
   menuCategoriesTable,
   menuItemAddOnGroupsTable,
   menuItemAddOnsTable,
@@ -35,9 +36,9 @@ import {
 } from '../setup/preload'
 
 /**
- * Remove file_uploads rows for the given filter, deleting R2 objects first when
- * storage is configured. Tests can create only the tracking row (presign) and
- * never PUT the object. R2 delete failures are ignored and database rows are always removed.
+ * Remove file_uploads rows for the given filter. Best-effort R2 object delete
+ * first when storage is configured; the database rows are always removed so the
+ * restaurant `restrict` FK cannot block fixture cleanup.
  */
 async function cleanupFileUploads(
   where: ReturnType<typeof inArray>
@@ -51,16 +52,11 @@ async function cleanupFileUploads(
 
   if (isR2Configured()) {
     for (const row of rows) {
-      try {
-        await deleteFile(row.key)
-      } catch {
-        // The object may not exist in presign-only tests. Still delete the database row.
-        await db
-          .delete(fileUploadsTable)
-          .where(eq(fileUploadsTable.key, row.key))
-      }
+      // May throw when the object was never uploaded (presign-only tests).
+      // deleteFile also removes the row on success; the bulk delete below
+      // covers failures and keeps cleanup independent of that side effect.
+      await deleteFile(row.key).catch(() => {})
     }
-    return
   }
 
   await db.delete(fileUploadsTable).where(where)
@@ -82,6 +78,7 @@ const PLAN_FEATURES: Record<
     | 'maxMenuItems'
     | 'maxStaffUsers'
     | 'maxOrdersPerMonth'
+    | 'maxStorageMb'
     | 'enableTheme'
     | 'enableOrdering'
     | 'enableInvoicing'
@@ -93,6 +90,7 @@ const PLAN_FEATURES: Record<
     maxMenuItems: 100,
     maxStaffUsers: 5,
     maxOrdersPerMonth: 0,
+    maxStorageMb: 100,
     enableTheme: false,
     enableOrdering: false,
     enableInvoicing: false,
@@ -103,6 +101,7 @@ const PLAN_FEATURES: Record<
     maxMenuItems: 200,
     maxStaffUsers: 20,
     maxOrdersPerMonth: 10000,
+    maxStorageMb: 500,
     enableTheme: true,
     enableOrdering: true,
     enableInvoicing: true,
@@ -113,6 +112,7 @@ const PLAN_FEATURES: Record<
     maxMenuItems: 500,
     maxStaffUsers: 50,
     maxOrdersPerMonth: 100000,
+    maxStorageMb: 2000,
     enableTheme: true,
     enableOrdering: true,
     enableInvoicing: true,
@@ -187,7 +187,7 @@ export class Fixtures {
         city: 'Mumbai',
         state: 'MH',
         postalCode: '400001',
-        country: 'India',
+        country: 'IN',
         currencyCode: 'INR',
         timezone: 'Asia/Kolkata',
         gstin: '27AABCU9603R1ZM',
@@ -465,6 +465,7 @@ export class Fixtures {
       tableId?: string
       sessionId?: string
       status?: 'pending' | 'preparing' | 'ready' | 'completed' | 'cancelled'
+      source?: 'qr' | 'staff'
       customerName?: string
       customerPhone?: string | null
       customerEmail?: string | null
@@ -485,6 +486,7 @@ export class Fixtures {
         tableId: placement.tableId,
         sessionId: placement.sessionId,
         status: options.status ?? 'completed',
+        source: options.source ?? 'qr',
         customerName: options.customerName ?? 'Test Guest',
         customerPhone: options.customerPhone ?? null,
         customerEmail: options.customerEmail ?? null,
@@ -528,12 +530,23 @@ export class Fixtures {
     this.restaurantIds = this.restaurantIds.filter(r => r !== id)
   }
 
+  /** Track an externally created plan for cleanup. */
+  trackPlan(id: string) {
+    this.planIds.push(id)
+  }
+
   async cleanup() {
     clearTestCookies()
     if (this.restaurantIds.length) {
       await cleanupFileUploads(
         inArray(fileUploadsTable.restaurantId, this.restaurantIds)
       )
+      await db
+        .delete(salesOrdersTable)
+        .where(inArray(salesOrdersTable.restaurantId, this.restaurantIds))
+      await db
+        .delete(invoicesTable)
+        .where(inArray(invoicesTable.restaurantId, this.restaurantIds))
       await db
         .delete(restaurantsTable)
         .where(inArray(restaurantsTable.id, this.restaurantIds))
@@ -634,15 +647,17 @@ export function restaurantSettingsInput(
     city: string
     state: string
     postalCode: string
-    country: 'India' | 'USA'
-    currencyCode: 'INR' | 'USD'
     timezone: string
     gstin: string
     pan: string
+    taxNumber: string
+    taxRounding: 'line' | 'invoice'
+    roundingMode: 'half_up' | 'down' | 'up'
     billingEmail: string
     logoUrl: string
     enableOrdering: boolean
     enablePayment: boolean
+    confirmSlugChange: boolean
   }> = {}
 ) {
   return {
@@ -656,13 +671,12 @@ export function restaurantSettingsInput(
     city: restaurant.city,
     state: restaurant.state ?? '',
     postalCode: restaurant.postalCode,
-    country: (restaurant.country === 'USA' ? 'USA' : 'India') as
-      'India' | 'USA',
-    currencyCode: (restaurant.currencyCode === 'USD' ? 'USD' : 'INR') as
-      'INR' | 'USD',
     timezone: restaurant.timezone,
     gstin: restaurant.gstin ?? '',
     pan: restaurant.pan ?? '',
+    taxNumber: restaurant.taxNumber ?? '',
+    taxRounding: restaurant.taxRounding,
+    roundingMode: restaurant.roundingMode,
     billingEmail: '',
     logoUrl: '',
     enableOrdering: restaurant.enableOrdering,

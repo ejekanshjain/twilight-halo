@@ -5,7 +5,6 @@ import { formatDistanceToNow } from 'date-fns'
 import { Armchair, ArrowRight, Clock, Loader2, Play, Users } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import {
   getLiveSessionsOverviewAction,
   startTableSessionAction
@@ -25,6 +24,7 @@ import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
+import { toastActionError, toastSuccessMessage } from '~/lib/toast-message'
 import { useRestaurantContext } from '../../../_components/restaurant-context'
 
 type TableCard = {
@@ -50,7 +50,10 @@ export function LiveSessionsClient() {
     queryKey,
     getLiveSessionsOverviewAction,
     { restaurantId },
-    { refetchInterval: 10_000 }
+    {
+      staleTime: 0,
+      refetchInterval: 10_000
+    }
   )
 
   const { mutate: startSession, isPending } = useSafeActionMutation(
@@ -58,11 +61,11 @@ export function LiveSessionsClient() {
     {
       onSuccess: session => {
         if (!session) return
-        toast.success('Table session started')
+        toastSuccessMessage('Table session started')
         queryClient.invalidateQueries({ queryKey: [queryKey] })
         router.push(`/app/${restaurantId}/live-sessions/${session.id}`)
       },
-      onError: err => toast.error(err.message || 'Failed to start session')
+      onError: err => toastActionError(err, 'Failed to start session')
     }
   )
 

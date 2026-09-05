@@ -1,0 +1,70 @@
+import { Access } from '../_components/access'
+import { Callout } from '../_components/callout'
+import { DocsRestaurantLink } from '../_components/restaurant-link'
+
+export const metadata = {
+  title: 'Dashboard',
+  description:
+    'Read your sales, order activity, top items, peak hours, and ratings for any date range.'
+}
+
+# Dashboard
+
+The dashboard is the first page of every restaurant. It shows how service is going right now and how sales are trending over time.
+
+<Access
+  roles={['owner', 'admin', 'staff']}
+  note="Staff see order activity only, not money figures."
+/>
+
+Open <DocsRestaurantLink href="/app/[restaurantId]/dashboard">Dashboard</DocsRestaurantLink> under **Workspace** in the sidebar.
+
+## Pick a Date Range
+
+Select the date button in the top-right corner:
+
+- **Presets**: **Today**, **Last 7 days**, **Last 30 days**, or **Last 90 days**.
+- **Custom**: pick a start and end day on the calendar and select **Apply**. A range can cover up to one year.
+
+Days follow your restaurant's timezone, so **Today** means today at your restaurant.
+
+## Sales Figures
+
+Owners and admins see four cards at the top:
+
+- **Revenue**: the total of completed orders in the range.
+- **Orders**: how many orders were placed.
+- **Avg order value**: revenue divided by completed orders.
+- **Payments received**: money recorded against invoices in the range.
+
+**Revenue** and **Orders** show a percentage change compared with the period just before your range. For **Last 7 days**, that is the 7 days before.
+
+## Service Right Now
+
+Everyone sees six cards for the current moment: **Pending**, **Preparing**, and **Ready** orders, **Today's orders**, **Active sessions**, and **Active tables**.
+
+## Charts
+
+| Chart                 | What it shows                                       | Who sees it       |
+| --------------------- | --------------------------------------------------- | ----------------- |
+| Revenue               | Completed-order revenue over time                   | Owners and admins |
+| Orders                | Orders placed over time                             | Everyone          |
+| Order status          | How many orders ended in each status                | Everyone          |
+| Order source          | Orders guests placed versus orders staff placed     | Everyone          |
+| Peak hours            | Orders by hour of the day. Use it to plan staffing. | Everyone          |
+| Top items by revenue  | Your best-selling items by money earned             | Owners and admins |
+| Top items             | Your most-ordered items by quantity                 | Staff             |
+| Revenue by category   | Which categories bring in the most                  | Owners and admins |
+| Top tables by revenue | Your highest-earning tables                         | Owners and admins |
+| Customer ratings      | Star ratings from guests, with the all-time average | Owners and admins |
+
+Short ranges show one point per day. Longer ranges show one point per week so the chart stays readable.
+
+## Needs Attention
+
+The table at the bottom lists open orders that are waiting for action, oldest first. Select an order number to open it. When the list is empty, everything is served.
+
+<Callout variant="tip">
+  Figures on the dashboard come from your orders and invoices. If a number looks
+  wrong, check the **Orders** and **Invoices** pages for the same range first.
+</Callout>

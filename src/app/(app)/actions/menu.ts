@@ -10,6 +10,7 @@ import {
   menuCategoriesTable,
   menuItemImagesTable,
   menuItemsTable,
+  restaurantsTable,
   taxClassesTable
 } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
@@ -21,12 +22,16 @@ import {
   MAX_MENU_IMPORT_IMAGES,
   MENU_IMPORT_IMAGE_MIME_TYPES
 } from '~/lib/constants'
+import { getCountry } from '~/lib/country'
+import { AppError, AppErrorCode } from '~/lib/errors'
+import { normalizeImportedPrices } from '~/lib/menu-import'
+import { recordError, recordWideEvent } from '~/lib/otel'
 import { assertMenuItemQuota } from '~/lib/plan-limits'
 import {
   assertCanManageRestaurant,
   assertMember
 } from '~/lib/restaurant-access'
-import { authActionClient } from '~/lib/safe-action'
+import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
 import {
   assertOwnedR2Key,
@@ -36,21 +41,43 @@ import {
   isR2Key,
   resolveImageUrl
 } from '~/lib/storage'
-import { stringValidation } from '~/lib/validations'
+import {
+  assertAtCurrencyScale,
+  countryCodeValidation,
+  optionalStringValidation,
+  optionalTextValidation,
+  stringValidation
+} from '~/lib/validations'
 import { upsertMenuItemSchema } from './menu.validation'
 
 export const upsertMenuItemAction = authActionClient
   .inputSchema(upsertMenuItemSchema)
-  .action(async ({ parsedInput, ctx: { user } }) => {
-    try {
+  .action(
+    withWideEvent('upsertMenuItem', async ({ parsedInput, ctx: { user } }) => {
       const { id, imageUrls: rawImageUrls, ...data } = parsedInput
       const imageUrls = (rawImageUrls ?? []).filter(url => url.trim() !== '')
 
       await assertCanManageRestaurant(data.restaurantId, user.id)
 
-      // Fetch old image keys before the transaction deletes them (update path only)
+      const restaurant = await db.query.restaurantsTable.findFirst({
+        where: eq(restaurantsTable.id, data.restaurantId),
+        columns: { currencyCode: true }
+      })
+      if (!restaurant) {
+        throw new AppError(AppErrorCode.NOT_FOUND, 'Restaurant not found.')
+      }
+      assertAtCurrencyScale(data.price, restaurant.currencyCode, 'Price')
+      if (data.compareAtPrice) {
+        assertAtCurrencyScale(
+          data.compareAtPrice,
+          restaurant.currencyCode,
+          'Compare-at price'
+        )
+      }
+
+      const newR2Keys = imageUrls.filter(isR2Key)
       let oldImageKeys: string[] = []
-      if (id && isR2Configured()) {
+      if (id && (isR2Configured() || newR2Keys.length > 0)) {
         const existing = await db
           .select({ url: menuItemImagesTable.url })
           .from(menuItemImagesTable)
@@ -58,15 +85,19 @@ export const upsertMenuItemAction = authActionClient
         oldImageKeys = existing.map(r => r.url).filter(Boolean)
       }
 
-      if (isR2Configured()) {
-        for (const key of imageUrls.filter(isR2Key)) {
-          if (!oldImageKeys.includes(key)) {
-            await assertOwnedR2Key(key, data.restaurantId)
-          }
+      for (const key of newR2Keys) {
+        if (!oldImageKeys.includes(key)) {
+          await assertOwnedR2Key(key, data.restaurantId)
         }
       }
 
       const categoryId = data.categoryId || null
+      if (data.status === 'active' && !categoryId) {
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
+          'Select a category before setting this item to Active.'
+        )
+      }
       if (categoryId) {
         const category = await db.query.menuCategoriesTable.findFirst({
           where: and(
@@ -76,7 +107,9 @@ export const upsertMenuItemAction = authActionClient
           columns: { id: true }
         })
 
-        if (!category) throw new Error('Menu category not found.')
+        if (!category) {
+          throw new AppError(AppErrorCode.NOT_FOUND, 'Menu category not found.')
+        }
       }
 
       let taxClassId: string | null = data.taxClassId ? data.taxClassId : null
@@ -92,7 +125,9 @@ export const upsertMenuItemAction = authActionClient
           columns: { id: true, isActive: true, name: true }
         })
 
-        if (!taxClass) throw new Error('Tax class not found.')
+        if (!taxClass) {
+          throw new AppError(AppErrorCode.NOT_FOUND, 'Tax class not found.')
+        }
 
         if (!taxClass.isActive) {
           const previousTaxClassId = id
@@ -108,7 +143,8 @@ export const upsertMenuItemAction = authActionClient
             : null
 
           if (previousTaxClassId !== taxClassId) {
-            throw new Error(
+            throw new AppError(
+              AppErrorCode.BAD_REQUEST,
               `${taxClass.name} is inactive. Pick an active tax class for this item.`
             )
           }
@@ -130,11 +166,8 @@ export const upsertMenuItemAction = authActionClient
 
       const menuItemData = {
         ...data,
-        price: data.price.toString(),
-        compareAtPrice:
-          data.compareAtPrice !== undefined
-            ? data.compareAtPrice.toString()
-            : null,
+        price: data.price,
+        compareAtPrice: data.compareAtPrice || null,
         categoryId,
         description: data.description || null,
         isTaxable,
@@ -160,8 +193,12 @@ export const upsertMenuItemAction = authActionClient
             )
             .returning()
 
-          if (!updated)
-            throw new Error('Menu item not found or failed to update.')
+          if (!updated) {
+            throw new AppError(
+              AppErrorCode.NOT_FOUND,
+              'Menu item not found or failed to update.'
+            )
+          }
           menuItem = updated
 
           await tx
@@ -173,7 +210,12 @@ export const upsertMenuItemAction = authActionClient
             .values(menuItemData)
             .returning()
 
-          if (!inserted) throw new Error('Failed to create menu item record.')
+          if (!inserted) {
+            throw new AppError(
+              AppErrorCode.INTERNAL,
+              'Failed to create menu item record.'
+            )
+          }
           menuItem = inserted
         }
 
@@ -190,133 +232,201 @@ export const upsertMenuItemAction = authActionClient
         return menuItem
       })
 
-      if (isR2Configured()) {
-        const newR2Keys = imageUrls.filter(isR2Key)
-        const oldR2Keys = oldImageKeys.filter(isR2Key)
+      const confirmedR2Keys = imageUrls.filter(isR2Key)
+      const oldR2Keys = oldImageKeys.filter(isR2Key)
 
-        for (const key of newR2Keys) {
-          if (!oldR2Keys.includes(key)) {
-            await confirmUpload(key, data.restaurantId).catch(err =>
-              console.error('confirmUpload failed (non-fatal):', err)
-            )
-          }
+      for (const key of confirmedR2Keys) {
+        if (!oldR2Keys.includes(key)) {
+          await confirmUpload(key, data.restaurantId).catch(err =>
+            console.error('confirmUpload failed (non-fatal):', err)
+          )
         }
+      }
+      if (isR2Configured()) {
         for (const key of oldR2Keys) {
-          if (!newR2Keys.includes(key)) {
+          if (!confirmedR2Keys.includes(key)) {
             await deleteOwnedFile(key, data.restaurantId).catch(() => {})
           }
         }
       }
 
       return result
-    } catch (err: any) {
-      console.error('Failed to upsert menu item:', err)
-      throw new Error(
-        err.message ||
-          'An unexpected error occurred while saving the menu item.'
-      )
-    }
-  })
+    })
+  )
 
 export const getMenuItemImagesAction = authActionClient
   .inputSchema(
     z.object({ menuItemId: stringValidation, restaurantId: stringValidation })
   )
   .action(
-    async ({ parsedInput: { menuItemId, restaurantId }, ctx: { user } }) => {
-      await assertMember(restaurantId, user.id)
+    withWideEvent(
+      'getMenuItemImagesAction',
+      async ({ parsedInput: { menuItemId, restaurantId }, ctx: { user } }) => {
+        await assertMember(restaurantId, user.id)
 
-      const item = await db.query.menuItemsTable.findFirst({
-        where: and(
-          eq(menuItemsTable.id, menuItemId),
-          eq(menuItemsTable.restaurantId, restaurantId)
-        ),
-        columns: { id: true }
-      })
-      if (!item) {
-        throw new Error('Menu item not found.')
+        const item = await db.query.menuItemsTable.findFirst({
+          where: and(
+            eq(menuItemsTable.id, menuItemId),
+            eq(menuItemsTable.restaurantId, restaurantId)
+          ),
+          columns: { id: true }
+        })
+        if (!item) {
+          throw new AppError(AppErrorCode.NOT_FOUND, 'Menu item not found.')
+        }
+
+        const images = await db
+          .select({ url: menuItemImagesTable.url })
+          .from(menuItemImagesTable)
+          .where(eq(menuItemImagesTable.menuItemId, menuItemId))
+          .orderBy(asc(menuItemImagesTable.sortOrder))
+        // Return the raw stored key (for round-tripping on save) plus a resolved
+        // URL (for rendering the preview in the dialog).
+        return images.map(img => ({
+          key: img.url,
+          resolvedUrl: resolveImageUrl(img.url)
+        }))
       }
-
-      const images = await db
-        .select({ url: menuItemImagesTable.url })
-        .from(menuItemImagesTable)
-        .where(eq(menuItemImagesTable.menuItemId, menuItemId))
-        .orderBy(asc(menuItemImagesTable.sortOrder))
-      // Return the raw stored key (for round-tripping on save) plus a resolved
-      // URL (for rendering the preview in the dialog).
-      return images.map(img => ({
-        key: img.url,
-        resolvedUrl: resolveImageUrl(img.url)
-      }))
-    }
+    )
   )
 
 export async function getItemsFromImages(formData: FormData) {
-  const authSession = await getAuthSession()
-  if (!authSession?.user) {
-    throw new Error('Unauthorized')
-  }
-
-  const images = formData
-    .getAll('images')
-    .filter((v): v is File => v instanceof File)
-  if (!images.length) return []
-
-  if (images.length > MAX_MENU_IMPORT_IMAGES) {
-    throw new Error(
-      `You can upload at most ${MAX_MENU_IMPORT_IMAGES} images at a time.`
-    )
-  }
-
-  for (const image of images) {
-    if (
-      !MENU_IMPORT_IMAGE_MIME_TYPES.includes(
-        image.type as (typeof MENU_IMPORT_IMAGE_MIME_TYPES)[number]
-      )
-    ) {
-      throw new Error('Only JPEG and PNG images are supported.')
-    }
-    if (image.size > MAX_FILE_SIZE_BYTES) {
-      throw new Error(`Each image must be under ${MAX_FILE_SIZE_MB}MB.`)
-    }
-  }
+  const startedAt = Date.now()
+  recordWideEvent({
+    'action.name': 'getItemsFromImages'
+  })
 
   try {
-    const imageData = []
-    for (const image of images) {
-      imageData.push({
-        type: 'image' as const,
-        image: await image.arrayBuffer()
-      })
+    const authSession = await getAuthSession()
+    if (!authSession?.user) {
+      throw new AppError(AppErrorCode.UNAUTHORIZED, 'Unauthorized')
     }
 
-    const result = await generateText({
-      model: google('gemini-3.6-flash'),
-      instructions:
-        'You are a professional menu digitizer. Extract menu items from the images provided and return them as a structured JSON list.',
-      messages: [{ role: 'user', content: imageData }],
-      output: Output.object({
-        schema: z.object({
-          items: z.array(
-            z.object({
-              name: z.string(),
-              type: z.enum(['veg', 'non_veg', 'egg', 'vegan']),
-              category: z.object({
-                name: z.string(),
-                description: z.string().optional()
-              }),
-              description: z.string().optional(),
-              price: z.number()
-            })
-          )
-        })
-      })
+    recordWideEvent({
+      'user.id': authSession.user.id
     })
 
-    return result.output.items
+    const images = formData
+      .getAll('images')
+      .filter((v): v is File => v instanceof File)
+
+    recordWideEvent({
+      'input.image_count': images.length
+    })
+
+    if (!images.length) {
+      recordWideEvent({
+        outcome: 'success',
+        duration_ms: Date.now() - startedAt,
+        'output.item_count': 0
+      })
+      return []
+    }
+
+    if (images.length > MAX_MENU_IMPORT_IMAGES) {
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
+        `You can upload at most ${MAX_MENU_IMPORT_IMAGES} images at a time.`
+      )
+    }
+
+    for (const image of images) {
+      if (
+        !MENU_IMPORT_IMAGE_MIME_TYPES.includes(
+          image.type as (typeof MENU_IMPORT_IMAGE_MIME_TYPES)[number]
+        )
+      ) {
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
+          'Only JPEG and PNG images are supported.'
+        )
+      }
+      if (image.size > MAX_FILE_SIZE_BYTES) {
+        throw new AppError(
+          AppErrorCode.BAD_REQUEST,
+          `Each image must be under ${MAX_FILE_SIZE_MB}MB.`
+        )
+      }
+    }
+
+    // The wizard sends the chosen country so extracted prices can be rounded
+    // to that currency's digits before the review step sees them.
+    const countryResult = countryCodeValidation.safeParse(
+      formData.get('country')
+    )
+    if (!countryResult.success) {
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
+        'Select a country before importing a menu.'
+      )
+    }
+    const currencyCode = getCountry(countryResult.data).currencyCode
+
+    try {
+      const imageData = []
+      for (const image of images) {
+        imageData.push({
+          type: 'image' as const,
+          image: await image.arrayBuffer()
+        })
+      }
+
+      const result = await generateText({
+        model: google('gemini-3.6-flash'),
+        instructions:
+          'You are a professional menu digitizer. Extract menu items from the images provided and return them as a structured JSON list.',
+        messages: [{ role: 'user', content: imageData }],
+        output: Output.object({
+          schema: z.object({
+            items: z.array(
+              z.object({
+                name: stringValidation,
+                type: z.enum(['veg', 'non_veg', 'egg', 'vegan']),
+                category: z.object({
+                  name: stringValidation,
+                  description: optionalTextValidation
+                }),
+                description: optionalTextValidation,
+                price: z.number().min(0)
+              })
+            )
+          })
+        })
+      })
+
+      const items = normalizeImportedPrices(result.output.items, currencyCode)
+      recordWideEvent({
+        outcome: 'success',
+        duration_ms: Date.now() - startedAt,
+        'output.item_count': items.length
+      })
+      return items
+    } catch (err) {
+      if (err instanceof AppError) throw err
+      console.error('Error in getItemsFromImages:', err)
+      recordError(err)
+      throw new AppError(
+        AppErrorCode.INTERNAL,
+        'Failed to extract menu items from the images.'
+      )
+    }
   } catch (err) {
-    console.error('Error in getItemsFromImages:', err)
-    throw new Error('Failed to extract menu items from the images.')
+    recordWideEvent({
+      duration_ms: Date.now() - startedAt,
+      outcome: 'error',
+      ...(err instanceof AppError
+        ? {
+            'error.name': err.name,
+            'error.code': err.code,
+            'error.message': err.message,
+            'error.expected': true
+          }
+        : {
+            'error.expected': false,
+            'error.message': err instanceof Error ? err.message : String(err)
+          })
+    })
+    throw err
   }
 }
 
@@ -324,33 +434,33 @@ export const deleteMenuItemAction = authActionClient
   .inputSchema(
     z.object({ id: stringValidation, restaurantId: stringValidation })
   )
-  .action(async ({ parsedInput: { id, restaurantId }, ctx: { user } }) => {
-    try {
-      await assertCanManageRestaurant(restaurantId, user.id)
+  .action(
+    withWideEvent(
+      'deleteMenuItemAction',
+      async ({ parsedInput: { id, restaurantId }, ctx: { user } }) => {
+        await assertCanManageRestaurant(restaurantId, user.id)
 
-      const [deleted] = await db
-        .delete(menuItemsTable)
-        .where(
-          and(
-            eq(menuItemsTable.id, id),
-            eq(menuItemsTable.restaurantId, restaurantId)
+        const [deleted] = await db
+          .delete(menuItemsTable)
+          .where(
+            and(
+              eq(menuItemsTable.id, id),
+              eq(menuItemsTable.restaurantId, restaurantId)
+            )
           )
-        )
-        .returning()
+          .returning()
 
-      if (!deleted) {
-        throw new Error('Menu item not found or failed to delete.')
+        if (!deleted) {
+          throw new AppError(
+            AppErrorCode.NOT_FOUND,
+            'Menu item not found or failed to delete.'
+          )
+        }
+
+        return deleted
       }
-
-      return deleted
-    } catch (err: any) {
-      console.error('Failed to delete menu item:', err)
-      throw new Error(
-        err.message ||
-          'An unexpected error occurred while deleting the menu item.'
-      )
-    }
-  })
+    )
+  )
 
 export const getMenuItemsAction = authActionClient
   .inputSchema(
@@ -358,7 +468,7 @@ export const getMenuItemsAction = authActionClient
       restaurantId: z.string(),
       ...getPaginationSchema(),
       ...getSortSchema(['name', 'price', 'sortOrder', 'createdAt']),
-      search: z.string().trim().optional(),
+      search: optionalStringValidation,
       filters: z
         .object({
           categoryId: z.array(z.string()).max(MAX_FILTER_VALUES).optional(),
@@ -375,75 +485,89 @@ export const getMenuItemsAction = authActionClient
         .optional()
     })
   )
-  .action(async ({ parsedInput, ctx: { user } }) => {
-    const { restaurantId, page, limit, sortBy, sortOrder, search, filters } =
-      parsedInput
+  .action(
+    withWideEvent(
+      'getMenuItemsAction',
+      async ({ parsedInput, ctx: { user } }) => {
+        const {
+          restaurantId,
+          page,
+          limit,
+          sortBy,
+          sortOrder,
+          search,
+          filters
+        } = parsedInput
 
-    await assertMember(restaurantId, user.id)
+        await assertMember(restaurantId, user.id)
 
-    const where = and(
-      eq(menuItemsTable.restaurantId, restaurantId),
-      search
-        ? or(
-            ilike(menuItemsTable.name, likeContains(search)),
-            ilike(menuItemsTable.description, likeContains(search)),
-            ilike(menuCategoriesTable.name, likeContains(search))
+        const where = and(
+          eq(menuItemsTable.restaurantId, restaurantId),
+          search
+            ? or(
+                ilike(menuItemsTable.name, likeContains(search)),
+                ilike(menuItemsTable.description, likeContains(search)),
+                ilike(menuCategoriesTable.name, likeContains(search))
+              )
+            : undefined,
+          filters?.categoryId && filters.categoryId.length > 0
+            ? inArray(menuItemsTable.categoryId, filters.categoryId)
+            : undefined,
+          filters?.type && filters.type.length > 0
+            ? inArray(menuItemsTable.type, filters.type)
+            : undefined,
+          filters?.status && filters.status.length > 0
+            ? inArray(menuItemsTable.status, filters.status)
+            : undefined,
+          filters?.isAvailable && filters.isAvailable.length > 0
+            ? inArray(menuItemsTable.isAvailable, filters.isAvailable)
+            : undefined
+        )
+
+        const sortColumn = menuItemsTable[sortBy || 'sortOrder']
+
+        const items = await db
+          .select({
+            id: menuItemsTable.id,
+            name: menuItemsTable.name,
+            description: menuItemsTable.description,
+            price: menuItemsTable.price,
+            type: menuItemsTable.type,
+            status: menuItemsTable.status,
+            isAvailable: menuItemsTable.isAvailable,
+            isFeatured: menuItemsTable.isFeatured,
+            sortOrder: menuItemsTable.sortOrder,
+            categoryName: menuCategoriesTable.name,
+            categoryId: menuItemsTable.categoryId,
+            isTaxable: menuItemsTable.isTaxable,
+            taxClassId: menuItemsTable.taxClassId,
+            createdAt: menuItemsTable.createdAt
+          })
+          .from(menuItemsTable)
+          .leftJoin(
+            menuCategoriesTable,
+            eq(menuItemsTable.categoryId, menuCategoriesTable.id)
           )
-        : undefined,
-      filters?.categoryId && filters.categoryId.length > 0
-        ? inArray(menuItemsTable.categoryId, filters.categoryId)
-        : undefined,
-      filters?.type && filters.type.length > 0
-        ? inArray(menuItemsTable.type, filters.type)
-        : undefined,
-      filters?.status && filters.status.length > 0
-        ? inArray(menuItemsTable.status, filters.status)
-        : undefined,
-      filters?.isAvailable && filters.isAvailable.length > 0
-        ? inArray(menuItemsTable.isAvailable, filters.isAvailable)
-        : undefined
+          .where(where)
+          .orderBy(
+            sortOrder === SortOrderEnum.ASC
+              ? asc(sortColumn)
+              : desc(sortColumn),
+            asc(menuItemsTable.name)
+          )
+          .limit(limit)
+          .offset((page - 1) * limit)
+
+        const total = await db
+          .select({ count: count() })
+          .from(menuItemsTable)
+          .leftJoin(
+            menuCategoriesTable,
+            eq(menuItemsTable.categoryId, menuCategoriesTable.id)
+          )
+          .where(where)
+
+        return [items, total[0]?.count || 0] as const
+      }
     )
-
-    const sortColumn = menuItemsTable[sortBy || 'sortOrder']
-
-    const items = await db
-      .select({
-        id: menuItemsTable.id,
-        name: menuItemsTable.name,
-        description: menuItemsTable.description,
-        price: menuItemsTable.price,
-        type: menuItemsTable.type,
-        status: menuItemsTable.status,
-        isAvailable: menuItemsTable.isAvailable,
-        isFeatured: menuItemsTable.isFeatured,
-        sortOrder: menuItemsTable.sortOrder,
-        categoryName: menuCategoriesTable.name,
-        categoryId: menuItemsTable.categoryId,
-        isTaxable: menuItemsTable.isTaxable,
-        taxClassId: menuItemsTable.taxClassId,
-        createdAt: menuItemsTable.createdAt
-      })
-      .from(menuItemsTable)
-      .leftJoin(
-        menuCategoriesTable,
-        eq(menuItemsTable.categoryId, menuCategoriesTable.id)
-      )
-      .where(where)
-      .orderBy(
-        sortOrder === SortOrderEnum.ASC ? asc(sortColumn) : desc(sortColumn),
-        asc(menuItemsTable.name)
-      )
-      .limit(limit)
-      .offset((page - 1) * limit)
-
-    const total = await db
-      .select({ count: count() })
-      .from(menuItemsTable)
-      .leftJoin(
-        menuCategoriesTable,
-        eq(menuItemsTable.categoryId, menuCategoriesTable.id)
-      )
-      .where(where)
-
-    return [items, total[0]?.count || 0] as const
-  })
+  )

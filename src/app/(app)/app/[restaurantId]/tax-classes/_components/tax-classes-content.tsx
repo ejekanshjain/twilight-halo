@@ -1,10 +1,8 @@
 'use client'
 
-import { ColumnDef } from '@tanstack/react-table'
 import { BadgePercent, Edit2, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
 import { parseAsInteger, parseAsString, useQueryStates } from 'nuqs'
-import { toast } from 'sonner'
-import { DataTable } from '~/components/data-table'
+import { DataTable, type DataTableColumnDef } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { PageHeading } from '~/components/page-heading'
 import { Badge } from '~/components/ui/badge'
@@ -16,7 +14,9 @@ import {
   DropdownMenuTrigger
 } from '~/components/ui/dropdown-menu'
 import { formatDate } from '~/lib/format-date'
+import { money } from '~/lib/money'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
+import { toastIfActionFailed, toastSuccessMessage } from '~/lib/toast-message'
 import {
   deleteTaxClassAction,
   getTaxClassesAction
@@ -46,7 +46,9 @@ type TaxClass = {
 function formatRateSummary(rates: TaxRate[]) {
   if (!rates.length) return '-'
 
-  const total = rates.reduce((sum, r) => sum + (parseFloat(r.rate) || 0), 0)
+  const total = rates
+    .reduce((sum, r) => sum.add(money(r.rate)), money(0))
+    .toString()
 
   const rateCount = rates.length
   const suffix = rateCount === 1 ? 'rate' : 'rates'
@@ -86,16 +88,13 @@ export function TaxClassesContent() {
 
     const result = await deleteTaxClassAction({ id, restaurantId })
 
-    if (result?.serverError) {
-      toast.error(result.serverError)
-      return
-    }
+    if (toastIfActionFailed(result)) return
 
-    toast.success('Tax class deleted successfully')
+    toastSuccessMessage('Tax class deleted successfully')
     void refetch()
   }
 
-  const columns: ColumnDef<TaxClass>[] = [
+  const columns: DataTableColumnDef<TaxClass>[] = [
     {
       accessorKey: 'name',
       header: 'Tax Class',

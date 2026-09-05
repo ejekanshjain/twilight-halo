@@ -8,16 +8,20 @@ import { z } from 'zod'
 import { db } from '~/db'
 import {
   fileUploadsTable,
+  invoicesTable,
   menuCategoriesTable,
   menuItemsTable,
   restaurantsTable,
   restaurantTablesTable,
-  restaurantUsersTable
+  restaurantUsersTable,
+  salesOrdersTable
 } from '~/db/schema'
+import { countryFieldIssues, getCountry, type CountryInfo } from '~/lib/country'
+import { AppError, AppErrorCode } from '~/lib/errors'
 import { grantTrial } from '~/lib/plan-assignments'
 import { getRestaurantPlanCached, planRequired } from '~/lib/plan-limits'
 import { assertCanManageRestaurant } from '~/lib/restaurant-access'
-import { authActionClient } from '~/lib/safe-action'
+import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { setupIndiaTaxConfig } from '~/lib/setup-india-tax-config'
 import {
   assertOwnedR2Key,
@@ -31,22 +35,48 @@ import { THEME_COLOR_KEYS } from '~/lib/theme'
 import { stringValidation } from '~/lib/validations'
 import {
   createRestaurantWithMenuSchema,
+  deleteRestaurantSchema,
   generateThemeFromPromptSchema,
   updateRestaurantSettingsSchema,
   updateRestaurantThemeSchema
 } from './restaurants.validation'
 
+/**
+ * Tax ids the country declares, uppercased and null when empty. Ids the
+ * country does not use are dropped even when the client sends them.
+ */
+function taxIdColumns(
+  country: CountryInfo,
+  data: { gstin?: string; pan?: string; taxNumber?: string }
+) {
+  const keep = (key: 'gstin' | 'pan' | 'taxNumber') =>
+    country.taxIds.some(field => field.key === key)
+      ? data[key]?.trim().toUpperCase() || null
+      : null
+  return {
+    gstin: keep('gstin'),
+    pan: keep('pan'),
+    taxNumber: keep('taxNumber')
+  }
+}
+
 export const createRestaurantAction = authActionClient
   .inputSchema(createRestaurantWithMenuSchema)
-  .action(async ({ parsedInput, ctx }) => {
-    try {
+  .action(
+    withWideEvent('createRestaurantAction', async ({ parsedInput, ctx }) => {
       const { menuItems, ...data } = parsedInput
 
       const { slug } = data
+      const country = getCountry(data.country)
       const restaurantData = {
         ...data,
-        gstin: data.country === 'India' ? data.gstin : null,
-        pan: data.country === 'India' ? data.pan : null
+        // Countries without postal codes store an empty string.
+        postalCode: country.postalCode ? data.postalCode : '',
+        billingEmail: data.billingEmail || null,
+        currencyCode: country.currencyCode,
+        taxRounding: country.taxRounding,
+        roundingMode: country.roundingMode,
+        ...taxIdColumns(country, data)
       }
 
       const existing = await db.query.restaurantsTable.findFirst({
@@ -54,13 +84,13 @@ export const createRestaurantAction = authActionClient
       })
 
       if (existing) {
-        throw new Error('A restaurant with this slug already exists.')
+        throw new AppError(
+          AppErrorCode.CONFLICT,
+          'A restaurant with this slug already exists.'
+        )
       }
 
       const result = await db.transaction(async tx => {
-        let restaurantId: string
-        let restaurantRecord
-
         let taxClassId: string | undefined
 
         const [inserted] = await tx
@@ -71,11 +101,15 @@ export const createRestaurantAction = authActionClient
           })
           .returning()
 
-        if (!inserted) throw new Error('Failed to create restaurant record.')
-        restaurantId = inserted.id
-        restaurantRecord = inserted
+        if (!inserted)
+          throw new AppError(
+            AppErrorCode.INTERNAL,
+            'Failed to create restaurant record.'
+          )
+        const restaurantId = inserted.id
+        const restaurantRecord = inserted
 
-        if (inserted.country === 'India') {
+        if (inserted.country === 'IN') {
           const { GST5Id } = await setupIndiaTaxConfig(tx, restaurantId)
           taxClassId = GST5Id as string
         }
@@ -124,7 +158,7 @@ export const createRestaurantAction = authActionClient
               restaurantId,
               name: item.name,
               type: item.type,
-              price: item.price.toString(),
+              price: item.price,
               description: item.description || null,
               categoryId: categoriesMap.get(item.category.name.trim()) || null,
               sortOrder: index,
@@ -142,310 +176,340 @@ export const createRestaurantAction = authActionClient
       })
 
       return result
-    } catch (err) {
-      console.error('Actions Error: createRestaurantAction', err)
-      return null
-    }
-  })
+    })
+  )
 
 export const getRestaurants = authActionClient.action(
-  async ({ ctx: { user } }) => {
-    try {
-      const restaurants = await db
-        .select({
-          id: restaurantsTable.id,
-          name: restaurantsTable.name,
-          slug: restaurantsTable.slug,
-          role: restaurantUsersTable.role,
-          logoUrl: restaurantsTable.logoUrl
-        })
-        .from(restaurantsTable)
-        .innerJoin(
-          restaurantUsersTable,
-          eq(restaurantsTable.id, restaurantUsersTable.restaurantId)
-        )
-        .where(eq(restaurantUsersTable.userId, user.id))
-        .orderBy(restaurantsTable.name)
-      return restaurants.map(r => ({
-        ...r,
-        logoUrl: resolveImageUrl(r.logoUrl)
-      }))
-    } catch (err) {
-      console.error('Actions Error: getRestaurants', err)
-      return null
-    }
-  }
+  withWideEvent('getRestaurants', async ({ ctx: { user } }) => {
+    const restaurants = await db
+      .select({
+        id: restaurantsTable.id,
+        name: restaurantsTable.name,
+        slug: restaurantsTable.slug,
+        role: restaurantUsersTable.role,
+        logoUrl: restaurantsTable.logoUrl
+      })
+      .from(restaurantsTable)
+      .innerJoin(
+        restaurantUsersTable,
+        eq(restaurantsTable.id, restaurantUsersTable.restaurantId)
+      )
+      .where(eq(restaurantUsersTable.userId, user.id))
+      .orderBy(restaurantsTable.name)
+    return restaurants.map(r => ({
+      ...r,
+      logoUrl: resolveImageUrl(r.logoUrl)
+    }))
+  })
 )
 
 export const getRestaurantsCached = cache(getRestaurants)
 
 export const getRestaurantById = authActionClient
   .inputSchema(stringValidation)
-  .action(async ({ parsedInput: restaurantId, ctx: { user } }) => {
-    try {
-      const restaurants = await db
-        .select({
-          id: restaurantsTable.id,
-          name: restaurantsTable.name,
-          slug: restaurantsTable.slug,
-          role: restaurantUsersTable.role,
-          currencyCode: restaurantsTable.currencyCode,
-          timezone: restaurantsTable.timezone
-        })
-        .from(restaurantsTable)
-        .innerJoin(
-          restaurantUsersTable,
-          eq(restaurantsTable.id, restaurantUsersTable.restaurantId)
-        )
-        .where(
-          and(
-            eq(restaurantUsersTable.userId, user.id),
-            eq(restaurantsTable.id, restaurantId)
+  .action(
+    withWideEvent(
+      'getRestaurantById',
+      async ({ parsedInput: restaurantId, ctx: { user } }) => {
+        const restaurants = await db
+          .select({
+            id: restaurantsTable.id,
+            name: restaurantsTable.name,
+            slug: restaurantsTable.slug,
+            role: restaurantUsersTable.role,
+            currencyCode: restaurantsTable.currencyCode,
+            timezone: restaurantsTable.timezone
+          })
+          .from(restaurantsTable)
+          .innerJoin(
+            restaurantUsersTable,
+            eq(restaurantsTable.id, restaurantUsersTable.restaurantId)
           )
-        )
-        .orderBy(restaurantsTable.name)
-      return restaurants[0]
-    } catch (err) {
-      console.error('Actions Error: getRestaurantById', err)
-      return null
-    }
-  })
+          .where(
+            and(
+              eq(restaurantUsersTable.userId, user.id),
+              eq(restaurantsTable.id, restaurantId)
+            )
+          )
+          .orderBy(restaurantsTable.name)
+        return restaurants[0]
+      }
+    )
+  )
 
 export const getRestaurantByIdCached = cache(getRestaurantById)
 
 export const getRestaurantSettingsAction = authActionClient
   .inputSchema(stringValidation)
-  .action(async ({ parsedInput: restaurantId, ctx: { user } }) => {
-    try {
-      const [restaurant] = await db
-        .select({
-          id: restaurantsTable.id,
-          name: restaurantsTable.name,
-          slug: restaurantsTable.slug,
-          phone: restaurantsTable.phone,
-          email: restaurantsTable.email,
-          addressLine1: restaurantsTable.addressLine1,
-          addressLine2: restaurantsTable.addressLine2,
-          city: restaurantsTable.city,
-          state: restaurantsTable.state,
-          postalCode: restaurantsTable.postalCode,
-          country: restaurantsTable.country,
-          currencyCode: restaurantsTable.currencyCode,
-          timezone: restaurantsTable.timezone,
-          enableOrdering: restaurantsTable.enableOrdering,
-          enablePayment: restaurantsTable.enablePayment,
-          gstin: restaurantsTable.gstin,
-          pan: restaurantsTable.pan,
-          logoUrl: restaurantsTable.logoUrl,
-          theme: restaurantsTable.theme,
-          ownerId: restaurantsTable.ownerId,
-          role: restaurantUsersTable.role
-        })
-        .from(restaurantsTable)
-        .innerJoin(
-          restaurantUsersTable,
-          eq(restaurantsTable.id, restaurantUsersTable.restaurantId)
-        )
-        .where(
-          and(
-            eq(restaurantsTable.id, restaurantId),
-            eq(restaurantUsersTable.userId, user.id)
+  .action(
+    withWideEvent(
+      'getRestaurantSettingsAction',
+      async ({ parsedInput: restaurantId, ctx: { user } }) => {
+        const [restaurant] = await db
+          .select({
+            id: restaurantsTable.id,
+            name: restaurantsTable.name,
+            slug: restaurantsTable.slug,
+            phone: restaurantsTable.phone,
+            email: restaurantsTable.email,
+            billingEmail: restaurantsTable.billingEmail,
+            addressLine1: restaurantsTable.addressLine1,
+            addressLine2: restaurantsTable.addressLine2,
+            city: restaurantsTable.city,
+            state: restaurantsTable.state,
+            postalCode: restaurantsTable.postalCode,
+            country: restaurantsTable.country,
+            currencyCode: restaurantsTable.currencyCode,
+            timezone: restaurantsTable.timezone,
+            taxRounding: restaurantsTable.taxRounding,
+            roundingMode: restaurantsTable.roundingMode,
+            enableOrdering: restaurantsTable.enableOrdering,
+            enablePayment: restaurantsTable.enablePayment,
+            gstin: restaurantsTable.gstin,
+            pan: restaurantsTable.pan,
+            taxNumber: restaurantsTable.taxNumber,
+            logoUrl: restaurantsTable.logoUrl,
+            theme: restaurantsTable.theme,
+            ownerId: restaurantsTable.ownerId,
+            role: restaurantUsersTable.role
+          })
+          .from(restaurantsTable)
+          .innerJoin(
+            restaurantUsersTable,
+            eq(restaurantsTable.id, restaurantUsersTable.restaurantId)
           )
-        )
+          .where(
+            and(
+              eq(restaurantsTable.id, restaurantId),
+              eq(restaurantUsersTable.userId, user.id)
+            )
+          )
 
-      if (!restaurant) {
-        throw new Error('Restaurant not found.')
+        if (!restaurant) {
+          throw new AppError(AppErrorCode.NOT_FOUND, 'Restaurant not found.')
+        }
+
+        const plan = await getRestaurantPlanCached(restaurantId)
+
+        return {
+          restaurant: {
+            ...restaurant,
+            phone: restaurant.phone ?? '',
+            email: restaurant.email ?? '',
+            billingEmail: restaurant.billingEmail ?? '',
+            addressLine2: restaurant.addressLine2 ?? '',
+            state: restaurant.state ?? '',
+            gstin: restaurant.gstin ?? '',
+            pan: restaurant.pan ?? '',
+            taxNumber: restaurant.taxNumber ?? '',
+            logoUrl: restaurant.logoUrl ?? '',
+            theme: restaurant.theme ?? { light: {}, dark: {} },
+            isOwner: restaurant.ownerId === user.id
+          },
+          plan: plan
+            ? {
+                name: plan.name,
+                enableOrdering: plan.enableOrdering,
+                enableInvoicing: plan.enableInvoicing,
+                enablePayments: plan.enablePayments,
+                enableTheme: plan.enableTheme
+              }
+            : null
+        }
       }
-
-      const plan = await getRestaurantPlanCached(restaurantId)
-
-      return {
-        restaurant: {
-          ...restaurant,
-          country: (restaurant.country === 'USA' ? 'USA' : 'India') as
-            'India' | 'USA',
-          currencyCode: (restaurant.currencyCode === 'USD' ? 'USD' : 'INR') as
-            'INR' | 'USD',
-          phone: restaurant.phone ?? '',
-          email: restaurant.email ?? '',
-          addressLine2: restaurant.addressLine2 ?? '',
-          state: restaurant.state ?? '',
-          gstin: restaurant.gstin ?? '',
-          pan: restaurant.pan ?? '',
-          logoUrl: restaurant.logoUrl ?? '',
-          theme: restaurant.theme ?? { light: {}, dark: {} },
-          isOwner: restaurant.ownerId === user.id
-        },
-        plan: plan
-          ? {
-              name: plan.name,
-              enableOrdering: plan.enableOrdering,
-              enableInvoicing: plan.enableInvoicing,
-              enablePayments: plan.enablePayments,
-              enableTheme: plan.enableTheme
-            }
-          : null
-      }
-    } catch (err: any) {
-      console.error('Actions Error: getRestaurantSettingsAction', err)
-      throw new Error(err.message || 'Failed to load restaurant settings.')
-    }
-  })
+    )
+  )
 
 export const deleteRestaurantAction = authActionClient
-  .inputSchema(stringValidation)
-  .action(async ({ parsedInput: restaurantId, ctx: { user } }) => {
-    try {
-      const restaurant = await db.query.restaurantsTable.findFirst({
-        where: and(
-          eq(restaurantsTable.id, restaurantId),
-          eq(restaurantsTable.ownerId, user.id)
-        ),
-        columns: { id: true }
-      })
+  .inputSchema(deleteRestaurantSchema)
+  .action(
+    withWideEvent(
+      'deleteRestaurantAction',
+      async ({ parsedInput: { restaurantId }, ctx: { user } }) => {
+        const restaurant = await db.query.restaurantsTable.findFirst({
+          where: and(
+            eq(restaurantsTable.id, restaurantId),
+            eq(restaurantsTable.ownerId, user.id)
+          ),
+          columns: { id: true }
+        })
 
-      if (!restaurant) {
-        throw new Error('You do not have permission to delete this restaurant.')
+        if (!restaurant) {
+          throw new AppError(
+            AppErrorCode.FORBIDDEN,
+            'You do not have permission to delete this restaurant.'
+          )
+        }
+
+        await db.transaction(async tx => {
+          // Unlink and mark the restaurant's uploads as temp so the
+          // cleanup-temp-uploads job deletes them from R2; the restaurant row
+          // (and everything that cascades from it) is removed below.
+          await tx
+            .update(fileUploadsTable)
+            .set({ isTemp: true, restaurantId: null })
+            .where(eq(fileUploadsTable.restaurantId, restaurantId))
+
+          await tx
+            .delete(salesOrdersTable)
+            .where(eq(salesOrdersTable.restaurantId, restaurantId))
+          await tx
+            .delete(invoicesTable)
+            .where(eq(invoicesTable.restaurantId, restaurantId))
+
+          await tx
+            .delete(restaurantsTable)
+            .where(eq(restaurantsTable.id, restaurantId))
+        })
       }
-
-      await db.transaction(async tx => {
-        // Unlink and mark the restaurant's uploads as temp so the
-        // cleanup-temp-uploads job deletes them from R2; the restaurant row
-        // (and everything that cascades from it) is removed below.
-        await tx
-          .update(fileUploadsTable)
-          .set({ isTemp: true, restaurantId: null })
-          .where(eq(fileUploadsTable.restaurantId, restaurantId))
-
-        await tx
-          .delete(restaurantsTable)
-          .where(eq(restaurantsTable.id, restaurantId))
-      })
-    } catch (err: any) {
-      console.error('Actions Error: deleteRestaurantAction', err)
-      throw new Error(err.message || 'Failed to delete restaurant.')
-    }
-  })
+    )
+  )
 
 export const updateRestaurantSettingsAction = authActionClient
   .inputSchema(updateRestaurantSettingsSchema)
-  .action(async ({ parsedInput, ctx: { user } }) => {
-    try {
-      const restaurant = await db.query.restaurantsTable.findFirst({
-        where: eq(restaurantsTable.id, parsedInput.id),
-        columns: { id: true, ownerId: true, slug: true, logoUrl: true }
-      })
-
-      if (!restaurant) {
-        throw new Error('Restaurant not found.')
-      }
-
-      await assertCanManageRestaurant(restaurant.id, user.id)
-
-      const slugExists = await db.query.restaurantsTable.findFirst({
-        where: (table, { and, eq, ne }) =>
-          and(eq(table.slug, parsedInput.slug), ne(table.id, parsedInput.id)),
-        columns: { id: true }
-      })
-
-      if (slugExists) {
-        throw new Error('A restaurant with this slug already exists.')
-      }
-
-      const plan = await getRestaurantPlanCached(parsedInput.id)
-      planRequired(plan)
-
-      if (parsedInput.enableOrdering && !plan.enableOrdering) {
-        throw new Error(
-          `Your ${plan.name} plan does not include online ordering.`
-        )
-      }
-
-      if (parsedInput.enablePayment && !plan.enablePayments) {
-        throw new Error(`Your ${plan.name} plan does not include payments.`)
-      }
-
-      const newLogoKey = parsedInput.logoUrl || null
-      const oldLogoKey = restaurant.logoUrl || null
-      const newLogoIsR2Key = isR2Key(newLogoKey)
-      const oldLogoIsR2Key = isR2Key(oldLogoKey)
-
-      if (isR2Configured() && newLogoIsR2Key && newLogoKey !== oldLogoKey) {
-        await assertOwnedR2Key(newLogoKey, restaurant.id)
-      }
-
-      const [updated] = await db
-        .update(restaurantsTable)
-        .set({
-          name: parsedInput.name,
-          slug: parsedInput.slug,
-          phone: parsedInput.phone || null,
-          email: parsedInput.email || null,
-          addressLine1: parsedInput.addressLine1,
-          addressLine2: parsedInput.addressLine2 || null,
-          city: parsedInput.city,
-          state: parsedInput.state || null,
-          postalCode: parsedInput.postalCode,
-          country: parsedInput.country,
-          currencyCode: parsedInput.currencyCode,
-          timezone: parsedInput.timezone,
-          gstin: parsedInput.country === 'India' ? parsedInput.gstin : null,
-          pan: parsedInput.country === 'India' ? parsedInput.pan : null,
-          logoUrl: parsedInput.logoUrl || null,
-          enableOrdering: parsedInput.enableOrdering,
-          enablePayment: parsedInput.enablePayment,
-          updatedAt: new Date()
+  .action(
+    withWideEvent(
+      'updateRestaurantSettingsAction',
+      async ({ parsedInput, ctx: { user } }) => {
+        const restaurant = await db.query.restaurantsTable.findFirst({
+          where: eq(restaurantsTable.id, parsedInput.id),
+          columns: {
+            id: true,
+            ownerId: true,
+            slug: true,
+            logoUrl: true,
+            country: true
+          }
         })
-        .where(eq(restaurantsTable.id, parsedInput.id))
-        .returning()
 
-      if (isR2Configured()) {
+        if (!restaurant) {
+          throw new AppError(AppErrorCode.NOT_FOUND, 'Restaurant not found.')
+        }
+
+        await assertCanManageRestaurant(restaurant.id, user.id)
+
+        const country = getCountry(restaurant.country)
+        const countryIssue = countryFieldIssues(country.code, parsedInput)[0]
+        if (countryIssue) {
+          throw new AppError(AppErrorCode.BAD_REQUEST, countryIssue.message)
+        }
+
+        if (
+          parsedInput.slug !== restaurant.slug &&
+          !parsedInput.confirmSlugChange
+        ) {
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            'Changing the URL slug invalidates every printed QR code. Confirm the change and reprint your codes.'
+          )
+        }
+
+        const slugExists = await db.query.restaurantsTable.findFirst({
+          where: (table, { and, eq, ne }) =>
+            and(eq(table.slug, parsedInput.slug), ne(table.id, parsedInput.id)),
+          columns: { id: true }
+        })
+
+        if (slugExists) {
+          throw new AppError(
+            AppErrorCode.CONFLICT,
+            'A restaurant with this slug already exists.'
+          )
+        }
+
+        const plan = await getRestaurantPlanCached(parsedInput.id)
+        planRequired(plan)
+
+        if (parsedInput.enableOrdering && !plan.enableOrdering) {
+          throw new AppError(
+            AppErrorCode.FEATURE_NOT_INCLUDED,
+            `Your ${plan.name} plan does not include online ordering.`
+          )
+        }
+
+        if (parsedInput.enablePayment && !plan.enablePayments) {
+          throw new AppError(
+            AppErrorCode.FEATURE_NOT_INCLUDED,
+            `Your ${plan.name} plan does not include payments.`
+          )
+        }
+
+        const newLogoKey = parsedInput.logoUrl || null
+        const oldLogoKey = restaurant.logoUrl || null
+        const newLogoIsR2Key = isR2Key(newLogoKey)
+        const oldLogoIsR2Key = isR2Key(oldLogoKey)
+
         if (newLogoIsR2Key && newLogoKey !== oldLogoKey) {
-          // Confirm the new upload and delete the old R2 file if any
+          await assertOwnedR2Key(newLogoKey, restaurant.id)
+        }
+
+        const [updated] = await db
+          .update(restaurantsTable)
+          .set({
+            name: parsedInput.name,
+            slug: parsedInput.slug,
+            phone: parsedInput.phone || null,
+            email: parsedInput.email || null,
+            billingEmail: parsedInput.billingEmail || null,
+            addressLine1: parsedInput.addressLine1,
+            addressLine2: parsedInput.addressLine2 || null,
+            city: parsedInput.city,
+            state: parsedInput.state || null,
+            postalCode: country.postalCode ? parsedInput.postalCode : '',
+            timezone: parsedInput.timezone,
+            ...taxIdColumns(country, parsedInput),
+            taxRounding: parsedInput.taxRounding,
+            roundingMode: parsedInput.roundingMode,
+            logoUrl: parsedInput.logoUrl || null,
+            enableOrdering: parsedInput.enableOrdering,
+            enablePayment: parsedInput.enablePayment,
+            updatedAt: new Date()
+          })
+          .where(eq(restaurantsTable.id, parsedInput.id))
+          .returning()
+
+        if (newLogoIsR2Key && newLogoKey !== oldLogoKey) {
           await confirmUpload(
             newLogoKey,
             restaurant.id,
             oldLogoIsR2Key ? oldLogoKey : null
           )
-        } else if (!newLogoKey && oldLogoIsR2Key) {
-          // The logo was cleared, so delete the old R2 file.
+        } else if (!newLogoKey && oldLogoIsR2Key && isR2Configured()) {
           await deleteOwnedFile(oldLogoKey, restaurant.id).catch(() => {})
         }
-      }
 
-      return updated
-    } catch (err: any) {
-      console.error('Actions Error: updateRestaurantSettingsAction', err)
-      return null
-    }
-  })
+        return updated
+      }
+    )
+  )
 
 export const updateRestaurantThemeAction = authActionClient
   .inputSchema(updateRestaurantThemeSchema)
-  .action(async ({ parsedInput, ctx: { user } }) => {
-    try {
-      await assertCanManageRestaurant(parsedInput.restaurantId, user.id)
+  .action(
+    withWideEvent(
+      'updateRestaurantThemeAction',
+      async ({ parsedInput, ctx: { user } }) => {
+        await assertCanManageRestaurant(parsedInput.restaurantId, user.id)
 
-      const plan = await getRestaurantPlanCached(parsedInput.restaurantId)
-      planRequired(plan)
-      if (!plan.enableTheme) {
-        throw new Error(
-          `Your ${plan.name} plan does not include theme customization.`
-        )
+        const plan = await getRestaurantPlanCached(parsedInput.restaurantId)
+        planRequired(plan)
+        if (!plan.enableTheme) {
+          throw new AppError(
+            AppErrorCode.FEATURE_NOT_INCLUDED,
+            `Your ${plan.name} plan does not include theme customization.`
+          )
+        }
+
+        const [updated] = await db
+          .update(restaurantsTable)
+          .set({ theme: parsedInput.theme, updatedAt: new Date() })
+          .where(eq(restaurantsTable.id, parsedInput.restaurantId))
+          .returning({ theme: restaurantsTable.theme })
+
+        return updated
       }
-
-      const [updated] = await db
-        .update(restaurantsTable)
-        .set({ theme: parsedInput.theme, updatedAt: new Date() })
-        .where(eq(restaurantsTable.id, parsedInput.restaurantId))
-        .returning({ theme: restaurantsTable.theme })
-
-      return updated
-    } catch (err: any) {
-      console.error('Actions Error: updateRestaurantThemeAction', err)
-      throw new Error(err.message || 'Failed to update theme.')
-    }
-  })
+    )
+  )
 
 const hexColorField = z
   .string()
@@ -468,21 +532,24 @@ const generatedThemeOutputSchema = z.object({
 
 export const generateThemeFromPromptAction = authActionClient
   .inputSchema(generateThemeFromPromptSchema)
-  .action(async ({ parsedInput, ctx: { user } }) => {
-    try {
-      await assertCanManageRestaurant(parsedInput.restaurantId, user.id)
+  .action(
+    withWideEvent(
+      'generateThemeFromPromptAction',
+      async ({ parsedInput, ctx: { user } }) => {
+        await assertCanManageRestaurant(parsedInput.restaurantId, user.id)
 
-      const plan = await getRestaurantPlanCached(parsedInput.restaurantId)
-      planRequired(plan)
-      if (!plan.enableTheme) {
-        throw new Error(
-          'Your current plan does not include theme customization. Upgrade to use AI theme generation.'
-        )
-      }
+        const plan = await getRestaurantPlanCached(parsedInput.restaurantId)
+        planRequired(plan)
+        if (!plan.enableTheme) {
+          throw new AppError(
+            AppErrorCode.FEATURE_NOT_INCLUDED,
+            'Your current plan does not include theme customization. Upgrade to use AI theme generation.'
+          )
+        }
 
-      const result = await generateText({
-        model: google('gemini-3.6-flash'),
-        instructions: `You are a professional UI/UX color system designer specializing in restaurant digital menus.
+        const result = await generateText({
+          model: google('gemini-3.6-flash'),
+          instructions: `You are a professional UI/UX color system designer specializing in restaurant digital menus.
 Generate a complete, beautiful, and cohesive color theme for a restaurant menu.
 
 STRICT RULES:
@@ -495,22 +562,20 @@ STRICT RULES:
 - "border", "input", "ring" should be subtle (near the background but distinguishable)
 - radius is a decimal string, such as "0.5" for slight rounding, "0" for sharp corners, or "1.5" for pronounced rounding
 - Both light and dark palettes must look great and be faithful to the restaurant description`,
-        messages: [
-          {
-            role: 'user',
-            content: `Generate a complete color theme for a restaurant described as: ${parsedInput.prompt}`
-          }
-        ],
-        output: Output.object({ schema: generatedThemeOutputSchema })
-      })
+          messages: [
+            {
+              role: 'user',
+              content: `Generate a complete color theme for a restaurant described as: ${parsedInput.prompt}`
+            }
+          ],
+          output: Output.object({ schema: generatedThemeOutputSchema })
+        })
 
-      return {
-        light: result.output.light,
-        dark: result.output.dark,
-        radius: result.output.radius
+        return {
+          light: result.output.light,
+          dark: result.output.dark,
+          radius: result.output.radius
+        }
       }
-    } catch (err: any) {
-      console.error('Actions Error: generateThemeFromPromptAction', err)
-      throw new Error(err.message || 'Failed to generate theme.')
-    }
-  })
+    )
+  )

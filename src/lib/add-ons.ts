@@ -1,11 +1,15 @@
-import type Decimal from 'decimal.js'
-import { toDecimal } from './calculation'
+import { isAtScale, money } from './money'
 
 /**
  * Shared add-on selection logic used by both the customer menu and the staff
  * (app) order flows. Keeping the validation + pricing here guarantees the cart,
  * the menu order action and the staff session order action all agree on what a
  * valid selection is and how much it costs.
+ *
+ * Prices stay decimal strings and the sum is exact. Every selected add-on
+ * must already be at the currency scale (`digits`). Checking each price on
+ * its own matters: two sub-scale prices can add up to a clean unit price that
+ * the calculation engine would accept.
  */
 
 export type AddOnOption = {
@@ -27,12 +31,13 @@ export type AddOnGroup = {
 export type ResolvedAddOn = {
   addOnId: string
   name: string
-  price: number
+  /** Decimal string as stored on the option; never a float. */
+  price: string
   groupId: string
 }
 
 export type AddOnResolution =
-  | { valid: true; addOns: ResolvedAddOn[]; addOnPriceTotal: Decimal }
+  | { valid: true; addOns: ResolvedAddOn[]; addOnPriceTotal: string }
   | { valid: false; reason: string }
 
 /**
@@ -46,7 +51,8 @@ export type AddOnResolution =
  */
 export function resolveAddOnSelection(
   groups: AddOnGroup[],
-  selectedAddOnIds: readonly string[]
+  selectedAddOnIds: readonly string[],
+  digits: number
 ): AddOnResolution {
   const available = new Map<string, { option: AddOnOption; groupId: string }>()
   for (const group of groups) {
@@ -59,7 +65,7 @@ export function resolveAddOnSelection(
 
   const addOns: ResolvedAddOn[] = []
   const countByGroup: Record<string, number> = {}
-  let addOnPriceTotal = toDecimal(0)
+  let addOnPriceTotal = money(0)
 
   for (const id of [...new Set(selectedAddOnIds)]) {
     const match = available.get(id)
@@ -67,12 +73,19 @@ export function resolveAddOnSelection(
       return { valid: false, reason: 'A selected add-on is unavailable.' }
     }
 
-    addOnPriceTotal = addOnPriceTotal.add(match.option.price)
+    const price = money(match.option.price)
+    if (!isAtScale(price, digits)) {
+      return {
+        valid: false,
+        reason: `The price of “${match.option.name}” does not fit this currency. Update the add-on price in the menu.`
+      }
+    }
+    addOnPriceTotal = addOnPriceTotal.add(price)
     countByGroup[match.groupId] = (countByGroup[match.groupId] ?? 0) + 1
     addOns.push({
       addOnId: id,
       name: match.option.name,
-      price: toDecimal(match.option.price).toNumber(),
+      price: price.toString(),
       groupId: match.groupId
     })
   }
@@ -101,5 +114,5 @@ export function resolveAddOnSelection(
     }
   }
 
-  return { valid: true, addOns, addOnPriceTotal }
+  return { valid: true, addOns, addOnPriceTotal: addOnPriceTotal.toString() }
 }

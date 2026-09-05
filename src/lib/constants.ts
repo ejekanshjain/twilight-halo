@@ -98,8 +98,14 @@ export const MAX_ORDER_ITEMS = 100
 /* Add-ons accepted on a single order or cart line item */
 export const MAX_LINE_ITEM_ADD_ONS = 50
 
-/* Images accepted on a single menu item */
-export const MAX_MENU_ITEM_IMAGES = 10
+/* Images accepted on a single menu item, enforced by the form and the action */
+export const MAX_MENU_ITEM_IMAGES = 5
+
+/* Add-on groups one menu item can offer, e.g. Size, Toppings, Spice level */
+export const MAX_ADD_ON_GROUPS_PER_ITEM = 10
+
+/* Options inside one add-on group */
+export const MAX_ADD_ONS_PER_GROUP = 10
 
 /* Tables created with a new restaurant in one request */
 export const MAX_INITIAL_TABLES = 200
@@ -110,6 +116,76 @@ export const MAX_INITIAL_MENU_ITEMS = 500
 /* Order rows returned for a report's CSV export. Bounds response size while
    still covering a 366-day window for an active restaurant. */
 export const MAX_REPORT_ROWS = 5000
+
+// ============================================
+// TEXT AND INTEGER INPUT BOUNDS
+// ============================================
+
+/** Long free-text fields (menu descriptions, tax class notes) */
+export const MAX_DESCRIPTION_LENGTH = 2_000
+
+/**
+ * Image URL / storage key ceiling.
+ * Covers R2 keys, https URLs, and base64 data URLs for the max upload size.
+ */
+export const MAX_IMAGE_URL_LENGTH =
+  Math.ceil(MAX_FILE_SIZE_BYTES * (4 / 3)) + 64
+
+/** Address line columns (varchar without an explicit length in schema) */
+export const MAX_ADDRESS_LINE_LENGTH = 255
+
+/** restaurants.city / restaurants.state / invoice restaurant_* mirrors */
+export const MAX_CITY_LENGTH = 100
+export const MAX_STATE_LENGTH = 100
+
+/** restaurants.postal_code */
+export const MAX_POSTAL_CODE_LENGTH = 20
+
+/** Indian GSTIN is 15 characters */
+export const MAX_GSTIN_LENGTH = 15
+
+/** Indian PAN is 10 characters */
+export const MAX_PAN_LENGTH = 10
+
+/** URL slug for restaurants and tables */
+export const MAX_SLUG_LENGTH = 64
+
+/**
+ * Seats at one table. Far below int4 max; catches paste typos such as 9999999999.
+ */
+export const MAX_TABLE_CAPACITY = 500
+
+/**
+ * sortOrder on menu items, categories, and similar ordered lists.
+ * Negative values pin a row in front; both ends stay inside int4.
+ */
+export const MIN_SORT_ORDER = -1_000_000
+export const MAX_SORT_ORDER = 1_000_000
+
+/** Customer notes, payment notes, void/refund reasons */
+export const MAX_SHORT_NOTES_LENGTH = 1_000
+
+/** Guest checkout order notes (shorter than staff notes) */
+export const MAX_CHECKOUT_NOTES_LENGTH = 500
+
+/** Feedback and order-review comments */
+export const MAX_COMMENT_LENGTH = 3_000
+
+/** Support ticket bodies and marketing contact messages */
+export const MAX_MESSAGE_LENGTH = 5_000
+
+/** AI theme generator prompt */
+export const MAX_THEME_PROMPT_LENGTH = 500
+
+/** Payment reference / external id fields */
+export const MAX_PAYMENT_REFERENCE_LENGTH = 255
+
+/** Customer tax id snapshot on invoices */
+export const MAX_CUSTOMER_TAX_NUMBER_LENGTH = 50
+
+/** Star ratings on feedback and order reviews */
+export const MIN_RATING = 1
+export const MAX_RATING = 5
 
 // ============================================
 // MONEY AND TAX BOUNDS
@@ -123,11 +199,18 @@ export const MAX_REPORT_ROWS = 5000
 export const MAX_TAX_RATE_PERCENT = 100
 
 /**
- * Ceiling for money amounts stored as decimal(18,8).
- * Column hard max is 9999999999.99999999; this value stays inside both that
- * limit and JS Number precision (the full 8-scale max rounds to 1e10 in IEEE-754).
+ * Ceiling for money amounts stored as numeric(18,4).
+ * The column accepts up to 99999999999999.9999. This value stays far inside
+ * that and inside the 15 significant digits a JS Number holds exactly, so
+ * dashboard aggregates that read money as numbers stay exact.
  */
 export const MAX_MONEY_AMOUNT = 9_999_999_999.99
+
+/**
+ * ISO 4217 allows at most 4 fraction digits (CLF). Payment strings may not
+ * carry more than this; the invoice currency may require fewer.
+ */
+export const MAX_CURRENCY_FRACTION_DIGITS = 4
 
 // ============================================
 // PAYMENT DATE BOUNDS
@@ -150,7 +233,7 @@ export const MAX_PAYMENT_FUTURE_DAYS = 30
 // ============================================
 
 /**
- * Hard cap on dashboard `from`/`to` spans (leap year).
+ * Hard cap on dashboard calendar days (one leap year).
  */
 export const MAX_DASHBOARD_RANGE_DAYS = 366
 export const MAX_DASHBOARD_RANGE_MS = MAX_DASHBOARD_RANGE_DAYS * 86_400_000

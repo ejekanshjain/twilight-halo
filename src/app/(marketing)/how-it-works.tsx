@@ -1,11 +1,11 @@
 'use client'
 
-import { motion } from 'framer-motion'
 import { Layout, QrCode, Rocket, Sparkles, Zap } from 'lucide-react'
+import { motion } from 'motion/react'
 import Image from 'next/image'
-import { SectionHeader } from '~/components/section-header'
 import { cn } from '~/lib/cn'
 import { siteConfig } from '~/lib/siteConfig'
+import { SectionHeader } from './section-header'
 
 const stepIcons = {
   UserPlus: Rocket,

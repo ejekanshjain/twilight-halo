@@ -1,7 +1,7 @@
 'use client'
 
 import { Check, Minus, Plus } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
 import {
@@ -16,7 +16,9 @@ import { Separator } from '~/components/ui/separator'
 import { AddOnGroup, resolveAddOnSelection } from '~/lib/add-ons'
 import { cn } from '~/lib/cn'
 import { MAX_CART_ITEM_QUANTITY } from '~/lib/constants'
+import { currencyDigits } from '~/lib/currency'
 import { formatCurrency } from '~/lib/format-currency'
+import { money } from '~/lib/money'
 
 export type AddOnDialogItem = {
   id: string
@@ -35,6 +37,14 @@ const noopHaptics: Haptics = {
   tap: () => {},
   nudge: () => {},
   error: () => {}
+}
+
+const EMPTY_GROUPS: AddOnGroup[] = []
+
+function emptySelection(groups: AddOnGroup[]): Record<string, Set<string>> {
+  const next: Record<string, Set<string>> = {}
+  for (const g of groups) next[g.id] = new Set()
+  return next
 }
 
 /**
@@ -65,18 +75,22 @@ export function AddOnDialog({
   confirmLabel?: string
   maxQuantity?: number
 }) {
-  const groups = useMemo(() => item?.addOnGroups ?? [], [item])
+  const groups = item?.addOnGroups ?? EMPTY_GROUPS
 
   const [selected, setSelected] = useState<Record<string, Set<string>>>({})
   const [quantity, setQuantity] = useState(1)
 
-  useEffect(() => {
-    if (!open) return
-    const next: Record<string, Set<string>> = {}
-    for (const g of groups) next[g.id] = new Set()
-    setSelected(next)
-    setQuantity(1)
-  }, [groups, open, item?.id])
+  // Seed once per open + item id. Depend on the id, never the item object.
+  // Adjust during render so the first paint after open has empty picks.
+  const openItemKey = open && item ? item.id : null
+  const [prevOpenItemKey, setPrevOpenItemKey] = useState(openItemKey)
+  if (openItemKey !== prevOpenItemKey) {
+    setPrevOpenItemKey(openItemKey)
+    if (openItemKey && item) {
+      setSelected(emptySelection(item.addOnGroups ?? EMPTY_GROUPS))
+      setQuantity(1)
+    }
+  }
 
   const allSelectedIds = useMemo(() => {
     const ids: string[] = []
@@ -87,22 +101,31 @@ export function AddOnDialog({
   }, [selected])
 
   const addOnPrice = useMemo(() => {
-    if (!item) return 0
+    if (!item) return money(0)
     const priceById = new Map(
-      groups.flatMap(g => g.addOns.map(a => [a.id, Number(a.price)] as const))
+      groups.flatMap(g => g.addOns.map(a => [a.id, a.price] as const))
     )
-    return allSelectedIds.reduce((acc, id) => acc + (priceById.get(id) || 0), 0)
+    return allSelectedIds.reduce(
+      (acc, id) => acc.add(money(priceById.get(id) ?? 0)),
+      money(0)
+    )
   }, [groups, item, allSelectedIds])
 
   const validation = useMemo(() => {
     if (!item) return { valid: false as const, message: 'No item selected' }
-    const result = resolveAddOnSelection(groups, allSelectedIds)
+    const result = resolveAddOnSelection(
+      groups,
+      allSelectedIds,
+      currencyDigits(currencyCode)
+    )
     return result.valid
       ? { valid: true as const, message: '' }
       : { valid: false as const, message: result.reason }
-  }, [item, groups, allSelectedIds])
+  }, [item, groups, allSelectedIds, currencyCode])
 
-  const total = item ? (Number(item.price) + addOnPrice) * quantity : 0
+  const total = item
+    ? money(item.price).add(addOnPrice).mul(quantity).toString()
+    : '0'
 
   const clampQuantity = (value: number) =>
     Math.max(1, Math.min(maxQuantity, value))
@@ -129,11 +152,11 @@ export function AddOnDialog({
               <span className="truncate">{item.name}</span>
             </DialogTitle>
             <DialogDescription>
-              {formatCurrency(currencyCode, Number(item.price))}
-              {addOnPrice ? (
+              {formatCurrency(currencyCode, item.price)}
+              {addOnPrice.gt(0) ? (
                 <span className="text-muted-foreground">
                   {' '}
-                  + {formatCurrency(currencyCode, addOnPrice)}
+                  + {formatCurrency(currencyCode, addOnPrice.toString())}
                 </span>
               ) : null}
             </DialogDescription>
@@ -226,10 +249,7 @@ export function AddOnDialog({
                                   {addOn.name}
                                 </div>
                                 <div className="text-muted-foreground mt-0.5 text-xs">
-                                  {formatCurrency(
-                                    currencyCode,
-                                    Number(addOn.price)
-                                  )}
+                                  {formatCurrency(currencyCode, addOn.price)}
                                 </div>
                               </div>
                             </div>

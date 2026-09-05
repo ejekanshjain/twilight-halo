@@ -1,13 +1,14 @@
 'use client'
 
-import { ColumnDef } from '@tanstack/react-table'
 import {
   Edit2,
   MoreHorizontal,
   Plus,
+  SlidersHorizontal,
   Trash2,
   UtensilsCrossed
 } from 'lucide-react'
+import Link from 'next/link'
 import {
   parseAsInteger,
   parseAsJson,
@@ -15,8 +16,7 @@ import {
   useQueryStates
 } from 'nuqs'
 import { useState } from 'react'
-import { toast } from 'sonner'
-import { DataTable } from '~/components/data-table'
+import { DataTable, type DataTableColumnDef } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { DataTableFilter } from '~/components/data-table/types'
 import { PageHeading } from '~/components/page-heading'
@@ -39,7 +39,9 @@ import {
 } from '~/components/ui/dropdown-menu'
 import { formatCurrency } from '~/lib/format-currency'
 import { formatDate } from '~/lib/format-date'
+import { isManagerRole } from '~/lib/rbac'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
+import { toastIfActionFailed, toastSuccessMessage } from '~/lib/toast-message'
 import { getCategoryOptionsAction } from '../../../actions/categories'
 import { deleteMenuItemAction, getMenuItemsAction } from '../../../actions/menu'
 import { getTaxClassOptionsAction } from '../../../actions/tax-classes'
@@ -88,7 +90,13 @@ const typeColor = (type: MenuItem['type']) => {
 }
 
 export default function MenuPage() {
-  const { id: restaurantId, currencyCode, timezone } = useRestaurantContext()
+  const {
+    id: restaurantId,
+    currencyCode,
+    timezone,
+    role
+  } = useRestaurantContext()
+  const canManage = isManagerRole(role)
   const [deleteTarget, setDeleteTarget] = useState<{
     id: string
     name: string
@@ -125,14 +133,16 @@ export default function MenuPage() {
     useSafeActionQuery(
       `menu-category-options-${restaurantId}`,
       getCategoryOptionsAction,
-      restaurantId
+      restaurantId,
+      { staleTime: 5 * 60_000 }
     )
 
   const { data: taxClasses = [], isLoading: isTaxClassesLoading } =
     useSafeActionQuery(
       `tax-class-options-${restaurantId}`,
       getTaxClassOptionsAction,
-      restaurantId
+      restaurantId,
+      { staleTime: 5 * 60_000 }
     )
 
   const handleConfirmDelete = async () => {
@@ -145,12 +155,9 @@ export default function MenuPage() {
         restaurantId
       })
 
-      if (result?.serverError) {
-        toast.error(result.serverError)
-        return
-      }
+      if (toastIfActionFailed(result)) return
 
-      toast.success('Item deleted successfully')
+      toastSuccessMessage('Item deleted successfully')
       setDeleteTarget(null)
       void refetch()
     } finally {
@@ -196,7 +203,7 @@ export default function MenuPage() {
     }
   ]
 
-  const columns: ColumnDef<MenuItem>[] = [
+  const columns: DataTableColumnDef<MenuItem>[] = [
     {
       accessorKey: 'name',
       header: 'Item',
@@ -268,66 +275,86 @@ export default function MenuPage() {
       cell: ({ row }) =>
         formatDate(row.original.createdAt, { short: true, timeZone: timezone })
     },
-    {
-      id: 'actions',
-      cell: ({ row }) => (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-8 w-8">
-              <MoreHorizontal className="h-4 w-4" />
-              <span className="sr-only">Open actions</span>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <UpsertMenuItemDialog
-              restaurantId={restaurantId}
-              item={row.original}
-              categories={categories}
-              taxClasses={taxClasses}
-            >
-              <DropdownMenuItem onSelect={event => event.preventDefault()}>
-                <Edit2 className="mr-2 h-4 w-4" />
-                Edit
-              </DropdownMenuItem>
-            </UpsertMenuItemDialog>
-            <DropdownMenuItem
-              className="text-destructive"
-              onClick={() =>
-                setDeleteTarget({
-                  id: row.original.id,
-                  name: row.original.name
-                })
-              }
-            >
-              <Trash2 className="mr-2 h-4 w-4" />
-              Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )
-    }
+    ...(canManage
+      ? [
+          {
+            id: 'actions',
+            cell: ({ row }: { row: { original: MenuItem } }) => (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-8 w-8">
+                    <MoreHorizontal className="h-4 w-4" />
+                    <span className="sr-only">Open actions</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <UpsertMenuItemDialog
+                    restaurantId={restaurantId}
+                    item={row.original}
+                    categories={categories}
+                    taxClasses={taxClasses}
+                  >
+                    <DropdownMenuItem
+                      onSelect={event => event.preventDefault()}
+                    >
+                      <Edit2 className="mr-2 h-4 w-4" />
+                      Edit
+                    </DropdownMenuItem>
+                  </UpsertMenuItemDialog>
+                  <DropdownMenuItem asChild>
+                    <Link
+                      href={`/app/${restaurantId}/menu/${row.original.id}/add-ons`}
+                    >
+                      <SlidersHorizontal className="mr-2 h-4 w-4" />
+                      Add-ons
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="text-destructive"
+                    onClick={() =>
+                      setDeleteTarget({
+                        id: row.original.id,
+                        name: row.original.name
+                      })
+                    }
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )
+          } satisfies DataTableColumnDef<MenuItem>
+        ]
+      : [])
   ]
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeading
         title="Menu Items"
-        description="Manage menu items, categories, pricing, and availability."
+        description={
+          canManage
+            ? 'Manage menu items, categories, pricing, and availability.'
+            : 'Browse menu items, categories, pricing, and availability.'
+        }
         icon={UtensilsCrossed}
       >
-        <UpsertMenuItemDialog
-          restaurantId={restaurantId}
-          categories={categories}
-          taxClasses={taxClasses}
-        >
-          <Button
-            size="sm"
-            disabled={isCategoriesLoading || isTaxClassesLoading}
+        {canManage ? (
+          <UpsertMenuItemDialog
+            restaurantId={restaurantId}
+            categories={categories}
+            taxClasses={taxClasses}
           >
-            <Plus className="mr-2 h-4 w-4" />
-            Add item
-          </Button>
-        </UpsertMenuItemDialog>
+            <Button
+              size="sm"
+              disabled={isCategoriesLoading || isTaxClassesLoading}
+            >
+              <Plus className="mr-2 h-4 w-4" />
+              Add item
+            </Button>
+          </UpsertMenuItemDialog>
+        ) : null}
       </PageHeading>
 
       <DataTable
@@ -356,35 +383,40 @@ export default function MenuPage() {
         }
       />
 
-      <AlertDialog
-        open={deleteTarget !== null}
-        onOpenChange={open => {
-          if (!open && !isDeleting) setDeleteTarget(null)
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete Menu Item</AlertDialogTitle>
-            <AlertDialogDescription>
-              This permanently deletes{' '}
-              <span className="text-foreground font-medium">
-                {deleteTarget?.name}
-              </span>
-              . Guests will no longer see it on the menu. This cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-            <Button
-              variant="destructive"
-              disabled={isDeleting}
-              onClick={() => void handleConfirmDelete()}
-            >
-              {isDeleting ? 'Deleting…' : 'Delete item'}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {canManage ? (
+        <AlertDialog
+          open={deleteTarget !== null}
+          onOpenChange={open => {
+            if (!open && !isDeleting) setDeleteTarget(null)
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete Menu Item</AlertDialogTitle>
+              <AlertDialogDescription>
+                This permanently deletes{' '}
+                <span className="text-foreground font-medium">
+                  {deleteTarget?.name}
+                </span>
+                . Guests will no longer see it on the menu. This cannot be
+                undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={isDeleting}>
+                Cancel
+              </AlertDialogCancel>
+              <Button
+                variant="destructive"
+                disabled={isDeleting}
+                onClick={() => void handleConfirmDelete()}
+              >
+                {isDeleting ? 'Deleting…' : 'Delete item'}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
     </div>
   )
 }

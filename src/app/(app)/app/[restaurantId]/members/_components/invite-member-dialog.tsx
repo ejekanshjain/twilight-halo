@@ -4,7 +4,6 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
-import { toast } from 'sonner'
 import { Button } from '~/components/ui/button'
 import {
   Dialog,
@@ -30,6 +29,7 @@ import {
   SelectValue
 } from '~/components/ui/select'
 import { ROLE_DESCRIPTIONS } from '~/lib/rbac'
+import { toastIfActionFailed, toastSuccessMessage } from '~/lib/toast-message'
 import { inviteMemberAction } from '../../../../actions/members'
 import {
   inviteMemberSchema,
@@ -72,17 +72,9 @@ export function InviteMemberDialog({
   async function onSubmit(values: InviteMemberForm) {
     const result = await inviteMemberAction(values)
 
-    if (result?.validationErrors) {
-      toast.error('Please check your input.')
-      return
-    }
+    if (toastIfActionFailed(result)) return
 
-    if (result?.serverError) {
-      toast.error(result.serverError)
-      return
-    }
-
-    toast.success(`Invitation sent to ${values.email}`)
+    toastSuccessMessage(`Invitation sent to ${values.email}`)
     setOpen(false)
     queryClient.invalidateQueries({
       queryKey: [`invitations-${restaurantId}`]
@@ -99,8 +91,8 @@ export function InviteMemberDialog({
         <DialogHeader>
           <DialogTitle>Invite a Teammate</DialogTitle>
           <DialogDescription>
-            Send an email invitation to join this restaurant. They'll need to
-            sign in (or create an account) using this email to accept.
+            Send an email invitation to join this restaurant. They&apos;ll need
+            to sign in (or create an account) using this email to accept.
           </DialogDescription>
         </DialogHeader>
 

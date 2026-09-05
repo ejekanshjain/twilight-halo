@@ -1,7 +1,11 @@
 import { z } from 'zod'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { MAX_FILTER_VALUES } from '~/lib/constants'
-import { stringValidation } from '~/lib/validations'
+import {
+  optionalStringValidation,
+  requiredMessageValidation,
+  stringValidation
+} from '~/lib/validations'
 
 export const supportTicketStatusSchema = z.enum([
   'open',
@@ -32,12 +36,12 @@ export const createSupportTicketSchema = z.object({
     .nullish(),
   subject: stringValidation,
   priority: supportTicketPrioritySchema.default('medium'),
-  message: z.string().trim().min(1, 'Message is required').max(5000)
+  message: requiredMessageValidation
 })
 
 export const addSupportTicketMessageSchema = z.object({
   ticketId: stringValidation,
-  message: z.string().trim().min(1, 'Message is required').max(5000)
+  message: requiredMessageValidation
 })
 
 export const updateSupportTicketStatusSchema = z.object({
@@ -58,7 +62,7 @@ const listSortKeys = [
 const baseListSchema = {
   ...getPaginationSchema(),
   ...getSortSchema([...listSortKeys]),
-  search: z.string().trim().optional(),
+  search: optionalStringValidation,
   filters: z
     .object({
       status: z

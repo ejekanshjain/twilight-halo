@@ -9,6 +9,7 @@
 
 import {
   Home,
+  MessageCircle,
   MessageSquare,
   Package,
   Ticket,
@@ -49,7 +50,7 @@ export const adminNavigation: SidebarNavGroup[] = [
       {
         title: 'Feedbacks',
         url: '/admin/feedbacks',
-        icon: MessageSquare
+        icon: MessageCircle
       },
       {
         title: 'Contact Leads',

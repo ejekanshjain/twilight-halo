@@ -2,8 +2,7 @@
 
 import { AlertTriangle, Loader2, ShieldAlert } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
+import { useState } from 'react'
 import {
   getTransferTargetsAction,
   transferOwnershipAction
@@ -35,6 +34,11 @@ import {
 } from '~/components/ui/select'
 import { OWNERSHIP_DEMOTION_NOTICE } from '~/lib/rbac'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
+import {
+  toastErrorMessage,
+  toastIfActionFailed,
+  toastSuccessMessage
+} from '~/lib/toast-message'
 
 function getInitials(name: string, email: string) {
   const source = (name || email || '').trim()
@@ -66,12 +70,13 @@ export function TransferOwnershipDialog({
     { enabled: open }
   )
 
-  useEffect(() => {
-    if (!open) {
+  function handleOpenChange(next: boolean) {
+    if (!next) {
       setSelectedUserId('')
       setConfirmation('')
     }
-  }, [open])
+    setOpen(next)
+  }
 
   const selectedCandidate = candidates?.find(c => c.userId === selectedUserId)
   const canSubmit =
@@ -88,17 +93,13 @@ export function TransferOwnershipDialog({
         confirmation: 'TRANSFER'
       })
 
-      if (result?.serverError) {
-        toast.error(result.serverError)
+      if (result?.validationErrors && !result.serverError) {
+        toastErrorMessage('Please type TRANSFER to confirm.')
         return
       }
+      if (toastIfActionFailed(result)) return
 
-      if (result?.validationErrors) {
-        toast.error('Please type TRANSFER to confirm.')
-        return
-      }
-
-      toast.success(
+      toastSuccessMessage(
         `Ownership of ${restaurantName} transferred to ${selectedCandidate?.name || 'the new owner'}.`
       )
       setOpen(false)
@@ -109,7 +110,7 @@ export function TransferOwnershipDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="sm:max-w-130">
         <DialogHeader>
@@ -183,7 +184,7 @@ export function TransferOwnershipDialog({
               </Select>
               <FieldDescription className="mt-1.5 text-[12px]">
                 Only existing members are listed. Invite the user first if they
-                aren't here.
+                aren&apos;t here.
               </FieldDescription>
             </FieldContent>
           </Field>

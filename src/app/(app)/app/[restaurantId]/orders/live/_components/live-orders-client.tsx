@@ -2,7 +2,6 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import { toast } from 'sonner'
 import {
   getOrdersAction,
   updateOrderStatusAction
@@ -14,6 +13,7 @@ import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
+import { toastActionError, toastSuccessMessage } from '~/lib/toast-message'
 import { LiveOrderBoard } from '../../_components/live-order-board'
 
 export function LiveOrdersClient() {
@@ -41,7 +41,10 @@ export function LiveOrdersClient() {
     queryKey,
     getOrdersAction,
     params,
-    { refetchInterval: 15_000 }
+    {
+      staleTime: 0,
+      refetchInterval: 15_000
+    }
   )
 
   const { mutate: updateStatus } = useSafeActionMutation(
@@ -49,7 +52,7 @@ export function LiveOrdersClient() {
     {
       onSuccess: data => {
         if (data?.success) {
-          toast.success('Order status updated')
+          toastSuccessMessage('Order status updated')
           queryClient.invalidateQueries({ queryKey: [queryKey] })
           queryClient.invalidateQueries({
             queryKey: [`orders-${restaurantId}`]
@@ -58,7 +61,7 @@ export function LiveOrdersClient() {
         setPendingOrderId(null)
       },
       onError: err => {
-        toast.error(err.message || 'Failed to update status')
+        toastActionError(err, 'Failed to update status')
         setPendingOrderId(null)
       }
     }

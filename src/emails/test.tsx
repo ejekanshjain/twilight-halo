@@ -32,7 +32,7 @@ export default function TestEmail({ name }: TestEmailProps) {
         This is a test email template to verify email functionality.
       </Text>
       <Text className="mb-6 text-base text-gray-700">
-        If you're seeing this, the email system is working correctly.
+        If you&apos;re seeing this, the email system is working correctly.
       </Text>
       <Button
         href="https://example.com"

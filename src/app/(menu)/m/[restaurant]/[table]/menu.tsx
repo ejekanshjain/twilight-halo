@@ -39,6 +39,7 @@ import {
 } from '~/app/(menu)/actions/order.validation'
 import { submitOrderReviewAction } from '~/app/(menu)/actions/review'
 import { AddOnDialog } from '~/components/add-on-dialog'
+import { PoweredByBrand } from '~/components/powered-by-brand'
 import { Button } from '~/components/ui/button'
 import { Card } from '~/components/ui/card'
 import {
@@ -82,11 +83,12 @@ import { cn } from '~/lib/cn'
 import { MAX_CART_ITEM_QUANTITY } from '~/lib/constants'
 import { formatCurrency } from '~/lib/format-currency'
 import { formatDate } from '~/lib/format-date'
+import { money as toDecimal } from '~/lib/money'
 import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
-import { toastErrorMessage, toastSuccessMessage } from '~/lib/toast-message'
+import { toastActionError, toastSuccessMessage } from '~/lib/toast-message'
 import { MenuData } from './types'
 
 type CartItem = {
@@ -94,15 +96,15 @@ type CartItem = {
   itemId: string
   name: string
   quantity: number
-  price: number
-  compareAtPrice?: number | null
+  price: string
+  compareAtPrice?: string | null
   imageUrl?: string | null
   imageAltText?: string | null
   addOns?: {
     id: string
     addOnId: string
     name: string
-    price: number
+    price: string
     groupId: string
   }[]
   error: boolean
@@ -176,7 +178,7 @@ const RECENT_ORDERS_QUERY_KEY = 'menu-recent-guest-orders'
 
 const VEG_TYPES = new Set<MenuItem['type']>(['veg', 'vegan'])
 
-function money(currencyCode: string, amount: number) {
+function money(currencyCode: string, amount: number | string) {
   return formatCurrency(currencyCode, amount)
 }
 
@@ -239,9 +241,12 @@ function normalize(s: string) {
   return s.trim().toLowerCase()
 }
 
-function sumAddOns(addOns?: CartItem['addOns']) {
-  if (!addOns?.length) return 0
-  return addOns.reduce((acc, a) => acc + (Number(a.price) || 0), 0)
+/** Base price plus selected add-ons, exact. Mirrors the server's unit price. */
+function lineUnitPrice(item: Pick<CartItem, 'price' | 'addOns'>) {
+  return (item.addOns ?? []).reduce(
+    (acc, addOn) => acc.add(toDecimal(addOn.price)),
+    toDecimal(item.price)
+  )
 }
 
 function groupByCategory(
@@ -349,10 +354,12 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
   const cartTotals = useMemo(() => {
     const items = typedCartItems.filter(i => !i.error && i.quantity > 0)
     const itemCount = items.reduce((acc, i) => acc + i.quantity, 0)
-    const subtotal = items.reduce(
-      (acc, i) => acc + (i.price + sumAddOns(i.addOns)) * i.quantity,
-      0
-    )
+    const subtotal = items
+      .reduce(
+        (acc, i) => acc.add(lineUnitPrice(i).mul(i.quantity)),
+        toDecimal(0)
+      )
+      .toString()
     return { itemCount, subtotal }
   }, [typedCartItems])
 
@@ -425,7 +432,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
                 id: `optimistic-addon-${addOnId}`,
                 addOnId,
                 name: found.addOn.name,
-                price: Number(found.addOn.price),
+                price: found.addOn.price,
                 groupId: found.groupId
               })
             }
@@ -436,10 +443,8 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
             itemId: item.id,
             name: item.name,
             quantity: clampQuantity(input.quantity),
-            price: Number(item.price),
-            compareAtPrice: item.compareAtPrice
-              ? Number(item.compareAtPrice)
-              : undefined,
+            price: item.price,
+            compareAtPrice: item.compareAtPrice || undefined,
             imageUrl: itemImage?.url,
             imageAltText: itemImage?.altText,
             addOns,
@@ -458,7 +463,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         if (previous) {
           queryClient.setQueryData([CART_QUERY_KEY, cartInput], previous)
         }
-        toastErrorMessage(err.message)
+        toastActionError(err)
       },
       onSettled: () => {
         invalidateCartDebounced(350)
@@ -497,7 +502,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         if (previous) {
           queryClient.setQueryData([CART_QUERY_KEY, cartInput], previous)
         }
-        toastErrorMessage(err.message)
+        toastActionError(err)
       },
       onSettled: () => {
         invalidateCartDebounced(350)
@@ -527,7 +532,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         if (previous) {
           queryClient.setQueryData([CART_QUERY_KEY, cartInput], previous)
         }
-        toastErrorMessage(err.message)
+        toastActionError(err)
       },
       onSettled: () => {
         invalidateCartDebounced(350)
@@ -547,6 +552,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
     { restaurantId: data.restaurant.id, tableId: data.table.id },
     {
       enabled: enableCart,
+      staleTime: 0,
       refetchInterval: 15_000,
       refetchOnWindowFocus: true
     }
@@ -616,37 +622,42 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
     <div className="bg-background text-foreground min-h-dvh overflow-x-hidden">
       {/* Welcome splash screen */}
       {showSplash ? (
-        <div className="bg-background fixed inset-0 z-100 flex flex-col items-center justify-center gap-6 p-8">
-          {data.restaurant.logoUrl ? (
-            <div className="relative size-24 overflow-hidden rounded-2xl shadow-lg">
-              <Image
-                src={data.restaurant.logoUrl}
-                alt={data.restaurant.name}
-                fill
-                sizes="96px"
-                className="object-cover"
-                unoptimized={data.restaurant.logoUrl.startsWith('data:')}
-              />
+        <div className="bg-background fixed inset-0 z-100 flex flex-col">
+          <div className="flex flex-1 flex-col items-center justify-center gap-6 p-8">
+            {data.restaurant.logoUrl ? (
+              <div className="relative size-24 overflow-hidden rounded-2xl shadow-lg">
+                <Image
+                  src={data.restaurant.logoUrl}
+                  alt={data.restaurant.name}
+                  fill
+                  sizes="96px"
+                  className="object-cover"
+                  unoptimized={data.restaurant.logoUrl.startsWith('data:')}
+                />
+              </div>
+            ) : null}
+            <div className="flex flex-col items-center gap-2 text-center">
+              <p className="text-muted-foreground text-sm font-medium tracking-widest uppercase">
+                Welcome to
+              </p>
+              <h1 className="font-heading text-4xl font-bold">
+                {data.restaurant.name}
+              </h1>
             </div>
-          ) : null}
-          <div className="flex flex-col items-center gap-2 text-center">
-            <p className="text-muted-foreground text-sm font-medium tracking-widest uppercase">
-              Welcome to
-            </p>
-            <h1 className="font-heading text-4xl font-bold">
-              {data.restaurant.name}
-            </h1>
+            <Button
+              size="lg"
+              className="mt-2 min-w-40"
+              onClick={() => {
+                haptics.tap()
+                setShowSplash(false)
+              }}
+            >
+              Browse Menu
+            </Button>
           </div>
-          <Button
-            size="lg"
-            className="mt-2 min-w-40"
-            onClick={() => {
-              haptics.tap()
-              setShowSplash(false)
-            }}
-          >
-            Browse Menu
-          </Button>
+          <div className="flex justify-center pb-8">
+            <PoweredByBrand />
+          </div>
         </div>
       ) : null}
 
@@ -1443,17 +1454,29 @@ function ReviewDialog({
   order: RecentGuestOrder | null
   onClose: () => void
 }) {
-  const queryClient = useQueryClient()
-  const [rating, setRating] = useState(5)
-  const [comment, setComment] = useState('')
+  return (
+    <Dialog
+      open={!!order}
+      onOpenChange={open => (!open ? onClose() : undefined)}
+    >
+      {order ? (
+        <ReviewDialogForm key={order.id} order={order} onClose={onClose} />
+      ) : null}
+    </Dialog>
+  )
+}
 
-  // Re-seed the form whenever a different order opens the dialog.
-  useEffect(() => {
-    if (order) {
-      setRating(order.review?.rating ?? 5)
-      setComment(order.review?.comment ?? '')
-    }
-  }, [order])
+/** Form body keyed by order id so rating/comment reset without an Effect. */
+function ReviewDialogForm({
+  order,
+  onClose
+}: {
+  order: RecentGuestOrder
+  onClose: () => void
+}) {
+  const queryClient = useQueryClient()
+  const [rating, setRating] = useState(order.review?.rating ?? 5)
+  const [comment, setComment] = useState(order.review?.comment ?? '')
 
   const { mutate, isPending } = useSafeActionMutation(submitOrderReviewAction, {
     onSuccess: () => {
@@ -1462,74 +1485,65 @@ function ReviewDialog({
       onClose()
     },
     onError: error => {
-      toastErrorMessage(error.message || 'Failed to submit review')
+      toastActionError(error, 'Failed to submit review')
     }
   })
 
   return (
-    <Dialog
-      open={!!order}
-      onOpenChange={open => (!open ? onClose() : undefined)}
-    >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
-            {order?.review ? 'Edit your review' : 'Rate your order'}
-          </DialogTitle>
-          <DialogDescription>
-            {order
-              ? `How was order #${order.orderNumber}? Your rating helps the restaurant improve.`
-              : null}
-          </DialogDescription>
-        </DialogHeader>
+    <DialogContent>
+      <DialogHeader>
+        <DialogTitle>
+          {order.review ? 'Edit your review' : 'Rate your order'}
+        </DialogTitle>
+        <DialogDescription>
+          {`How was order #${order.orderNumber}? Your rating helps the restaurant improve.`}
+        </DialogDescription>
+      </DialogHeader>
 
-        <div className="flex flex-col gap-4">
-          <div className="flex justify-center gap-1">
-            {Array.from({ length: 5 }, (_, index) => {
-              const value = index + 1
-              return (
-                <Button
-                  key={value}
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setRating(value)}
-                  aria-label={`${value} star rating`}
-                >
-                  <Star
-                    className={cn(
-                      'size-7',
-                      value <= rating
-                        ? 'fill-warning text-warning'
-                        : 'text-muted-foreground/40'
-                    )}
-                  />
-                </Button>
-              )
-            })}
-          </div>
-
-          <Textarea
-            value={comment}
-            onChange={event => setComment(event.target.value)}
-            placeholder="Tell us more (optional)…"
-            className="min-h-28"
-            maxLength={3000}
-          />
+      <div className="flex flex-col gap-4">
+        <div className="flex justify-center gap-1">
+          {Array.from({ length: 5 }, (_, index) => {
+            const value = index + 1
+            return (
+              <Button
+                key={value}
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setRating(value)}
+                aria-label={`${value} star rating`}
+              >
+                <Star
+                  className={cn(
+                    'size-7',
+                    value <= rating
+                      ? 'fill-warning text-warning'
+                      : 'text-muted-foreground/40'
+                  )}
+                />
+              </Button>
+            )
+          })}
         </div>
 
-        <DialogFooter>
-          <Button
-            onClick={() =>
-              order && mutate({ orderId: order.id, rating, comment })
-            }
-            disabled={isPending}
-          >
-            {order?.review ? 'Update review' : 'Submit review'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        <Textarea
+          value={comment}
+          onChange={event => setComment(event.target.value)}
+          placeholder="Tell us more (optional)…"
+          className="min-h-28"
+          maxLength={3000}
+        />
+      </div>
+
+      <DialogFooter>
+        <Button
+          onClick={() => mutate({ orderId: order.id, rating, comment })}
+          disabled={isPending}
+        >
+          {order.review ? 'Update review' : 'Submit review'}
+        </Button>
+      </DialogFooter>
+    </DialogContent>
   )
 }
 
@@ -1631,7 +1645,7 @@ function OrdersScreen({
                 <div className="mt-3 flex items-center justify-between border-t pt-3 text-sm">
                   <span className="text-muted-foreground">Total</span>
                   <span className="font-semibold">
-                    {money(currencyCode, Number(order.total))}
+                    {money(currencyCode, order.total)}
                   </span>
                 </div>
 
@@ -2022,11 +2036,11 @@ function MenuItemCard({
               </div>
               <div className="mt-1 flex items-center gap-2">
                 <div className="text-sm font-semibold tabular-nums">
-                  {money(currencyCode, Number(item.price))}
+                  {money(currencyCode, item.price)}
                 </div>
                 {item.compareAtPrice ? (
                   <div className="text-muted-foreground text-xs tabular-nums line-through">
-                    {money(currencyCode, Number(item.compareAtPrice))}
+                    {money(currencyCode, item.compareAtPrice)}
                   </div>
                 ) : null}
               </div>
@@ -2148,10 +2162,9 @@ function CartSheet({
   onCheckout: () => void
 }) {
   const usableItems = items.filter(i => !i.error && i.quantity > 0)
-  const subtotal = usableItems.reduce(
-    (acc, i) => acc + (i.price + sumAddOns(i.addOns)) * i.quantity,
-    0
-  )
+  const subtotal = usableItems
+    .reduce((acc, i) => acc.add(lineUnitPrice(i).mul(i.quantity)), toDecimal(0))
+    .toString()
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -2172,8 +2185,7 @@ function CartSheet({
           ) : (
             <div className="space-y-2 pb-3">
               {usableItems.map(ci => {
-                const lineUnit = ci.price + sumAddOns(ci.addOns)
-                const lineTotal = lineUnit * ci.quantity
+                const lineTotal = lineUnitPrice(ci).mul(ci.quantity).toString()
                 const optimistic = ci.id.startsWith('optimistic-')
 
                 return (
@@ -2339,7 +2351,7 @@ const CheckoutDialog: FC<{
     },
     onError: err => {
       haptics.error()
-      toastErrorMessage(err.message)
+      toastActionError(err)
     }
   })
 

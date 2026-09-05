@@ -7,7 +7,8 @@ import {
   cartItemAddOnsTable,
   cartItemsTable,
   menuItemAddOnsTable,
-  menuItemsTable
+  menuItemsTable,
+  restaurantsTable
 } from '~/db/schema'
 import { resolveAddOnSelection } from '~/lib/add-ons'
 import {
@@ -15,7 +16,9 @@ import {
   MAX_CART_TOTAL_ITEMS,
   MAX_LINE_ITEM_ADD_ONS
 } from '~/lib/constants'
-import { actionClient } from '~/lib/safe-action'
+import { currencyDigits } from '~/lib/currency'
+import { AppError, AppErrorCode } from '~/lib/errors'
+import { actionClient, withWideEvent } from '~/lib/safe-action'
 import { stringValidation } from '~/lib/validations'
 import { getCartItemsHelper, handleCartSession } from './lib'
 
@@ -26,17 +29,20 @@ export const getCartItems = actionClient
       tableId: stringValidation
     })
   )
-  .action(async ({ parsedInput: { restaurantId, tableId } }) => {
-    try {
-      const cartSessionId = await handleCartSession(restaurantId, tableId)
-      if (!cartSessionId) return null
+  .action(
+    withWideEvent(
+      'getCartItems',
+      async ({ parsedInput: { restaurantId, tableId } }) => {
+        const cartSessionId = await handleCartSession({
+          restaurantId,
+          tableId
+        })
+        if (!cartSessionId) return null
 
-      return await getCartItemsHelper(cartSessionId, restaurantId)
-    } catch (err) {
-      console.error('Actions Error: getCartItems', err)
-      return null
-    }
-  })
+        return await getCartItemsHelper(cartSessionId, restaurantId)
+      }
+    )
+  )
 
 export const addToCart = actionClient
   .inputSchema(
@@ -49,12 +55,13 @@ export const addToCart = actionClient
     })
   )
   .action(
-    async ({
-      parsedInput: { restaurantId, tableId, itemId, quantity, addOnIds }
-    }) => {
-      try {
-        const [cartSessionId, item] = await Promise.all([
-          handleCartSession(restaurantId, tableId),
+    withWideEvent(
+      'addToCart',
+      async ({
+        parsedInput: { restaurantId, tableId, itemId, quantity, addOnIds }
+      }) => {
+        const [cartSessionId, item, restaurant] = await Promise.all([
+          handleCartSession({ restaurantId, tableId, create: true }),
           db.query.menuItemsTable.findFirst({
             where: and(
               eq(menuItemsTable.id, itemId),
@@ -87,11 +94,25 @@ export const addToCart = actionClient
                 }
               }
             }
+          }),
+          db.query.restaurantsTable.findFirst({
+            where: eq(restaurantsTable.id, restaurantId),
+            columns: { currencyCode: true }
           })
         ])
 
-        if (!cartSessionId || !item) {
-          return null
+        if (!cartSessionId || !restaurant) {
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            'Could not start a cart session. Reload the page and try again.'
+          )
+        }
+
+        if (!item) {
+          throw new AppError(
+            AppErrorCode.NOT_FOUND,
+            'That menu item is unavailable. Refresh the menu and try again.'
+          )
         }
 
         return await db.transaction(async tx => {
@@ -126,7 +147,10 @@ export const addToCart = actionClient
                   Math.round(existingCartItem.quantity + quantity) >
                   MAX_CART_ITEM_QUANTITY
                 ) {
-                  return null
+                  throw new AppError(
+                    AppErrorCode.BAD_REQUEST,
+                    `You can add at most ${MAX_CART_ITEM_QUANTITY} of this item.`
+                  )
                 }
 
                 await tx
@@ -145,10 +169,11 @@ export const addToCart = actionClient
           if (item.addOnGroups.length) {
             const resolution = resolveAddOnSelection(
               item.addOnGroups,
-              addOnIds ?? []
+              addOnIds ?? [],
+              currencyDigits(restaurant.currencyCode)
             )
             if (!resolution.valid) {
-              return null
+              throw new AppError(AppErrorCode.BAD_REQUEST, resolution.reason)
             }
             resolvedAddOns = resolution.addOns.map(a => ({
               addOnId: a.addOnId
@@ -163,7 +188,10 @@ export const addToCart = actionClient
             .where(and(eq(cartItemsTable.cartId, cartSessionId)))
 
           if ((totalCartItems[0]?.count || 0) >= MAX_CART_TOTAL_ITEMS) {
-            return null
+            throw new AppError(
+              AppErrorCode.BAD_REQUEST,
+              `Your cart can hold at most ${MAX_CART_TOTAL_ITEMS} different items.`
+            )
           }
 
           const [newCartItem] = await tx
@@ -178,7 +206,8 @@ export const addToCart = actionClient
             })
 
           if (!newCartItem) {
-            throw new Error(
+            throw new AppError(
+              AppErrorCode.BAD_REQUEST,
               'Could not add that item to your cart. Please try again.'
             )
           }
@@ -194,11 +223,8 @@ export const addToCart = actionClient
 
           return true
         })
-      } catch (err) {
-        console.error('Actions Error: addToCart', err)
-        return null
       }
-    }
+    )
   )
 
 export const updateCartItemQuantity = actionClient
@@ -211,12 +237,21 @@ export const updateCartItemQuantity = actionClient
     })
   )
   .action(
-    async ({
-      parsedInput: { restaurantId, tableId, cartItemId, quantity }
-    }) => {
-      try {
-        const cartSessionId = await handleCartSession(restaurantId, tableId)
-        if (!cartSessionId) return null
+    withWideEvent(
+      'updateCartItemQuantity',
+      async ({
+        parsedInput: { restaurantId, tableId, cartItemId, quantity }
+      }) => {
+        const cartSessionId = await handleCartSession({
+          restaurantId,
+          tableId
+        })
+        if (!cartSessionId) {
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            'Your cart session expired. Reload the page and try again.'
+          )
+        }
 
         if (!quantity) {
           await db
@@ -240,11 +275,8 @@ export const updateCartItemQuantity = actionClient
         }
 
         return true
-      } catch (err) {
-        console.error('Actions Error: updateCartItemQuantity', err)
-        return null
       }
-    }
+    )
   )
 
 export const removeCartItem = actionClient
@@ -255,23 +287,31 @@ export const removeCartItem = actionClient
       cartItemId: stringValidation
     })
   )
-  .action(async ({ parsedInput: { restaurantId, tableId, cartItemId } }) => {
-    try {
-      const cartSessionId = await handleCartSession(restaurantId, tableId)
-      if (!cartSessionId) return null
-
-      await db
-        .delete(cartItemsTable)
-        .where(
-          and(
-            eq(cartItemsTable.id, cartItemId),
-            eq(cartItemsTable.cartId, cartSessionId)
+  .action(
+    withWideEvent(
+      'removeCartItem',
+      async ({ parsedInput: { restaurantId, tableId, cartItemId } }) => {
+        const cartSessionId = await handleCartSession({
+          restaurantId,
+          tableId
+        })
+        if (!cartSessionId) {
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            'Your cart session expired. Reload the page and try again.'
           )
-        )
+        }
 
-      return true
-    } catch (err) {
-      console.error('Actions Error: removeCartItem', err)
-      return null
-    }
-  })
+        await db
+          .delete(cartItemsTable)
+          .where(
+            and(
+              eq(cartItemsTable.id, cartItemId),
+              eq(cartItemsTable.cartId, cartSessionId)
+            )
+          )
+
+        return true
+      }
+    )
+  )

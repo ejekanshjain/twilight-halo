@@ -1,9 +1,10 @@
 import 'server-only'
 
-import { and, count, eq, gte, inArray, lt } from 'drizzle-orm'
+import { and, count, eq, gte, inArray, lt, sum } from 'drizzle-orm'
 import { cache } from 'react'
 import { db } from '~/db'
 import {
+  fileUploadsTable,
   menuCategoriesTable,
   menuItemsTable,
   plansTable,
@@ -13,8 +14,11 @@ import {
   salesOrdersTable,
   subscriptionsTable
 } from '~/db/schema'
+import { AppError, AppErrorCode } from '~/lib/errors'
 import { activePlanAssignmentWhere } from '~/lib/plan-assignments'
 import { startOfMonthInTimeZone } from '~/lib/timezone'
+
+const BYTES_PER_MB = 1024 * 1024
 
 type Plan = typeof plansTable.$inferSelect
 
@@ -71,6 +75,21 @@ const getStaffCount = async (restaurantId: string) => {
   return row?.count || 0
 }
 
+const getStorageUsageBytes = async (restaurantId: string) => {
+  const [row] = await db
+    .select({ total: sum(fileUploadsTable.size) })
+    .from(fileUploadsTable)
+    .where(eq(fileUploadsTable.restaurantId, restaurantId))
+  return Number(row?.total ?? 0)
+}
+
+function formatStorageLimit(mb: number): string {
+  if (mb >= 1024 && mb % 1024 === 0) {
+    return `${mb / 1024} GB`
+  }
+  return `${mb} MB`
+}
+
 /**
  * Orders placed so far in the restaurant's current calendar month.
  *
@@ -109,7 +128,8 @@ const getMonthlyOrderCount = async (restaurantId: string) => {
 
 export function planRequired(plan?: Plan): asserts plan is Plan {
   if (!plan) {
-    throw new Error(
+    throw new AppError(
+      AppErrorCode.FEATURE_NOT_INCLUDED,
       'No active plan found. Please subscribe to a plan to continue.'
     )
   }
@@ -133,7 +153,11 @@ export async function assertTableQuota(restaurantId: string, adding = 1) {
   if (plan.maxTables < 0) return
   const current = await getTableCount(restaurantId)
   if (current + adding > plan.maxTables) {
-    throw new Error(quotaExceededMessage(plan, plan.maxTables, 'tables'))
+    throw new AppError(
+      AppErrorCode.QUOTA_EXCEEDED,
+      quotaExceededMessage(plan, plan.maxTables, 'tables'),
+      { resource: 'tables', limit: plan.maxTables }
+    )
   }
 }
 
@@ -143,7 +167,11 @@ export async function assertMenuItemQuota(restaurantId: string, adding = 1) {
   if (plan.maxMenuItems < 0) return
   const current = await getMenuItemCount(restaurantId)
   if (current + adding > plan.maxMenuItems) {
-    throw new Error(quotaExceededMessage(plan, plan.maxMenuItems, 'menu items'))
+    throw new AppError(
+      AppErrorCode.QUOTA_EXCEEDED,
+      quotaExceededMessage(plan, plan.maxMenuItems, 'menu items'),
+      { resource: 'menu_items', limit: plan.maxMenuItems }
+    )
   }
 }
 
@@ -157,8 +185,10 @@ export async function assertMenuCategoriesQuota(
   const current = await getMenuCategoryCount(restaurantId)
   const categoryLimit = Math.ceil(plan.maxMenuItems / 4)
   if (current + adding > categoryLimit) {
-    throw new Error(
-      quotaExceededMessage(plan, categoryLimit, 'menu categories')
+    throw new AppError(
+      AppErrorCode.QUOTA_EXCEEDED,
+      quotaExceededMessage(plan, categoryLimit, 'menu categories'),
+      { resource: 'menu_categories', limit: categoryLimit }
     )
   }
 }
@@ -169,8 +199,10 @@ export async function assertStaffQuota(restaurantId: string, adding = 1) {
   if (plan.maxStaffUsers < 0) return
   const current = await getStaffCount(restaurantId)
   if (current + adding > plan.maxStaffUsers) {
-    throw new Error(
-      quotaExceededMessage(plan, plan.maxStaffUsers, 'staff users')
+    throw new AppError(
+      AppErrorCode.QUOTA_EXCEEDED,
+      quotaExceededMessage(plan, plan.maxStaffUsers, 'staff users'),
+      { resource: 'staff', limit: plan.maxStaffUsers }
     )
   }
 }
@@ -181,8 +213,34 @@ export async function assertOrderQuota(restaurantId: string, adding = 1) {
   if (plan.maxOrdersPerMonth < 0) return
   const current = await getMonthlyOrderCount(restaurantId)
   if (current + adding > plan.maxOrdersPerMonth) {
-    throw new Error(
-      `This restaurant hit its monthly limit of ${plan.maxOrdersPerMonth} orders. Upgrade your plan to raise it.`
+    throw new AppError(
+      AppErrorCode.QUOTA_EXCEEDED,
+      `This restaurant hit its monthly limit of ${plan.maxOrdersPerMonth} orders. Upgrade your plan to raise it.`,
+      { resource: 'orders', limit: plan.maxOrdersPerMonth }
+    )
+  }
+}
+
+/**
+ * Ensures the restaurant has room for `addingBytes` under its plan storage cap.
+ *
+ * Call before minting a presigned upload URL. Usage includes temp uploads.
+ */
+export async function assertStorageQuota(
+  restaurantId: string,
+  addingBytes = 0
+) {
+  const plan = await getRestaurantPlanCached(restaurantId)
+  planRequired(plan)
+  if (plan.maxStorageMb < 0) return
+
+  const limitBytes = plan.maxStorageMb * BYTES_PER_MB
+  const current = await getStorageUsageBytes(restaurantId)
+  if (current + addingBytes > limitBytes) {
+    throw new AppError(
+      AppErrorCode.QUOTA_EXCEEDED,
+      `Your ${plan.name} plan allows up to ${formatStorageLimit(plan.maxStorageMb)} of file storage. Upgrade your plan to add more.`,
+      { resource: 'storage', limit: plan.maxStorageMb }
     )
   }
 }
@@ -191,12 +249,14 @@ export async function assertInvoicingEnabled(restaurantId: string) {
   const plan = await getRestaurantPlanCached(restaurantId)
   planRequired(plan)
   if (!plan.enableInvoicing) {
-    throw new Error(
+    throw new AppError(
+      AppErrorCode.FEATURE_NOT_INCLUDED,
       featureNotIncludedMessage(
         plan,
         'invoicing',
         'generate invoices and record payments'
-      )
+      ),
+      { feature: 'invoicing' }
     )
   }
   return plan

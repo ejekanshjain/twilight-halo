@@ -7,3 +7,7 @@ next-env.d.ts
 .env
 *.tsbuildinfo
 .swc
+
+.claude
+.codex
+.commandcode

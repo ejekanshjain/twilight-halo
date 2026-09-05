@@ -3,9 +3,8 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
-import { toast } from 'sonner'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
 import {
@@ -26,6 +25,11 @@ import {
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { Textarea } from '~/components/ui/textarea'
+import {
+  toastErrorMessage,
+  toastIfActionFailed,
+  toastSuccessMessage
+} from '~/lib/toast-message'
 import { upsertTaxClassAction } from '../../../../actions/tax-classes'
 import {
   upsertTaxClassSchema,
@@ -83,11 +87,6 @@ export function UpsertTaxClassDialog({
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
 
-  const defaultValues = useMemo(
-    () => toFormDefaults(restaurantId, taxClass),
-    [restaurantId, taxClass]
-  )
-
   const {
     register,
     handleSubmit,
@@ -97,7 +96,7 @@ export function UpsertTaxClassDialog({
     control
   } = useForm<UpsertTaxClassForm>({
     resolver: zodResolver(upsertTaxClassSchema) as any,
-    defaultValues
+    defaultValues: toFormDefaults(restaurantId, taxClass)
   })
 
   const { fields, append, remove } = useFieldArray({
@@ -109,32 +108,22 @@ export function UpsertTaxClassDialog({
   const isDefault = useWatch({ control, name: 'isDefault' })
   const isActive = useWatch({ control, name: 'isActive' })
 
-  // Seed the form once per open. `taxClass` is a fresh identity on every
-  // background refetch, which rebuilds `defaultValues`, so depending on it
-  // would reset each field back to the stored values while the user is still
-  // typing.
+  // Seed the form once per open. Depend on taxClass?.id only
+  // the record object is a fresh identity on every background refetch.
   useEffect(() => {
     if (!open) return
 
-    reset(defaultValues)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, taxClass?.id, reset])
+    reset(toFormDefaults(restaurantId, taxClass))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seed on open/id only
+  }, [open, taxClass?.id, restaurantId, reset])
 
   async function onSubmit(values: UpsertTaxClassForm) {
     try {
       const result = await upsertTaxClassAction(values)
 
-      if (result?.validationErrors) {
-        toast.error('Please check your input.')
-        return
-      }
+      if (toastIfActionFailed(result)) return
 
-      if (result?.serverError) {
-        toast.error(result.serverError)
-        return
-      }
-
-      toast.success(
+      toastSuccessMessage(
         taxClass
           ? 'Tax class updated successfully'
           : 'Tax class created successfully'
@@ -146,8 +135,8 @@ export function UpsertTaxClassDialog({
       queryClient.invalidateQueries({
         queryKey: [`tax-class-options-${restaurantId}`]
       })
-    } catch (error) {
-      toast.error('An unexpected error occurred.')
+    } catch {
+      toastErrorMessage()
     }
   }
 

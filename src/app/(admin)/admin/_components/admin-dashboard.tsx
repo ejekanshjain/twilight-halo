@@ -18,6 +18,7 @@ import {
   RecentTable,
   TrendArea
 } from '~/components/dashboard/charts'
+import { DashboardLoadError } from '~/components/dashboard/dashboard-load-error'
 import { DateRangePicker } from '~/components/dashboard/date-range-picker'
 import { formatNumber } from '~/components/dashboard/format'
 import { StatCard } from '~/components/dashboard/stat-card'
@@ -31,12 +32,20 @@ const PLATFORM_TIME_ZONE = 'UTC'
 
 export function AdminDashboard() {
   const { fromISO, toISO } = useDashboardRange(PLATFORM_TIME_ZONE)
-  const { data, isLoading } = useSafeActionQuery(
+  const { data, isLoading, isError, isFetching, refetch } = useSafeActionQuery(
     'admin-dashboard',
     getAdminDashboard,
     { from: fromISO, to: toISO },
-    { placeholderData: prev => prev }
+    {
+      staleTime: 60_000,
+      placeholderData: prev => prev
+    }
   )
+
+  const hasData = data != null
+  const loading = isLoading || (!hasData && isFetching)
+  const showHardError = isError && !hasData && !isFetching
+  const showSoftError = isError && hasData
 
   const kpis = data?.kpis
   const charts = data?.charts
@@ -54,210 +63,233 @@ export function AdminDashboard() {
         <DateRangePicker timeZone={PLATFORM_TIME_ZONE} />
       </div>
 
-      {/* KPI cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          label="Total users"
-          value={formatNumber(kpis?.totalUsers ?? 0)}
-          delta={kpis?.newUsersDelta}
-          hint={`+${formatNumber(kpis?.newUsers ?? 0)} this period`}
-          icon={UsersIcon}
-          loading={isLoading}
+      {showHardError ? (
+        <DashboardLoadError
+          variant="page"
+          isRetrying={isFetching}
+          onRetry={() => void refetch()}
         />
-        <StatCard
-          label="Restaurants with plan"
-          value={formatNumber(kpis?.assignedRestaurants ?? 0)}
-          icon={PackageCheckIcon}
-          loading={isLoading}
+      ) : null}
+
+      {showSoftError ? (
+        <DashboardLoadError
+          variant="banner"
+          isRetrying={isFetching}
+          onRetry={() => void refetch()}
         />
-        <StatCard
-          label="Restaurants"
-          value={formatNumber(kpis?.totalRestaurants ?? 0)}
-          delta={kpis?.newRestaurantsDelta}
-          hint={`+${formatNumber(kpis?.newRestaurants ?? 0)} this period`}
-          icon={BuildingIcon}
-          loading={isLoading}
-        />
-        <StatCard
-          label="Open support tickets"
-          value={formatNumber(kpis?.openTickets ?? 0)}
-          icon={LifeBuoyIcon}
-          loading={isLoading}
-        />
-      </div>
+      ) : null}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          label="New leads"
-          value={formatNumber(kpis?.newLeads ?? 0)}
-          delta={kpis?.newLeadsDelta}
-          icon={MailIcon}
-          loading={isLoading}
-        />
-      </div>
-
-      {/* Trend charts */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <ChartCard
-          title="New signups"
-          description="Users created in the selected period"
-        >
-          {isLoading ? (
-            <ChartSkeleton />
-          ) : (
-            <TrendArea
-              data={charts?.signups ?? []}
-              dataKey="value"
-              label="New users"
-              color={chartColor(0)}
+      {!showHardError ? (
+        <>
+          {/* KPI cards */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard
+              label="Total users"
+              value={formatNumber(kpis?.totalUsers ?? 0)}
+              delta={kpis?.newUsersDelta}
+              hint={`+${formatNumber(kpis?.newUsers ?? 0)} this period`}
+              icon={UsersIcon}
+              loading={loading}
             />
-          )}
-        </ChartCard>
-
-        <ChartCard
-          title="New restaurants"
-          description="Workspaces created in the selected period"
-        >
-          {isLoading ? (
-            <ChartSkeleton />
-          ) : (
-            <TrendArea
-              data={charts?.restaurants ?? []}
-              dataKey="value"
-              label="New restaurants"
-              color={chartColor(1)}
+            <StatCard
+              label="Restaurants with plan"
+              value={formatNumber(kpis?.assignedRestaurants ?? 0)}
+              icon={PackageCheckIcon}
+              loading={loading}
             />
-          )}
-        </ChartCard>
-
-        <ChartCard
-          title="Order volume"
-          description="Customer orders across all restaurants"
-        >
-          {isLoading ? (
-            <ChartSkeleton />
-          ) : (
-            <TrendArea
-              data={charts?.orderVolume ?? []}
-              dataKey="value"
-              label="Orders"
-              color={chartColor(2)}
+            <StatCard
+              label="Restaurants"
+              value={formatNumber(kpis?.totalRestaurants ?? 0)}
+              delta={kpis?.newRestaurantsDelta}
+              hint={`+${formatNumber(kpis?.newRestaurants ?? 0)} this period`}
+              icon={BuildingIcon}
+              loading={loading}
             />
-          )}
-        </ChartCard>
-
-        <ChartCard
-          title="Assigned plans"
-          description="Restaurants by their current plan"
-        >
-          {isLoading ? (
-            <ChartSkeleton />
-          ) : (
-            <CategoryBars
-              data={(charts?.restaurantsByPlan ?? []).map(p => ({
-                label: p.plan ?? 'Unknown',
-                value: p.count
-              }))}
-              color={chartColor(3)}
+            <StatCard
+              label="Open support tickets"
+              value={formatNumber(kpis?.openTickets ?? 0)}
+              icon={LifeBuoyIcon}
+              loading={loading}
             />
-          )}
-        </ChartCard>
+          </div>
 
-        <ChartCard
-          title="Support tickets by status"
-          description="Distribution of all tickets"
-        >
-          {isLoading ? (
-            <ChartSkeleton />
-          ) : (
-            <CategoryBars
-              data={(charts?.ticketsByStatus ?? []).map(t => ({
-                label: prettyLabel(t.status),
-                value: t.count
-              }))}
-              color={chartColor(4)}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard
+              label="New leads"
+              value={formatNumber(kpis?.newLeads ?? 0)}
+              delta={kpis?.newLeadsDelta}
+              icon={MailIcon}
+              loading={loading}
             />
-          )}
-        </ChartCard>
+          </div>
 
-        <ChartCard
-          title="Top restaurants by orders"
-          description="Most active restaurants this period"
-          className="lg:col-span-2"
-        >
-          {isLoading ? (
-            <ChartSkeleton />
-          ) : (
-            <CategoryBars
-              data={(charts?.topRestaurants ?? []).map(r => ({
-                label: r.name,
-                value: r.orders
-              }))}
-              color={chartColor(0)}
-            />
-          )}
-        </ChartCard>
-      </div>
+          {/* Trend charts */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <ChartCard
+              title="New signups"
+              description="Users created in the selected period"
+            >
+              {loading ? (
+                <ChartSkeleton />
+              ) : (
+                <TrendArea
+                  data={charts?.signups ?? []}
+                  dataKey="value"
+                  label="New users"
+                  color={chartColor(0)}
+                />
+              )}
+            </ChartCard>
 
-      {/* Recent activity */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <ChartCard title="Recent signups" contentClassName="px-0 sm:px-0">
-          <RecentTable
-            loading={isLoading}
-            empty="No users yet"
-            head={['User', 'Email']}
-            rows={(lists?.recentSignups ?? []).map(u => [u.name, u.email])}
-          />
-        </ChartCard>
+            <ChartCard
+              title="New restaurants"
+              description="Workspaces created in the selected period"
+            >
+              {loading ? (
+                <ChartSkeleton />
+              ) : (
+                <TrendArea
+                  data={charts?.restaurants ?? []}
+                  dataKey="value"
+                  label="New restaurants"
+                  color={chartColor(1)}
+                />
+              )}
+            </ChartCard>
 
-        <ChartCard
-          title="Recent plan assignments"
-          contentClassName="px-0 sm:px-0"
-        >
-          <RecentTable
-            loading={isLoading}
-            empty="No plan assignments yet"
-            head={['Restaurant', 'Plan', 'Status']}
-            rows={(lists?.recentPlanAssignments ?? []).map(assignment => [
-              assignment.restaurantName,
-              assignment.planName,
-              <Badge key={assignment.id} variant="secondary">
-                {assignment.isActive ? 'Active' : 'Ended'}
-              </Badge>
-            ])}
-          />
-        </ChartCard>
+            <ChartCard
+              title="Order volume"
+              description="Customer orders across all restaurants"
+            >
+              {loading ? (
+                <ChartSkeleton />
+              ) : (
+                <TrendArea
+                  data={charts?.orderVolume ?? []}
+                  dataKey="value"
+                  label="Orders"
+                  color={chartColor(2)}
+                />
+              )}
+            </ChartCard>
 
-        <ChartCard title="Open support tickets" contentClassName="px-0 sm:px-0">
-          <RecentTable
-            loading={isLoading}
-            empty="No open tickets"
-            head={['Ticket', 'Subject', 'Status']}
-            rows={(lists?.recentTickets ?? []).map(t => [
-              <Link
-                key={t.id}
-                href={`/admin/support-tickets/${t.id}`}
-                className="font-medium hover:underline"
-              >
-                #{t.ticketNumber}
-              </Link>,
-              t.subject,
-              <Badge key={`${t.id}-s`} variant="secondary">
-                {prettyLabel(t.status)}
-              </Badge>
-            ])}
-          />
-        </ChartCard>
+            <ChartCard
+              title="Assigned plans"
+              description="Restaurants by their current plan"
+            >
+              {loading ? (
+                <ChartSkeleton />
+              ) : (
+                <CategoryBars
+                  data={(charts?.restaurantsByPlan ?? []).map(p => ({
+                    label: p.plan ?? 'Unknown',
+                    value: p.count
+                  }))}
+                  color={chartColor(3)}
+                />
+              )}
+            </ChartCard>
 
-        <ChartCard title="Recent leads" contentClassName="px-0 sm:px-0">
-          <RecentTable
-            loading={isLoading}
-            empty="No leads yet"
-            head={['Name', 'Subject']}
-            rows={(lists?.recentLeads ?? []).map(l => [l.name, l.subject])}
-          />
-        </ChartCard>
-      </div>
+            <ChartCard
+              title="Support tickets by status"
+              description="Distribution of all tickets"
+            >
+              {loading ? (
+                <ChartSkeleton />
+              ) : (
+                <CategoryBars
+                  data={(charts?.ticketsByStatus ?? []).map(t => ({
+                    label: prettyLabel(t.status),
+                    value: t.count
+                  }))}
+                  color={chartColor(4)}
+                />
+              )}
+            </ChartCard>
+
+            <ChartCard
+              title="Top restaurants by orders"
+              description="Most active restaurants this period"
+              className="lg:col-span-2"
+            >
+              {loading ? (
+                <ChartSkeleton />
+              ) : (
+                <CategoryBars
+                  data={(charts?.topRestaurants ?? []).map(r => ({
+                    label: r.name,
+                    value: r.orders
+                  }))}
+                  color={chartColor(0)}
+                />
+              )}
+            </ChartCard>
+          </div>
+
+          {/* Recent activity */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <ChartCard title="Recent signups" contentClassName="px-0 sm:px-0">
+              <RecentTable
+                loading={loading}
+                empty="No users yet"
+                head={['User', 'Email']}
+                rows={(lists?.recentSignups ?? []).map(u => [u.name, u.email])}
+              />
+            </ChartCard>
+
+            <ChartCard
+              title="Recent plan assignments"
+              contentClassName="px-0 sm:px-0"
+            >
+              <RecentTable
+                loading={loading}
+                empty="No plan assignments yet"
+                head={['Restaurant', 'Plan', 'Status']}
+                rows={(lists?.recentPlanAssignments ?? []).map(assignment => [
+                  assignment.restaurantName,
+                  assignment.planName,
+                  <Badge key={assignment.id} variant="secondary">
+                    {assignment.isActive ? 'Active' : 'Ended'}
+                  </Badge>
+                ])}
+              />
+            </ChartCard>
+
+            <ChartCard
+              title="Open support tickets"
+              contentClassName="px-0 sm:px-0"
+            >
+              <RecentTable
+                loading={loading}
+                empty="No open tickets"
+                head={['Ticket', 'Subject', 'Status']}
+                rows={(lists?.recentTickets ?? []).map(t => [
+                  <Link
+                    key={t.id}
+                    href={`/admin/support-tickets/${t.id}`}
+                    className="font-medium hover:underline"
+                  >
+                    #{t.ticketNumber}
+                  </Link>,
+                  t.subject,
+                  <Badge key={`${t.id}-s`} variant="secondary">
+                    {prettyLabel(t.status)}
+                  </Badge>
+                ])}
+              />
+            </ChartCard>
+
+            <ChartCard title="Recent leads" contentClassName="px-0 sm:px-0">
+              <RecentTable
+                loading={loading}
+                empty="No leads yet"
+                head={['Name', 'Subject']}
+                rows={(lists?.recentLeads ?? []).map(l => [l.name, l.subject])}
+              />
+            </ChartCard>
+          </div>
+        </>
+      ) : null}
     </div>
   )
 }

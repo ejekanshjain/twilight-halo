@@ -1,0 +1,91 @@
+import { Access } from '../_components/access'
+import { Callout } from '../_components/callout'
+import { DocsRestaurantLink } from '../_components/restaurant-link'
+
+export const metadata = {
+  title: 'Restaurant Settings',
+  description:
+    'Update your name, logo, address, tax numbers, timezone, rounding, and ordering options.'
+}
+
+# Restaurant Settings
+
+The settings page holds everything about the restaurant itself: its name and logo, address, tax numbers, and the switches that turn ordering on and off.
+
+<Access
+  roles={['owner', 'admin']}
+  note="Ownership transfer and deletion are for the owner only."
+/>
+
+Open <DocsRestaurantLink href="/app/[restaurantId]/settings">Settings</DocsRestaurantLink> under **Configuration** in the sidebar. Make your changes in any section, then select **Save Settings** at the bottom. The button saves every section at once.
+
+## Identity
+
+- **Restaurant Name**: shown at the top of the guest menu and on invoices.
+- **URL Slug**: the short name in your menu links. Changing it breaks every printed QR code. See the warning below.
+- **Logo**: select the upload box to add or replace your logo. It appears on the guest menu and in your restaurant list. Use a JPG, PNG, WebP, or GIF under 5 MB.
+
+<Callout variant="warning" title="Changing the slug breaks printed QR codes">
+  Every table QR code contains your slug. When you change it, a warning appears
+  with a checkbox. Tick **I understand existing QR codes will stop working and I
+  will reprint them**, save, then reprint every table's code. See [Tables and QR
+  Codes](/docs/tables).
+</Callout>
+
+## Contact
+
+- **Business Email** and **Phone Number**: printed on invoices so guests can reach you.
+- **Billing Email**: optional. Where billing messages about your plan are sent. Leave it empty to use the business email.
+
+## Location
+
+- **Address Line 1**, **Address Line 2**, **City**, **State / Province**, and postal code appear on invoices. The postal code field is named for your country, for example **PIN code** in India or **ZIP code** in the United States. Restaurants in the United Arab Emirates have no postal code field.
+- **Country** and **Currency** are fixed when the restaurant is created and cannot be changed. Create a new restaurant if you open a branch in another country.
+- **Timezone**: every order time, invoice date, and dashboard day uses this zone. Type a city name such as `Mumbai` or `London` in the picker to find the right zone.
+
+## Tax Identifiers
+
+The fields depend on your country and are printed on invoices:
+
+| Country               | Fields                                    |
+| --------------------- | ----------------------------------------- |
+| India                 | **GSTIN** and **PAN**, both required      |
+| United Kingdom        | **VAT number**, optional                  |
+| Euro-area countries   | **VAT number**, optional                  |
+| United Arab Emirates  | **TRN**, optional                         |
+| Japan                 | **Invoice registration number**, optional |
+| United States, Kuwait | No tax identifier fields                  |
+
+Each field checks the format for your country and tells you the expected pattern if a value is wrong.
+
+## Tax Rounding
+
+Two settings decide how tax is rounded on orders and invoices. They start with the standard practice for your country. Change them only if your accountant asks for it.
+
+- **Rounding policy**: **Per line** or **Once per rate per invoice**.
+- **Rounding mode**: **Half up**, **Down**, or **Up**.
+
+See [Tax Classes](/docs/tax-classes) for what each option does, with a worked example.
+
+## Features
+
+- **Online Ordering**: on lets guests add items to a cart and place orders from the QR menu. Off shows guests a read-only menu.
+- **Payments**: reserved for online payment by guests once a payment provider is connected to your restaurant. Today guests pay you directly and you record payments on invoices. See [Payments and Refunds](/docs/payments).
+
+A switch marked **Plan locked** is not included in your plan. See [Plans and Limits](/docs/plans-pricing).
+
+## Ownership
+
+Only the owner sees this section. Select **Transfer** to hand the restaurant to another member. See [Team Access](/docs/team-access) for the steps.
+
+## Delete the Restaurant
+
+Only the owner sees the **Danger Zone**. Deleting removes the restaurant with its menu, tables, orders, invoices, and settings for every member.
+
+1. Select **Delete**.
+2. Type `DELETE` in the box and select **Yes, delete restaurant**.
+
+<Callout variant="warning">
+  Deletion is permanent and cannot be undone. Export or print any invoices you
+  need for your accounts before you delete.
+</Callout>

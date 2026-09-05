@@ -5,27 +5,39 @@ import {
   INVOICE_STATUSES,
   PAYMENT_METHODS
 } from '~/lib/billing-domain'
+import { MAX_ORDER_ITEMS } from '~/lib/constants'
 import {
+  optionalNullableEmailValidation,
+  optionalNullableNotesValidation,
+  optionalNullablePhoneFieldValidation,
+  optionalNullableTaxNumberValidation,
+  optionalReferenceValidation,
   paymentReceivedAtValidation,
+  positiveMoneyStringValidation,
+  requiredReasonValidation,
   stringValidation
 } from '~/lib/validations'
 
 export const customerSnapshotSchema = z.object({
-  customerName: z.string().trim().min(1).max(255),
-  customerEmail: z
-    .union([z.string().trim().email().max(255), z.literal('')])
-    .optional()
-    .nullable(),
-  customerPhone: z.string().trim().max(20).optional().nullable(),
-  customerTaxNumber: z.string().trim().max(50).optional().nullable(),
-  customerNotes: z.string().trim().max(1000).optional().nullable()
+  customerName: stringValidation,
+  customerEmail: optionalNullableEmailValidation,
+  customerPhone: optionalNullablePhoneFieldValidation,
+  customerTaxNumber: optionalNullableTaxNumberValidation,
+  customerNotes: optionalNullableNotesValidation
 })
 
 export const createInvoiceFromOrdersSchema = z.object({
   restaurantId: stringValidation,
-  salesOrderIds: z.array(stringValidation).min(1).max(100),
+  salesOrderIds: z.array(stringValidation).min(1).max(MAX_ORDER_ITEMS),
   customer: customerSnapshotSchema
 })
+
+/** Totals the invoice would carry for these orders, before creating it. */
+export const previewInvoiceFromOrdersSchema =
+  createInvoiceFromOrdersSchema.pick({
+    restaurantId: true,
+    salesOrderIds: true
+  })
 
 export const closeSessionWithInvoiceSchema = z.object({
   restaurantId: stringValidation,
@@ -33,43 +45,42 @@ export const closeSessionWithInvoiceSchema = z.object({
   customer: customerSnapshotSchema.optional()
 })
 
+/**
+ * Payment and refund amounts: bounded decimal text with at most the ISO
+ * maximum of fraction digits. The action checks the exact scale against the
+ * invoice currency after it has locked the invoice.
+ */
+const paymentAmountValidation = positiveMoneyStringValidation
+
 export const recordPaymentSchema = z.object({
   restaurantId: stringValidation,
   invoiceId: stringValidation,
   method: z.enum(PAYMENT_METHODS),
-  amount: z
-    .string()
-    .trim()
-    .regex(/^\d+(\.\d{1,8})?$/, 'Enter a valid amount')
-    .refine(v => Number(v) > 0, 'Amount must be greater than zero'),
-  paymentReference: z.string().trim().max(255).optional().nullable(),
-  notes: z.string().trim().max(1000).optional().nullable(),
+  amount: paymentAmountValidation,
+  paymentReference: optionalReferenceValidation,
+  notes: optionalNullableNotesValidation,
   receivedAt: paymentReceivedAtValidation
 })
 
 export const voidPaymentSchema = z.object({
   restaurantId: stringValidation,
   paymentId: stringValidation,
-  voidReason: z.string().trim().min(1).max(1000)
+  voidReason: requiredReasonValidation
 })
 
 export const refundPaymentSchema = z.object({
   restaurantId: stringValidation,
   paymentId: stringValidation,
   method: z.enum(PAYMENT_METHODS),
-  amount: z
-    .string()
-    .trim()
-    .regex(/^\d+(\.\d{1,8})?$/, 'Enter a valid amount')
-    .refine(v => Number(v) > 0, 'Amount must be greater than zero'),
-  reason: z.string().trim().min(1).max(1000),
-  paymentReference: z.string().trim().max(255).optional().nullable()
+  amount: paymentAmountValidation,
+  reason: requiredReasonValidation,
+  paymentReference: optionalReferenceValidation
 })
 
 export const voidInvoiceSchema = z.object({
   restaurantId: stringValidation,
   invoiceId: stringValidation,
-  voidReason: z.string().trim().min(1).max(1000)
+  voidReason: requiredReasonValidation
 })
 
 export const listInvoicesFiltersSchema = z

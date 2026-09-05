@@ -6,6 +6,7 @@ import {
   updateRestaurantThemeAction
 } from '~/app/(app)/actions/restaurants'
 import {
+  asAnonymous,
   asUser,
   expectData,
   expectServerError,
@@ -213,6 +214,42 @@ describe('settings security (outsider, staff RBAC)', () => {
           }
         })
       )
+    )
+  })
+})
+
+describe('theme generation access', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('staff and outsider cannot generate an AI theme', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const outsider = await fx.workspace({ plan: 'pro' })
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        generateThemeFromPromptAction({
+          restaurantId: ws.restaurant.id,
+          prompt: 'warm wood and copper accents'
+        })
+      )
+    )
+    expectServerError(
+      await asUser(outsider.owner, () =>
+        generateThemeFromPromptAction({
+          restaurantId: ws.restaurant.id,
+          prompt: 'steal their brand'
+        })
+      )
+    )
+    expectServerError(
+      await asAnonymous(() =>
+        generateThemeFromPromptAction({
+          restaurantId: ws.restaurant.id,
+          prompt: 'anonymous'
+        })
+      ),
+      'Unauthorized'
     )
   })
 })

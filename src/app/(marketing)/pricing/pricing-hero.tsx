@@ -1,9 +1,9 @@
 'use client'
 
-import { motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import Image from 'next/image'
-import { SectionHeader } from '~/components/section-header'
 import { siteConfig } from '~/lib/siteConfig'
+import { SectionHeader } from '../section-header'
 
 export function PricingHero() {
   const { hero } = siteConfig.pricing

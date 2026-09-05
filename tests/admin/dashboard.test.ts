@@ -1,5 +1,8 @@
-import { afterEach, describe, expect, test } from 'bun:test'
+import { afterEach, describe, expect, setSystemTime, test } from 'bun:test'
+import { eq } from 'drizzle-orm'
 import { getAdminDashboard } from '~/app/(admin)/actions/dashboard'
+import { db } from '~/db'
+import { subscriptionsTable } from '~/db/schema'
 import { MAX_DASHBOARD_RANGE_MS } from '~/lib/dashboard-metrics'
 import {
   asUser,
@@ -31,6 +34,35 @@ describe('admin dashboard', () => {
     expect(Array.isArray(dash.data.lists.recentSignups)).toBe(true)
   })
 
+  test('future plan assignments are not labeled active', async () => {
+    setSystemTime(new Date('2026-01-10T12:00:00.000Z'))
+    try {
+      const admin = await fx.platformUser('admin')
+      const ws = await fx.workspace({ plan: 'pro' })
+      const futureStart = new Date('2026-01-11T12:00:00.000Z')
+
+      await db
+        .update(subscriptionsTable)
+        .set({ startedAt: futureStart, endsAt: null })
+        .where(eq(subscriptionsTable.restaurantId, ws.restaurant.id))
+
+      const dash = await asUser(admin, () =>
+        getAdminDashboard({
+          from: new Date('2026-01-01T00:00:00.000Z'),
+          to: new Date('2026-02-01T00:00:00.000Z')
+        })
+      )
+      expectData(dash)
+
+      const assignment = dash.data.lists.recentPlanAssignments.find(
+        row => row.restaurantName === ws.restaurant.name
+      )
+      expect(assignment?.isActive).toBe(false)
+    } finally {
+      setSystemTime()
+    }
+  })
+
   test('rejects inverted and unbounded date ranges', async () => {
     const admin = await fx.platformUser('admin')
     const from = new Date('2026-01-10T00:00:00.000Z')
@@ -40,13 +72,14 @@ describe('admin dashboard', () => {
       await asUser(admin, () => getAdminDashboard({ from, to }))
     )
 
-    expectValidationError(
+    expectServerError(
       await asUser(admin, () =>
         getAdminDashboard({
           from,
           to: new Date(from.getTime() + MAX_DASHBOARD_RANGE_MS + 1)
         })
-      )
+      ),
+      'This date range exceeds 366 days. Select a shorter range.'
     )
   })
 

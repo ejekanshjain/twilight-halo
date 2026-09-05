@@ -16,7 +16,6 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import {
   getOrderByIdAction,
   updateOrderItemsAction,
@@ -30,11 +29,18 @@ import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
 import { Separator } from '~/components/ui/separator'
 import { formatCurrency } from '~/lib/format-currency'
 import { formatDateTime } from '~/lib/format-date'
+import { money } from '~/lib/money'
 import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
+import { salesOrderSourceLabel } from '~/lib/sales-order-source'
 import type { SalesOrderStatus } from '~/lib/sales-order-status'
+import {
+  toastActionError,
+  toastErrorMessage,
+  toastSuccessMessage
+} from '~/lib/toast-message'
 
 interface OrderDetailClientProps {
   restaurantId: string
@@ -62,7 +68,8 @@ export function OrderDetailClient({
   restaurantId,
   orderId
 }: OrderDetailClientProps) {
-  const { currencyCode, timezone } = useRestaurantContext()
+  const { currencyCode: restaurantCurrencyCode, timezone } =
+    useRestaurantContext()
   const queryClient = useQueryClient()
 
   const [isEditing, setIsEditing] = useState(false)
@@ -78,25 +85,27 @@ export function OrderDetailClient({
     { orderId, restaurantId }
   )
 
+  const currencyCode = order?.currencyCode || restaurantCurrencyCode
+
   const { mutate: updateStatus, isPending: isUpdatingStatus } =
     useSafeActionMutation(updateOrderStatusAction, {
       onSuccess: data => {
         if (data?.success) {
-          toast.success('Order status updated')
+          toastSuccessMessage('Order status updated')
           queryClient.invalidateQueries({ queryKey: [queryKey] })
           queryClient.invalidateQueries({
             queryKey: [`orders-${restaurantId}`]
           })
         }
       },
-      onError: err => toast.error(err.message || 'Failed to update status')
+      onError: err => toastActionError(err, 'Failed to update status')
     })
 
   const { mutate: updateItems, isPending: isUpdatingItems } =
     useSafeActionMutation(updateOrderItemsAction, {
       onSuccess: data => {
         if (data?.success) {
-          toast.success('Order updated successfully')
+          toastSuccessMessage('Order updated successfully')
           setIsEditing(false)
           setEditQuantities({})
           queryClient.invalidateQueries({ queryKey: [queryKey] })
@@ -105,7 +114,7 @@ export function OrderDetailClient({
           })
         }
       },
-      onError: err => toast.error(err.message || 'Failed to update order')
+      onError: err => toastActionError(err, 'Failed to update order')
     })
 
   const startEditing = () => {
@@ -128,7 +137,7 @@ export function OrderDetailClient({
 
     const allRemoved = Object.values(editQuantities).every(q => q === 0)
     if (allRemoved) {
-      toast.error('At least one item must remain in the order')
+      toastErrorMessage('At least one item must remain in the order')
       return
     }
 
@@ -170,6 +179,33 @@ export function OrderDetailClient({
   }
 
   const items = order.items || []
+
+  // Per-rate tax from the line snapshots. Under the `invoice` rounding policy
+  // the header is rounded once per rate, so these rows can differ from it by
+  // a minor unit; the invoice is the authoritative document.
+  const taxRows = (() => {
+    const rows = new Map<
+      string,
+      { name: string; rate: string; amount: ReturnType<typeof money> }
+    >()
+    for (const item of items) {
+      for (const rate of item.taxRates ?? []) {
+        const rateLabel = money(rate.rate).toString()
+        const key = `${rate.name}|${rateLabel}`
+        const row = rows.get(key) ?? {
+          name: rate.name,
+          rate: rateLabel,
+          amount: money(0)
+        }
+        row.amount = row.amount.add(money(rate.amount))
+        rows.set(key, row)
+      }
+    }
+    return Array.from(rows.values()).map(row => ({
+      ...row,
+      amount: row.amount.toString()
+    }))
+  })()
   const isTerminal =
     ['completed', 'cancelled'].includes(order.status) || !!order.activeInvoice
   const allRemoved =
@@ -198,6 +234,7 @@ export function OrderDetailClient({
           >
             {order.status.toUpperCase()}
           </Badge>
+          <Badge variant="outline">{salesOrderSourceLabel(order.source)}</Badge>
           {order.table && (
             <Badge variant="outline" className="font-mono">
               {order.table.name}
@@ -369,6 +406,11 @@ export function OrderDetailClient({
                             size="icon"
                             variant="outline"
                             className="h-7 w-7"
+                            aria-label={
+                              qty <= 1
+                                ? `Remove ${item.itemName}`
+                                : `Decrease quantity of ${item.itemName}`
+                            }
                             onClick={() =>
                               setEditQuantities(prev => ({
                                 ...prev,
@@ -377,18 +419,26 @@ export function OrderDetailClient({
                             }
                           >
                             {qty <= 1 ? (
-                              <Trash2 className="text-destructive h-3 w-3" />
+                              <Trash2
+                                className="text-destructive h-3 w-3"
+                                aria-hidden
+                              />
                             ) : (
-                              <Minus className="h-3 w-3" />
+                              <Minus className="h-3 w-3" aria-hidden />
                             )}
                           </Button>
-                          <span className="w-6 text-center font-mono text-sm">
+                          <span
+                            className="w-6 text-center font-mono text-sm"
+                            aria-live="polite"
+                            aria-atomic="true"
+                          >
                             {qty}
                           </span>
                           <Button
                             size="icon"
                             variant="outline"
                             className="h-7 w-7"
+                            aria-label={`Increase quantity of ${item.itemName}`}
                             onClick={() =>
                               setEditQuantities(prev => ({
                                 ...prev,
@@ -397,7 +447,7 @@ export function OrderDetailClient({
                             }
                             disabled={isRemoved}
                           >
-                            <Plus className="h-3 w-3" />
+                            <Plus className="h-3 w-3" aria-hidden />
                           </Button>
                         </div>
                       )}
@@ -425,6 +475,7 @@ export function OrderDetailClient({
                           size="icon"
                           variant="ghost"
                           className="text-destructive hover:text-destructive hover:bg-destructive/10 h-7 w-7 shrink-0"
+                          aria-label={`Remove ${item.itemName}`}
                           onClick={() =>
                             setEditQuantities(prev => ({
                               ...prev,
@@ -432,7 +483,7 @@ export function OrderDetailClient({
                             }))
                           }
                         >
-                          <Trash2 className="h-3 w-3" />
+                          <Trash2 className="h-3 w-3" aria-hidden />
                         </Button>
                       )}
                       {isEditing && isRemoved && (
@@ -440,6 +491,7 @@ export function OrderDetailClient({
                           size="icon"
                           variant="ghost"
                           className="h-7 w-7 shrink-0"
+                          aria-label={`Restore ${item.itemName}`}
                           onClick={() =>
                             setEditQuantities(prev => ({
                               ...prev,
@@ -447,7 +499,7 @@ export function OrderDetailClient({
                             }))
                           }
                         >
-                          <RotateCcw className="h-3 w-3" />
+                          <RotateCcw className="h-3 w-3" aria-hidden />
                         </Button>
                       )}
                     </div>
@@ -496,10 +548,14 @@ export function OrderDetailClient({
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
               <div className="text-muted-foreground flex justify-between">
+                <span>Source</span>
+                <span>{salesOrderSourceLabel(order.source)}</span>
+              </div>
+              <div className="text-muted-foreground flex justify-between">
                 <span>Subtotal</span>
                 <span>{formatCurrency(currencyCode, order.itemSubtotal)}</span>
               </div>
-              {parseFloat(order.itemTotalTax) > 0 && (
+              {money(order.itemTotalTax).gt(0) && (
                 <div className="text-muted-foreground flex justify-between">
                   <span>Tax</span>
                   <span>
@@ -507,7 +563,24 @@ export function OrderDetailClient({
                   </span>
                 </div>
               )}
-              {parseFloat(order.itemTotalDiscount) > 0 && (
+              {taxRows.map(row => (
+                <div
+                  key={`${row.name}-${row.rate}`}
+                  className="text-muted-foreground flex justify-between text-xs"
+                >
+                  <span>
+                    {row.name} {row.rate}%
+                  </span>
+                  <span>{formatCurrency(currencyCode, row.amount)}</span>
+                </div>
+              ))}
+              {order.taxRounding === 'invoice' && taxRows.length > 0 && (
+                <p className="text-muted-foreground text-xs">
+                  Tax is rounded once per rate on the invoice, so the invoice
+                  can differ from these line amounts by one minor unit per rate.
+                </p>
+              )}
+              {money(order.itemTotalDiscount).gt(0) && (
                 <div className="text-muted-foreground flex justify-between">
                   <span>Discount</span>
                   <span>

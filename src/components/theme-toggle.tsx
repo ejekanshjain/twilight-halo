@@ -13,7 +13,7 @@
  * - Monitor: System preference
  *
  * **Hydration:**
- * - Waits for mount before rendering icons
+ * - Waits for client mount before rendering icons
  * - Prevents hydration mismatch
  *
  * @module components/theme-toggle
@@ -23,8 +23,10 @@
 
 import { Monitor, Moon, Sun } from 'lucide-react'
 import { useTheme } from 'next-themes'
-import { FC, useEffect, useState } from 'react'
+import { FC, useSyncExternalStore } from 'react'
 import { Button } from './ui/button'
+
+const emptySubscribe = () => () => {}
 
 /**
  * Theme Toggle Button
@@ -40,11 +42,12 @@ import { Button } from './ui/button'
  */
 export const ThemeToggle: FC = () => {
   const { theme, setTheme } = useTheme()
-  const [mounted, setMounted] = useState(false)
-
-  useEffect(() => {
-    setMounted(true)
-  }, [])
+  // Client-only: server snapshot is false so SSR and the first client paint match.
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  )
 
   const cycleTheme = () => {
     const themes = ['light', 'dark', 'system']

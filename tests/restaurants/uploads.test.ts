@@ -34,7 +34,7 @@ describe('file uploads', () => {
     }
   })
 
-  test('outsider cannot request R2 upload for another restaurant when R2 is enabled', async () => {
+  test('outsider cannot request an upload for another restaurant', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
     const outsider = await fx.workspace({ plan: 'pro' })
 
@@ -47,14 +47,26 @@ describe('file uploads', () => {
       })
     )
 
-    if (isR2Configured()) {
-      // Membership is checked only on the R2 path
-      expectServerError(result, 'access')
-    } else {
-      // Dev base64 short-circuit does not check restaurant membership
-      expectData(result)
-      expect(result.data!.mode).toBe('base64')
-    }
+    // Membership is checked before the base64 short-circuit and the R2 path.
+    // Without that order, unconfigured R2 would return { mode: 'base64' } to
+    // any authenticated user for any restaurantId (M-10).
+    expectServerError(result, 'access')
+  })
+
+  test('member still gets base64 mode when R2 is unconfigured', async () => {
+    if (isR2Configured()) return
+
+    const ws = await fx.workspace({ plan: 'pro' })
+    const result = await asUser(ws.owner, () =>
+      generateUploadUrlAction({
+        filename: 'logo.png',
+        mimeType: 'image/png',
+        size: 1024,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(result)
+    expect(result.data!.mode).toBe('base64')
   })
 
   test('anonymous cannot generate upload urls', async () => {
@@ -87,19 +99,17 @@ describe('file uploads', () => {
       missingRestaurantId?.validationErrors || missingRestaurantId?.serverError
     ).toBeTruthy()
 
-    if (isR2Configured()) {
-      expectServerError(
-        await asUser(outsider.owner, () =>
-          generateUploadUrlAction({
-            filename: 'x.png',
-            mimeType: 'image/png',
-            size: 100,
-            restaurantId: ws.restaurant.id
-          })
-        ),
-        'access'
-      )
-    }
+    expectServerError(
+      await asUser(outsider.owner, () =>
+        generateUploadUrlAction({
+          filename: 'x.png',
+          mimeType: 'image/png',
+          size: 100,
+          restaurantId: ws.restaurant.id
+        })
+      ),
+      'access'
+    )
   })
 
   test('mimeType outside the image allowlist is rejected', async () => {

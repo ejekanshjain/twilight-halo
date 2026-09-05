@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { Button } from '~/components/ui/button'
 import {
@@ -20,7 +20,7 @@ import {
   SelectValue
 } from '~/components/ui/select'
 import { useSafeActionMutation } from '~/lib/safe-action-client'
-import { toastErrorMessage, toastSuccessMessage } from '~/lib/toast-message'
+import { toastActionError, toastSuccessMessage } from '~/lib/toast-message'
 import { createUser, updateUser } from '../../../actions/users'
 import { baseUserFormSchema, type UserRole } from './validation'
 
@@ -62,7 +62,7 @@ export function UserForm({ mode, initialData }: UserFormProps) {
         router.push('/admin/settings/users')
       },
       onError: error => {
-        toastErrorMessage(error.message)
+        toastActionError(error, 'Failed to save user')
       }
     }
   )
@@ -79,6 +79,7 @@ export function UserForm({ mode, initialData }: UserFormProps) {
   }
 
   const errors = form.formState.errors
+  const role = useWatch({ control: form.control, name: 'role' })
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
@@ -112,7 +113,7 @@ export function UserForm({ mode, initialData }: UserFormProps) {
           <FieldLabel>Role</FieldLabel>
           <FieldContent>
             <Select
-              value={form.watch('role')}
+              value={role}
               onValueChange={value => form.setValue('role', value as UserRole)}
             >
               <SelectTrigger aria-invalid={!!errors.role} className="w-full">

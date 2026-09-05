@@ -1,27 +1,63 @@
 'use client'
 
-import { parseAsIsoDate, parseAsStringLiteral, useQueryStates } from 'nuqs'
-import { useMemo } from 'react'
+import { createParser, parseAsStringLiteral, useQueryStates } from 'nuqs'
+import { useEffect, useMemo, useState } from 'react'
 import {
-  calendarDateInTimeZone,
+  PRESET_LABELS,
+  QUICK_PRESETS,
+  RANGE_PRESETS,
+  resolveDashboardRange,
+  type RangePreset
+} from '~/lib/dashboard-range'
+import {
+  dateKeyFromLocalDate,
   endOfDayInTimeZone,
   formatDateKey,
-  startOfDaysAgoInTimeZone
+  isDateKey
 } from '~/lib/timezone'
 
-export const RANGE_PRESETS = ['1d', '7d', '30d', '90d', 'custom'] as const
-export type RangePreset = (typeof RANGE_PRESETS)[number]
+export { PRESET_LABELS, QUICK_PRESETS, RANGE_PRESETS, type RangePreset }
 
-export const PRESET_LABELS: Record<RangePreset, string> = {
-  '1d': 'Today',
-  '7d': 'Last 7 days',
-  '30d': 'Last 30 days',
-  '90d': 'Last 90 days',
-  custom: 'Custom range'
+const rangeRefreshCallbacks = new Set<() => void>()
+let removeRangeRefreshListeners: (() => void) | undefined
+
+/** Share one focus/visibility subscription across the picker and dashboard. */
+function subscribeToRangeRefresh(callback: () => void) {
+  rangeRefreshCallbacks.add(callback)
+
+  if (!removeRangeRefreshListeners) {
+    const refreshRanges = () => {
+      for (const refresh of rangeRefreshCallbacks) refresh()
+    }
+    const refreshVisibleRanges = () => {
+      if (document.visibilityState === 'visible') refreshRanges()
+    }
+
+    window.addEventListener('focus', refreshRanges)
+    document.addEventListener('visibilitychange', refreshVisibleRanges)
+    removeRangeRefreshListeners = () => {
+      window.removeEventListener('focus', refreshRanges)
+      document.removeEventListener('visibilitychange', refreshVisibleRanges)
+    }
+  }
+
+  return () => {
+    rangeRefreshCallbacks.delete(callback)
+    if (rangeRefreshCallbacks.size === 0) {
+      removeRangeRefreshListeners?.()
+      removeRangeRefreshListeners = undefined
+    }
+  }
 }
 
-/** Presets shown as date-range buttons. The custom range has its own tab. */
-export const QUICK_PRESETS: RangePreset[] = ['1d', '7d', '30d', '90d']
+/**
+ * Plain `YYYY-MM-DD` in the URL. Never a Date: `parseAsIsoDate` stores UTC
+ * midnight and local getters then shift the day for every viewer outside UTC.
+ */
+const parseAsDateKey = createParser({
+  parse: (value: string) => (isDateKey(value) ? value : null),
+  serialize: (value: string) => value
+})
 
 /**
  * Reads the active dashboard date range from the URL (via nuqs) and resolves it
@@ -33,80 +69,70 @@ export const QUICK_PRESETS: RangePreset[] = ['1d', '7d', '30d', '90d']
  * days, whatever zone the browser happens to be in. Leave it unset on platform
  * dashboards, which have no single local zone.
  *
- * The resolved range is memoised on a per-day key so the derived ISO strings
- * stay stable between renders (preventing query refetch loops).
+ * Custom days stay as plain `YYYY-MM-DD` strings in the URL and convert to
+ * instants via {@link resolveDashboardRange} / `startOfLocalDate`. Never carry
+ * a calendar day in a `Date`.
+ *
+ * Preset ranges refresh when the window regains focus and when the restaurant's
+ * local day changes. The derived ISO strings otherwise stay stable, preventing
+ * query refetch loops while ensuring a refetch includes recent activity.
  */
 export function useDashboardRange(timeZone?: string) {
   const [state, setState] = useQueryStates({
     range: parseAsStringLiteral(RANGE_PRESETS).withDefault('30d'),
-    from: parseAsIsoDate,
-    to: parseAsIsoDate
+    from: parseAsDateKey,
+    to: parseAsDateKey
   })
 
-  const customFromTime = state.from?.getTime() ?? null
-  const customToTime = state.to?.getTime() ?? null
   const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
-  const todayKey = formatDateKey(new Date(), zone)
+  const [now, setNow] = useState(() => new Date())
+  const todayKey = formatDateKey(now, zone)
+
+  useEffect(() => {
+    const refreshRange = () => setNow(new Date())
+    const delayUntilTomorrow = Math.max(
+      endOfDayInTimeZone(new Date(), zone).getTime() - Date.now() + 1,
+      1
+    )
+    const timer = window.setTimeout(refreshRange, delayUntilTomorrow)
+    const unsubscribe = subscribeToRangeRefresh(refreshRange)
+
+    return () => {
+      window.clearTimeout(timer)
+      unsubscribe()
+    }
+  }, [todayKey, zone])
 
   const resolved = useMemo(() => {
-    const now = new Date()
-
-    /**
-     * Midnight of the local day `days` calendar days back, counting today as
-     * the first. "Last 7 days" is therefore today plus the six before it, all
-     * whole local days, so every bucket on the chart is a complete day of
-     * trading rather than a window cut at whatever time it happens to be.
-     */
-    const startOfDaysAgo = (days: number) =>
-      startOfDaysAgoInTimeZone(now, zone, days - 1)
-
-    let from: Date
-    let to: Date = now
-
-    switch (state.range) {
-      case '1d':
-        from = startOfDaysAgo(1)
-        break
-      case '7d':
-        from = startOfDaysAgo(7)
-        break
-      case '90d':
-        from = startOfDaysAgo(90)
-        break
-      case 'custom':
-        // The calendar hands back naive local days. Read them as the
-        // restaurant's days, and make the end bound the following local
-        // midnight so the last day is included in full.
-        from = state.from
-          ? calendarDateInTimeZone(state.from, zone)
-          : startOfDaysAgo(30)
-        to = state.to
-          ? endOfDayInTimeZone(calendarDateInTimeZone(state.to, zone), zone)
-          : now
-        break
-      case '30d':
-      default:
-        from = startOfDaysAgo(30)
-        break
-    }
-
-    return {
-      from,
-      to,
-      fromISO: from.toISOString(),
-      toISO: to.toISOString()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.range, customFromTime, customToTime, todayKey, zone])
+    return resolveDashboardRange({
+      preset: state.range,
+      fromKey: state.from,
+      toKey: state.to,
+      timeZone: zone,
+      now
+    })
+  }, [state.range, state.from, state.to, now, zone])
 
   return {
     preset: state.range,
+    /** Inclusive custom start day key, or null when unset. */
     customFrom: state.from,
+    /** Inclusive custom end day key, or null when unset. */
     customTo: state.to,
+    todayKey,
     timeZone: zone,
     ...resolved,
     setPreset: (preset: RangePreset) =>
       setState({ range: preset, from: null, to: null }),
-    setCustom: (from: Date, to: Date) => setState({ range: 'custom', from, to })
+    /**
+     * Persist a custom range. `from`/`to` must be naive picker Dates (local
+     * Y/M/D only); their calendar day is stored as `YYYY-MM-DD` in the URL.
+     */
+    setCustom: (from: Date, to: Date) =>
+      setState({
+        range: 'custom',
+        from: dateKeyFromLocalDate(from),
+        to: dateKeyFromLocalDate(to)
+      })
   }
 }

@@ -26,6 +26,7 @@ import {
   invoiceItemTaxRatesTable,
   invoiceItemsTable,
   invoiceOrdersTable,
+  invoiceTaxSummaryTable,
   invoicesTable,
   menuCategoriesTable,
   menuItemAddOnGroupsTable,
@@ -459,8 +460,19 @@ export const invoicesRelations = relations(invoicesTable, ({ one, many }) => ({
   }),
   orders: many(invoiceOrdersTable),
   items: many(invoiceItemsTable),
+  taxSummary: many(invoiceTaxSummaryTable),
   payments: many(paymentsTable)
 }))
+
+export const invoiceTaxSummaryRelations = relations(
+  invoiceTaxSummaryTable,
+  ({ one }) => ({
+    invoice: one(invoicesTable, {
+      fields: [invoiceTaxSummaryTable.invoiceId],
+      references: [invoicesTable.id]
+    })
+  })
+)
 
 export const invoiceOrdersRelations = relations(
   invoiceOrdersTable,

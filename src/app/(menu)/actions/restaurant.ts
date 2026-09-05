@@ -5,7 +5,7 @@ import { cache } from 'react'
 import { z } from 'zod'
 import { db } from '~/db'
 import { restaurantsTable } from '~/db/schema'
-import { actionClient } from '~/lib/safe-action'
+import { actionClient, withWideEvent } from '~/lib/safe-action'
 import { resolveImageUrl } from '~/lib/storage'
 import { stringValidation } from '~/lib/validations'
 
@@ -15,8 +15,8 @@ const getRestaurantBySlug = actionClient
       slug: stringValidation
     })
   )
-  .action(async ({ parsedInput: { slug } }) => {
-    try {
+  .action(
+    withWideEvent('getRestaurantBySlug', async ({ parsedInput: { slug } }) => {
       const restaurant = await db.query.restaurantsTable.findFirst({
         where: eq(restaurantsTable.slug, slug),
         columns: {
@@ -36,10 +36,7 @@ const getRestaurantBySlug = actionClient
         restaurant.logoUrl = resolveImageUrl(restaurant.logoUrl)
 
       return restaurant
-    } catch (err) {
-      console.error('Actions Error: getRestaurantBySlug', err)
-      return null
-    }
-  })
+    })
+  )
 
 export const getRestaurantBySlugCached = cache(getRestaurantBySlug)

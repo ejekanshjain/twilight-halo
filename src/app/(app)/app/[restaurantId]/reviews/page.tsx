@@ -1,6 +1,5 @@
 'use client'
 
-import { ColumnDef } from '@tanstack/react-table'
 import { Star } from 'lucide-react'
 import Link from 'next/link'
 import {
@@ -9,7 +8,7 @@ import {
   parseAsString,
   useQueryStates
 } from 'nuqs'
-import { DataTable } from '~/components/data-table'
+import { DataTable, type DataTableColumnDef } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { DataTableFilter } from '~/components/data-table/types'
 import { PageHeading } from '~/components/page-heading'
@@ -45,7 +44,7 @@ const filters: DataTableFilter[] = [
 export default function ReviewsPage() {
   const { id: restaurantId, timezone } = useRestaurantContext()
 
-  const columns: ColumnDef<Review, any>[] = [
+  const columns: DataTableColumnDef<Review>[] = [
     {
       accessorKey: 'order',
       header: 'Order',

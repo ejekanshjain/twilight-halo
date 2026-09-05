@@ -1,0 +1,65 @@
+import { siteConfig } from '~/lib/siteConfig'
+import { Callout } from '../_components/callout'
+import { DocsRestaurantLink } from '../_components/restaurant-link'
+
+export const metadata = {
+  title: 'Plans and Limits',
+  description:
+    'Understand what your plan includes, how limits work, and how to change your plan.'
+}
+
+# Plans and Limits
+
+Every restaurant runs on a plan. The plan decides which features are available and sets limits on how much you can create.
+
+## What a Plan Controls
+
+Features that a plan can include or leave out:
+
+- **Online ordering**: guests order from the QR menu.
+- **Invoicing**: create invoices and record payments and refunds.
+- **Payments**: online payment by guests once a payment provider is connected.
+- **Menu appearance**: change the colors of your guest menu.
+
+Limits that every plan sets:
+
+- Number of tables
+- Number of menu items, and a matching number of categories
+- Number of admins and staff you can invite
+- Orders per month
+- Storage space for logos and menu photos
+
+Compare the plans on the [pricing page](/pricing).
+
+## Your Trial
+
+Every new restaurant starts on a trial plan, so you can set up and test the full flow before you choose a plan. When the trial ends, the {siteConfig.name} team assigns your paid plan.
+
+## When You Reach a Limit
+
+When you try to add something beyond a limit, the app stops you with a message that names the limit, for example `Your plan allows up to 20 tables`. Nothing you already created is affected. Delete what you no longer need, or move to a bigger plan.
+
+The **orders per month** limit is different: it counts every order placed in the current calendar month at your restaurant, including cancelled orders. When the limit is reached, guests see a message at checkout and cannot order until the next month starts or your plan changes. Staff cannot place orders either.
+
+<Callout variant="tip" title="Watch your order count">
+  The **Orders** card on the dashboard set to **Last 30 days** gives you a close
+  idea of your monthly volume. See [Dashboard](/docs/dashboard).
+</Callout>
+
+## Features Not in Your Plan
+
+A page or switch for a feature your plan does not include shows a lock or a **Plan locked** badge. For example, **Menu Appearance** shows a lock, and the **Online Ordering** switch in **Settings** cannot be turned on. Everything else keeps working.
+
+## Check Your Plan
+
+Open <DocsRestaurantLink href="/app/[restaurantId]/settings">Settings</DocsRestaurantLink> and look at the **Features** section. Its description names your current plan.
+
+## Change Your Plan
+
+Plans are assigned by the {siteConfig.name} team. To upgrade, downgrade, or ask a question about billing:
+
+1. Compare plans on the [pricing page](/pricing).
+2. Open a support ticket from your restaurant's **Support** page, or write to <a href={`mailto:${siteConfig.contact.email}`}>{siteConfig.contact.email}</a>. Say which plan you want.
+3. The change takes effect as soon as the team applies it. No restart or setup is needed on your side.
+
+See [Support Tickets](/docs/support-tickets).

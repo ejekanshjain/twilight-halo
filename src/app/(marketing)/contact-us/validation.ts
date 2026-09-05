@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { MAX_MESSAGE_LENGTH } from '~/lib/constants'
 import {
   emailValidation,
   phoneValidation,
@@ -12,6 +13,7 @@ export const contactFormSchema = z.object({
   subject: stringValidation,
   message: z
     .string()
+    .trim()
     .min(10, { message: 'Message must be at least 10 characters' })
-    .max(5000)
+    .max(MAX_MESSAGE_LENGTH)
 })

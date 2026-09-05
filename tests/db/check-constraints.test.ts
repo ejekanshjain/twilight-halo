@@ -9,17 +9,19 @@ import {
   cartItemsTable,
   cartsTable,
   feedbacksTable,
+  invoiceTaxSummaryTable,
   invoicesTable,
   menuItemsTable,
   orderReviewsTable,
   paymentsTable,
   plansTable,
   restaurantTablesTable,
+  salesOrderItemTaxRatesTable,
   salesOrderItemsTable,
   salesOrdersTable,
   taxClassesTable
 } from '~/db/schema'
-import { asUser, expectData, Fixtures } from '../helpers'
+import { Fixtures, asUser, expectData } from '../helpers'
 
 /**
  * Run a Drizzle query and assert the database refused it.
@@ -200,6 +202,71 @@ describe('database CHECK constraints', () => {
         .set({ amount: '-100' })
         .where(eq(paymentsTable.id, pay.data.payment.id))
     )
+  })
+
+  test('rejects negative taxable bases and tax amounts on tax rows', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00'
+      },
+      total: '100.00'
+    })
+    const item = await db.query.salesOrderItemsTable.findFirst({
+      where: eq(salesOrderItemsTable.salesOrderId, order.id),
+      columns: { id: true }
+    })
+    if (!item) throw new Error('Order line missing')
+
+    const taxRow = (taxable: string, amount: string) =>
+      db.insert(salesOrderItemTaxRatesTable).values({
+        salesOrderItemId: item.id,
+        sortOrder: 0,
+        name: 'GST',
+        rate: '5',
+        exemptionType: 'none',
+        exemptionValue: '0',
+        taxable,
+        amount
+      })
+    await expectRejected(taxRow('-100.00', '5.00'))
+    await expectRejected(taxRow('100.00', '-5.00'))
+    await taxRow('100.00', '5.00')
+
+    const inv = await asUser(ws.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [order.id],
+        customer: { customerName: 'Checks' }
+      })
+    )
+    expectData(inv)
+
+    const summaryRow = (taxable: string, amount: string) =>
+      db.insert(invoiceTaxSummaryTable).values({
+        invoiceId: inv.data.id,
+        sortOrder: 9,
+        name: 'GST',
+        rate: '5',
+        taxable,
+        amount
+      })
+    await expectRejected(summaryRow('-100.00', '5.00'))
+    await expectRejected(summaryRow('100.00', '-5.00'))
+    await expectRejected(
+      db.insert(invoiceTaxSummaryTable).values({
+        invoiceId: inv.data.id,
+        sortOrder: 10,
+        name: 'GST',
+        rate: '-5',
+        taxable: '100.00',
+        amount: '0'
+      })
+    )
+    await summaryRow('100.00', '5.00')
   })
 
   test('rejects negative counts and a non-positive table capacity', async () => {

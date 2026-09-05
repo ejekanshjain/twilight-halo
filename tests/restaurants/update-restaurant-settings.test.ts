@@ -7,6 +7,8 @@ import {
   asUser,
   expectData,
   expectNoData,
+  expectServerError,
+  expectValidationError,
   Fixtures,
   getRestaurantById,
   restaurantSettingsInput
@@ -59,6 +61,110 @@ describe('updateRestaurantSettingsAction', () => {
 
     const persisted = await getRestaurantById(ws.restaurant.id)
     expect(persisted?.name).toBe(ws.restaurant.name)
+  })
+
+  test("cannot take another restaurant's slug", async () => {
+    const a = await fx.workspace({ plan: 'pro' })
+    const b = await fx.workspace({ plan: 'pro' })
+    const originalSlug = a.restaurant.slug
+
+    expectServerError(
+      await asUser(a.owner, () =>
+        updateRestaurantSettingsAction(
+          restaurantSettingsInput(a.restaurant, {
+            slug: b.restaurant.slug,
+            confirmSlugChange: true
+          })
+        )
+      ),
+      'slug already exists'
+    )
+
+    const persisted = await getRestaurantById(a.restaurant.id)
+    expect(persisted?.slug).toBe(originalSlug)
+  })
+
+  test('slug change requires confirmSlugChange', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const originalSlug = ws.restaurant.slug
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        updateRestaurantSettingsAction(
+          restaurantSettingsInput(ws.restaurant, {
+            slug: `${originalSlug}-renamed`
+          })
+        )
+      ),
+      'QR code'
+    )
+
+    const confirmed = await asUser(ws.owner, () =>
+      updateRestaurantSettingsAction(
+        restaurantSettingsInput(ws.restaurant, {
+          slug: `${originalSlug}-renamed`,
+          confirmSlugChange: true
+        })
+      )
+    )
+    expectData<NonNullable<(typeof confirmed)['data']>>(confirmed)
+    expect(confirmed.data.slug).toBe(`${originalSlug}-renamed`)
+  })
+
+  test('address fields longer than the column are rejected', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        updateRestaurantSettingsAction(
+          restaurantSettingsInput(ws.restaurant, {
+            city: 'C'.repeat(101),
+            state: 'S'.repeat(101)
+          })
+        )
+      )
+    )
+  })
+
+  test('update does not accept or rewrite country and currency', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: {
+        country: 'IN',
+        gstin: '27AABCU9603R1ZM',
+        pan: 'AABCU9603R'
+      }
+    })
+
+    const result = await asUser(ws.owner, () =>
+      updateRestaurantSettingsAction(
+        restaurantSettingsInput(ws.restaurant, {
+          name: 'Currency Locked Cafe'
+        })
+      )
+    )
+    expectData<NonNullable<(typeof result)['data']>>(result)
+    expect(result.data.name).toBe('Currency Locked Cafe')
+    expect(result.data.country).toBe('IN')
+    expect(result.data.currencyCode).toBe('INR')
+
+    // Extra keys on the wire are stripped; the stored country/currency stay put.
+    const withExtra = await asUser(ws.owner, () =>
+      updateRestaurantSettingsAction({
+        ...restaurantSettingsInput(ws.restaurant, {
+          name: 'Still India INR'
+        }),
+        country: 'US'
+      } as ReturnType<typeof restaurantSettingsInput>)
+    )
+    expectData(withExtra)
+
+    const persisted = await getRestaurantById(ws.restaurant.id)
+    expect(persisted?.name).toBe('Still India INR')
+    expect(persisted?.country).toBe('IN')
+    expect(persisted?.currencyCode).toBe('INR')
+    expect(persisted?.gstin).toBe('27AABCU9603R1ZM')
+    expect(persisted?.pan).toBe('AABCU9603R')
   })
 
   test('admin can update restaurant settings', async () => {

@@ -1,10 +1,9 @@
 'use client'
 
-import { MessageSquare, Star } from 'lucide-react'
+import { MessageCircle, Star } from 'lucide-react'
 import { useAction } from 'next-safe-action/hooks'
 import { useParams } from 'next/navigation'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { Button } from '~/components/ui/button'
 import {
   Dialog,
@@ -16,6 +15,7 @@ import {
   DialogTrigger
 } from '~/components/ui/dialog'
 import { Textarea } from '~/components/ui/textarea'
+import { toastActionError, toastSuccessMessage } from '~/lib/toast-message'
 import { createFeedbackAction } from '../../actions/feedbacks'
 
 export function FeedbackDialog() {
@@ -28,13 +28,13 @@ export function FeedbackDialog() {
 
   const { execute, isExecuting } = useAction(createFeedbackAction, {
     onSuccess: () => {
-      toast.success('Thanks for the feedback')
+      toastSuccessMessage('Thanks for the feedback')
       setOpen(false)
       setRating(5)
       setComment('')
     },
     onError: ({ error }) => {
-      toast.error(error.serverError || 'Failed to submit feedback')
+      toastActionError(error, 'Failed to submit feedback')
     }
   })
 
@@ -44,10 +44,11 @@ export function FeedbackDialog() {
         <Button
           variant="outline"
           size="sm"
-          className={restaurantId ? 'hidden sm:inline-flex' : 'hidden'}
+          className={restaurantId ? 'inline-flex' : 'hidden'}
+          aria-label="Share feedback"
         >
-          <MessageSquare className="mr-2 h-4 w-4" />
-          Feedback
+          <MessageCircle className="size-4" aria-hidden="true" />
+          <span className="hidden sm:inline">Feedback</span>
         </Button>
       </DialogTrigger>
       <DialogContent>

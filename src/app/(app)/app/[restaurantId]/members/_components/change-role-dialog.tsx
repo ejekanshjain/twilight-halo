@@ -1,8 +1,7 @@
 'use client'
 
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
+import { useState } from 'react'
 import { Button } from '~/components/ui/button'
 import {
   Dialog,
@@ -21,6 +20,7 @@ import {
   SelectValue
 } from '~/components/ui/select'
 import { ROLE_DESCRIPTIONS } from '~/lib/rbac'
+import { toastIfActionFailed, toastSuccessMessage } from '~/lib/toast-message'
 import { changeMemberRoleAction } from '../../../../actions/members'
 
 type AssignableRole = 'admin' | 'staff'
@@ -45,9 +45,10 @@ export function ChangeRoleDialog({
   const [role, setRole] = useState<AssignableRole>(currentRole)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  useEffect(() => {
-    if (open) setRole(currentRole)
-  }, [open, currentRole])
+  function handleOpenChange(next: boolean) {
+    if (next) setRole(currentRole)
+    setOpen(next)
+  }
 
   async function handleSubmit() {
     if (role === currentRole) {
@@ -63,12 +64,9 @@ export function ChangeRoleDialog({
         role
       })
 
-      if (result?.serverError) {
-        toast.error(result.serverError)
-        return
-      }
+      if (toastIfActionFailed(result)) return
 
-      toast.success(`Role updated for ${memberName}`)
+      toastSuccessMessage(`Role updated for ${memberName}`)
       setOpen(false)
       queryClient.invalidateQueries({
         queryKey: [`members-${restaurantId}`]
@@ -79,13 +77,13 @@ export function ChangeRoleDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="sm:max-w-110">
         <DialogHeader>
           <DialogTitle>Change Role</DialogTitle>
           <DialogDescription>
-            Update <strong>{memberName}</strong>'s role in this restaurant.
+            Update <strong>{memberName}</strong>&apos;s role in this restaurant.
           </DialogDescription>
         </DialogHeader>
 

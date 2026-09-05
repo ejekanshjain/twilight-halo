@@ -19,6 +19,10 @@ import { Button } from '~/components/ui/button'
 import { Card } from '~/components/ui/card'
 import { Separator } from '~/components/ui/separator'
 import { formatCurrency } from '~/lib/format-currency'
+import {
+  type SalesOrderSource,
+  salesOrderSourceLabel
+} from '~/lib/sales-order-source'
 
 export type LiveOrderStatus =
   'pending' | 'preparing' | 'ready' | 'completed' | 'cancelled'
@@ -30,6 +34,8 @@ export type LiveOrder = {
   customerPhone: string | null
   customerNotes: string | null
   status: LiveOrderStatus
+  source: SalesOrderSource
+  currencyCode?: string
   table: { name: string } | null
   items: Array<{
     id: string
@@ -247,6 +253,9 @@ export function LiveOrderBoard({
                                     {order.table.name}
                                   </span>
                                 )}
+                                <span>
+                                  {salesOrderSourceLabel(order.source)}
+                                </span>
                                 <span
                                   className={`flex items-center gap-1 ${isUrgent ? 'text-warning font-medium' : ''}`}
                                 >
@@ -325,7 +334,10 @@ export function LiveOrderBoard({
                               {itemCount} item{itemCount !== 1 ? 's' : ''}
                               &nbsp;·&nbsp;
                               <span className="text-foreground font-semibold">
-                                {formatCurrency(currencyCode, order.total)}
+                                {formatCurrency(
+                                  order.currencyCode || currencyCode,
+                                  order.total
+                                )}
                               </span>
                             </span>
                             <div className="flex items-center gap-1">

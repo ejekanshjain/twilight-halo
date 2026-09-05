@@ -3,11 +3,11 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState } from 'react'
-import { toast } from 'sonner'
+import { useMemo, useState } from 'react'
 import {
   createInvoiceFromOrdersAction,
-  getUninvoicedOrdersAction
+  getUninvoicedOrdersAction,
+  previewInvoiceFromOrdersAction
 } from '~/app/(app)/actions/invoices'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
@@ -24,10 +24,17 @@ import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { Textarea } from '~/components/ui/textarea'
 import { formatCurrency } from '~/lib/format-currency'
+import { money } from '~/lib/money'
 import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
+import { salesOrderSourceLabel } from '~/lib/sales-order-source'
+import {
+  toastActionError,
+  toastErrorMessage,
+  toastSuccessMessage
+} from '~/lib/toast-message'
 import { useRestaurantContext } from '../../../_components/restaurant-context'
 
 export function CreateInvoiceDialog({
@@ -62,7 +69,7 @@ export function CreateInvoiceDialog({
     {
       onSuccess: data => {
         if (!data) return
-        toast.success(`Invoice ${data.invoiceNumber} created`)
+        toastSuccessMessage(`Invoice ${data.invoiceNumber} created`)
         queryClient.invalidateQueries({
           queryKey: [`invoices-${restaurantId}`]
         })
@@ -73,12 +80,12 @@ export function CreateInvoiceDialog({
         setOpen(false)
         router.push(`/app/${restaurantId}/invoices/${data.id}`)
       },
-      onError: err => toast.error(err.message || 'Failed to create invoice')
+      onError: err => toastActionError(err, 'Failed to create invoice')
     }
   )
 
-  useEffect(() => {
-    if (!open) {
+  function handleOpenChange(next: boolean) {
+    if (!next) {
       setSelected(new Set())
       setCustomerName('')
       setCustomerPhone('')
@@ -86,48 +93,64 @@ export function CreateInvoiceDialog({
       setCustomerTaxNumber('')
       setCustomerNotes('')
     }
-  }, [open])
-
-  // Prefill customer from first selected order
-  useEffect(() => {
-    if (!orders?.length || selected.size === 0) return
-    const firstId = [...selected][0]
-    const order = orders.find(o => o.id === firstId)
-    if (!order || customerName) return
-    setCustomerName(order.customerName)
-    setCustomerPhone(order.customerPhone ?? '')
-    setCustomerEmail(order.customerEmail ?? '')
-    setCustomerTaxNumber(order.customerTaxNumber ?? '')
-    setCustomerNotes(order.customerNotes ?? '')
-  }, [selected, orders, customerName])
+    setOpen(next)
+  }
 
   const selectedOrders = useMemo(
     () => (orders ?? []).filter(o => selected.has(o.id)),
     [orders, selected]
   )
 
-  const estimatedTotal = useMemo(() => {
-    return selectedOrders
-      .reduce((acc, o) => acc + Number(o.total), 0)
-      .toFixed(2)
-  }, [selectedOrders])
+  // The server recomputes the invoice from the order lines, so the figure
+  // shown is the one the invoice will print. Under the `invoice` policy it
+  // can differ from the sum of order totals, which stands in while it loads.
+  const selectedIds = useMemo(() => [...selected].sort(), [selected])
+  const { data: preview } = useSafeActionQuery(
+    `invoice-preview-${restaurantId}`,
+    previewInvoiceFromOrdersAction,
+    { restaurantId, salesOrderIds: selectedIds },
+    { enabled: open && selectedIds.length > 0 }
+  )
+  const estimatedTotal = useMemo(
+    () =>
+      selectedOrders
+        .reduce((acc, o) => acc.add(money(o.total)), money(0))
+        .toString(),
+    [selectedOrders]
+  )
+
+  const prefillCustomerFromOrder = (orderId: string) => {
+    if (customerName || !orders?.length) return
+    const order = orders.find(o => o.id === orderId)
+    if (!order) return
+    setCustomerName(order.customerName)
+    setCustomerPhone(order.customerPhone ?? '')
+    setCustomerEmail(order.customerEmail ?? '')
+    setCustomerTaxNumber(order.customerTaxNumber ?? '')
+    setCustomerNotes(order.customerNotes ?? '')
+  }
 
   const toggle = (id: string) => {
+    const adding = !selected.has(id)
+    const isFirstSelection = selected.size === 0
     setSelected(prev => {
       const next = new Set(prev)
       if (next.has(id)) next.delete(id)
       else next.add(id)
       return next
     })
+    if (adding && isFirstSelection) {
+      prefillCustomerFromOrder(id)
+    }
   }
 
   const handleSubmit = () => {
     if (selected.size === 0) {
-      toast.error('Select at least one completed order')
+      toastErrorMessage('Select at least one completed order')
       return
     }
     if (!customerName.trim()) {
-      toast.error('Customer name is required')
+      toastErrorMessage('Customer name is required')
       return
     }
     createInvoice({
@@ -144,17 +167,17 @@ export function CreateInvoiceDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+        <DialogHeader className="border-border shrink-0 border-b px-6 pt-6 pb-4">
           <DialogTitle>Create Invoice</DialogTitle>
           <DialogDescription>
             Select completed, uninvoiced orders and confirm customer details.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
           <div className="space-y-2">
             <Label className="text-sm font-medium">Orders</Label>
             {isLoading ? (
@@ -193,6 +216,7 @@ export function CreateInvoiceDialog({
                       <p className="text-muted-foreground truncate text-xs">
                         {order.customerName}
                         {order.table?.name ? ` · ${order.table.name}` : ''}
+                        {` · ${salesOrderSourceLabel(order.source)}`}
                       </p>
                     </div>
                   </label>
@@ -201,8 +225,9 @@ export function CreateInvoiceDialog({
             )}
             {selected.size > 0 && (
               <p className="text-muted-foreground text-xs">
-                {selected.size} order{selected.size === 1 ? '' : 's'} · est.{' '}
-                {formatCurrency(currencyCode, estimatedTotal)}
+                {selected.size} order{selected.size === 1 ? '' : 's'} ·{' '}
+                {preview ? 'total' : 'est.'}{' '}
+                {formatCurrency(currencyCode, preview?.total ?? estimatedTotal)}
               </p>
             )}
           </div>
@@ -254,7 +279,7 @@ export function CreateInvoiceDialog({
           </div>
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="border-border bg-popover shrink-0 border-t px-6 py-4">
           <Button
             variant="outline"
             disabled={isPending}

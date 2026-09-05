@@ -6,6 +6,7 @@ import {
   formatDateKey,
   startOfDayInTimeZone,
   startOfDaysAgoInTimeZone,
+  startOfLocalDate,
   startOfMonthInTimeZone,
   timeZoneLabel
 } from '~/lib/timezone'
@@ -85,6 +86,30 @@ describe('daylight saving', () => {
 
     expect(start.toISOString()).toBe('2026-11-01T04:00:00.000Z')
     expect(localTime(start, 'America/Havana')).toBe('01/11/2026, 00:00')
+  })
+
+  test('a transition at midnight does not skip the first valid hour', () => {
+    // Nuuk advances at local midnight. Both 00:00 and 01:00 map to the named
+    // day through different offsets, so choosing the later candidate loses the
+    // first hour from every range that starts on this day.
+    const instant = new Date('2026-03-29T12:00:00.000Z')
+    const start = startOfDayInTimeZone(instant, 'America/Godthab')
+
+    expect(start.toISOString()).toBe('2026-03-29T01:00:00.000Z')
+    expect(localTime(start, 'America/Godthab')).toBe('29/03/2026, 00:00')
+  })
+
+  test('a calendar day removed by an offset change resolves after the gap', () => {
+    // Samoa moved across the date line and skipped 30 December 2011. There is
+    // no instant inside that local day, so the compatible boundary is the
+    // first instant of the 31st.
+    const start = startOfLocalDate('2011-12-30', 'Pacific/Apia')
+
+    expect(start.toISOString()).toBe('2011-12-30T10:00:00.000Z')
+    expect(formatDateKey(start, 'Pacific/Apia')).toBe('2011-12-31')
+    expect(formatDateKey(new Date(start.getTime() - 1), 'Pacific/Apia')).toBe(
+      '2011-12-29'
+    )
   })
 
   test('day length follows the transition', () => {

@@ -3,16 +3,16 @@
 import { File, FileText, Loader2, Music, Upload, Video, X } from 'lucide-react'
 import Image from 'next/image'
 import { useRef, useState } from 'react'
-import { toast } from 'sonner'
 import { generateUploadUrlAction } from '~/app/actions/uploads'
 import { Button } from '~/components/ui/button'
 import { cn } from '~/lib/cn'
 import {
+  MAX_FILE_SIZE_MB,
   R2_UPLOAD_EXTENSION_BY_MIME_TYPE,
   type R2UploadMimeType
 } from '~/lib/constants'
+import { toastErrorMessage, toastIfActionFailed } from '~/lib/toast-message'
 
-const MAX_FILE_SIZE_MB = 5
 const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024
 
 function isAllowedMimeType(type: string): type is R2UploadMimeType {
@@ -96,12 +96,12 @@ export function FileUpload({
 
   const handleFile = async (file: File) => {
     if (file.size > MAX_FILE_SIZE_BYTES) {
-      toast.error('File must be under 5 MB')
+      toastErrorMessage('File must be under 5 MB')
       return
     }
 
     if (!isAllowedMimeType(file.type)) {
-      toast.error('Unsupported file type.')
+      toastErrorMessage('Unsupported file type.')
       return
     }
 
@@ -121,8 +121,13 @@ export function FileUpload({
       restaurantId
     })
 
+    if (toastIfActionFailed(result)) {
+      setPreview(getInitialPreview(currentUrl))
+      setIsUploading(false)
+      return
+    }
     if (!result?.data) {
-      toast.error('Failed to prepare upload. Please try again.')
+      toastErrorMessage('Failed to prepare upload. Please try again.')
       setPreview(getInitialPreview(currentUrl))
       setIsUploading(false)
       return
@@ -149,7 +154,7 @@ export function FileUpload({
         onClientUploadFinish(base64)
       }
     } catch {
-      toast.error(
+      toastErrorMessage(
         data.mode === 'r2'
           ? 'Upload failed. Please try again.'
           : 'Failed to read file. Please try again.'

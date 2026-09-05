@@ -2,13 +2,13 @@
 
 import { db } from '~/db'
 import { contactLeadsTable } from '~/db/schema'
-import { actionClient } from '~/lib/safe-action'
+import { actionClient, withWideEvent } from '~/lib/safe-action'
 import { contactFormSchema } from './validation'
 
 export const submitContactForm = actionClient
   .inputSchema(contactFormSchema)
-  .action(async ({ parsedInput }) => {
-    try {
+  .action(
+    withWideEvent('submitContactForm', async ({ parsedInput }) => {
       await db.insert(contactLeadsTable).values({
         name: parsedInput.name,
         email: parsedInput.email,
@@ -18,8 +18,5 @@ export const submitContactForm = actionClient
       })
 
       return true
-    } catch (err) {
-      console.error('Actions Error: submitContactForm', err)
-      return null
-    }
-  })
+    })
+  )

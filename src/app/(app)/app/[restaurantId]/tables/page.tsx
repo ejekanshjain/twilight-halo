@@ -1,6 +1,5 @@
 'use client'
 
-import { ColumnDef } from '@tanstack/react-table'
 import {
   Edit2,
   MoreHorizontal,
@@ -16,8 +15,7 @@ import {
   useQueryStates
 } from 'nuqs'
 import { useState } from 'react'
-import { toast } from 'sonner'
-import { DataTable } from '~/components/data-table'
+import { DataTable, type DataTableColumnDef } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { DataTableFilter } from '~/components/data-table/types'
 import { PageHeading } from '~/components/page-heading'
@@ -39,7 +37,9 @@ import {
   DropdownMenuTrigger
 } from '~/components/ui/dropdown-menu'
 import { formatDate } from '~/lib/format-date'
+import { isManagerRole } from '~/lib/rbac'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
+import { toastIfActionFailed, toastSuccessMessage } from '~/lib/toast-message'
 import { getRestaurantById } from '../../../actions/restaurants'
 import { deleteTableAction, getTablesAction } from '../../../actions/tables'
 import { useRestaurantContext } from '../../_components/restaurant-context'
@@ -67,7 +67,8 @@ const statusColor = (isActive: boolean) =>
   isActive ? 'bg-success/15 text-success' : 'bg-destructive/15 text-destructive'
 
 export default function TablesPage() {
-  const { id: restaurantId, timezone } = useRestaurantContext()
+  const { id: restaurantId, timezone, role } = useRestaurantContext()
+  const canManage = isManagerRole(role)
   const [deleteTarget, setDeleteTarget] = useState<{
     id: string
     name: string
@@ -116,12 +117,9 @@ export default function TablesPage() {
         restaurantId
       })
 
-      if (result?.serverError) {
-        toast.error(result.serverError)
-        return
-      }
+      if (toastIfActionFailed(result)) return
 
-      toast.success('Table deleted successfully')
+      toastSuccessMessage('Table deleted successfully')
       setDeleteTarget(null)
       void refetch()
     } finally {
@@ -140,7 +138,7 @@ export default function TablesPage() {
     }
   ]
 
-  const columns: ColumnDef<Table>[] = [
+  const columns: DataTableColumnDef<Table>[] = [
     {
       accessorKey: 'name',
       header: 'Table',
@@ -206,12 +204,17 @@ export default function TablesPage() {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <UpsertTableDialog restaurantId={restaurantId} table={row.original}>
-              <DropdownMenuItem onSelect={event => event.preventDefault()}>
-                <Edit2 className="mr-2 h-4 w-4" />
-                Edit
-              </DropdownMenuItem>
-            </UpsertTableDialog>
+            {canManage ? (
+              <UpsertTableDialog
+                restaurantId={restaurantId}
+                table={row.original}
+              >
+                <DropdownMenuItem onSelect={event => event.preventDefault()}>
+                  <Edit2 className="mr-2 h-4 w-4" />
+                  Edit
+                </DropdownMenuItem>
+              </UpsertTableDialog>
+            ) : null}
             <QRCodeDialog
               restaurant={restaurant as RestaurantSummary}
               table={row.original}
@@ -221,18 +224,20 @@ export default function TablesPage() {
                 QR Code
               </DropdownMenuItem>
             </QRCodeDialog>
-            <DropdownMenuItem
-              className="text-destructive"
-              onClick={() =>
-                setDeleteTarget({
-                  id: row.original.id,
-                  name: row.original.name
-                })
-              }
-            >
-              <Trash2 className="mr-2 h-4 w-4" />
-              Delete
-            </DropdownMenuItem>
+            {canManage ? (
+              <DropdownMenuItem
+                className="text-destructive"
+                onClick={() =>
+                  setDeleteTarget({
+                    id: row.original.id,
+                    name: row.original.name
+                  })
+                }
+              >
+                <Trash2 className="mr-2 h-4 w-4" />
+                Delete
+              </DropdownMenuItem>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
       )
@@ -243,15 +248,21 @@ export default function TablesPage() {
     <div className="flex flex-col gap-6">
       <PageHeading
         title="Tables"
-        description="Manage table names, capacity, QR access, and availability."
+        description={
+          canManage
+            ? 'Manage table names, capacity, QR access, and availability.'
+            : 'Browse tables, capacity, QR access, and availability.'
+        }
         icon={TableProperties}
       >
-        <UpsertTableDialog restaurantId={restaurantId}>
-          <Button size="sm">
-            <Plus className="mr-2 h-4 w-4" />
-            Add table
-          </Button>
-        </UpsertTableDialog>
+        {canManage ? (
+          <UpsertTableDialog restaurantId={restaurantId}>
+            <Button size="sm">
+              <Plus className="mr-2 h-4 w-4" />
+              Add table
+            </Button>
+          </UpsertTableDialog>
+        ) : null}
       </PageHeading>
 
       <DataTable
@@ -280,35 +291,39 @@ export default function TablesPage() {
         }
       />
 
-      <AlertDialog
-        open={deleteTarget !== null}
-        onOpenChange={open => {
-          if (!open && !isDeleting) setDeleteTarget(null)
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete Table</AlertDialogTitle>
-            <AlertDialogDescription>
-              This permanently deletes{' '}
-              <span className="text-foreground font-medium">
-                {deleteTarget?.name}
-              </span>
-              . Its QR code will stop working. This cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-            <Button
-              variant="destructive"
-              disabled={isDeleting}
-              onClick={() => void handleConfirmDelete()}
-            >
-              {isDeleting ? 'Deleting…' : 'Delete table'}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {canManage ? (
+        <AlertDialog
+          open={deleteTarget !== null}
+          onOpenChange={open => {
+            if (!open && !isDeleting) setDeleteTarget(null)
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete Table</AlertDialogTitle>
+              <AlertDialogDescription>
+                This permanently deletes{' '}
+                <span className="text-foreground font-medium">
+                  {deleteTarget?.name}
+                </span>
+                . Its QR code will stop working. This cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={isDeleting}>
+                Cancel
+              </AlertDialogCancel>
+              <Button
+                variant="destructive"
+                disabled={isDeleting}
+                onClick={() => void handleConfirmDelete()}
+              >
+                {isDeleting ? 'Deleting…' : 'Delete table'}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
     </div>
   )
 }

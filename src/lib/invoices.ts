@@ -1,6 +1,6 @@
 import 'server-only'
 
-import Decimal from 'decimal.js'
+import type Decimal from 'decimal.js'
 import { and, eq, ne } from 'drizzle-orm'
 import type { DbTx } from '~/db'
 import {
@@ -10,11 +10,24 @@ import {
   invoiceItemTaxRatesTable,
   invoiceOrdersTable,
   invoicesTable,
+  invoiceTaxSummaryTable,
   paymentsTable,
   type invoiceRefundStatusEnum,
-  type invoiceSettlementStatusEnum
+  type invoiceSettlementStatusEnum,
+  type roundingModeEnum,
+  type taxRoundingEnum
 } from '~/db/schema'
-import { toDecimal } from '~/lib/calculation'
+import { calculate, type CalcItem } from '~/lib/calculation'
+import { currencyDigits } from '~/lib/currency'
+import {
+  money,
+  moneyEq,
+  moneyGt,
+  moneyGte,
+  moneyLt,
+  moneyString
+} from '~/lib/money'
+import { AppError, AppErrorCode } from './errors'
 
 export { PAYMENT_METHOD_LABELS } from '~/lib/billing-domain'
 export type { PaymentMethod } from '~/lib/billing-domain'
@@ -22,64 +35,21 @@ export type { PaymentMethod } from '~/lib/billing-domain'
 export type SettlementStatus =
   (typeof invoiceSettlementStatusEnum.enumValues)[number]
 export type RefundStatus = (typeof invoiceRefundStatusEnum.enumValues)[number]
-
-/** Round to currency minor units (2 decimal places) for status/balance checks. */
-export function roundMoney2(value: string | number | Decimal): Decimal {
-  return toDecimal(value).toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
-}
-
-/** Compare two amounts after rounding to 2 d.p. Returns -1, 0, or 1. */
-export function compareMoney(
-  a: string | number | Decimal,
-  b: string | number | Decimal
-): number {
-  return roundMoney2(a).cmp(roundMoney2(b))
-}
-
-export function moneyEq(
-  a: string | number | Decimal,
-  b: string | number | Decimal
-): boolean {
-  return compareMoney(a, b) === 0
-}
-
-export function moneyGt(
-  a: string | number | Decimal,
-  b: string | number | Decimal
-): boolean {
-  return compareMoney(a, b) > 0
-}
-
-export function moneyGte(
-  a: string | number | Decimal,
-  b: string | number | Decimal
-): boolean {
-  return compareMoney(a, b) >= 0
-}
-
-export function moneyLt(
-  a: string | number | Decimal,
-  b: string | number | Decimal
-): boolean {
-  return compareMoney(a, b) < 0
-}
-
-/** Persistable decimal string (keeps high precision storage, not display). */
-export function moneyString(value: string | number | Decimal): string {
-  return toDecimal(value).toString()
-}
+type TaxRounding = (typeof taxRoundingEnum.enumValues)[number]
+type RoundingMode = (typeof roundingModeEnum.enumValues)[number]
 
 /**
- * Settlement status from invoice total and net amountPaid (2 d.p.).
- * Zero-total invoices are paid immediately on issue.
+ * Settlement status from invoice total and net amountPaid, compared at the
+ * currency scale. Zero-total invoices are paid immediately on issue.
  */
 export function deriveSettlementStatus(
   total: string | number | Decimal,
-  amountPaid: string | number | Decimal
+  amountPaid: string | number | Decimal,
+  digits: number
 ): SettlementStatus {
-  if (moneyEq(total, 0)) return 'paid'
-  if (moneyEq(amountPaid, 0)) return 'unpaid'
-  if (moneyLt(amountPaid, total)) return 'partially_paid'
+  if (moneyEq(total, 0, digits)) return 'paid'
+  if (moneyEq(amountPaid, 0, digits)) return 'unpaid'
+  if (moneyLt(amountPaid, total, digits)) return 'partially_paid'
   return 'paid'
 }
 
@@ -89,25 +59,27 @@ export function deriveSettlementStatus(
  */
 export function deriveRefundStatus(
   amountPaid: string | number | Decimal,
-  amountRefunded: string | number | Decimal
+  amountRefunded: string | number | Decimal,
+  digits: number
 ): RefundStatus {
-  if (moneyEq(amountRefunded, 0)) return 'none'
-  const grossReceived = roundMoney2(amountPaid).add(roundMoney2(amountRefunded))
-  if (moneyGte(amountRefunded, grossReceived) && moneyGt(grossReceived, 0)) {
+  if (moneyEq(amountRefunded, 0, digits)) return 'none'
+  const grossReceived = money(amountPaid).add(money(amountRefunded))
+  if (
+    moneyGte(amountRefunded, grossReceived, digits) &&
+    moneyGt(grossReceived, 0, digits)
+  ) {
     return 'fully_refunded'
   }
   return 'partially_refunded'
 }
 
-/**
- * balanceDue = max(total - amountPaid, 0). amountPaid is already net of refunds.
- */
+/** balanceDue = max(total - amountPaid, 0). amountPaid is already net of refunds. */
 export function deriveBalanceDue(
   total: string | number | Decimal,
   amountPaid: string | number | Decimal
 ): Decimal {
-  const due = roundMoney2(total).sub(roundMoney2(amountPaid))
-  return due.isNegative() ? toDecimal(0).toDecimalPlaces(2) : due
+  const due = money(total).sub(money(amountPaid))
+  return due.isNegative() ? money(0) : due
 }
 
 export type InvoicePaymentCaches = {
@@ -123,13 +95,16 @@ export type InvoicePaymentCaches = {
  *   amountPaid     = Σ (payment.amount - payment.refundedAmount)
  *   amountRefunded = Σ payment.refundedAmount
  *
- * Call inside the same transaction as payment/refund/void mutations.
+ * Every payment and refund is stored at the currency scale, so the sums are
+ * exact. Call inside the same transaction as payment/refund/void mutations.
  */
 export async function recomputeInvoicePaymentCaches(
   tx: DbTx,
   invoiceId: string,
-  invoiceTotal: string
+  invoiceTotal: string,
+  currencyCode: string
 ): Promise<InvoicePaymentCaches> {
+  const digits = currencyDigits(currencyCode)
   const payments = await tx
     .select({
       amount: paymentsTable.amount,
@@ -143,24 +118,28 @@ export async function recomputeInvoicePaymentCaches(
       )
     )
 
-  let amountPaid = toDecimal(0)
-  let amountRefunded = toDecimal(0)
+  let amountPaid = money(0)
+  let amountRefunded = money(0)
 
   for (const payment of payments) {
-    const amount = toDecimal(payment.amount)
-    const refunded = toDecimal(payment.refundedAmount)
+    const amount = money(payment.amount)
+    const refunded = money(payment.refundedAmount)
     amountPaid = amountPaid.add(amount.sub(refunded))
     amountRefunded = amountRefunded.add(refunded)
   }
 
-  const amountPaidStr = moneyString(amountPaid)
-  const amountRefundedStr = moneyString(amountRefunded)
+  const amountPaidStr = moneyString(amountPaid, digits)
+  const amountRefundedStr = moneyString(amountRefunded, digits)
 
   return {
     amountPaid: amountPaidStr,
     amountRefunded: amountRefundedStr,
-    settlementStatus: deriveSettlementStatus(invoiceTotal, amountPaidStr),
-    refundStatus: deriveRefundStatus(amountPaidStr, amountRefundedStr)
+    settlementStatus: deriveSettlementStatus(
+      invoiceTotal,
+      amountPaidStr,
+      digits
+    ),
+    refundStatus: deriveRefundStatus(amountPaidStr, amountRefundedStr, digits)
   }
 }
 
@@ -260,6 +239,7 @@ export type RestaurantSnapshot = {
   email: string | null
   gstin: string | null
   pan: string | null
+  taxNumber: string | null
   addressLine1: string
   addressLine2: string | null
   city: string
@@ -267,6 +247,8 @@ export type RestaurantSnapshot = {
   postalCode: string
   country: string
   currencyCode: string
+  taxRounding: TaxRounding
+  roundingMode: RoundingMode
 }
 
 export type OrderForInvoice = {
@@ -280,16 +262,10 @@ export type OrderForInvoice = {
   customerPhone: string | null
   customerTaxNumber: string | null
   customerNotes: string | null
-  itemSubtotal: string
-  itemTotalDiscount: string
-  itemTotalTax: string
-  subTotal: string
-  totalDiscount: string
-  totalTax: string
   total: string
   items: Array<{
     id: string
-    menuItemId: string
+    menuItemId: string | null
     itemName: string
     categoryName: string | null
     quantity: number
@@ -297,10 +273,6 @@ export type OrderForInvoice = {
     isTaxable: boolean
     taxClassId: string | null
     taxCalculationType: 'inclusive' | 'exclusive'
-    subtotal: string
-    totalDiscount: string
-    totalTax: string
-    total: string
     addOns: Array<{
       addOnId: string | null
       addOnName: string
@@ -321,6 +293,56 @@ export type OrderForInvoice = {
       exemptionValue: string
     }>
   }>
+}
+
+type InvoiceCalcItem = CalcItem & {
+  order: OrderForInvoice
+  source: OrderForInvoice['items'][number]
+}
+
+/**
+ * Totals for an invoice, recomputed from the order line snapshots with the
+ * restaurant's current rounding policy and mode. Under `line` this equals the
+ * sum of the order headers; under `invoice` it is the document that gets one
+ * rounding per rate, so it can differ from that sum by a minor unit per rate.
+ */
+export function computeInvoiceTotals(
+  orders: OrderForInvoice[],
+  restaurant: Pick<
+    RestaurantSnapshot,
+    'currencyCode' | 'taxRounding' | 'roundingMode'
+  >
+) {
+  const items: InvoiceCalcItem[] = orders.flatMap(order =>
+    order.items.map(item => ({
+      id: item.id,
+      price: item.unitPrice,
+      quantity: item.quantity,
+      discounts: item.discounts.map(discount => ({
+        sortOrder: discount.sortOrder,
+        name: discount.name,
+        type: discount.type,
+        value: discount.value,
+        apply: discount.apply
+      })),
+      taxCalculationType: item.taxCalculationType,
+      taxRates: item.taxRates.map(rate => ({
+        sortOrder: rate.sortOrder,
+        name: rate.name,
+        rate: rate.rate,
+        exemptionType: rate.exemptionType,
+        exemptionValue: rate.exemptionValue
+      })),
+      order,
+      source: item
+    }))
+  )
+
+  return calculate(items, {
+    currencyCode: restaurant.currencyCode,
+    taxRounding: restaurant.taxRounding,
+    roundingMode: restaurant.roundingMode
+  })
 }
 
 /**
@@ -352,40 +374,31 @@ export async function createInvoiceFromOrders(
   } = params
 
   if (orders.length === 0) {
-    throw new Error(
+    throw new AppError(
+      AppErrorCode.BAD_REQUEST,
       'At least one completed order is required to create an invoice.'
     )
   }
 
   const currencyCodes = new Set(orders.map(o => o.currencyCode))
   if (currencyCodes.size !== 1) {
-    throw new Error('All orders on one invoice must share the same currency.')
+    throw new AppError(
+      AppErrorCode.BAD_REQUEST,
+      'All orders on one invoice must share the same currency.'
+    )
   }
 
   const currencyCode = orders[0]!.currencyCode
-
-  let itemSubtotal = toDecimal(0)
-  let itemTotalDiscount = toDecimal(0)
-  let itemTotalTax = toDecimal(0)
-  let subTotal = toDecimal(0)
-  let totalDiscount = toDecimal(0)
-  let totalTax = toDecimal(0)
-  let total = toDecimal(0)
-
-  for (const order of orders) {
-    itemSubtotal = itemSubtotal.add(toDecimal(order.itemSubtotal))
-    itemTotalDiscount = itemTotalDiscount.add(
-      toDecimal(order.itemTotalDiscount)
+  if (currencyCode !== restaurant.currencyCode) {
+    throw new AppError(
+      AppErrorCode.BAD_REQUEST,
+      'These orders are in a different currency than the restaurant.'
     )
-    itemTotalTax = itemTotalTax.add(toDecimal(order.itemTotalTax))
-    subTotal = subTotal.add(toDecimal(order.subTotal))
-    totalDiscount = totalDiscount.add(toDecimal(order.totalDiscount))
-    totalTax = totalTax.add(toDecimal(order.totalTax))
-    total = total.add(toDecimal(order.total))
   }
 
-  const totalStr = moneyString(total)
-  const settlementStatus = deriveSettlementStatus(totalStr, 0)
+  const digits = currencyDigits(currencyCode)
+  const { overall, itemsWithTotal } = computeInvoiceTotals(orders, restaurant)
+  const settlementStatus = deriveSettlementStatus(overall.total, 0, digits)
 
   const [invoice] = await tx
     .insert(invoicesTable)
@@ -408,6 +421,7 @@ export async function createInvoiceFromOrders(
       restaurantEmail: restaurant.email,
       restaurantGstin: restaurant.gstin,
       restaurantPan: restaurant.pan,
+      restaurantTaxNumber: restaurant.taxNumber,
       restaurantAddressLine1: restaurant.addressLine1,
       restaurantAddressLine2: restaurant.addressLine2,
       restaurantCity: restaurant.city,
@@ -415,19 +429,22 @@ export async function createInvoiceFromOrders(
       restaurantPostalCode: restaurant.postalCode,
       restaurantCountry: restaurant.country,
       currencyCode,
-      itemSubtotal: moneyString(itemSubtotal),
-      itemTotalDiscount: moneyString(itemTotalDiscount),
-      itemTotalTax: moneyString(itemTotalTax),
-      subTotal: moneyString(subTotal),
-      totalDiscount: moneyString(totalDiscount),
-      totalTax: moneyString(totalTax),
-      total: totalStr,
-      amountPaid: '0',
-      amountRefunded: '0'
+      taxRounding: restaurant.taxRounding,
+      roundingMode: restaurant.roundingMode,
+      itemSubtotal: overall.item.subtotal,
+      itemTotalDiscount: overall.item.totalDiscount,
+      itemTotalTax: overall.item.totalTax,
+      subTotal: overall.item.subtotal,
+      totalDiscount: overall.item.totalDiscount,
+      totalTax: overall.item.totalTax,
+      total: overall.total,
+      amountPaid: moneyString(0, digits),
+      amountRefunded: moneyString(0, digits)
     })
     .returning()
 
-  if (!invoice) throw new Error('Failed to create invoice.')
+  if (!invoice)
+    throw new AppError(AppErrorCode.INTERNAL, 'Failed to create invoice.')
 
   await tx.insert(invoiceOrdersTable).values(
     orders.map(order => ({
@@ -436,66 +453,78 @@ export async function createInvoiceFromOrders(
     }))
   )
 
-  for (const order of orders) {
-    for (const item of order.items) {
-      const [invoiceItem] = await tx
-        .insert(invoiceItemsTable)
-        .values({
-          salesOrderItemId: item.id,
-          invoiceId: invoice.id,
-          menuItemId: item.menuItemId,
-          itemName: item.itemName,
-          categoryName: item.categoryName,
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
-          isTaxable: item.isTaxable,
-          taxClassId: item.taxClassId,
-          taxCalculationType: item.taxCalculationType,
-          subtotal: item.subtotal,
-          totalDiscount: item.totalDiscount,
-          totalTax: item.totalTax,
-          total: item.total
-        })
-        .returning({ id: invoiceItemsTable.id })
+  if (overall.taxBreakdown.length) {
+    await tx.insert(invoiceTaxSummaryTable).values(
+      overall.taxBreakdown.map((row, index) => ({
+        invoiceId: invoice.id,
+        sortOrder: index,
+        name: row.name,
+        rate: row.rate,
+        taxable: row.taxable,
+        amount: row.amount
+      }))
+    )
+  }
 
-      if (!invoiceItem) throw new Error('Failed to create invoice item.')
+  for (const line of itemsWithTotal) {
+    const item = line.source
+    const [invoiceItem] = await tx
+      .insert(invoiceItemsTable)
+      .values({
+        salesOrderItemId: item.id,
+        invoiceId: invoice.id,
+        menuItemId: item.menuItemId,
+        itemName: item.itemName,
+        categoryName: item.categoryName,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        isTaxable: item.isTaxable,
+        taxClassId: item.taxClassId,
+        taxCalculationType: item.taxCalculationType,
+        subtotal: line.subtotal,
+        totalDiscount: line.totalDiscount,
+        totalTax: line.totalTax,
+        total: line.total
+      })
+      .returning({ id: invoiceItemsTable.id })
 
-      if (item.addOns.length) {
-        await tx.insert(invoiceItemAddOnsTable).values(
-          item.addOns.map(addOn => ({
-            invoiceItemId: invoiceItem.id,
-            addOnId: addOn.addOnId,
-            addOnName: addOn.addOnName,
-            unitPrice: addOn.unitPrice
-          }))
-        )
-      }
+    if (!invoiceItem)
+      throw new AppError(
+        AppErrorCode.INTERNAL,
+        'Failed to create invoice item.'
+      )
 
-      if (item.discounts.length) {
-        await tx.insert(invoiceItemDiscountsTable).values(
-          item.discounts.map(d => ({
-            invoiceItemId: invoiceItem.id,
-            sortOrder: d.sortOrder,
-            name: d.name,
-            type: d.type,
-            value: d.value,
-            apply: d.apply
-          }))
-        )
-      }
+    if (item.addOns.length) {
+      await tx.insert(invoiceItemAddOnsTable).values(
+        item.addOns.map(addOn => ({
+          invoiceItemId: invoiceItem.id,
+          addOnId: addOn.addOnId,
+          addOnName: addOn.addOnName,
+          unitPrice: addOn.unitPrice
+        }))
+      )
+    }
 
-      if (item.taxRates.length) {
-        await tx.insert(invoiceItemTaxRatesTable).values(
-          item.taxRates.map(tr => ({
-            invoiceItemId: invoiceItem.id,
-            sortOrder: tr.sortOrder,
-            name: tr.name,
-            rate: tr.rate,
-            exemptionType: tr.exemptionType,
-            exemptionValue: tr.exemptionValue
-          }))
-        )
-      }
+    if (item.discounts.length) {
+      await tx.insert(invoiceItemDiscountsTable).values(
+        item.discounts.map(d => ({
+          invoiceItemId: invoiceItem.id,
+          sortOrder: d.sortOrder,
+          name: d.name,
+          type: d.type,
+          value: d.value,
+          apply: d.apply
+        }))
+      )
+    }
+
+    if (line.taxComponents.length) {
+      await tx.insert(invoiceItemTaxRatesTable).values(
+        line.taxComponents.map(component => ({
+          invoiceItemId: invoiceItem.id,
+          ...component
+        }))
+      )
     }
   }
 

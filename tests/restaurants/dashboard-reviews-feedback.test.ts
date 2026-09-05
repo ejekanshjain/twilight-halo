@@ -20,7 +20,7 @@ import {
   salesOrdersTable
 } from '~/db/schema'
 import { MAX_DASHBOARD_RANGE_MS } from '~/lib/dashboard-metrics'
-import { startOfDayInTimeZone } from '~/lib/timezone'
+import { endOfDayInTimeZone, startOfDayInTimeZone } from '~/lib/timezone'
 import {
   asAnonymous,
   asUser,
@@ -68,6 +68,148 @@ describe('dashboard', () => {
       })
     )
     expectData(ownerDash)
+  })
+
+  test('staff redacts financials and needsAttention totals; managers see revenue', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+    const menuItem = {
+      id: ops.menuItem.id,
+      name: ops.menuItem.name,
+      price: '100.00'
+    }
+
+    await fx.seedOrder(ws.restaurant, {
+      menuItem,
+      total: '100.00',
+      status: 'completed'
+    })
+    await fx.seedOrder(ws.restaurant, {
+      menuItem,
+      total: '75.00',
+      status: 'pending'
+    })
+
+    const from = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+    const to = new Date(Date.now() + 24 * 60 * 60 * 1000)
+    const range = { restaurantId: ws.restaurant.id, from, to }
+
+    const staffDash = await asUser(ws.staff, () =>
+      getRestaurantDashboard(range)
+    )
+    expectData(staffDash)
+    expect(staffDash.data.role).toBe('staff')
+    expect(staffDash.data.canSeeFinancials).toBe(false)
+    expect(staffDash.data.financial).toBeNull()
+    expect(staffDash.data.operational.needsAttention.length).toBeGreaterThan(0)
+    for (const item of staffDash.data.operational.needsAttention) {
+      expect(item.total).toBeNull()
+      expect(item.source).toBeTruthy()
+    }
+
+    for (const manager of [ws.owner, ws.admin] as const) {
+      const dash = await asUser(manager, () => getRestaurantDashboard(range))
+      expectData(dash)
+      expect(dash.data.canSeeFinancials).toBe(true)
+      expect(dash.data.financial).not.toBeNull()
+      expect(dash.data.financial?.revenue).toBe(100)
+      expect(dash.data.financial?.orders).toBe(2)
+      expect(dash.data.financial?.averageOrderValue).toBe(100)
+      expect(dash.data.operational.needsAttention.length).toBeGreaterThan(0)
+      for (const item of dash.data.operational.needsAttention) {
+        expect(item.total).toBe(75)
+      }
+    }
+  })
+
+  test('operational dashboard breaks orders down by source', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '40.00' })
+    const menuItem = {
+      id: ops.menuItem.id,
+      name: ops.menuItem.name,
+      price: '40.00'
+    }
+
+    await fx.seedOrder(ws.restaurant, {
+      menuItem,
+      total: '40.00',
+      source: 'qr',
+      status: 'completed'
+    })
+    await fx.seedOrder(ws.restaurant, {
+      menuItem,
+      total: '40.00',
+      source: 'staff',
+      status: 'pending'
+    })
+
+    const from = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+    const to = new Date(Date.now() + 24 * 60 * 60 * 1000)
+    const dash = await asUser(ws.owner, () =>
+      getRestaurantDashboard({ restaurantId: ws.restaurant.id, from, to })
+    )
+    expectData(dash)
+
+    const bySource = new Map(
+      dash.data.operational.orderSourceBreakdown.map(row => [
+        row.source,
+        row.count
+      ])
+    )
+    expect(bySource.get('qr')).toBe(1)
+    expect(bySource.get('staff')).toBe(1)
+  })
+
+  test('revenue breakdowns only count completed orders, like the Revenue KPI', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+
+    await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00',
+        categoryName: 'Starters'
+      },
+      total: '100.00',
+      status: 'completed'
+    })
+    await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00',
+        categoryName: 'Starters'
+      },
+      total: '100.00',
+      status: 'pending'
+    })
+    await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00',
+        categoryName: 'Starters'
+      },
+      total: '100.00',
+      status: 'cancelled'
+    })
+
+    const from = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+    const to = new Date(Date.now() + 24 * 60 * 60 * 1000)
+    const range = { restaurantId: ws.restaurant.id, from, to }
+
+    const dash = await asUser(ws.owner, () => getRestaurantDashboard(range))
+    expectData(dash)
+    expect(dash.data.financial?.revenue).toBe(100)
+    expect(dash.data.financial?.revenueByCategory).toEqual([
+      { category: 'Starters', revenue: 100 }
+    ])
+    expect(dash.data.financial?.topItemsByRevenue).toEqual([
+      { name: ops.menuItem.name, revenue: 100 }
+    ])
+    expect(dash.data.financial?.orders).toBe(3)
   })
 
   test('revenue by category reads the order snapshot, not live menu data', async () => {
@@ -141,15 +283,36 @@ describe('dashboard', () => {
       )
     )
 
-    expectValidationError(
+    expectServerError(
       await asUser(ws.owner, () =>
         getRestaurantDashboard({
           restaurantId: ws.restaurant.id,
           from,
           to: new Date(from.getTime() + MAX_DASHBOARD_RANGE_MS + 1)
         })
-      )
+      ),
+      'This date range exceeds 366 days. Select a shorter range.'
     )
+  })
+
+  test('accepts 366 restaurant days when daylight saving adds an hour', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { timezone: 'America/New_York' }
+    })
+
+    // The restaurant range contains 366 calendar days. Its instant span is
+    // 366 days and one hour because the UTC offset differs at the boundaries.
+    const dash = await asUser(ws.owner, () =>
+      getRestaurantDashboard({
+        restaurantId: ws.restaurant.id,
+        from: new Date('2020-03-09T04:00:00.000Z'),
+        to: new Date('2021-03-10T05:00:00.000Z')
+      })
+    )
+
+    expectData(dash)
+    expect(dash.data.operational.ordersOverTime).toHaveLength(53)
   })
 
   test('paymentsReceived counts by receivedAt, not createdAt', async () => {
@@ -333,7 +496,7 @@ describe('reviews', () => {
           rating: 1,
           comment: 'Not mine'
         }),
-        'not found'
+        'session'
       )
     })
 
@@ -383,6 +546,61 @@ describe('feedback', () => {
       )
     )
   })
+
+  test('rejects rating below 1 and above 5', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectValidationError(
+      await asUser(ws.staff, () =>
+        createFeedbackAction({
+          restaurantId: ws.restaurant.id,
+          rating: 0,
+          comment: 'too low'
+        })
+      )
+    )
+    expectValidationError(
+      await asUser(ws.staff, () =>
+        createFeedbackAction({
+          restaurantId: ws.restaurant.id,
+          rating: 6,
+          comment: 'too high'
+        })
+      )
+    )
+  })
+
+  test('rejects empty and overlong comments', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectValidationError(
+      await asUser(ws.staff, () =>
+        createFeedbackAction({
+          restaurantId: ws.restaurant.id,
+          rating: 3,
+          comment: ''
+        })
+      )
+    )
+    expectValidationError(
+      await asUser(ws.staff, () =>
+        createFeedbackAction({
+          restaurantId: ws.restaurant.id,
+          rating: 3,
+          comment: '   '
+        })
+      )
+    )
+    expectValidationError(
+      await asUser(ws.staff, () =>
+        createFeedbackAction({
+          restaurantId: ws.restaurant.id,
+          rating: 3,
+          comment: 'x'.repeat(3001)
+        })
+      )
+    )
+  })
 })
 
 describe('reviews security (auth, RBAC, outsider)', () => {
@@ -403,6 +621,126 @@ describe('reviews security (auth, RBAC, outsider)', () => {
         getReviews({ restaurantId: ws.restaurant.id, page: 1, limit: 10 })
       )
     )
+  })
+
+  test('reviews list is restaurant-scoped', async () => {
+    const a = await fx.workspace({ plan: 'pro' })
+    const b = await fx.workspace({ plan: 'pro' })
+    const aOps = await fx.ops(a.restaurant, { menuPrice: '40.00' })
+    const bOps = await fx.ops(b.restaurant, { menuPrice: '40.00' })
+
+    const aOrder = await fx.seedOrder(a.restaurant, {
+      menuItem: {
+        id: aOps.menuItem.id,
+        name: aOps.menuItem.name,
+        price: '40.00'
+      },
+      total: '40.00',
+      status: 'completed'
+    })
+    const bOrder = await fx.seedOrder(b.restaurant, {
+      menuItem: {
+        id: bOps.menuItem.id,
+        name: bOps.menuItem.name,
+        price: '40.00'
+      },
+      total: '40.00',
+      status: 'completed'
+    })
+
+    await db.insert(orderReviewsTable).values([
+      {
+        salesOrderId: aOrder.id,
+        restaurantId: a.restaurant.id,
+        rating: 5,
+        comment: 'Only on A'
+      },
+      {
+        salesOrderId: bOrder.id,
+        restaurantId: b.restaurant.id,
+        rating: 2,
+        comment: 'Only on B'
+      }
+    ])
+
+    const listA = await asUser(a.owner, () =>
+      getReviews({ restaurantId: a.restaurant.id, page: 1, limit: 20 })
+    )
+    expectData(listA)
+    expect(listA.data[0].some(r => r.comment === 'Only on A')).toBe(true)
+    expect(listA.data[0].some(r => r.comment === 'Only on B')).toBe(false)
+    expect(listA.data[1]).toBe(1)
+
+    const listB = await asUser(b.owner, () =>
+      getReviews({ restaurantId: b.restaurant.id, page: 1, limit: 20 })
+    )
+    expectData(listB)
+    expect(listB.data[0].some(r => r.comment === 'Only on B')).toBe(true)
+    expect(listB.data[0].some(r => r.comment === 'Only on A')).toBe(false)
+  })
+
+  test('rating filter returns only matching reviews', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '30.00' })
+
+    const five = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '30.00'
+      },
+      total: '30.00',
+      status: 'completed'
+    })
+    const two = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '30.00'
+      },
+      total: '30.00',
+      status: 'completed'
+    })
+
+    await db.insert(orderReviewsTable).values([
+      {
+        salesOrderId: five.id,
+        restaurantId: ws.restaurant.id,
+        rating: 5,
+        comment: 'Five stars'
+      },
+      {
+        salesOrderId: two.id,
+        restaurantId: ws.restaurant.id,
+        rating: 2,
+        comment: 'Two stars'
+      }
+    ])
+
+    const filtered = await asUser(ws.owner, () =>
+      getReviews({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 20,
+        filters: { rating: ['5'] }
+      })
+    )
+    expectData(filtered)
+    expect(filtered.data[0]).toHaveLength(1)
+    expect(filtered.data[0][0]?.comment).toBe('Five stars')
+    expect(filtered.data[1]).toBe(1)
+
+    const multi = await asUser(ws.owner, () =>
+      getReviews({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 20,
+        filters: { rating: ['2', '5'] }
+      })
+    )
+    expectData(multi)
+    expect(multi.data[0]).toHaveLength(2)
+    expect(multi.data[1]).toBe(2)
   })
 
   test('anonymous cannot load dashboard or submit feedback', async () => {
@@ -726,6 +1064,34 @@ describe('dashboard timezone', () => {
     expect(seriesValue(series, '2026-03-08')).toBe(1)
   })
 
+  test('a range includes the first hour after a midnight offset change', async () => {
+    const timeZone = 'America/Godthab'
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { timezone: timeZone }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+    const firstHour = new Date('2026-03-29T01:30:00.000Z')
+
+    await seedOrderAt(
+      ws.restaurant,
+      { id: ops.menuItem.id, name: ops.menuItem.name, price: '100.00' },
+      firstHour
+    )
+
+    const dash = await asUser(ws.owner, () =>
+      getRestaurantDashboard({
+        restaurantId: ws.restaurant.id,
+        from: startOfDayInTimeZone(firstHour, timeZone),
+        to: endOfDayInTimeZone(firstHour, timeZone)
+      })
+    )
+    expectData(dash)
+    expect(
+      seriesValue(dash.data.operational.ordersOverTime, '2026-03-29')
+    ).toBe(1)
+  })
+
   test('peak hours read the local clock across a transition', async () => {
     const ws = await fx.workspace({
       plan: 'pro',
@@ -761,5 +1127,40 @@ describe('dashboard timezone', () => {
 
     const busiest = dash.data.operational.peakHours.filter(h => h.orders > 0)
     expect(busiest).toEqual([{ hour: 20, orders: 2 }])
+  })
+})
+
+describe('feedback access control', () => {
+  const fx = new Fixtures()
+  afterEach(() => fx.cleanup())
+
+  test('platform admin without membership cannot submit restaurant feedback', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const admin = await fx.platformUser('admin')
+
+    expectServerError(
+      await asUser(admin, () =>
+        createFeedbackAction({
+          restaurantId: ws.restaurant.id,
+          rating: 5,
+          comment: 'platform peek'
+        })
+      )
+    )
+  })
+
+  test('anonymous cannot submit feedback', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectServerError(
+      await asAnonymous(() =>
+        createFeedbackAction({
+          restaurantId: ws.restaurant.id,
+          rating: 3,
+          comment: 'guest noise'
+        })
+      ),
+      'Unauthorized'
+    )
   })
 })

@@ -1,0 +1,96 @@
+import { Access } from '../_components/access'
+import { Callout } from '../_components/callout'
+import { DocsRestaurantLink } from '../_components/restaurant-link'
+
+export const metadata = {
+  title: 'Orders',
+  description:
+    'Handle incoming orders on the live board, change quantities, cancel orders, and look up past orders.'
+}
+
+# Orders
+
+An order is one round of items from one table. Guests create orders from the QR menu, and staff create them from a live session. This page covers both the live board for service and the full order history.
+
+<Access roles={['owner', 'admin', 'staff']} />
+
+## Order Statuses
+
+Every order moves through these statuses in order:
+
+| Status    | What it means                                    | Next step         |
+| --------- | ------------------------------------------------ | ----------------- |
+| Pending   | Just placed. The kitchen has not started.        | **Prepare**       |
+| Preparing | The kitchen is cooking.                          | **Mark ready**    |
+| Ready     | Food is ready to serve.                          | **Complete**      |
+| Completed | Served. The order can now be invoiced.           | Create an invoice |
+| Cancelled | Not served. Cancelled orders cannot be invoiced. | None              |
+
+You can cancel an order while it is Pending or Preparing. Once an order is Completed or Cancelled, it cannot change again.
+
+## Live Orders Board
+
+Open <DocsRestaurantLink href="/app/[restaurantId]/orders/live">Live Orders</DocsRestaurantLink> under **Workspace**. Keep this page open on a screen in the kitchen or at the counter during service. New orders appear on their own as guests place them, and the corner shows when the board last updated.
+
+Orders appear as cards grouped by status: Pending, Preparing, then Ready. Each card shows:
+
+- The order number, table, source (**QR Menu** or **Staff**), and how long ago it was placed.
+- The guest's name and phone.
+- The guest's notes in italics, if any. A speech-bubble icon marks orders with notes.
+- The first four items with quantities, and the total.
+
+A Pending order that has waited more than 10 minutes gets a yellow **Waiting over 10 minutes** banner.
+
+Use the buttons at the bottom of each card:
+
+- **Prepare**: moves a Pending order to Preparing.
+- **Mark ready**: moves a Preparing order to Ready.
+- **Complete**: moves a Ready order to Completed.
+- **X**: cancels a Pending or Preparing order.
+
+Select anywhere else on the card to open the full order.
+
+<Callout variant="tip">
+  Live Orders shows orders from every table. To focus on one table, open its
+  session from **Live Sessions** instead. See [Live
+  Sessions](/docs/live-sessions).
+</Callout>
+
+## Order Details
+
+Open an order from any board or list to see everything about it:
+
+- **Status bar**: the same buttons as the live board, plus **Cancel order**.
+- **Customer Details**: name, phone, email, and notes.
+- **Order Items**: each item with quantity, extra options, and price.
+- **Order Summary**: subtotal, tax split by rate, discount, and total.
+- **Customer Review**: the star rating and comment the guest left after the order was completed.
+- **Invoice badge**: if the order is on an invoice, a badge at the top links to it.
+
+### Change Quantities
+
+Fix a mistake before the food is served:
+
+1. Select **Edit items**.
+2. Use the plus and minus buttons next to each item, or the trash icon to remove it. A removed item is greyed out with **Will be removed on save**. Select the undo arrow to restore it.
+3. Select **Save Changes**.
+
+Totals and tax are recalculated. You cannot remove every item. Cancel the order instead.
+
+You cannot edit an order that is Completed, Cancelled, or already on an invoice. To fix an invoiced order, void the invoice first. See [Invoices](/docs/invoices).
+
+## Order History
+
+Open <DocsRestaurantLink href="/app/[restaurantId]/orders">Orders</DocsRestaurantLink> under **Operations** to see every order ever placed:
+
+- **Search** by order number, customer name, or phone.
+- **Status** filter: Pending, Preparing, Ready, Completed, or Cancelled.
+- **Source** filter: **QR Menu** for orders guests placed, **Staff** for orders your team placed.
+- Sort by order number, total, or the time it was placed.
+
+Select an order number to open its details.
+
+<Callout variant="note" title="Cancelled orders and your monthly limit">
+  Every order counts toward your plan's monthly order limit, including cancelled
+  ones. See [Plans and Limits](/docs/plans-pricing).
+</Callout>

@@ -2,7 +2,9 @@
 
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
+  AlertTriangle,
   BadgeCheck,
+  Calculator,
   Loader2,
   MapPin,
   Save,
@@ -16,7 +18,6 @@ import { useRouter } from 'next/navigation'
 import type { ComponentType, ReactNode } from 'react'
 import { useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
-import { toast } from 'sonner'
 import {
   deleteRestaurantAction,
   updateRestaurantSettingsAction
@@ -28,6 +29,7 @@ import {
 import { TimezonePicker } from '~/components/timezone-picker'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
+import { Checkbox } from '~/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -53,7 +55,13 @@ import {
   SelectValue
 } from '~/components/ui/select'
 import { Switch } from '~/components/ui/switch'
+import { getCountry, isCountryCode } from '~/lib/country'
 import { OWNERSHIP_DEMOTION_NOTICE } from '~/lib/rbac'
+import {
+  toastActionError,
+  toastErrorMessage,
+  toastSuccessMessage
+} from '~/lib/toast-message'
 import { FileUpload } from '../../../../../../components/file-upload'
 import { TransferOwnershipDialog } from './transfer-ownership-dialog'
 
@@ -62,6 +70,8 @@ type RestaurantSettings = UpdateRestaurantSettingsForm & {
   role: string
   isOwner: boolean
   id: string
+  country: string
+  currencyCode: string
 }
 
 type PlanCapabilities = {
@@ -72,8 +82,6 @@ type PlanCapabilities = {
 
 const inputClass =
   'h-11 rounded-lg bg-background transition-colors hover:bg-accent/30 focus-visible:ring-1'
-const selectTriggerClass =
-  'h-11 w-full rounded-lg bg-background transition-colors hover:bg-accent/30 focus-visible:ring-1'
 
 function Section({
   icon: Icon,
@@ -111,11 +119,13 @@ function TextField({
   optional,
   error,
   className,
+  description,
   ...props
 }: React.ComponentProps<typeof Input> & {
   label: string
   optional?: boolean
   error?: { message?: string }
+  description?: string
 }) {
   return (
     <Field orientation="vertical" data-invalid={!!error} className={className}>
@@ -127,45 +137,11 @@ function TextField({
           ) : null}
         </FieldTitle>
         <Input className={inputClass} aria-invalid={!!error} {...props} />
-        <FieldError errors={[error]} className="text-[13px]" />
-      </FieldContent>
-    </Field>
-  )
-}
-
-function SelectField({
-  label,
-  error,
-  value,
-  placeholder,
-  options,
-  onValueChange
-}: {
-  label: string
-  error?: { message?: string }
-  value: string
-  placeholder: string
-  options: { label: string; value: string }[]
-  onValueChange: (value: string) => void
-}) {
-  return (
-    <Field orientation="vertical" data-invalid={!!error}>
-      <FieldContent>
-        <FieldTitle className="mb-1.5 text-[13px] font-semibold">
-          {label}
-        </FieldTitle>
-        <Select value={value} onValueChange={onValueChange}>
-          <SelectTrigger className={selectTriggerClass} aria-invalid={!!error}>
-            <SelectValue placeholder={placeholder} />
-          </SelectTrigger>
-          <SelectContent>
-            {options.map(option => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {description ? (
+          <FieldDescription className="mt-1.5 text-[12px]">
+            {description}
+          </FieldDescription>
+        ) : null}
         <FieldError errors={[error]} className="text-[13px]" />
       </FieldContent>
     </Field>
@@ -183,6 +159,7 @@ export function RestaurantSettingsForm({
 }) {
   const router = useRouter()
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [deleteConfirmation, setDeleteConfirmation] = useState('')
   const canEnableOrdering = !!plan?.enableOrdering
   const canEnablePayment = !!plan?.enablePayments
 
@@ -200,33 +177,41 @@ export function RestaurantSettingsForm({
       slug: restaurant.slug,
       phone: restaurant.phone,
       email: restaurant.email,
+      billingEmail: restaurant.billingEmail,
       addressLine1: restaurant.addressLine1,
       addressLine2: restaurant.addressLine2,
       city: restaurant.city,
       state: restaurant.state,
       postalCode: restaurant.postalCode,
-      country: restaurant.country,
-      currencyCode: restaurant.currencyCode,
       timezone: restaurant.timezone,
       gstin: restaurant.gstin,
       pan: restaurant.pan,
+      taxNumber: restaurant.taxNumber,
+      taxRounding: restaurant.taxRounding,
+      roundingMode: restaurant.roundingMode,
       logoUrl: restaurant.logoUrl,
       enableOrdering: canEnableOrdering && restaurant.enableOrdering,
-      enablePayment: canEnablePayment && restaurant.enablePayment
+      enablePayment: canEnablePayment && restaurant.enablePayment,
+      confirmSlugChange: false
     }
   })
 
-  const country = useWatch({ control, name: 'country' })
+  const country = restaurant.country
+  const countryInfo = isCountryCode(country) ? getCountry(country) : null
+  const watchedSlug = useWatch({ control, name: 'slug' })
+  const confirmSlugChange = useWatch({ control, name: 'confirmSlugChange' })
+  const slugChanged =
+    (watchedSlug ?? '').trim().toLowerCase() !== restaurant.slug
 
   const { execute: executeDelete, isExecuting: isDeleting } = useAction(
     deleteRestaurantAction,
     {
       onSuccess: () => {
-        toast.success('Restaurant deleted')
+        toastSuccessMessage('Restaurant deleted')
         router.push('/app')
       },
       onError: ({ error }) => {
-        toast.error(error.serverError || 'Failed to delete restaurant')
+        toastActionError(error, 'Failed to delete restaurant')
         setDeleteDialogOpen(false)
       }
     }
@@ -234,19 +219,35 @@ export function RestaurantSettingsForm({
 
   const { execute, isExecuting } = useAction(updateRestaurantSettingsAction, {
     onSuccess: () => {
-      toast.success('Restaurant settings updated')
+      toastSuccessMessage('Restaurant settings updated')
       router.refresh()
     },
     onError: ({ error }) => {
-      toast.error(error.serverError || 'Failed to update restaurant settings')
+      toastActionError(error, 'Failed to update restaurant settings')
     }
   })
 
+  function handleDeleteDialogChange(open: boolean) {
+    if (!open) setDeleteConfirmation('')
+    setDeleteDialogOpen(open)
+  }
+
+  const canDelete = deleteConfirmation === 'DELETE' && !isDeleting
+
   const onSubmit = (data: UpdateRestaurantSettingsForm) => {
+    if (data.slug !== restaurant.slug && !data.confirmSlugChange) {
+      toastErrorMessage(
+        'Changing the URL slug invalidates every printed QR code. Confirm the change below before saving.'
+      )
+      return
+    }
+
     execute({
       ...data,
       enableOrdering: canEnableOrdering && data.enableOrdering,
-      enablePayment: canEnablePayment && data.enablePayment
+      enablePayment: canEnablePayment && data.enablePayment,
+      confirmSlugChange:
+        data.slug !== restaurant.slug ? !!data.confirmSlugChange : undefined
     })
   }
 
@@ -267,8 +268,47 @@ export function RestaurantSettingsForm({
           label="URL Slug"
           placeholder="moonlight-diner"
           error={errors.slug}
-          {...register('slug')}
+          {...register('slug', {
+            onChange: () => {
+              if (confirmSlugChange) setValue('confirmSlugChange', false)
+            }
+          })}
         />
+        {slugChanged ? (
+          <div className="border-destructive/30 bg-destructive/5 space-y-3 rounded-lg border p-4 sm:col-span-2">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="text-destructive mt-0.5 size-4 shrink-0" />
+              <div className="space-y-1">
+                <p className="text-sm font-medium">
+                  Changing the slug breaks printed QR codes
+                </p>
+                <p className="text-muted-foreground text-sm">
+                  Table QR codes point at{' '}
+                  <code className="text-foreground">
+                    /m/{restaurant.slug}/…
+                  </code>
+                  . After you save, those links stop working until you reprint
+                  every code with the new slug.
+                </p>
+              </div>
+            </div>
+            <label className="flex items-start gap-2 text-sm">
+              <Checkbox
+                checked={!!confirmSlugChange}
+                onCheckedChange={checked =>
+                  setValue('confirmSlugChange', checked === true, {
+                    shouldValidate: true
+                  })
+                }
+                className="mt-0.5"
+              />
+              <span>
+                I understand existing QR codes will stop working and I will
+                reprint them
+              </span>
+            </label>
+          </div>
+        ) : null}
         <Field orientation="vertical" data-invalid={!!errors.logoUrl}>
           <FieldContent>
             <FieldTitle className="mb-1.5 flex w-full justify-between text-[13px] font-semibold">
@@ -293,7 +333,7 @@ export function RestaurantSettingsForm({
       <Section
         icon={BadgeCheck}
         title="Contact"
-        description="Business contact details for receipts and customer reference."
+        description="Business contact details for receipts and customer reference. Billing messages go to the billing email when it is set."
       >
         <TextField
           label="Business Email"
@@ -308,12 +348,21 @@ export function RestaurantSettingsForm({
           error={errors.phone}
           {...register('phone')}
         />
+        <TextField
+          label="Billing Email"
+          optional
+          type="email"
+          placeholder="billing@moonlight.com"
+          error={errors.billingEmail}
+          description="Leave empty to use the business email."
+          {...register('billingEmail')}
+        />
       </Section>
 
       <Section
         icon={MapPin}
         title="Location"
-        description="Address, currency, and timezone used across operations."
+        description="Address and timezone used across operations. Country and currency are set when you create the restaurant."
       >
         <TextField
           label="Address Line 1"
@@ -343,45 +392,27 @@ export function RestaurantSettingsForm({
           error={errors.state}
           {...register('state')}
         />
+        {countryInfo?.postalCode ? (
+          <TextField
+            label={countryInfo.postalCode.label}
+            placeholder={countryInfo.postalCode.example}
+            error={errors.postalCode}
+            {...register('postalCode')}
+          />
+        ) : null}
         <TextField
-          label="Postal Code"
-          placeholder={country === 'USA' ? '10001' : '400001'}
-          error={errors.postalCode}
-          {...register('postalCode')}
+          label="Country"
+          value={countryInfo?.name ?? restaurant.country}
+          disabled
+          readOnly
+          description="Fixed at restaurant creation. Changing it would rewrite tax rules and invoice identity."
         />
-        <Controller
-          control={control}
-          name="country"
-          render={({ field }) => (
-            <SelectField
-              label="Country"
-              placeholder="Select country"
-              value={field.value}
-              onValueChange={field.onChange}
-              error={errors.country}
-              options={[
-                { label: 'India', value: 'India' },
-                { label: 'USA', value: 'USA' }
-              ]}
-            />
-          )}
-        />
-        <Controller
-          control={control}
-          name="currencyCode"
-          render={({ field }) => (
-            <SelectField
-              label="Currency"
-              placeholder="Select currency"
-              value={field.value}
-              onValueChange={field.onChange}
-              error={errors.currencyCode}
-              options={[
-                { label: 'INR', value: 'INR' },
-                { label: 'USD', value: 'USD' }
-              ]}
-            />
-          )}
+        <TextField
+          label="Currency"
+          value={restaurant.currencyCode}
+          disabled
+          readOnly
+          description="Fixed at restaurant creation so historical orders and invoices keep their amounts."
         />
         <Controller
           control={control}
@@ -404,28 +435,96 @@ export function RestaurantSettingsForm({
         />
       </Section>
 
-      {country === 'India' ? (
+      {countryInfo?.taxIds.length ? (
         <Section
           icon={BadgeCheck}
-          title="Tax"
-          description="Required Indian tax identifiers for invoices and reports."
+          title="Tax Identifiers"
+          description={`Tax registration details printed on invoices for restaurants in ${countryInfo.name}.`}
         >
-          <TextField
-            label="GSTIN"
-            placeholder="22AAAAA0000A1Z5"
-            error={errors.gstin}
-            className="uppercase"
-            {...register('gstin')}
-          />
-          <TextField
-            label="PAN"
-            placeholder="ABCDE1234F"
-            error={errors.pan}
-            className="uppercase"
-            {...register('pan')}
-          />
+          {countryInfo.taxIds.map(field => (
+            <TextField
+              key={field.key}
+              label={field.label}
+              optional={!field.required}
+              placeholder={field.example}
+              error={errors[field.key]}
+              className="uppercase"
+              {...register(field.key)}
+            />
+          ))}
         </Section>
       ) : null}
+
+      <Section
+        icon={Calculator}
+        title="Tax Rounding"
+        description={`How tax amounts are rounded on orders and invoices. The defaults follow ${countryInfo?.name ?? 'your country'}; change them only if your accountant asks for it.`}
+      >
+        <Controller
+          control={control}
+          name="taxRounding"
+          render={({ field }) => (
+            <Field orientation="vertical" data-invalid={!!errors.taxRounding}>
+              <FieldContent>
+                <FieldTitle className="mb-1.5 text-[13px] font-semibold">
+                  Rounding policy
+                </FieldTitle>
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger className={inputClass}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="line">Per line</SelectItem>
+                    <SelectItem value="invoice">
+                      Once per rate per invoice
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+                <FieldDescription className="mt-1.5 text-[12px]">
+                  Per line rounds each item&apos;s tax and adds them up. Once
+                  per rate rounds the invoice total for each rate, which Japan
+                  requires and US and UK tills use.
+                </FieldDescription>
+                <FieldError
+                  errors={[errors.taxRounding]}
+                  className="text-[13px]"
+                />
+              </FieldContent>
+            </Field>
+          )}
+        />
+        <Controller
+          control={control}
+          name="roundingMode"
+          render={({ field }) => (
+            <Field orientation="vertical" data-invalid={!!errors.roundingMode}>
+              <FieldContent>
+                <FieldTitle className="mb-1.5 text-[13px] font-semibold">
+                  Rounding mode
+                </FieldTitle>
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger className={inputClass}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="half_up">Half up</SelectItem>
+                    <SelectItem value="down">Down</SelectItem>
+                    <SelectItem value="up">Up</SelectItem>
+                  </SelectContent>
+                </Select>
+                <FieldDescription className="mt-1.5 text-[12px]">
+                  Applies to each tax amount and discount. Sums are never
+                  rounded.
+                </FieldDescription>
+                <FieldError
+                  errors={[errors.roundingMode]}
+                  className="text-[13px]"
+                />
+              </FieldContent>
+            </Field>
+          )}
+        />
+      </Section>
 
       <Section
         icon={ShoppingBag}
@@ -565,7 +664,7 @@ export function RestaurantSettingsForm({
                   </div>
                   <Dialog
                     open={deleteDialogOpen}
-                    onOpenChange={setDeleteDialogOpen}
+                    onOpenChange={handleDeleteDialogChange}
                   >
                     <DialogTrigger asChild>
                       <Button
@@ -588,11 +687,30 @@ export function RestaurantSettingsForm({
                           action cannot be undone.
                         </DialogDescription>
                       </DialogHeader>
+                      <Field orientation="vertical">
+                        <FieldContent>
+                          <FieldTitle className="text-[13px] font-semibold">
+                            Type DELETE to confirm
+                          </FieldTitle>
+                          <Input
+                            value={deleteConfirmation}
+                            onChange={e =>
+                              setDeleteConfirmation(e.target.value)
+                            }
+                            placeholder="DELETE"
+                            autoComplete="off"
+                            className="mt-1.5"
+                          />
+                          <FieldDescription className="mt-1.5">
+                            Deletion is permanent. Type DELETE exactly.
+                          </FieldDescription>
+                        </FieldContent>
+                      </Field>
                       <DialogFooter>
                         <Button
                           type="button"
                           variant="outline"
-                          onClick={() => setDeleteDialogOpen(false)}
+                          onClick={() => handleDeleteDialogChange(false)}
                           disabled={isDeleting}
                         >
                           Cancel
@@ -600,8 +718,13 @@ export function RestaurantSettingsForm({
                         <Button
                           type="button"
                           variant="destructive"
-                          disabled={isDeleting}
-                          onClick={() => executeDelete(restaurant.id)}
+                          disabled={!canDelete}
+                          onClick={() =>
+                            executeDelete({
+                              restaurantId: restaurant.id,
+                              confirmation: 'DELETE'
+                            })
+                          }
                         >
                           {isDeleting ? (
                             <Loader2 className="mr-2 h-4 w-4 animate-spin" />

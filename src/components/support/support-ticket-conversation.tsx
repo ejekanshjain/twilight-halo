@@ -3,7 +3,6 @@
 import { ArrowLeft, Loader2, Send } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import {
   addSupportTicketMessageAction,
   getSupportTicketDetailsAction,
@@ -23,6 +22,7 @@ import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
+import { toastActionError, toastSuccessMessage } from '~/lib/toast-message'
 import {
   SupportPriorityBadge,
   SupportStatusBadge,
@@ -54,17 +54,17 @@ export function SupportTicketConversation({
     onSuccess: () => {
       setMessage('')
       void refetch()
-      toast.success('Message sent')
+      toastSuccessMessage('Message sent')
     },
-    onError: error => toast.error(error.message)
+    onError: error => toastActionError(error, 'Failed to send message')
   })
 
   const updateStatus = useSafeActionMutation(updateSupportTicketStatusAction, {
     onSuccess: () => {
       void refetch()
-      toast.success('Support case status updated')
+      toastSuccessMessage('Support case status updated')
     },
-    onError: error => toast.error(error.message)
+    onError: error => toastActionError(error, 'Failed to update status')
   })
 
   if (isLoading) {

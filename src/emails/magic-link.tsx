@@ -64,7 +64,7 @@ export default function MagicLinkEmail({
       <Text className="mb-4 text-sm break-all text-blue-600">{magicLink}</Text>
 
       <Text className="text-sm text-gray-500">
-        If you didn't request this email, you can safely ignore it.
+        If you didn&apos;t request this email, you can safely ignore it.
       </Text>
     </EmailLayout>
   )

@@ -1,0 +1,79 @@
+import { Access } from '../_components/access'
+import { Callout } from '../_components/callout'
+import { DocsRestaurantLink } from '../_components/restaurant-link'
+
+export const metadata = {
+  title: 'Payments and Refunds',
+  description:
+    'Record cash, card, UPI, and bank payments against invoices, fix mistakes, and return money.'
+}
+
+# Payments and Refunds
+
+You record every payment on its invoice. The invoice keeps a running balance and tells you when it is fully paid. Guests pay you directly, for example in cash or by card at the counter, and you record what you received.
+
+<Access
+  roles={['owner', 'admin', 'staff']}
+  note="Only owners and admins can void payment entries or record refunds."
+/>
+
+Payments live on the invoice page. Open <DocsRestaurantLink href="/app/[restaurantId]/invoices">Invoices</DocsRestaurantLink> and select an invoice number.
+
+## Record a Payment
+
+1. Open the invoice and select **Record payment**. The button appears only while the invoice is **Issued** and not fully paid.
+2. Choose the **Method**: **Cash**, **Card**, **UPI**, **Bank transfer**, or **Other**.
+3. Check the **Amount**. It fills in with the balance due. Lower it for a part payment. The amount cannot be more than the balance due.
+4. Add a **Reference** if you have one, such as a UPI transaction number or the last digits of a card receipt.
+5. Add **Notes** if needed and select **Save payment**.
+
+The payment appears in the **Payments** list with a payment number, the time, and who recorded it. The invoice's settlement status and **Balance due** update at once.
+
+<Callout variant="tip" title="Split payments">
+  Record one payment per method. For example, record a card payment for 600 and
+  a cash payment for 400 on the same invoice. The invoice shows **Paid** once
+  the two add up to the total.
+</Callout>
+
+## Payment Methods
+
+| Method        | Use it for                                               |
+| ------------- | -------------------------------------------------------- |
+| Cash          | Notes and coins received at the table or counter         |
+| Card          | Debit or credit card on your card machine                |
+| UPI           | UPI apps such as Google Pay, PhonePe, or Paytm           |
+| Bank transfer | Direct bank transfers, for example for a company booking |
+| Other         | Vouchers, wallets, or anything not listed                |
+
+## Fix a Mistaken Entry
+
+If a payment was recorded by mistake, for example twice or with the wrong amount, and no money was actually received:
+
+1. Find the payment in the **Payments** list and select **Void entry**. Only owners and admins see this button.
+2. Enter a **Reason** and select **Void payment**.
+
+The entry stays in the list marked **Voided** with the reason, and the balance due goes back up. Only payments with no refunds can be voided.
+
+<Callout variant="warning" title="Void or refund?">
+  **Void entry** is for money that never changed hands. **Refund** is for money
+  you really received and are now giving back. Choose the right one so your
+  records match your cash drawer.
+</Callout>
+
+## Refund a Payment
+
+To return money to a guest:
+
+1. Find the payment in the **Payments** list and select **Refund**. Only owners and admins see this button.
+2. Choose the **Refund method**. It starts as the original method, but you can change it, for example refund a card payment in cash.
+3. Check the **Amount**. It fills in with the amount still refundable. Lower it for a partial refund.
+4. Enter a **Reason**. Add a **Reference** if the refund has one.
+5. Select **Save refund**.
+
+The refund appears under its payment. The invoice shows **Refunded** and a refund status badge: **partially refunded** or **fully refunded**. **Paid (net)** and **Balance due** update to reflect the money returned. You can refund the same payment several times until the whole amount is returned.
+
+Refunds cannot be undone. If you refunded too much by mistake, record a new payment for the difference.
+
+## Payments and the Dashboard
+
+**Payments received** on the dashboard counts payments minus refunds in the selected date range. See [Dashboard](/docs/dashboard).

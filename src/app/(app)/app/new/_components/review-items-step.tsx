@@ -11,7 +11,9 @@ import {
   SelectTrigger,
   SelectValue
 } from '~/components/ui/select'
-import { formatCurrency } from '~/lib/format-currency'
+import { getCountry, isCountryCode } from '~/lib/country'
+import { currencyDigits, currencySymbol, moneyInputStep } from '~/lib/currency'
+import { moneyString } from '~/lib/money'
 import type { CreateRestaurantWithMenuForm } from '../../../actions/restaurants.validation'
 
 const MENU_ITEM_TYPES = ['veg', 'non_veg', 'egg', 'vegan'] as const
@@ -19,12 +21,6 @@ const MENU_ITEM_TYPES = ['veg', 'non_veg', 'egg', 'vegan'] as const
 const formatType = (type: string) => {
   if (type === 'non_veg') return 'Non-Veg'
   return type.charAt(0).toUpperCase() + type.slice(1)
-}
-
-const currencyPrefixFromCode = (currencyCode: string) => {
-  const formatted = formatCurrency(currencyCode, 0)
-  const prefix = formatted.replace(/[0-9\s.,-].*$/, '').trim()
-  return prefix || currencyCode
 }
 
 export function ReviewItemsStep({
@@ -42,7 +38,10 @@ export function ReviewItemsStep({
     formState: { errors }
   } = useFormContext<CreateRestaurantWithMenuForm>()
 
-  const currencyCode = watch('currencyCode') || 'USD'
+  const country = watch('country')
+  const currencyCode = isCountryCode(country)
+    ? getCountry(country).currencyCode
+    : 'USD'
 
   const { fields, append, remove } = useFieldArray({
     control,
@@ -66,7 +65,7 @@ export function ReviewItemsStep({
           onClick={() =>
             append({
               name: '',
-              price: 0,
+              price: '',
               type: 'veg',
               category: { name: 'General' },
               description: ''
@@ -85,8 +84,8 @@ export function ReviewItemsStep({
             </div>
             <h3 className="text-sm font-semibold">No items found</h3>
             <p className="text-muted-foreground mt-1 max-w-sm text-sm">
-              The AI couldn't extract any items, or you skipped the upload. You
-              can add items manually or create the restaurant empty.
+              The AI couldn&apos;t extract any items, or you skipped the upload.
+              You can add items manually or create the restaurant empty.
             </p>
           </div>
         ) : (
@@ -129,16 +128,18 @@ export function ReviewItemsStep({
                     <div className="relative col-span-6 flex flex-col justify-start md:col-span-2">
                       <div className="relative">
                         <span className="text-muted-foreground absolute top-1/2 left-2.5 -translate-y-1/2 text-sm">
-                          {currencyPrefixFromCode(currencyCode)}
+                          {currencySymbol(currencyCode)}
                         </span>
                         <Input
                           type="number"
-                          step="0.01"
+                          inputMode="decimal"
+                          step={moneyInputStep(currencyCode)}
                           className={`hover:border-border focus-visible:border-ring h-9 border-transparent bg-transparent pl-6 text-sm font-medium ${priceError ? 'border-destructive/50 bg-destructive/10' : ''}`}
-                          placeholder="0.00"
-                          {...register(`menuItems.${index}.price` as const, {
-                            valueAsNumber: true
-                          })}
+                          placeholder={moneyString(
+                            0,
+                            currencyDigits(currencyCode)
+                          )}
+                          {...register(`menuItems.${index}.price` as const)}
                         />
                       </div>
                     </div>
