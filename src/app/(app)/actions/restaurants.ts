@@ -25,6 +25,7 @@ import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { setupIndiaTaxConfig } from '~/lib/setup-india-tax-config'
 import {
   assertOwnedR2Key,
+  assertPersistableImageValue,
   confirmUpload,
   deleteOwnedFile,
   isR2Configured,
@@ -387,6 +388,7 @@ export const updateRestaurantSettingsAction = authActionClient
         }
 
         await assertCanManageRestaurant(restaurant.id, user.id)
+        assertPersistableImageValue(parsedInput.logoUrl)
 
         const country = getCountry(restaurant.country)
         const countryIssue = countryFieldIssues(country.code, parsedInput)[0]

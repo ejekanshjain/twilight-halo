@@ -19,6 +19,8 @@ import {
 } from '~/lib/constants'
 import {
   addressSchema,
+  imageUrlStringValidation,
+  imageUrlValidation,
   optionalTextValidation,
   slugifyName,
   slugValidation,
@@ -231,5 +233,80 @@ describe('text and integer ceilings', () => {
       expect('country' in result.data).toBe(false)
       expect('currencyCode' in result.data).toBe(false)
     }
+  })
+})
+
+describe('image URL fields', () => {
+  const r2Key = 'uploads/restaurants/restaurant_abc/logo.png'
+  const dataUrl = 'data:image/png;base64,abc'
+
+  test('accepts an R2 object key and a data image URL', () => {
+    expect(imageUrlStringValidation.parse(r2Key)).toBe(r2Key)
+    expect(imageUrlStringValidation.parse(dataUrl)).toBe(dataUrl)
+    expect(imageUrlValidation.parse('')).toBe('')
+    expect(imageUrlValidation.parse(undefined)).toBeUndefined()
+  })
+
+  test('rejects external https URLs that would crash next/image', () => {
+    expect(
+      imageUrlStringValidation.safeParse('https://evil.example/photo.jpg')
+        .success
+    ).toBe(false)
+    expect(
+      upsertMenuItemSchema.safeParse({
+        restaurantId: 'restaurant_x',
+        name: 'Item',
+        type: 'veg',
+        price: '10',
+        imageUrls: ['https://evil.example/photo.jpg']
+      }).success
+    ).toBe(false)
+    expect(
+      upsertCategorySchema.safeParse({
+        restaurantId: 'restaurant_x',
+        name: 'Cat',
+        imageUrl: 'https://evil.example/photo.jpg'
+      }).success
+    ).toBe(false)
+    expect(
+      updateRestaurantSettingsSchema.safeParse({
+        id: 'restaurant_x',
+        name: 'Cafe',
+        slug: 'cafe',
+        phone: '9876543210',
+        email: 'cafe@example.com',
+        addressLine1: '1 St',
+        city: 'Mumbai',
+        postalCode: '400001',
+        timezone: 'Asia/Kolkata',
+        taxRounding: 'line',
+        roundingMode: 'half_up',
+        logoUrl: 'https://evil.example/logo.jpg',
+        enableOrdering: false,
+        enablePayment: false
+      }).success
+    ).toBe(false)
+  })
+
+  test('rejects non-image data URLs, scripts, and path traversal', () => {
+    expect(
+      imageUrlStringValidation.safeParse('data:text/html;base64,PHNjcmlwdD4=')
+        .success
+    ).toBe(false)
+    expect(
+      imageUrlStringValidation.safeParse('data:image/svg+xml;base64,PHN2Zz4=')
+        .success
+    ).toBe(false)
+    expect(
+      imageUrlStringValidation.safeParse('javascript:alert(1)').success
+    ).toBe(false)
+    expect(
+      imageUrlStringValidation.safeParse(
+        'uploads/restaurants/restaurant_abc/../other/logo.png'
+      ).success
+    ).toBe(false)
+    expect(
+      imageUrlStringValidation.safeParse('http://evil.example/x.jpg').success
+    ).toBe(false)
   })
 })

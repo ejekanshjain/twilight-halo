@@ -18,6 +18,11 @@ import {
   type R2UploadMimeType
 } from './constants'
 import { AppError, AppErrorCode } from './errors'
+import {
+  canPersistImageValue,
+  isDataImageUrl,
+  isR2ObjectKey
+} from './image-url'
 
 /*
 R2 Policy need to be set
@@ -284,29 +289,51 @@ export async function confirmUpload(
 }
 
 /**
- * Returns true when `value` is an R2 object key: not a base64 data URL,
- * not an absolute https URL, and not null/undefined.
+ * Returns true when `value` is an R2 object key
+ * (`uploads/restaurants/<restaurantId>/<file>.<ext>`).
  */
 export function isR2Key(value: string | null | undefined): value is string {
-  return !!value && !value.startsWith('data:') && !value.startsWith('https://')
+  return !!value && isR2ObjectKey(value)
+}
+
+/**
+ * Rejects image values that must not be written to a resource.
+ *
+ * Format is already constrained by `imageUrlStringValidation`. This check
+ * blocks `data:` URLs when R2 is configured so they cannot skip the storage
+ * quota. Owned-key checks stay in {@link assertOwnedR2Key}.
+ */
+export function assertPersistableImageValue(
+  value: string | null | undefined
+): void {
+  if (!value) return
+  if (canPersistImageValue(value, isR2Configured())) return
+  throw new AppError(
+    AppErrorCode.BAD_REQUEST,
+    'Upload an image file. Embedded images are not stored.'
+  )
 }
 
 /**
  * Resolves a stored image value to a renderable URL.
  *
- * Image fields (`logoUrl`, `imageUrl`, etc.) hold one of four shapes:
+ * Image fields (`logoUrl`, `imageUrl`, etc.) hold one of:
  * - R2 object key (prod) → prepends `R2_PUBLIC_URL`
- * - `data:` base64 string (dev, no R2 credentials) → returned as-is
- * - `https://` absolute URL (external) → returned as-is
- * - `null` / `undefined` → returns `null`
+ * - `data:image/*;base64,...` (dev, no R2 credentials) → returned as-is
+ * - `https://` absolute URL (legacy seed) → returned as-is
+ * - anything else, including `javascript:` and non-image `data:` → `null`
  */
 export function resolveImageUrl(
   value: string | null | undefined
 ): string | null {
   if (!value) return null
-  if (!isR2Key(value)) return value
-  if (!isR2Configured()) return null
-  return `${env.R2_PUBLIC_URL}/${value}`
+  if (isR2ObjectKey(value)) {
+    if (!isR2Configured()) return null
+    return `${env.R2_PUBLIC_URL}/${value}`
+  }
+  if (isDataImageUrl(value)) return value
+  if (value.startsWith('https://')) return value
+  return null
 }
 
 /**

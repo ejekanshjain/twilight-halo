@@ -35,6 +35,7 @@ import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
 import {
   assertOwnedR2Key,
+  assertPersistableImageValue,
   confirmUpload,
   deleteOwnedFile,
   isR2Configured,
@@ -58,6 +59,9 @@ export const upsertMenuItemAction = authActionClient
       const imageUrls = (rawImageUrls ?? []).filter(url => url.trim() !== '')
 
       await assertCanManageRestaurant(data.restaurantId, user.id)
+      for (const url of imageUrls) {
+        assertPersistableImageValue(url)
+      }
 
       const restaurant = await db.query.restaurantsTable.findFirst({
         where: eq(restaurantsTable.id, data.restaurantId),

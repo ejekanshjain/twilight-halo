@@ -125,8 +125,8 @@ export const MAX_REPORT_ROWS = 5000
 export const MAX_DESCRIPTION_LENGTH = 2_000
 
 /**
- * Image URL / storage key ceiling.
- * Covers R2 keys, https URLs, and base64 data URLs for the max upload size.
+ * Image value ceiling.
+ * Covers R2 object keys and base64 data URLs for the max upload size.
  */
 export const MAX_IMAGE_URL_LENGTH =
   Math.ceil(MAX_FILE_SIZE_BYTES * (4 / 3)) + 64

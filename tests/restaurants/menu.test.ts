@@ -21,6 +21,7 @@ import {
   MAX_MENU_IMPORT_IMAGES,
   MAX_MENU_ITEM_IMAGES
 } from '~/lib/constants'
+import { isR2Configured } from '~/lib/storage'
 import {
   asAnonymous,
   asUser,
@@ -796,6 +797,60 @@ describe('menu security (IDOR, auth, scoping)', () => {
       where: eq(fileUploadsTable.key, upload.key)
     })
     expect(confirmed?.isTemp).toBe(false)
+  })
+
+  test('category and menu item saves reject an external image URL', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+    const remote = 'https://evil.example/photo.jpg'
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertCategoryAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Remote Image',
+          imageUrl: remote,
+          sortOrder: 0
+        })
+      )
+    )
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertMenuItemAction({
+          id: ops.menuItem.id,
+          restaurantId: ws.restaurant.id,
+          name: ops.menuItem.name,
+          status: 'active',
+          type: 'veg',
+          categoryId: ops.category.id,
+          price: '1',
+          isAvailable: true,
+          isFeatured: false,
+          sortOrder: 0,
+          isTaxable: false,
+          imageUrls: [remote]
+        })
+      )
+    )
+  })
+
+  test('category save accepts a data image URL when R2 is off', async () => {
+    if (isR2Configured()) return
+
+    const ws = await fx.workspace({ plan: 'pro' })
+    const dataUrl = 'data:image/png;base64,abc'
+
+    const created = await asUser(ws.owner, () =>
+      upsertCategoryAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Embedded Image',
+        imageUrl: dataUrl,
+        sortOrder: 0
+      })
+    )
+    expectData(created)
+    expect(created.data.imageUrl).toBe(dataUrl)
   })
 
   test("menu item save rejects another restaurant's category and tax class", async () => {

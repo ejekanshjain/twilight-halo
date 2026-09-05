@@ -16,6 +16,7 @@ import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
 import {
   assertOwnedR2Key,
+  assertPersistableImageValue,
   confirmUpload,
   deleteOwnedFile,
   isR2Configured,
@@ -37,6 +38,7 @@ export const upsertCategoryAction = authActionClient
         const { id, ...data } = parsedInput
 
         await assertCanManageRestaurant(data.restaurantId, user.id)
+        assertPersistableImageValue(data.imageUrl)
 
         const nameTaken = await db.query.menuCategoriesTable.findFirst({
           where: and(
