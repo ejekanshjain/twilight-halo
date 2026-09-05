@@ -16,7 +16,8 @@ import { AppError, AppErrorCode } from '~/lib/errors'
 function dailyWindow(now = new Date()) {
   return {
     now,
-    cutoff: new Date(now.getTime() - AI_DAILY_WINDOW_MS)
+    nowIso: now.toISOString(),
+    cutoffIso: new Date(now.getTime() - AI_DAILY_WINDOW_MS).toISOString()
   }
 }
 
@@ -44,7 +45,7 @@ function retryInMessage(windowStartedAt: Date | undefined, now: Date) {
  * rolling 24-hour cap is already used.
  */
 export async function claimThemeGenerationSlot(restaurantId: string) {
-  const { now, cutoff } = dailyWindow()
+  const { now, nowIso, cutoffIso } = dailyWindow()
   const table = restaurantThemeGenerationCountsTable
 
   const [row] = await db
@@ -57,11 +58,11 @@ export async function claimThemeGenerationSlot(restaurantId: string) {
     .onConflictDoUpdate({
       target: table.restaurantId,
       set: {
-        generationCount: sql`case when ${table.windowStartedAt} <= ${cutoff} then 1 else ${table.generationCount} + 1 end`,
-        windowStartedAt: sql`case when ${table.windowStartedAt} <= ${cutoff} then ${now} else ${table.windowStartedAt} end`,
+        generationCount: sql`case when ${table.windowStartedAt} <= ${cutoffIso} then 1 else ${table.generationCount} + 1 end`,
+        windowStartedAt: sql`case when ${table.windowStartedAt} <= ${cutoffIso} then ${nowIso} else ${table.windowStartedAt} end`,
         updatedAt: now
       },
-      setWhere: sql`${table.windowStartedAt} <= ${cutoff} or ${table.generationCount} < ${MAX_THEME_GENERATIONS_PER_DAY}`
+      setWhere: sql`${table.windowStartedAt} <= ${cutoffIso} or ${table.generationCount} < ${MAX_THEME_GENERATIONS_PER_DAY}`
     })
     .returning({ generationCount: table.generationCount })
 
@@ -84,7 +85,7 @@ export async function claimThemeGenerationSlot(restaurantId: string) {
  * 24-hour cap is already used.
  */
 export async function claimMenuImportSlot(userId: string) {
-  const { now, cutoff } = dailyWindow()
+  const { now, nowIso, cutoffIso } = dailyWindow()
   const table = userMenuImportCountsTable
 
   const [row] = await db
@@ -97,11 +98,11 @@ export async function claimMenuImportSlot(userId: string) {
     .onConflictDoUpdate({
       target: table.userId,
       set: {
-        importCount: sql`case when ${table.windowStartedAt} <= ${cutoff} then 1 else ${table.importCount} + 1 end`,
-        windowStartedAt: sql`case when ${table.windowStartedAt} <= ${cutoff} then ${now} else ${table.windowStartedAt} end`,
+        importCount: sql`case when ${table.windowStartedAt} <= ${cutoffIso} then 1 else ${table.importCount} + 1 end`,
+        windowStartedAt: sql`case when ${table.windowStartedAt} <= ${cutoffIso} then ${nowIso} else ${table.windowStartedAt} end`,
         updatedAt: now
       },
-      setWhere: sql`${table.windowStartedAt} <= ${cutoff} or ${table.importCount} < ${MAX_MENU_IMPORTS_PER_DAY}`
+      setWhere: sql`${table.windowStartedAt} <= ${cutoffIso} or ${table.importCount} < ${MAX_MENU_IMPORTS_PER_DAY}`
     })
     .returning({ importCount: table.importCount })
 
