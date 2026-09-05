@@ -10,6 +10,7 @@ import {
   UserCog,
   XCircle
 } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import {
   parseAsInteger,
   parseAsJson,
@@ -102,6 +103,7 @@ function getInitials(name: string, email: string) {
 export function MembersContent({ restaurantId }: { restaurantId: string }) {
   const { timezone } = useRestaurantContext()
   const queryClient = useQueryClient()
+  const router = useRouter()
 
   // Members query state
   const [memberQuery, setMemberQuery] = useQueryStates(
@@ -174,9 +176,12 @@ export function MembersContent({ restaurantId }: { restaurantId: string }) {
   )
 
   const handleRemoveMember = async (member: MemberRow) => {
+    const leaving = member.isSelf
     if (
       !confirm(
-        `Remove ${member.name} from the restaurant? They will lose access immediately.`
+        leaving
+          ? 'Leave this restaurant? You will lose access immediately.'
+          : `Remove ${member.name} from the restaurant? They will lose access immediately.`
       )
     )
       return
@@ -187,6 +192,12 @@ export function MembersContent({ restaurantId }: { restaurantId: string }) {
     })
 
     if (toastIfActionFailed(result)) return
+
+    if (leaving) {
+      toastSuccessMessage('You left the restaurant')
+      router.push('/app')
+      return
+    }
 
     toastSuccessMessage(`${member.name} removed from the restaurant`)
     void refetchMembers()
@@ -297,6 +308,7 @@ export function MembersContent({ restaurantId }: { restaurantId: string }) {
             <span className="text-muted-foreground text-xs italic">Owner</span>
           )
         }
+
         return (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -306,25 +318,30 @@ export function MembersContent({ restaurantId }: { restaurantId: string }) {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <ChangeRoleDialog
-                restaurantId={restaurantId}
-                membershipId={row.original.id}
-                memberName={row.original.name}
-                currentRole={row.original.role === 'admin' ? 'admin' : 'staff'}
-              >
-                <DropdownMenuItem onSelect={e => e.preventDefault()}>
-                  <UserCog className="mr-2 h-4 w-4" />
-                  Change role
-                </DropdownMenuItem>
-              </ChangeRoleDialog>
-              <DropdownMenuSeparator />
+              {!row.original.isSelf ? (
+                <ChangeRoleDialog
+                  restaurantId={restaurantId}
+                  membershipId={row.original.id}
+                  memberName={row.original.name}
+                  currentRole={
+                    row.original.role === 'admin' ? 'admin' : 'staff'
+                  }
+                >
+                  <DropdownMenuItem onSelect={e => e.preventDefault()}>
+                    <UserCog className="mr-2 h-4 w-4" />
+                    Change role
+                  </DropdownMenuItem>
+                </ChangeRoleDialog>
+              ) : null}
+              {!row.original.isSelf ? <DropdownMenuSeparator /> : null}
               <DropdownMenuItem
                 className="text-destructive"
                 onClick={() => handleRemoveMember(row.original)}
-                disabled={row.original.isSelf}
               >
                 <Trash2 className="mr-2 h-4 w-4" />
-                Remove from restaurant
+                {row.original.isSelf
+                  ? 'Leave restaurant'
+                  : 'Remove from restaurant'}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

@@ -579,6 +579,13 @@ export const changeMemberRoleAction = authActionClient
           return target
         }
 
+        if (target.userId === user.id) {
+          throw new AppError(
+            AppErrorCode.FORBIDDEN,
+            'You cannot change your own role. Ask the owner to change it.'
+          )
+        }
+
         const [updated] = await db
           .update(restaurantUsersTable)
           .set({ role })
@@ -639,13 +646,6 @@ export const removeMemberAction = authActionClient
             throw new AppError(
               AppErrorCode.FORBIDDEN,
               'You cannot remove the primary owner. Transfer ownership to another member first.'
-            )
-          }
-
-          if (target.userId === user.id) {
-            throw new AppError(
-              AppErrorCode.BAD_REQUEST,
-              'You cannot remove yourself. Ask another owner to remove you instead.'
             )
           }
 

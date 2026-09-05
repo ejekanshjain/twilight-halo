@@ -28,6 +28,14 @@ import {
 } from './lib'
 import { checkoutSchema } from './order.validation'
 
+/**
+ * Find or open the table's active session inside the order transaction.
+ *
+ * Locks the open session row so a concurrent close cannot end it after we
+ * read it and before the order insert commits. Close takes the same row lock,
+ * so the two serialize: either the order lands on a still-open session, or
+ * this lookup sees no open row and opens a new one.
+ */
 async function getOrCreateActiveTableSession(
   tx: DbTx,
   input: {
@@ -39,17 +47,21 @@ async function getOrCreateActiveTableSession(
     customerEmail?: string
   }
 ) {
-  const existing = await tx.query.restaurantTableSessionsTable.findFirst({
-    where: and(
-      eq(restaurantTableSessionsTable.restaurantId, input.restaurantId),
-      eq(restaurantTableSessionsTable.tableId, input.tableId),
-      isNull(restaurantTableSessionsTable.endedAt)
-    ),
-    columns: {
-      id: true,
-      guestSessionId: true
-    }
-  })
+  const [existing] = await tx
+    .select({
+      id: restaurantTableSessionsTable.id,
+      guestSessionId: restaurantTableSessionsTable.guestSessionId
+    })
+    .from(restaurantTableSessionsTable)
+    .where(
+      and(
+        eq(restaurantTableSessionsTable.restaurantId, input.restaurantId),
+        eq(restaurantTableSessionsTable.tableId, input.tableId),
+        isNull(restaurantTableSessionsTable.endedAt)
+      )
+    )
+    .for('update')
+    .limit(1)
 
   if (existing) {
     if (!existing.guestSessionId) {
@@ -268,6 +280,21 @@ export const createOrderAction = actionClient
 
           if (!order) {
             throw new AppError(AppErrorCode.INTERNAL, 'Failed to create order.')
+          }
+
+          const [attachedSession] = await tx
+            .select({
+              endedAt: restaurantTableSessionsTable.endedAt
+            })
+            .from(restaurantTableSessionsTable)
+            .where(eq(restaurantTableSessionsTable.id, sessionId))
+            .limit(1)
+
+          if (!attachedSession || attachedSession.endedAt) {
+            throw new AppError(
+              AppErrorCode.CONFLICT,
+              'This table session has ended. Place the order again.'
+            )
           }
 
           for (let i = 0; i < cartItems.length; i++) {

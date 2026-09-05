@@ -458,6 +458,26 @@ export const createSessionOrderAction = authActionClient
         )
 
         return db.transaction(async tx => {
+          const [lockedSession] = await tx
+            .select({ id: restaurantTableSessionsTable.id })
+            .from(restaurantTableSessionsTable)
+            .where(
+              and(
+                eq(restaurantTableSessionsTable.id, sessionId),
+                eq(restaurantTableSessionsTable.restaurantId, restaurantId),
+                isNull(restaurantTableSessionsTable.endedAt)
+              )
+            )
+            .for('update')
+            .limit(1)
+
+          if (!lockedSession) {
+            throw new AppError(
+              AppErrorCode.NOT_FOUND,
+              'Active session not found.'
+            )
+          }
+
           const [order] = await tx
             .insert(salesOrdersTable)
             .values({

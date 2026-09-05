@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { eq } from 'drizzle-orm'
 import { cookies } from 'next/headers'
+import { closeTableSessionWithInvoiceAction } from '~/app/(app)/actions/invoices'
 import { getOrderByIdAction } from '~/app/(app)/actions/orders'
 import { upsertTaxClassAction } from '~/app/(app)/actions/tax-classes'
 import {
@@ -710,6 +711,54 @@ describe('public menu ordering (guest checkout)', () => {
     expect(Number(detail.data.total)).toBe(100)
     expect(Number(detail.data.items[0]!.unitPrice)).toBe(50)
     expect(detail.data.items[0]!.quantity).toBe(2)
+  })
+
+  test('guest checkout after a session close opens a new session instead of attaching to the closed one', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '35.00' })
+
+    const closed = await asUser(ws.staff, () =>
+      closeTableSessionWithInvoiceAction({
+        restaurantId: ws.restaurant.id,
+        sessionId: ops.session.id
+      })
+    )
+    expectData(closed)
+    expect(closed.data.session.endedAt).toBeTruthy()
+
+    const order = await asAnonymous(async () => {
+      await addToCart({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        itemId: ops.menuItem.id,
+        quantity: 1
+      })
+      return createOrderAction({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        customerName: 'After Close',
+        customerPhone: '9876543210'
+      })
+    })
+    expectData(order)
+
+    const detail = await asUser(ws.staff, () =>
+      getOrderByIdAction({
+        orderId: order.data.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(detail)
+    expect(detail.data.sessionId).toBeTruthy()
+    expect(detail.data.sessionId).not.toBe(ops.session.id)
+
+    const closedRow = await db.query.restaurantTableSessionsTable.findFirst({
+      where: eq(restaurantTableSessionsTable.id, ops.session.id)
+    })
+    expect(closedRow?.endedAt).toBeTruthy()
   })
 
   test('checkout persists customer notes and creates a table session when none is open', async () => {
