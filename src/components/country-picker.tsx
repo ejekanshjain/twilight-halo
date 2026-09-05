@@ -72,6 +72,8 @@ export function CountryPicker({
                 <CommandItem
                   key={country.code}
                   value={`${country.name} ${country.code} ${country.currencyCode}`}
+                  data-checked={country.code === value}
+                  className="grid grid-cols-[1rem_minmax(0,1fr)_2.5rem] items-center gap-2 [&>svg:last-child]:hidden"
                   onSelect={() => {
                     onChange(country.code)
                     setOpen(false)
@@ -79,12 +81,12 @@ export function CountryPicker({
                 >
                   <Check
                     className={cn(
-                      'mr-2 size-4',
+                      'size-4 justify-self-center',
                       country.code === value ? 'opacity-100' : 'opacity-0'
                     )}
                   />
                   <span className="truncate">{country.name}</span>
-                  <span className="text-muted-foreground ml-auto text-xs">
+                  <span className="text-muted-foreground text-right text-xs tabular-nums">
                     {country.currencyCode}
                   </span>
                 </CommandItem>

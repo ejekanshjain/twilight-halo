@@ -104,6 +104,8 @@ export function TimezonePicker({
                 <CommandItem
                   key={zone.name}
                   value={zone.search}
+                  data-checked={zone.name === value}
+                  className="grid grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-2 [&>svg:last-child]:hidden"
                   onSelect={() => {
                     onChange(zone.name)
                     setOpen(false)
@@ -111,12 +113,12 @@ export function TimezonePicker({
                 >
                   <Check
                     className={cn(
-                      'mr-2 size-4',
+                      'size-4 justify-self-center',
                       zone.name === value ? 'opacity-100' : 'opacity-0'
                     )}
                   />
                   <span className="truncate">{zone.name}</span>
-                  <span className="text-muted-foreground ml-auto text-xs">
+                  <span className="text-muted-foreground text-right text-xs tabular-nums">
                     {zone.offset}
                   </span>
                 </CommandItem>

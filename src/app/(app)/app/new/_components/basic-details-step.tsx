@@ -14,13 +14,16 @@ import {
 } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { getCountry, isCountryCode } from '~/lib/country'
+import { slugifyName } from '~/lib/validations'
 import type { CreateRestaurantWithMenuForm } from '../../../actions/restaurants.validation'
 
 export function BasicDetailsStep({
   isInitial,
+  hasRestaurants = false,
   onNext
 }: {
   isInitial: boolean
+  hasRestaurants?: boolean
   onNext: () => void
 }) {
   const router = useRouter()
@@ -28,22 +31,35 @@ export function BasicDetailsStep({
     register,
     control,
     formState: { errors },
-    getFieldState,
+    getValues,
     setValue,
     trigger
   } = useFormContext<CreateRestaurantWithMenuForm>()
+  const name = useWatch({ control, name: 'name' })
   const country = useWatch({ control, name: 'country' })
   const countryInfo = isCountryCode(country) ? getCountry(country) : null
+  const slugRegister = register('slug')
 
-  // Follow the country's default timezone until you pick one by hand. The
-  // initial country keeps the browser zone, which is closer for a local owner.
+  // Follow the name until the slug field is typed in. Skip validation while
+  // the derived slug is empty so the form does not open with "Slug is required".
+  const slugEdited = useRef(false)
+  useEffect(() => {
+    if (!isInitial || slugEdited.current) return
+    const next = slugifyName(name ?? '')
+    if (getValues('slug') === next) return
+    setValue('slug', next, { shouldValidate: next.length > 0 })
+  }, [name, isInitial, getValues, setValue])
+
+  // Follow the country's default zone until you pick one in the timezone
+  // picker. The initial country keeps the browser zone.
+  const timezoneEdited = useRef(false)
   const previousCountry = useRef(country)
   useEffect(() => {
     if (previousCountry.current === country) return
     previousCountry.current = country
-    if (!countryInfo || getFieldState('timezone').isDirty) return
+    if (!countryInfo || timezoneEdited.current) return
     setValue('timezone', countryInfo.defaultTimeZone, { shouldValidate: true })
-  }, [country, countryInfo, getFieldState, setValue])
+  }, [country, countryInfo, setValue])
 
   const handleContinue = async () => {
     const isStepValid = await trigger([
@@ -95,8 +111,12 @@ export function BasicDetailsStep({
                 <FieldTitle>URL Slug</FieldTitle>
                 <Input
                   placeholder="e.g. moonlight-diner"
-                  {...register('slug')}
+                  {...slugRegister}
                   aria-invalid={!!errors.slug}
+                  onChange={event => {
+                    slugEdited.current = true
+                    void slugRegister.onChange(event)
+                  }}
                 />
                 <FieldError errors={[errors.slug]} />
               </FieldContent>
@@ -276,7 +296,10 @@ export function BasicDetailsStep({
                   render={({ field }) => (
                     <TimezonePicker
                       value={field.value}
-                      onChange={field.onChange}
+                      onChange={value => {
+                        timezoneEdited.current = true
+                        field.onChange(value)
+                      }}
                       invalid={!!errors.timezone}
                     />
                   )}
@@ -337,7 +360,11 @@ export function BasicDetailsStep({
       </section>
 
       <div className="bg-background/95 sticky bottom-0 flex justify-end gap-3 border-t py-4 backdrop-blur">
-        <Button variant="outline" type="button" onClick={() => router.back()}>
+        <Button
+          variant="outline"
+          type="button"
+          onClick={() => (hasRestaurants ? router.push('/app') : router.back())}
+        >
           Cancel
         </Button>
         {!isInitial ? (

@@ -3,7 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useAction } from 'next-safe-action/hooks'
 import { useEffect, useRef, useState, useTransition } from 'react'
-import { FormProvider, useForm, useWatch } from 'react-hook-form'
+import { FormProvider, useForm } from 'react-hook-form'
 import { browserTimeZone } from '~/components/timezone-picker'
 import { Badge } from '~/components/ui/badge'
 import {
@@ -27,12 +27,14 @@ export function NewRestaurantForm({
   initialData,
   defaultEmail,
   defaultPhone,
-  onSuccess
+  onSuccess,
+  hasRestaurants = false
 }: {
   initialData?: CreateRestaurantWithMenuForm
   defaultEmail?: string
   defaultPhone?: string
   onSuccess?: () => void
+  hasRestaurants?: boolean
 }) {
   const [step, setStep] = useState<1 | 2 | 3>(1)
 
@@ -73,17 +75,6 @@ export function NewRestaurantForm({
       previewsRef.current.forEach(url => URL.revokeObjectURL(url))
     }
   }, [])
-
-  const name = useWatch({ control: form.control, name: 'name' })
-  useEffect(() => {
-    if (name && !initialData && !form.getValues('slug')) {
-      const suggestedSlug = name
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/(^-|-$)/g, '')
-      form.setValue('slug', suggestedSlug, { shouldValidate: true })
-    }
-  }, [name, initialData, form])
 
   const { execute: upsert, isExecuting: isSaving } = useAction(
     createRestaurantAction,
@@ -188,6 +179,7 @@ export function NewRestaurantForm({
           {step === 1 && (
             <BasicDetailsStep
               isInitial={!initialData}
+              hasRestaurants={hasRestaurants}
               onNext={() => setStep(2)}
             />
           )}
