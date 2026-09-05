@@ -35,7 +35,7 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     serverActions: {
-      bodySizeLimit: env.APP_ENV === 'production' ? undefined : '64mb'
+      bodySizeLimit: '32mb'
     },
     mdxRs: {
       mdxType: 'gfm'
