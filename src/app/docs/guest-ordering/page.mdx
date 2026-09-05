@@ -1,3 +1,4 @@
+import { MAX_CART_TOTAL_ITEMS, MAX_ORDER_ITEM_QUANTITY } from '~/lib/constants'
 import { Callout } from '../_components/callout'
 import { DocsRestaurantLink } from '../_components/restaurant-link'
 
@@ -33,7 +34,7 @@ Only items with the status **Active** appear. See [Menu Items](/docs/menu-manage
 
 If **Online Ordering** is on for your restaurant, guests can add items to a cart:
 
-1. Tap **Add** on an item, or the plus and minus buttons to change the quantity. A guest can add up to 20 of one item and up to 20 different items.
+1. Tap **Add** on an item, or the plus and minus buttons to change the quantity. A guest can add up to {MAX_ORDER_ITEM_QUANTITY} of one item and up to {MAX_CART_TOTAL_ITEMS} different items.
 2. Items with add-ons open a window where the guest picks options, such as a size or toppings, before adding. Required groups must have a choice. See [Add-ons and Options](/docs/add-ons).
 3. Tap **Cart** to review the order, change quantities, or remove items.
 4. Tap **Checkout** and fill in:

@@ -11,9 +11,6 @@
 // CART CONFIGURATION
 // ============================================
 
-/** Maximum quantity allowed for a single cart item */
-export const MAX_CART_ITEM_QUANTITY = 20
-
 /** Maximum total number of items in cart (different items) */
 export const MAX_CART_TOTAL_ITEMS = 20
 
@@ -94,6 +91,9 @@ export const MAX_FILTER_VALUES = 100
 
 /* Line items accepted on a single staff-created order */
 export const MAX_ORDER_ITEMS = 100
+
+/* Quantity on one cart line, staff-placed order line, or edited order line */
+export const MAX_ORDER_ITEM_QUANTITY = 99
 
 /* Add-ons accepted on a single order or cart line item */
 export const MAX_LINE_ITEM_ADD_ONS = 50

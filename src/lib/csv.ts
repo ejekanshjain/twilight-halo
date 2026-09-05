@@ -1,3 +1,4 @@
+import { stringExcel } from '@json2csv/formatters'
 import { Parser } from '@json2csv/plainjs'
 
 /** One CSV column: the header text and how to read the cell from a row. */
@@ -10,8 +11,9 @@ export type CsvColumn<T extends object> = {
  * Build a UTF-8 CSV document from typed rows with `@json2csv/plainjs`.
  *
  * The output starts with a UTF-8 BOM so Excel reads currency symbols and
- * accented names correctly. Pure and dependency-free beyond the parser, so the
- * browser can build downloads from data it already holds.
+ * accented names correctly. String cells use the Excel string formatter so a
+ * value like `=HYPERLINK(...)` stays text instead of becoming a formula.
+ * The browser can build downloads from data it already holds.
  */
 export function toCsv<T extends object>(
   columns: CsvColumn<T>[],
@@ -20,6 +22,9 @@ export function toCsv<T extends object>(
   return new Parser<T, T>({
     fields: columns,
     withBOM: true,
-    eol: '\n'
+    eol: '\n',
+    formatters: {
+      string: stringExcel
+    }
   }).parse(rows)
 }

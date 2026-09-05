@@ -17,7 +17,10 @@ import { start } from 'workflow/api'
 import { z } from 'zod'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
-import { restaurantInvitationStatusEnum } from '~/db/enums'
+import {
+  restaurantInvitationStatusEnum,
+  restaurantUserRoleEnum
+} from '~/db/enums'
 import {
   restaurantInvitationsTable,
   restaurantUsersTable,
@@ -71,7 +74,10 @@ export const getMembersAction = authActionClient
       search: optionalStringValidation,
       filters: z
         .object({
-          role: z.array(z.string()).max(MAX_FILTER_VALUES).optional()
+          role: z
+            .array(z.enum(restaurantUserRoleEnum.enumValues))
+            .max(MAX_FILTER_VALUES)
+            .optional()
         })
         .optional()
     })
@@ -101,7 +107,7 @@ export const getMembersAction = authActionClient
               )
             : undefined,
           filters?.role && filters.role.length > 0
-            ? inArray(restaurantUsersTable.role, filters.role as any)
+            ? inArray(restaurantUsersTable.role, filters.role)
             : undefined
         )
 

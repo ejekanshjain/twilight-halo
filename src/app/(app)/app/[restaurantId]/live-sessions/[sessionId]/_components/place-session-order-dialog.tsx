@@ -35,6 +35,7 @@ import {
 } from '~/components/ui/input-group'
 import { Textarea } from '~/components/ui/textarea'
 import { resolveAddOnSelection } from '~/lib/add-ons'
+import { MAX_ORDER_ITEM_QUANTITY } from '~/lib/constants'
 import { currencyDigits } from '~/lib/currency'
 import { formatCurrency } from '~/lib/format-currency'
 import { money } from '~/lib/money'
@@ -158,7 +159,7 @@ export function PlaceSessionOrderDialog({
       ?.quantity ?? 0
 
   const setSimpleQuantity = (item: OrderableItem, quantity: number) => {
-    const clamped = Math.max(0, Math.min(99, quantity))
+    const clamped = Math.max(0, Math.min(MAX_ORDER_ITEM_QUANTITY, quantity))
     setLines(prev => {
       const existing = prev.find(
         line => line.menuItemId === item.id && !line.addOns.length
@@ -223,7 +224,13 @@ export function PlaceSessionOrderDialog({
       if (existing) {
         return prev.map(line =>
           line.id === existing.id
-            ? { ...line, quantity: Math.min(99, line.quantity + quantity) }
+            ? {
+                ...line,
+                quantity: Math.min(
+                  MAX_ORDER_ITEM_QUANTITY,
+                  line.quantity + quantity
+                )
+              }
             : line
         )
       }
@@ -248,7 +255,10 @@ export function PlaceSessionOrderDialog({
         ? prev.filter(line => line.id !== lineId)
         : prev.map(line =>
             line.id === lineId
-              ? { ...line, quantity: Math.min(99, quantity) }
+              ? {
+                  ...line,
+                  quantity: Math.min(MAX_ORDER_ITEM_QUANTITY, quantity)
+                }
               : line
           )
     )
@@ -363,6 +373,7 @@ export function PlaceSessionOrderDialog({
                               onClick={() =>
                                 setSimpleQuantity(item, quantity + 1)
                               }
+                              disabled={quantity >= MAX_ORDER_ITEM_QUANTITY}
                             >
                               <Plus className="size-3.5" aria-hidden />
                             </Button>
@@ -456,6 +467,7 @@ export function PlaceSessionOrderDialog({
                           onClick={() =>
                             setLineQuantity(line.id, line.quantity + 1)
                           }
+                          disabled={line.quantity >= MAX_ORDER_ITEM_QUANTITY}
                         >
                           <Plus className="size-3" aria-hidden />
                         </Button>
@@ -553,7 +565,7 @@ export function PlaceSessionOrderDialog({
         currencyCode={currencyCode}
         busy={isPending}
         confirmLabel="Add to order"
-        maxQuantity={99}
+        maxQuantity={MAX_ORDER_ITEM_QUANTITY}
         onAdd={addCustomLine}
       />
     </>

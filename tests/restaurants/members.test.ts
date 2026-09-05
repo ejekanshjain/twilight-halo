@@ -981,6 +981,39 @@ describe('members security (IDOR, scoping)', () => {
     )
   })
 
+  test('getMembers rejects an unknown role filter', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        getMembersAction({
+          restaurantId: ws.restaurant.id,
+          page: 1,
+          limit: 20,
+          // @ts-expect-error unknown roles must fail validation, not reach SQL
+          filters: { role: ['superadmin'] }
+        })
+      )
+    )
+  })
+
+  test('getMembers filters by a valid role', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const list = await asUser(ws.owner, () =>
+      getMembersAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 20,
+        filters: { role: ['staff'] }
+      })
+    )
+    expectData(list)
+    expect(list.data[0].every(m => m.role === 'staff')).toBe(true)
+    expect(list.data[0].some(m => m.userId === ws.staff.id)).toBe(true)
+    expect(list.data[1]).toBe(1)
+  })
+
   test('member list is restaurant-scoped', async () => {
     const a = await fx.workspace({ plan: 'pro' })
     const b = await fx.workspace({ plan: 'pro' })

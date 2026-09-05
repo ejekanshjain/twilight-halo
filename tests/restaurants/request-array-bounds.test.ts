@@ -7,7 +7,11 @@ import {
   startTableSessionAction
 } from '~/app/(app)/actions/live-sessions'
 import { getMenuItemsAction } from '~/app/(app)/actions/menu'
-import { getOrderByIdAction, getOrdersAction } from '~/app/(app)/actions/orders'
+import {
+  getOrderByIdAction,
+  getOrdersAction,
+  updateOrderItemsAction
+} from '~/app/(app)/actions/orders'
 import { createRestaurantAction } from '~/app/(app)/actions/restaurants'
 import { getReviews } from '~/app/(app)/actions/reviews'
 import {
@@ -20,6 +24,7 @@ import {
   MAX_INITIAL_MENU_ITEMS,
   MAX_INITIAL_TABLES,
   MAX_LINE_ITEM_ADD_ONS,
+  MAX_ORDER_ITEM_QUANTITY,
   MAX_ORDER_ITEMS
 } from '~/lib/constants'
 import {
@@ -121,6 +126,57 @@ describe('request array bounds', () => {
           menuItemId: ops.menuItem.id,
           quantity: 1
         }))
+      })
+    )
+    expectValidationError(result)
+  })
+
+  test('staff order rejects a quantity above the cap', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant)
+
+    const result = await asUser(ws.staff, () =>
+      createSessionOrderAction({
+        restaurantId: ws.restaurant.id,
+        sessionId: ops.session.id,
+        items: [
+          {
+            menuItemId: ops.menuItem.id,
+            quantity: MAX_ORDER_ITEM_QUANTITY + 1
+          }
+        ]
+      })
+    )
+    expectValidationError(result)
+  })
+
+  test('updateOrderItems rejects more line items than the cap', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const result = await asUser(ws.staff, () =>
+      updateOrderItemsAction({
+        orderId: 'ord_bounds',
+        restaurantId: ws.restaurant.id,
+        items: Array.from({ length: MAX_ORDER_ITEMS + 1 }, (_, i) => ({
+          id: `item_${i}`,
+          quantity: 1
+        }))
+      })
+    )
+    expectValidationError(result)
+  })
+
+  test('updateOrderItems rejects a quantity above the cap', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const result = await asUser(ws.staff, () =>
+      updateOrderItemsAction({
+        orderId: 'ord_bounds',
+        restaurantId: ws.restaurant.id,
+        items: [{ id: 'item_1', quantity: MAX_ORDER_ITEM_QUANTITY + 1 }]
       })
     )
     expectValidationError(result)

@@ -15,7 +15,7 @@ import {
 import { Separator } from '~/components/ui/separator'
 import { AddOnGroup, resolveAddOnSelection } from '~/lib/add-ons'
 import { cn } from '~/lib/cn'
-import { MAX_CART_ITEM_QUANTITY } from '~/lib/constants'
+import { MAX_ORDER_ITEM_QUANTITY } from '~/lib/constants'
 import { currencyDigits } from '~/lib/currency'
 import { formatCurrency } from '~/lib/format-currency'
 import { money } from '~/lib/money'
@@ -62,7 +62,7 @@ export function AddOnDialog({
   haptics = noopHaptics,
   showFooter = true,
   confirmLabel = 'Add to cart',
-  maxQuantity = MAX_CART_ITEM_QUANTITY
+  maxQuantity = MAX_ORDER_ITEM_QUANTITY
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
