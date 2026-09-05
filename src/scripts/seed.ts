@@ -327,6 +327,7 @@ export async function seedDatabase(database: typeof db = db) {
         roundingMode: 'half_up',
         enableOrdering: true,
         enablePayment: false,
+        logoUrl: 'https://images.unsplash.com/photo-1513104890138-7c749659a591',
         ownerId: user1Id
       },
       {
@@ -349,8 +350,7 @@ export async function seedDatabase(database: typeof db = db) {
         enablePayment: false,
         gstin: '27ABCDE1234F1Z5',
         pan: 'ABCDE1234F',
-        logoUrl:
-          'https://plus.unsplash.com/premium_photo-1684952851239-a9cc9567884e',
+        logoUrl: 'https://images.unsplash.com/photo-1501443762994-82bd5dace89a',
         ownerId: user2Id
       },
       {
@@ -372,6 +372,7 @@ export async function seedDatabase(database: typeof db = db) {
         enableOrdering: true,
         enablePayment: false,
         taxNumber: 'GB123456789',
+        logoUrl: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd',
         ownerId: user1Id
       }
     ])
@@ -571,101 +572,115 @@ export async function seedDatabase(database: typeof db = db) {
         id: menuCategory1Id,
         name: 'Appetizers',
         restaurantId: restaurant1Id,
-        sortOrder: 0
+        sortOrder: 0,
+        imageUrl: 'https://images.unsplash.com/photo-1541529086526-db283c563270'
       },
       {
         id: menuCategory2Id,
         name: 'Main Courses',
         restaurantId: restaurant1Id,
         sortOrder: 1,
-        imageUrl: 'https://images.unsplash.com/photo-1758384077164-c00b53cf718f'
+        imageUrl: 'https://images.unsplash.com/photo-1574071318508-1cdbab80d002'
       },
-      {
-        id: menuCategory5Id,
-        name: 'Salads',
-        restaurantId: restaurant1Id,
-        sortOrder: 2
-      },
-      {
-        id: menuCategory6Id,
-        name: 'Pasta',
-        restaurantId: restaurant1Id,
-        sortOrder: 3
-      },
-      {
-        id: menuCategory7Id,
-        name: 'Desserts',
-        restaurantId: restaurant1Id,
-        sortOrder: 4
-      },
-      {
-        id: menuCategory11Id,
-        name: 'Sides',
-        restaurantId: restaurant1Id,
-        sortOrder: 5
-      },
-      {
-        id: menuCategory12Id,
-        name: 'Drinks',
-        restaurantId: restaurant1Id,
-        sortOrder: 6
-      },
-      // Restaurant 2 categories
       {
         id: menuCategory3Id,
-        name: 'Desserts',
-        restaurantId: restaurant2Id,
-        sortOrder: 0
+        name: 'Salads',
+        restaurantId: restaurant1Id,
+        sortOrder: 2,
+        imageUrl: 'https://images.unsplash.com/photo-1546793665-c74683f339c1'
       },
       {
         id: menuCategory4Id,
+        name: 'Pasta',
+        restaurantId: restaurant1Id,
+        sortOrder: 3,
+        imageUrl: 'https://images.unsplash.com/photo-1563379926898-05f4575a45d8'
+      },
+      {
+        id: menuCategory5Id,
+        name: 'Desserts',
+        restaurantId: restaurant1Id,
+        sortOrder: 4,
+        imageUrl: 'https://images.unsplash.com/photo-1551024601-bec78aea704b'
+      },
+      {
+        id: menuCategory6Id,
+        name: 'Sides',
+        restaurantId: restaurant1Id,
+        sortOrder: 5,
+        imageUrl: 'https://images.unsplash.com/photo-1576107232684-1279f390859f'
+      },
+      {
+        id: menuCategory7Id,
+        name: 'Drinks',
+        restaurantId: restaurant1Id,
+        sortOrder: 6,
+        imageUrl: 'https://images.unsplash.com/photo-1544145945-f90425340c7e'
+      },
+      // Restaurant 2 categories
+      {
+        id: menuCategory8Id,
+        name: 'Desserts',
+        restaurantId: restaurant2Id,
+        sortOrder: 0,
+        imageUrl: 'https://images.unsplash.com/photo-1497034825429-c343d7c6a68f'
+      },
+      {
+        id: menuCategory9Id,
         name: 'Beverages',
         restaurantId: restaurant2Id,
         sortOrder: 1,
         imageUrl: 'https://images.unsplash.com/photo-1523677011781-c91d1bbe2f9e'
       },
       {
-        id: menuCategory8Id,
+        id: menuCategory10Id,
         name: 'Sundaes',
         restaurantId: restaurant2Id,
-        sortOrder: 2
+        sortOrder: 2,
+        imageUrl: 'https://images.unsplash.com/photo-1514849302-984523450cf4'
       },
       {
-        id: menuCategory9Id,
+        id: menuCategory11Id,
         name: 'Shakes',
         restaurantId: restaurant2Id,
-        sortOrder: 3
+        sortOrder: 3,
+        imageUrl: 'https://images.unsplash.com/photo-1553787499-6f9133860278'
       },
       {
-        id: menuCategory10Id,
+        id: menuCategory12Id,
         name: 'Snacks',
         restaurantId: restaurant2Id,
-        sortOrder: 4
+        sortOrder: 4,
+        imageUrl: 'https://images.unsplash.com/photo-1606491956689-2ea866880c84'
       },
       {
         id: menuCategory13Id,
         name: 'Waffles',
         restaurantId: restaurant2Id,
-        sortOrder: 5
+        sortOrder: 5,
+        imageUrl: 'https://images.unsplash.com/photo-1504754524776-8f4f37790ca0'
       },
       // Restaurant 3 categories
       {
         id: menuCategory14Id,
         name: 'Starters',
         restaurantId: restaurant3Id,
-        sortOrder: 0
+        sortOrder: 0,
+        imageUrl: 'https://images.unsplash.com/photo-1476718406336-bb5a9690ee2a'
       },
       {
         id: menuCategory15Id,
         name: 'Mains',
         restaurantId: restaurant3Id,
-        sortOrder: 1
+        sortOrder: 1,
+        imageUrl: 'https://images.unsplash.com/photo-1493770348161-369560ae357d'
       },
       {
         id: menuCategory16Id,
         name: 'Puddings',
         restaurantId: restaurant3Id,
-        sortOrder: 2
+        sortOrder: 2,
+        imageUrl: 'https://images.unsplash.com/photo-1488477181946-6428a0291777'
       }
     ])
 
@@ -706,6 +721,9 @@ export async function seedDatabase(database: typeof db = db) {
     const menuItem30Id = menuItemsTable.id.defaultFn!()
     const menuItem31Id = menuItemsTable.id.defaultFn!()
     const menuItem32Id = menuItemsTable.id.defaultFn!()
+    const menuItem33Id = menuItemsTable.id.defaultFn!()
+    const menuItem34Id = menuItemsTable.id.defaultFn!()
+    const menuItem35Id = menuItemsTable.id.defaultFn!()
 
     // Seed representative menu items across categories.
     await tx.insert(menuItemsTable).values([
@@ -725,7 +743,7 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: salesTaxId
       },
       {
-        id: menuItem7Id,
+        id: menuItem2Id,
         restaurantId: restaurant1Id,
         name: 'Bruschetta',
         status: 'active',
@@ -738,7 +756,7 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: salesTaxId
       },
       {
-        id: menuItem8Id,
+        id: menuItem3Id,
         restaurantId: restaurant1Id,
         name: 'Mozzarella Sticks',
         status: 'active',
@@ -751,7 +769,7 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: salesTaxId
       },
       {
-        id: menuItem2Id,
+        id: menuItem4Id,
         restaurantId: restaurant1Id,
         name: 'Margherita Pizza',
         status: 'active',
@@ -765,7 +783,7 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: salesTaxId
       },
       {
-        id: menuItem3Id,
+        id: menuItem5Id,
         restaurantId: restaurant1Id,
         name: 'Pepperoni Pizza',
         status: 'active',
@@ -779,7 +797,7 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: salesTaxId
       },
       {
-        id: menuItem9Id,
+        id: menuItem6Id,
         restaurantId: restaurant1Id,
         name: 'BBQ Chicken Pizza',
         status: 'active',
@@ -792,12 +810,12 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: salesTaxId
       },
       {
-        id: menuItem10Id,
+        id: menuItem7Id,
         restaurantId: restaurant1Id,
         name: 'Caesar Salad',
         status: 'active',
         type: 'veg',
-        categoryId: menuCategory5Id,
+        categoryId: menuCategory3Id,
         description: 'Romaine, croutons, parmesan, and Caesar dressing',
         price: '9.49',
         sortOrder: 0,
@@ -805,12 +823,12 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: salesTaxId
       },
       {
-        id: menuItem11Id,
+        id: menuItem8Id,
         restaurantId: restaurant1Id,
         name: 'Greek Salad',
         status: 'active',
         type: 'veg',
-        categoryId: menuCategory5Id,
+        categoryId: menuCategory3Id,
         description: 'Cucumber, tomato, olives, feta, and oregano',
         price: '9.99',
         sortOrder: 1,
@@ -818,12 +836,12 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: salesTaxId
       },
       {
-        id: menuItem12Id,
+        id: menuItem9Id,
         restaurantId: restaurant1Id,
         name: 'Penne Alfredo',
         status: 'active',
         type: 'veg',
-        categoryId: menuCategory6Id,
+        categoryId: menuCategory4Id,
         description: 'Creamy Alfredo sauce with penne pasta',
         price: '13.49',
         sortOrder: 0,
@@ -831,12 +849,12 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: salesTaxId
       },
       {
-        id: menuItem13Id,
+        id: menuItem10Id,
         restaurantId: restaurant1Id,
         name: 'Spaghetti Arrabbiata',
         status: 'active',
         type: 'veg',
-        categoryId: menuCategory6Id,
+        categoryId: menuCategory4Id,
         description: 'Spicy tomato sauce with spaghetti',
         price: '12.99',
         sortOrder: 1,
@@ -844,12 +862,12 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: salesTaxId
       },
       {
-        id: menuItem14Id,
+        id: menuItem11Id,
         restaurantId: restaurant1Id,
         name: 'Tiramisu',
         status: 'active',
         type: 'veg',
-        categoryId: menuCategory7Id,
+        categoryId: menuCategory5Id,
         description: 'Coffee-soaked ladyfingers with mascarpone cream',
         price: '7.49',
         sortOrder: 0,
@@ -857,12 +875,12 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: salesTaxId
       },
       {
-        id: menuItem15Id,
+        id: menuItem12Id,
         restaurantId: restaurant1Id,
         name: 'Chocolate Lava Cake',
         status: 'active',
         type: 'veg',
-        categoryId: menuCategory7Id,
+        categoryId: menuCategory5Id,
         description: 'Warm chocolate cake with a molten center',
         price: '7.99',
         sortOrder: 1,
@@ -870,12 +888,12 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: salesTaxId
       },
       {
-        id: menuItem22Id,
+        id: menuItem13Id,
         restaurantId: restaurant1Id,
         name: 'French Fries',
         status: 'active',
         type: 'veg',
-        categoryId: menuCategory11Id,
+        categoryId: menuCategory6Id,
         description: 'Crispy golden fries with house seasoning',
         price: '3.99',
         sortOrder: 0,
@@ -883,12 +901,12 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: salesTaxId
       },
       {
-        id: menuItem23Id,
+        id: menuItem14Id,
         restaurantId: restaurant1Id,
         name: 'Onion Rings',
         status: 'active',
         type: 'veg',
-        categoryId: menuCategory11Id,
+        categoryId: menuCategory6Id,
         description: 'Battered onion rings served with dipping sauce',
         price: '4.49',
         sortOrder: 1,
@@ -896,12 +914,12 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: salesTaxId
       },
       {
-        id: menuItem24Id,
+        id: menuItem15Id,
         restaurantId: restaurant1Id,
         name: 'Cola',
         status: 'active',
         type: 'veg',
-        categoryId: menuCategory12Id,
+        categoryId: menuCategory7Id,
         description: 'Chilled cola served with ice',
         price: '2.49',
         sortOrder: 0,
@@ -909,12 +927,12 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: salesTaxId
       },
       {
-        id: menuItem25Id,
+        id: menuItem16Id,
         restaurantId: restaurant1Id,
         name: 'Lemonade',
         status: 'active',
         type: 'veg',
-        categoryId: menuCategory12Id,
+        categoryId: menuCategory7Id,
         description: 'Fresh lemonade with a hint of mint',
         price: '2.99',
         sortOrder: 1,
@@ -923,12 +941,12 @@ export async function seedDatabase(database: typeof db = db) {
       },
       // Restaurant 2 menu items
       {
-        id: menuItem4Id,
+        id: menuItem17Id,
         restaurantId: restaurant2Id,
         name: 'Chocolate Ice Cream',
         status: 'active',
         type: 'veg',
-        categoryId: menuCategory3Id,
+        categoryId: menuCategory8Id,
         description: 'Rich and creamy chocolate ice cream',
         price: '30',
         sortOrder: 0,
@@ -936,12 +954,12 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: GST5Id
       },
       {
-        id: menuItem5Id,
+        id: menuItem18Id,
         restaurantId: restaurant2Id,
         name: 'Vanilla Ice Cream',
         status: 'active',
         type: 'veg',
-        categoryId: menuCategory3Id,
+        categoryId: menuCategory8Id,
         description: 'Classic vanilla ice cream made with real vanilla beans',
         price: '25',
         sortOrder: 1,
@@ -949,12 +967,12 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: GST5Id
       },
       {
-        id: menuItem6Id,
+        id: menuItem19Id,
         restaurantId: restaurant2Id,
         name: 'Mango Lassi',
         status: 'active',
         type: 'veg',
-        categoryId: menuCategory4Id,
+        categoryId: menuCategory9Id,
         description: 'Refreshing mango yogurt drink with a hint of cardamom',
         price: '35',
         sortOrder: 0,
@@ -962,12 +980,12 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: GST5Id
       },
       {
-        id: menuItem16Id,
+        id: menuItem20Id,
         restaurantId: restaurant2Id,
         name: 'Cold Coffee',
         status: 'active',
         type: 'veg',
-        categoryId: menuCategory4Id,
+        categoryId: menuCategory9Id,
         description: 'Chilled coffee blended with milk and ice',
         price: '60',
         sortOrder: 1,
@@ -975,12 +993,12 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: GST5Id
       },
       {
-        id: menuItem17Id,
+        id: menuItem21Id,
         restaurantId: restaurant2Id,
         name: 'Brownie Sundae',
         status: 'active',
         type: 'veg',
-        categoryId: menuCategory8Id,
+        categoryId: menuCategory10Id,
         description:
           'Vanilla ice cream with brownie, chocolate sauce, and nuts',
         price: '120',
@@ -989,12 +1007,12 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: GST5Id
       },
       {
-        id: menuItem18Id,
+        id: menuItem22Id,
         restaurantId: restaurant2Id,
         name: 'Fruit Sundae',
         status: 'active',
         type: 'veg',
-        categoryId: menuCategory8Id,
+        categoryId: menuCategory10Id,
         description: 'Assorted fruits with ice cream and honey',
         price: '110',
         sortOrder: 1,
@@ -1002,12 +1020,12 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: GST5Id
       },
       {
-        id: menuItem19Id,
+        id: menuItem23Id,
         restaurantId: restaurant2Id,
         name: 'Strawberry Milkshake',
         status: 'active',
         type: 'veg',
-        categoryId: menuCategory9Id,
+        categoryId: menuCategory11Id,
         description: 'Strawberry shake topped with whipped cream',
         price: '90',
         sortOrder: 0,
@@ -1015,12 +1033,12 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: GST5Id
       },
       {
-        id: menuItem20Id,
+        id: menuItem24Id,
         restaurantId: restaurant2Id,
         name: 'Chocolate Milkshake',
         status: 'active',
         type: 'veg',
-        categoryId: menuCategory9Id,
+        categoryId: menuCategory11Id,
         description: 'Chocolate shake blended with ice cream',
         price: '95',
         sortOrder: 1,
@@ -1028,12 +1046,12 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: GST5Id
       },
       {
-        id: menuItem21Id,
+        id: menuItem25Id,
         restaurantId: restaurant2Id,
         name: 'Samosa',
         status: 'active',
         type: 'veg',
-        categoryId: menuCategory10Id,
+        categoryId: menuCategory12Id,
         description: 'Crispy pastry stuffed with spiced potatoes',
         price: '25',
         sortOrder: 0,
@@ -1094,6 +1112,7 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: VAT20Id
       },
       {
+        id: menuItem30Id,
         restaurantId: restaurant3Id,
         name: 'Welsh Rarebit',
         status: 'active',
@@ -1106,7 +1125,7 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: VAT20Id
       },
       {
-        id: menuItem30Id,
+        id: menuItem31Id,
         restaurantId: restaurant3Id,
         name: 'Cheese and Onion Pie',
         status: 'active',
@@ -1121,7 +1140,7 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: VAT20Id
       },
       {
-        id: menuItem31Id,
+        id: menuItem32Id,
         restaurantId: restaurant3Id,
         name: 'Nut Roast',
         status: 'active',
@@ -1134,6 +1153,7 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: VAT20Id
       },
       {
+        id: menuItem33Id,
         restaurantId: restaurant3Id,
         name: 'Cauliflower Cheese Bake',
         status: 'active',
@@ -1146,7 +1166,7 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: VAT20Id
       },
       {
-        id: menuItem32Id,
+        id: menuItem34Id,
         restaurantId: restaurant3Id,
         name: 'Sticky Toffee Pudding',
         status: 'active',
@@ -1159,6 +1179,7 @@ export async function seedDatabase(database: typeof db = db) {
         taxClassId: VAT20Id
       },
       {
+        id: menuItem35Id,
         restaurantId: restaurant3Id,
         name: 'Apple Crumble',
         status: 'active',
@@ -1185,28 +1206,133 @@ export async function seedDatabase(database: typeof db = db) {
       },
       {
         menuItemId: menuItem2Id,
+        url: 'https://images.unsplash.com/photo-1572695157366-5e585ab2b69f',
+        altText: 'Bruschetta'
+      },
+      {
+        menuItemId: menuItem3Id,
+        url: 'https://images.unsplash.com/photo-1531749668029-2db88e4276c7',
+        altText: 'Mozzarella Sticks'
+      },
+      {
+        menuItemId: menuItem4Id,
         url: 'https://images.unsplash.com/photo-1598023696416-0193a0bcd302',
         altText: 'Margherita Pizza'
       },
       {
-        menuItemId: menuItem3Id,
+        menuItemId: menuItem5Id,
         url: 'https://images.unsplash.com/photo-1692737580547-b45bb4a02356',
         altText: 'Pepperoni Pizza'
       },
       {
-        menuItemId: menuItem4Id,
+        menuItemId: menuItem6Id,
+        url: 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38',
+        altText: 'BBQ Chicken Pizza'
+      },
+      {
+        menuItemId: menuItem7Id,
+        url: 'https://images.unsplash.com/photo-1550304943-4f24f54ddde9',
+        altText: 'Caesar Salad'
+      },
+      {
+        menuItemId: menuItem8Id,
+        url: 'https://images.unsplash.com/photo-1540420773420-3366772f4999',
+        altText: 'Greek Salad'
+      },
+      {
+        menuItemId: menuItem9Id,
+        url: 'https://images.unsplash.com/photo-1555949258-eb67b1ef0ceb',
+        altText: 'Penne Alfredo'
+      },
+      {
+        menuItemId: menuItem10Id,
+        url: 'https://images.unsplash.com/photo-1626844131082-256783844137',
+        altText: 'Spaghetti Arrabbiata'
+      },
+      {
+        menuItemId: menuItem11Id,
+        url: 'https://images.unsplash.com/photo-1571877227200-a0d98ea607e9',
+        altText: 'Tiramisu'
+      },
+      {
+        menuItemId: menuItem12Id,
+        url: 'https://images.unsplash.com/photo-1617305855058-336d24456869',
+        altText: 'Chocolate Lava Cake'
+      },
+      {
+        menuItemId: menuItem13Id,
+        url: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877',
+        altText: 'French Fries'
+      },
+      {
+        menuItemId: menuItem14Id,
+        url: 'https://images.unsplash.com/photo-1639024471283-03518883512d',
+        altText: 'Onion Rings'
+      },
+      {
+        menuItemId: menuItem15Id,
+        url: 'https://images.unsplash.com/photo-1554866585-cd94860890b7',
+        altText: 'Cola'
+      },
+      {
+        menuItemId: menuItem16Id,
+        url: 'https://images.unsplash.com/photo-1621263764928-df1444c5e859',
+        altText: 'Lemonade'
+      },
+      {
+        menuItemId: menuItem17Id,
         url: 'https://images.unsplash.com/photo-1580915411954-282cb1b0d780',
         altText: 'Chocolate Ice Cream'
       },
       {
-        menuItemId: menuItem5Id,
+        menuItemId: menuItem18Id,
         url: 'https://images.unsplash.com/photo-1570197788417-0e82375c9371',
         altText: 'Vanilla Ice Cream'
       },
       {
-        menuItemId: menuItem6Id,
+        menuItemId: menuItem19Id,
         url: 'https://images.unsplash.com/photo-1623065422902-30a2d299bbe4',
         altText: 'Mango Lassi'
+      },
+      {
+        menuItemId: menuItem20Id,
+        url: 'https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5',
+        altText: 'Cold Coffee'
+      },
+      {
+        menuItemId: menuItem21Id,
+        url: 'https://images.unsplash.com/photo-1624353365286-3f8d62daad51',
+        altText: 'Brownie Sundae'
+      },
+      {
+        menuItemId: menuItem22Id,
+        url: 'https://images.unsplash.com/photo-1629385701021-fcd568a743e8',
+        altText: 'Fruit Sundae'
+      },
+      {
+        menuItemId: menuItem23Id,
+        url: 'https://images.unsplash.com/photo-1579954115545-a95591f28bfc',
+        altText: 'Strawberry Milkshake'
+      },
+      {
+        menuItemId: menuItem24Id,
+        url: 'https://images.unsplash.com/photo-1572490122747-3968b75cc699',
+        altText: 'Chocolate Milkshake'
+      },
+      {
+        menuItemId: menuItem25Id,
+        url: 'https://images.unsplash.com/photo-1601050690597-df0568f70950',
+        altText: 'Samosa'
+      },
+      {
+        menuItemId: menuItem26Id,
+        url: 'https://images.unsplash.com/photo-1562376552-0d160a2f238d',
+        altText: 'Chocolate Waffle'
+      },
+      {
+        menuItemId: menuItem27Id,
+        url: 'https://images.unsplash.com/photo-1568051243851-f9b136146e97',
+        altText: 'Strawberry Waffle'
       },
       {
         menuItemId: menuItem28Id,
@@ -1215,23 +1341,38 @@ export async function seedDatabase(database: typeof db = db) {
       },
       {
         menuItemId: menuItem29Id,
-        url: 'https://images.unsplash.com/photo-1608039829572-78524f79c4c7',
+        url: 'https://images.unsplash.com/photo-1518013431117-eb1465fa5752',
         altText: 'Halloumi Fries'
       },
       {
         menuItemId: menuItem30Id,
-        url: 'https://images.unsplash.com/photo-1621996346565-e3dbc646d9a9',
-        altText: 'Cheese and Onion Pie'
+        url: 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af',
+        altText: 'Welsh Rarebit'
       },
       {
         menuItemId: menuItem31Id,
-        url: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c',
-        altText: 'Nut Roast'
+        url: 'https://images.unsplash.com/photo-1587248720327-8eb72564be1e',
+        altText: 'Cheese and Onion Pie'
       },
       {
         menuItemId: menuItem32Id,
+        url: 'https://images.unsplash.com/photo-1547496502-affa22d38842',
+        altText: 'Nut Roast'
+      },
+      {
+        menuItemId: menuItem33Id,
+        url: 'https://images.unsplash.com/photo-1510629954389-c1e0da47d414',
+        altText: 'Cauliflower Cheese Bake'
+      },
+      {
+        menuItemId: menuItem34Id,
         url: 'https://images.unsplash.com/photo-1551024506-0bccd828d307',
         altText: 'Sticky Toffee Pudding'
+      },
+      {
+        menuItemId: menuItem35Id,
+        url: 'https://images.unsplash.com/photo-1621743478914-cc8a86d7e7b5',
+        altText: 'Apple Crumble'
       }
     ])
 
@@ -1247,12 +1388,12 @@ export async function seedDatabase(database: typeof db = db) {
     await tx.insert(menuItemAddOnGroupsTable).values([
       {
         id: addOnGroup1Id,
-        menuItemId: menuItem2Id,
+        menuItemId: menuItem4Id,
         name: 'Extra Toppings'
       },
       {
         id: addOnGroup2Id,
-        menuItemId: menuItem6Id,
+        menuItemId: menuItem19Id,
         name: 'Size Options',
         isRequired: true,
         minSelections: 1,
@@ -1260,12 +1401,12 @@ export async function seedDatabase(database: typeof db = db) {
       },
       {
         id: addOnGroup3Id,
-        menuItemId: menuItem30Id,
+        menuItemId: menuItem31Id,
         name: 'Sides'
       },
       {
         id: addOnGroup4Id,
-        menuItemId: menuItem32Id,
+        menuItemId: menuItem34Id,
         name: 'Served With',
         isRequired: true,
         minSelections: 1,
