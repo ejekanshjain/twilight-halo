@@ -1,59 +1,58 @@
 import { siteConfig } from '~/lib/siteConfig'
+import { Callout } from './_components/callout'
 
 export const metadata = {
-  title: 'Platform Overview',
-  description: `Learn how ${siteConfig.name} helps restaurants manage menus, orders, and billing.`
+  title: 'Welcome',
+  description: `Learn what ${siteConfig.name} does and where to start.`
 }
 
 # Welcome to {siteConfig.name}
 
-{siteConfig.name} helps your restaurant take QR-code orders, manage menus, track live service, and create invoices from one workspace.
+{siteConfig.name} lets your guests scan a QR code at their table, browse your menu, and order from their phone. Your team sees every order as it arrives, serves it, and bills it from one dashboard.
 
-Use this documentation as the foundation for your team’s operating guide. Add pages beneath `src/app/docs` and add their links to `src/lib/docs-navigation.ts` when you expand it.
+This guide walks you through every screen, step by step. Follow the pages in order the first time, then come back to any page when you need it.
 
 ## What You Can Do
 
-Your workspace brings the core restaurant operations together:
+- **Take orders without new hardware**: guests order from their own phones.
+- **Keep your menu current**: change prices, photos, and availability in seconds.
+- **Run service from one board**: see new orders, mark them ready, and complete them.
+- **Bill every table**: turn completed orders into invoices and record payments.
+- **Stay tax compliant**: set up the tax rates for your country once and apply them to every item.
+- **Watch your numbers**: revenue, order volume, top items, and peak hours on the dashboard.
+- **Work as a team**: invite staff and give each person the access they need.
 
-- Create a restaurant workspace with its own timezone, currency, and plan
-- Build a menu with categories, tax classes, and item availability
-- Generate table-specific QR codes for guest ordering
-- Track open orders as your staff update their status
-- Create invoices and keep payment records organized
+## Your First Day
 
-Explore each topic in the sidebar:
+Work through these pages in order:
 
-- Manage your menu and orders
-- Set up tables and track live sessions
-- Configure tax classes for your region
-- Issue invoices and record payments
-- Manage team access and restaurant settings
-- Customize your menu theme
+1. [Sign in and set up your account](/docs/account).
+2. [Create your restaurant](/docs/getting-started), including an optional menu import from photos.
+3. [Check your tax classes](/docs/tax-classes) so every bill carries the right tax.
+4. [Review your categories](/docs/categories) and [menu items](/docs/menu-management).
+5. [Print a QR code for each table](/docs/tables).
+6. [Invite your team](/docs/team-access).
+7. Scan one QR code with your phone and place a test order. See [What Guests See](/docs/guest-ordering).
 
-## Set Up Your Restaurant
+<Callout variant="tip" title="Open the docs from inside the app">
+  Select **Documentation** in the top bar of your dashboard. Links in these
+  pages then open the matching page of your own restaurant in a new tab.
+</Callout>
 
-Start with a workspace, then configure the restaurant your team will operate.
+## Who Does What
 
-1. Create a restaurant from the dashboard
-2. Set its name, timezone, currency, and tax settings
-3. Add menu categories and items
-4. Create tables and print their QR codes
-5. Invite staff with the access level they need
+Every team member has one of three roles in a restaurant:
 
-> Set the restaurant timezone before your first service. {siteConfig.name} uses it for restaurant reporting and date-based operations.
+| Role  | What they can do                                                                            |
+| ----- | ------------------------------------------------------------------------------------------- |
+| Owner | Everything, including transferring ownership and deleting the restaurant                    |
+| Admin | Everything an owner can do, except transferring ownership and deleting the restaurant       |
+| Staff | Handle orders, live sessions, tables, and invoices. Staff can view the menu but not edit it |
 
-## Run Daily Operations
+Each page in this guide shows which roles can use the feature it describes. See [Team Access](/docs/team-access) for details.
 
-When guests scan a table’s QR code, they can browse the menu and place an order. Your staff can follow each order from the dashboard, update its status, and review the live session when needed.
+## Need Help?
 
-### Restaurant Roles
-
-| Role  | Access                                           |
-| ----- | ------------------------------------------------ |
-| Owner | Manages the restaurant, members, and ownership   |
-| Admin | Manages restaurant settings and daily operations |
-| Staff | Works with orders, tables, and menu information  |
-
-## Continue Exploring
-
-Open the sidebar to continue with restaurant setup, menu management, orders, or team access.
+- Search these docs with the **Search docs…** box at the top of the page.
+- Open a [support ticket](/docs/support-tickets) from your restaurant's **Support** page.
+- Check [Troubleshooting](/docs/troubleshooting) for answers to common questions.

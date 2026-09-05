@@ -98,8 +98,8 @@ export const MAX_ORDER_ITEMS = 100
 /* Add-ons accepted on a single order or cart line item */
 export const MAX_LINE_ITEM_ADD_ONS = 50
 
-/* Images accepted on a single menu item */
-export const MAX_MENU_ITEM_IMAGES = 10
+/* Images accepted on a single menu item, enforced by the form and the action */
+export const MAX_MENU_ITEM_IMAGES = 5
 
 /* Tables created with a new restaurant in one request */
 export const MAX_INITIAL_TABLES = 200

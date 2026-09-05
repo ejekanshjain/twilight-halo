@@ -184,7 +184,7 @@ export function UpsertTableDialog({
                 Active Status
               </FieldTitle>
               <p className="text-muted-foreground text-[12px]">
-                Enable or disable this table for bookings.
+                Turn this table on or off for guest ordering.
               </p>
             </div>
             <Switch

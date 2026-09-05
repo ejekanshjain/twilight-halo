@@ -2,45 +2,52 @@ export const docsNavigation = [
   {
     title: 'Getting Started',
     items: [
-      { title: 'Platform Overview', href: '/docs' },
-      { title: 'Set Up Your Restaurant', href: '/docs/getting-started' }
+      { title: 'Welcome', href: '/docs' },
+      { title: 'Sign In and Your Account', href: '/docs/account' },
+      { title: 'Set Up Your Restaurant', href: '/docs/getting-started' },
+      { title: 'Find Your Way Around', href: '/docs/workspace-tour' }
+    ]
+  },
+  {
+    title: 'Menu',
+    items: [
+      { title: 'Categories', href: '/docs/categories' },
+      { title: 'Menu Items', href: '/docs/menu-management' },
+      { title: 'Menu Appearance', href: '/docs/menu-appearance' },
+      { title: 'What Guests See', href: '/docs/guest-ordering' }
     ]
   },
   {
     title: 'Daily Operations',
     items: [
-      { title: 'Manage Your Menu', href: '/docs/menu-management' },
-      { title: 'Manage Orders', href: '/docs/order-management' },
       { title: 'Tables and QR Codes', href: '/docs/tables' },
-      { title: 'Live Sessions', href: '/docs/live-sessions' }
+      { title: 'Live Sessions', href: '/docs/live-sessions' },
+      { title: 'Orders', href: '/docs/order-management' },
+      { title: 'Dashboard', href: '/docs/dashboard' }
     ]
   },
   {
-    title: 'Billing & Payments',
+    title: 'Billing',
     items: [
       { title: 'Tax Classes', href: '/docs/tax-classes' },
       { title: 'Invoices', href: '/docs/invoices' },
-      { title: 'Payments', href: '/docs/payments' }
+      { title: 'Payments and Refunds', href: '/docs/payments' }
     ]
   },
   {
-    title: 'Workspace',
+    title: 'Your Restaurant',
     items: [
       { title: 'Team Access', href: '/docs/team-access' },
       { title: 'Restaurant Settings', href: '/docs/restaurant-settings' },
-      { title: 'Menu Appearance', href: '/docs/menu-appearance' },
-      { title: 'Plans and Pricing', href: '/docs/plans-pricing' }
+      { title: 'Plans and Limits', href: '/docs/plans-pricing' }
     ]
   },
   {
-    title: 'Help & Support',
+    title: 'Help',
     items: [
       { title: 'Reviews and Feedback', href: '/docs/reviews' },
-      { title: 'Support Tickets', href: '/docs/support-tickets' }
+      { title: 'Support Tickets', href: '/docs/support-tickets' },
+      { title: 'Troubleshooting', href: '/docs/troubleshooting' }
     ]
-  },
-  {
-    title: 'Administration',
-    items: [{ title: 'Admin Panel', href: '/docs/admin-panel' }]
   }
 ] as const

@@ -23,6 +23,7 @@ import {
   orderReviewsTable,
   paymentRefundsTable,
   paymentsTable,
+  restaurantsTable,
   restaurantTableSessionsTable,
   restaurantTablesTable,
   restaurantUsersTable,
@@ -89,6 +90,72 @@ describe('restaurant lifecycle', () => {
     expectData(settings)
     expect(settings.data.restaurant.slug).toBe(slug)
     expect(settings.data.restaurant.isOwner).toBe(true)
+  })
+
+  test('billing email is stored on create and editable from settings', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const slug = `billing-rest-${Date.now().toString(36)}`
+
+    const created = await asUser(ws.owner, () =>
+      createRestaurantAction({
+        name: 'Billing Cafe',
+        slug,
+        phone: '9876543210',
+        email: 'hello@example.com',
+        addressLine1: '1 Main St',
+        addressLine2: '',
+        city: 'Mumbai',
+        state: 'MH',
+        postalCode: '400001',
+        country: 'IN',
+        timezone: 'Asia/Kolkata',
+        gstin: '27AABCU9603R1ZM',
+        pan: 'AABCU9603R',
+        billingEmail: 'Accounts@Example.com',
+        numberOfTables: 1,
+        menuItems: []
+      })
+    )
+    expectData<NonNullable<(typeof created)['data']>>(created)
+    fx.trackRestaurant(created.data.id)
+
+    const afterCreate = await asUser(ws.owner, () =>
+      getRestaurantSettingsAction(created.data.id)
+    )
+    expectData(afterCreate)
+    expect(afterCreate.data.restaurant.billingEmail).toBe(
+      'accounts@example.com'
+    )
+
+    // The fixture workspace carries a plan, which settings updates require.
+    const updated = await asUser(ws.owner, () =>
+      updateRestaurantSettingsAction(
+        restaurantSettingsInput(ws.restaurant, {
+          billingEmail: 'finance@example.com'
+        })
+      )
+    )
+    expectData(updated)
+
+    const afterUpdate = await asUser(ws.owner, () =>
+      getRestaurantSettingsAction(ws.restaurant.id)
+    )
+    expectData(afterUpdate)
+    expect(afterUpdate.data.restaurant.billingEmail).toBe('finance@example.com')
+
+    // Clearing the field stores no address rather than an empty string.
+    expectData(
+      await asUser(ws.owner, () =>
+        updateRestaurantSettingsAction(
+          restaurantSettingsInput(ws.restaurant, { billingEmail: '' })
+        )
+      )
+    )
+    const [row] = await db
+      .select({ billingEmail: restaurantsTable.billingEmail })
+      .from(restaurantsTable)
+      .where(eq(restaurantsTable.id, ws.restaurant.id))
+    expect(row?.billingEmail).toBeNull()
   })
 
   test('creation commits the trial plan together with the restaurant', async () => {

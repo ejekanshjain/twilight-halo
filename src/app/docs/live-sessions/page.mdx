@@ -1,37 +1,76 @@
+import { Access } from '../_components/access'
+import { Callout } from '../_components/callout'
+import { DocsRestaurantLink } from '../_components/restaurant-link'
+
 export const metadata = {
   title: 'Live Sessions',
   description:
-    'Track table sessions, guest turnover, and service flow in real time.'
+    'Follow each table during a visit, place orders for guests, and close the table with one invoice.'
 }
 
-# Follow Live Sessions
+# Live Sessions
 
-A table session tracks one continuous period of guest seating at a table. It starts when a guest opens the menu and ends when the restaurant closes it or a set time passes after the last order.
+A session is one visit at one table, from the first order to the bill. All orders placed during the visit, whether by the guest or by your staff, belong to the same session. When the guests leave, you close the session and bill every order together.
 
-## Open the Live Sessions Page
+<Access roles={['owner', 'admin', 'staff']} />
 
-From your workspace, select **Live Sessions**. The page shows every table with an active session, the guest at the table, and the orders placed during the current session.
+Open <DocsRestaurantLink href="/app/[restaurantId]/live-sessions">Live Sessions</DocsRestaurantLink> under **Workspace** in the sidebar.
 
-## Read the Session Board
+## Read the Table Board
 
-Each row on the board shows:
+The page shows one card per table and updates on its own as guests order.
 
-- **Table**: the table name.
-- **Guest**: the name and contact details the guest entered at checkout.
-- **Started**: when the session began.
-- **Orders**: the count of orders in the session and a quick status summary.
+- **Active** (green): the table has a session running. The card shows when it started and how many orders are still being prepared. Select the card to open the session.
+- **Inactive** (grey): no one is seated. The card says **Tap to start service**.
+- **Greyed out**: the table is set to inactive on the Tables page and cannot take orders.
 
-## Follow an Active Session
+## How a Session Starts
 
-Select a session row to open its detail view. From there you can:
+A session starts in one of two ways:
 
-- Review every order placed during the session, including whether it came from the QR menu or from staff.
-- See item-level detail for each order.
-- Update order statuses as the kitchen progresses through them.
-- Record a tip or note if needed.
+- **A guest orders**: when the first order from a table's QR code comes in, a session opens by itself.
+- **You start it**: select an inactive table card, then select **Start Session** in the confirmation window. Do this when guests sit down and you want to take their order yourself.
 
-## Close a Session
+## Inside a Session
 
-From the session detail view, select **Close session**. A closed session stops the live timer and moves the orders to the completed history. You cannot place new orders against a closed session.
+The session page shows every order of the visit, grouped by status: Pending, Preparing, Ready, Completed, and Cancelled. New orders appear as they come in. Use the buttons on each order card to move it along, exactly like on the Live Orders board. See [Orders](/docs/order-management).
 
-> Sessions close automatically a set time after the last order, so tables turn over even when a guest forgets to signal they are done.
+### Place an Order for Guests
+
+Take an order at the table and enter it yourself:
+
+1. Select **Place order**.
+2. Search the menu on the left and select **Add** next to each item. Use the plus and minus buttons to change quantities. Items with extra options show **Customize** instead, which opens a window to pick the options.
+3. Check the **Order summary** on the right. The total shown is approximate. Tax is added when the order is placed.
+4. Enter the **Guest name**. Phone and **Notes** for the kitchen are optional.
+5. Select **Place Order**.
+
+The order appears in the session with the source **Staff**, so you can tell it apart from orders guests placed themselves.
+
+<Callout variant="note">
+  Only items that are **Active** and **Available** can be added. Set an item to
+  available on the Menu page if it is missing here.
+</Callout>
+
+### Close the Session
+
+When the guests are ready to pay:
+
+1. Select **Close session**.
+2. The window checks the orders:
+   - If any order is still Pending, Preparing, or Ready, you must complete or cancel it first. The window tells you how many are open.
+   - If completed orders have not been invoiced yet, the window lists them with the total and asks you to confirm the **Customer name**. Phone, email, tax number, and notes are optional. The details fill in from the orders. If different orders carry different names, the window asks you to pick one.
+   - If every order is already invoiced or cancelled, the session closes without an invoice.
+3. Select **Close & invoice** or **Close session**.
+
+When an invoice is created, you land on it to record the payment. See [Invoices](/docs/invoices) and [Payments and Refunds](/docs/payments). The table returns to **Inactive**, ready for the next guests.
+
+<Callout variant="tip" title="Bill in parts">
+  If guests want separate bills, create an invoice for some of the orders from
+  the Invoices page first. Then close the session, which invoices whatever is
+  left.
+</Callout>
+
+## Sessions Do Not Close Themselves
+
+A session stays open until you close it. If a table shows **Active** long after the guests left, open it and close the session. The next order from that table then starts a fresh session.

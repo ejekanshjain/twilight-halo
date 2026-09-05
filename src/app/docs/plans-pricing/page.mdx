@@ -1,52 +1,65 @@
 import { siteConfig } from '~/lib/siteConfig'
+import { Callout } from '../_components/callout'
+import { DocsRestaurantLink } from '../_components/restaurant-link'
 
 export const metadata = {
-  title: 'Plans and Pricing',
+  title: 'Plans and Limits',
   description:
-    'Understand how platform plans control your restaurant features and quotas.'
+    'Understand what your plan includes, how limits work, and how to change your plan.'
 }
 
-# Plans and Pricing
+# Plans and Limits
 
-Your restaurant runs on a plan that sets feature access and numeric limits. The active plan is assigned in the admin panel and stored as a dated subscription.
+Every restaurant runs on a plan. The plan decides which features are available and sets limits on how much you can create.
 
-## Plan Features
+## What a Plan Controls
 
-Each plan toggles these core features:
+Features that a plan can include or leave out:
 
-- **Ordering**: enables the QR-code table ordering flow.
-- **Invoicing**: lets you create invoices and record payments and refunds.
-- **Payments**: lets guests pay from their phones at checkout.
-- **Theme**: unlocks menu appearance customization.
+- **Online ordering**: guests order from the QR menu.
+- **Invoicing**: create invoices and record payments and refunds.
+- **Payments**: online payment by guests once a payment provider is connected.
+- **Menu appearance**: change the colors of your guest menu.
 
-Every plan also sets numeric limits:
+Limits that every plan sets:
 
-- Maximum tables.
-- Maximum menu items.
-- Maximum staff users.
-- Maximum orders per month.
-- Maximum file storage for logos and menu images.
+- Number of tables
+- Number of menu items, and a matching number of categories
+- Number of admins and staff you can invite
+- Orders per month
+- Storage space for logos and menu photos
 
-## The Trial Plan
+Compare the plans on the [pricing page](/pricing).
 
-New restaurants receive a 14-day trial plan automatically. The trial includes all core features with reduced limits so you can test the full flow before subscribing.
+## Your Trial
 
-When the trial expires, your restaurant loses access to features outside the trial scope.
+Every new restaurant starts on a trial plan, so you can set up and test the full flow before you choose a plan. When the trial ends, the {siteConfig.name} team assigns your paid plan.
 
-## Monthly Order Quota
+## When You Reach a Limit
 
-Orders count toward your monthly limit on the restaurant's calendar day, matching your timezone setting. Cancelled orders still count toward the quota, and only staff can cancel. This prevents the cycle of placing, serving, and cancelling to reset the limit.
+When you try to add something beyond a limit, the app stops you with a message that names the limit, for example `Your plan allows up to 20 tables`. Nothing you already created is affected. Delete what you no longer need, or move to a bigger plan.
 
-> If you hit your monthly order limit, upgrade your plan. New orders are blocked until the next calendar month or a plan change.
+The **orders per month** limit is different: it counts every order placed in the current calendar month at your restaurant, including cancelled orders. When the limit is reached, guests see a message at checkout and cannot order until the next month starts or your plan changes. Staff cannot place orders either.
 
-## View Your Plan
+<Callout variant="tip" title="Watch your order count">
+  The **Orders** card on the dashboard set to **Last 30 days** gives you a close
+  idea of your monthly volume. See [Dashboard](/docs/dashboard).
+</Callout>
 
-From your workspace, select **Settings**. The current plan and its limits appear at the top of the page.
+## Features Not in Your Plan
 
-## Upgrade Your Plan
+A page or switch for a feature your plan does not include shows a lock or a **Plan locked** badge. For example, **Menu Appearance** shows a lock, and the **Online Ordering** switch in **Settings** cannot be turned on. Everything else keeps working.
 
-Visit the pricing page to compare plans and their limits. When you select a plan, the change applies immediately to your restaurant.
+## Check Your Plan
 
-## Feature-Gated Pages
+Open <DocsRestaurantLink href="/app/[restaurantId]/settings">Settings</DocsRestaurantLink> and look at the **Features** section. Its description names your current plan.
 
-When a feature is not in your plan, the page shows a lock message with a link to upgrade. For example, the **Menu Appearance** page locks if your plan does not include the theme feature.
+## Change Your Plan
+
+Plans are assigned by the {siteConfig.name} team. To upgrade, downgrade, or ask a question about billing:
+
+1. Compare plans on the [pricing page](/pricing).
+2. Open a support ticket from your restaurant's **Support** page, or write to <a href={`mailto:${siteConfig.contact.email}`}>{siteConfig.contact.email}</a>. Say which plan you want.
+3. The change takes effect as soon as the team applies it. No restart or setup is needed on your side.
+
+See [Support Tickets](/docs/support-tickets).

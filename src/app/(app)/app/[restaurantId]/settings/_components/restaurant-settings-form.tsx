@@ -177,6 +177,7 @@ export function RestaurantSettingsForm({
       slug: restaurant.slug,
       phone: restaurant.phone,
       email: restaurant.email,
+      billingEmail: restaurant.billingEmail,
       addressLine1: restaurant.addressLine1,
       addressLine2: restaurant.addressLine2,
       city: restaurant.city,
@@ -332,7 +333,7 @@ export function RestaurantSettingsForm({
       <Section
         icon={BadgeCheck}
         title="Contact"
-        description="Business contact details for receipts and customer reference."
+        description="Business contact details for receipts and customer reference. Billing messages go to the billing email when it is set."
       >
         <TextField
           label="Business Email"
@@ -346,6 +347,15 @@ export function RestaurantSettingsForm({
           placeholder="+91 9999999999"
           error={errors.phone}
           {...register('phone')}
+        />
+        <TextField
+          label="Billing Email"
+          optional
+          type="email"
+          placeholder="billing@moonlight.com"
+          error={errors.billingEmail}
+          description="Leave empty to use the business email."
+          {...register('billingEmail')}
         />
       </Section>
 

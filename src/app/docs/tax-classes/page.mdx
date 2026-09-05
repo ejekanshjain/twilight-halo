@@ -1,60 +1,80 @@
-import { siteConfig } from '~/lib/siteConfig'
+import { Access } from '../_components/access'
+import { Callout } from '../_components/callout'
+import { DocsRestaurantLink } from '../_components/restaurant-link'
 
 export const metadata = {
   title: 'Tax Classes',
   description:
-    'Configure tax classes and rates for your restaurant, including India GST.'
+    'Set up the tax rates for your country and apply them to menu items.'
 }
 
-# Work With Tax Classes and Rates
+# Tax Classes
 
-Tax classes let you apply different tax rules to different menu items. Each class holds one or more tax rates that stack, for example a 5 percent state tax and a 10 percent city tax.
+A tax class is a named set of tax rates, for example `GST 5%` with CGST 2.5% and SGST 2.5%. You assign a tax class to each menu item, and every order and invoice applies those rates automatically.
 
-## Tax Calculation Modes
+<Access roles={['owner', 'admin']} />
 
-Each tax class picks how rates combine with prices:
+Open <DocsRestaurantLink href="/app/[restaurantId]/tax-classes">Tax Classes</DocsRestaurantLink> under **Configuration** in the sidebar.
 
-- **Exclusive**: tax is added on top of the listed price. A $100 item with a 10 percent rate bills for $110.
-- **Included**: tax is part of the listed price. A $100 item with a 10 percent rate means $90.91 is the base and $9.09 is tax.
+## Plan Your Classes
 
-## Create a Tax Class
+Create one class for each different tax treatment on your menu. Common setups:
 
-From the **Tax Classes** page:
+- **India**: `GST 5%` with CGST 2.5% and SGST 2.5% for restaurant food. Add a separate class if some items carry a different rate.
+- **United States**: one class with your local sales tax rate.
+- **United Kingdom and the euro area**: a `Standard VAT` class, plus a `Zero rate` class with a 0% rate for items that are not taxed.
+- **United Arab Emirates**: a `VAT 5%` class.
+- **Japan**: `Standard 10%` and `Reduced 8%` classes.
+
+Check the rates with your accountant. The rates you enter are printed on every invoice.
+
+## Add a Tax Class
 
 1. Select **Add tax class**.
-2. Enter a name (such as "Food" or "Beverages").
-3. Mark it as the default class to apply automatically to new menu items.
-4. Set whether the price includes or excludes tax.
+2. Enter a **Name** guests and staff will understand, for example `GST 5%`.
+3. Add a **Description** if you want, such as which items use it.
+4. Choose the options:
+   - **Included in price**: tick it if your menu prices already include tax. Leave it unticked if tax is added on top at checkout. See the examples below.
+   - **Default class**: tick it to preselect this class on every new menu item. Only one class can be the default.
+   - **Active**: keep it ticked. Untick it to stop offering the class on new items.
+5. Under **Tax rates**, enter a **Name** and **Rate (%)** for each rate. Select **Add rate** for more, for example CGST and SGST as two rates. All rates in a class add up to at most 100%.
+6. Select **Save**.
 
-## Add Tax Rates to a Class
+## Included in Price or Added on Top
 
-Each tax rate is a named percentage with a priority that controls stacking order. Higher priority rates calculate first. Add as many rates as your jurisdiction requires.
+The **Included in price** option changes how the total is worked out:
 
-Common stacks:
+- **Not included (tax added on top)**: an item priced at 100 with a 10% rate bills 110. The guest sees 100 on the menu and pays 110.
+- **Included**: an item priced at 100 with a 10% rate bills 100. The invoice shows 90.91 as the price before tax and 9.09 as tax.
 
-- US sales tax: a single rate.
-- India GST: separate CGST and SGST rates, or a single IGST rate for inter-state sales.
+Restaurants that print tax-inclusive menu prices should tick **Included in price**.
 
-## Rounding
+## Assign a Class to Menu Items
 
-Every amount is stored with exactly the decimals your currency uses: two for USD, INR, GBP, EUR, and AED, three for KWD, none for JPY. Tax is worked out on the whole line (unit price times quantity), each rate is rounded once, and totals are sums of those rounded amounts. Sums are never rounded again, so the numbers on a bill add up.
+Open the Menu page, edit an item, keep **Taxable** ticked, and pick the class under **Tax Class**. Items with **Taxable** unticked carry no tax. See [Menu Items](/docs/menu-management).
 
-Two settings under **Restaurant Settings** control how that rounding happens. Both default to the practice in your country and are stamped on every order and invoice:
+## Edit a Tax Class
 
-- **Rounding policy**: _Per line_ rounds each item's tax and adds the lines up, the usual practice in India and the UAE. _Once per rate per invoice_ adds the unrounded tax across the whole invoice and rounds once for each rate, which Japan requires and US and UK tills use. Under this policy an invoice can differ from the sum of its orders by one minor unit per rate; the invoice is the document that counts.
-- **Rounding mode**: _Half up_ (the default outside Japan), _Down_ (the Japanese default), or _Up_.
+Select the three-dot menu at the end of the row, then **Edit**. Change the name, options, or rates and select **Save**.
 
-Worked example, three lines of $9.99 at 8.25 percent: per line gives $0.82 tax on each line and $2.46 in total; once per rate gives $2.47, because 3 × $0.824175 rounds once to $2.47.
+Changes apply to new orders only. Orders and invoices that were already created keep the rates they were created with, so your past bills stay correct.
 
-## Edit or Archive a Tax Class
+## Stop Using a Class
 
-Select the three-dot menu on a tax class row:
+Select the three-dot menu, then **Delete**. A class can only be deleted while no menu item uses it and no order or invoice was ever taxed with it. Otherwise, edit the class and untick **Active** instead. Inactive classes stay on the items that already use them but cannot be picked for new items.
 
-- **Edit**: change the name, default flag, or included-in-price setting.
-- **Archive**: stop using the class. Archived classes no longer appear when assigning tax to menu items, but existing invoices keep their recorded rates.
+<Callout variant="warning">
+  An inactive class cannot be the default. Pick another default class before you
+  deactivate the current one.
+</Callout>
 
-## India GST Configuration
+## How Rounding Works
 
-When you create a restaurant in India, {siteConfig.name} can auto-configure common GST rates. Run the India tax setup from the **Tax Classes** page to seed standard CGST, SGST, and IGST rates.
+Every amount is rounded to the decimals of your currency: two for INR, USD, GBP, EUR, and AED, three for KWD, and none for JPY. Two settings on the **Settings** page control the rounding. They are preset for your country, so change them only if your accountant asks:
 
-> Match your rate percentages to your current GST registration. Rates on issued invoices cannot change after the fact; void and reissue if you need a correction.
+- **Rounding policy**: **Per line** rounds the tax on each item and adds the lines up. **Once per rate per invoice** adds up the exact tax across the whole invoice and rounds once per rate. Under this policy an invoice total can differ from the sum of its orders by one smallest coin per rate. The invoice is the document that counts.
+- **Rounding mode**: **Half up**, **Down**, or **Up**.
+
+Worked example with three items at 9.99 and an 8.25% rate: per line gives 0.82 tax on each item and 2.46 in total. Once per rate gives 2.47, because the exact tax of 2.4725 is rounded only once.
+
+See [Restaurant Settings](/docs/restaurant-settings) to change these settings.

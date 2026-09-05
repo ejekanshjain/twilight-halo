@@ -1,51 +1,79 @@
+import { Access } from '../_components/access'
+import { Callout } from '../_components/callout'
+import { DocsRestaurantLink } from '../_components/restaurant-link'
+
 export const metadata = {
-  title: 'Payments',
+  title: 'Payments and Refunds',
   description:
-    'Record payments against invoices, handle refunds, and track settlement.'
+    'Record cash, card, UPI, and bank payments against invoices, fix mistakes, and return money.'
 }
 
-# Record Payments and Track Settlement
+# Payments and Refunds
 
-After you issue an invoice, record the payment against it. The invoice settlement status updates automatically to show **Paid**, **Partially paid**, or **Unpaid**.
+You record every payment on its invoice. The invoice keeps a running balance and tells you when it is fully paid. Guests pay you directly, for example in cash or by card at the counter, and you record what you received.
+
+<Access
+  roles={['owner', 'admin', 'staff']}
+  note="Only owners and admins can void payment entries or record refunds."
+/>
+
+Payments live on the invoice page. Open <DocsRestaurantLink href="/app/[restaurantId]/invoices">Invoices</DocsRestaurantLink> and select an invoice number.
 
 ## Record a Payment
 
-From the invoice detail page:
+1. Open the invoice and select **Record payment**. The button appears only while the invoice is **Issued** and not fully paid.
+2. Choose the **Method**: **Cash**, **Card**, **UPI**, **Bank transfer**, or **Other**.
+3. Check the **Amount**. It fills in with the balance due. Lower it for a part payment. The amount cannot be more than the balance due.
+4. Add a **Reference** if you have one, such as a UPI transaction number or the last digits of a card receipt.
+5. Add **Notes** if needed and select **Save payment**.
 
-1. Select **Record payment**.
-2. Enter the amount received, using the invoice currency's decimals (for example `12.50` for USD, `1.375` for KWD, `1357` for JPY). A payment above the balance due is rejected.
-3. Choose the payment method: **Cash**, **Card**, **UPI**, **Bank transfer**, or **Other**.
-4. Add a reference number, such as a UPI transaction ID, and optional notes.
-5. Select **Save**.
+The payment appears in the **Payments** list with a payment number, the time, and who recorded it. The invoice's settlement status and **Balance due** update at once.
 
-> You can record multiple payments against one invoice, for example a partial card payment followed by cash at the table.
+<Callout variant="tip" title="Split payments">
+  Record one payment per method. For example, record a card payment for 600 and
+  a cash payment for 400 on the same invoice. The invoice shows **Paid** once
+  the two add up to the total.
+</Callout>
 
-The payment record uses the time you select **Save** and displays it in the restaurant's timezone.
+## Payment Methods
 
-## Partial Payments
+| Method        | Use it for                                               |
+| ------------- | -------------------------------------------------------- |
+| Cash          | Notes and coins received at the table or counter         |
+| Card          | Debit or credit card on your card machine                |
+| UPI           | UPI apps such as Google Pay, PhonePe, or Paytm           |
+| Bank transfer | Direct bank transfers, for example for a company booking |
+| Other         | Vouchers, wallets, or anything not listed                |
 
-When a guest pays less than the full balance, the invoice shows **Partially paid**. Record additional payments the same way until the total matches.
+## Fix a Mistaken Entry
 
-The invoice stays open and its orders remain billable until the balance reaches zero.
+If a payment was recorded by mistake, for example twice or with the wrong amount, and no money was actually received:
+
+1. Find the payment in the **Payments** list and select **Void entry**. Only owners and admins see this button.
+2. Enter a **Reason** and select **Void payment**.
+
+The entry stays in the list marked **Voided** with the reason, and the balance due goes back up. Only payments with no refunds can be voided.
+
+<Callout variant="warning" title="Void or refund?">
+  **Void entry** is for money that never changed hands. **Refund** is for money
+  you really received and are now giving back. Choose the right one so your
+  records match your cash drawer.
+</Callout>
 
 ## Refund a Payment
 
-Select the payment row, then choose **Refund**. Enter the amount to refund and the reason. You can refund to the original method or record it as a manual refund.
+To return money to a guest:
 
-> Once refunded, the invoice settlement recalculates. You cannot void a refund after the fact; record a second payment if needed.
+1. Find the payment in the **Payments** list and select **Refund**. Only owners and admins see this button.
+2. Choose the **Refund method**. It starts as the original method, but you can change it, for example refund a card payment in cash.
+3. Check the **Amount**. It fills in with the amount still refundable. Lower it for a partial refund.
+4. Enter a **Reason**. Add a **Reference** if the refund has one.
+5. Select **Save refund**.
 
-## Void a Payment
+The refund appears under its payment. The invoice shows **Refunded** and a refund status badge: **partially refunded** or **fully refunded**. **Paid (net)** and **Balance due** update to reflect the money returned. You can refund the same payment several times until the whole amount is returned.
 
-Select **Void payment** and enter the reason. Voiding removes the payment from the invoice balance but keeps the record for audit.
+Refunds cannot be undone. If you refunded too much by mistake, record a new payment for the difference.
 
-> You cannot void a payment whose invoice has already been voided. Resolve the invoice first.
+## Payments and the Dashboard
 
-## Payment Method Reference
-
-| Method            | Use for                                        |
-| ----------------- | ---------------------------------------------- |
-| **Cash**          | Physical cash collected at the table.          |
-| **Card**          | Swipe, chip, or contactless card payments.     |
-| **UPI**           | Unified Payments Interface transfers in India. |
-| **Bank transfer** | Direct deposits and NEFT/RTGS payments.        |
-| **Other**         | Cheques, wallets, or any method not listed.    |
+**Payments received** on the dashboard counts payments minus refunds in the selected date range. See [Dashboard](/docs/dashboard).

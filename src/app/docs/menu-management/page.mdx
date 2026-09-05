@@ -1,25 +1,80 @@
+import { Access } from '../_components/access'
+import { Callout } from '../_components/callout'
+import { DocsRestaurantLink } from '../_components/restaurant-link'
+
 export const metadata = {
-  title: 'Manage Your Menu',
+  title: 'Menu Items',
   description:
-    'Organize categories, items, availability, and tax for your restaurant menu.'
+    'Add dishes and drinks, set prices, photos, dietary type, availability, and tax.'
 }
 
-# Manage Your Menu
+# Menu Items
 
-Your menu controls what guests see after scanning a table QR code. Keep categories and item availability current so guests only order items your team can prepare.
+Menu items are the dishes and drinks guests can order. Each item has a price, a category, a dietary type, and a tax class.
 
-## Create Categories First
+<Access roles={['owner', 'admin']} note="Staff can view the list." />
 
-Create categories before adding menu items. Categories help guests browse and let your team keep related items together.
+Open <DocsRestaurantLink href="/app/[restaurantId]/menu">Menu</DocsRestaurantLink> under **Menu Setup** in the sidebar.
 
-Examples include starters, mains, desserts, and drinks. Adjust their order to control how they appear in the guest menu.
+## Before You Start
 
-## Add Menu Items
+Create your [categories](/docs/categories) and check your [tax classes](/docs/tax-classes) first. An item needs a category before you can make it active, and it needs a tax class to be taxed correctly.
 
-Each item needs a name, price, category, and availability. Add a description and image when they help guests decide. Assign the applicable tax class so invoices use the correct tax rate.
+## Add an Item
 
-## Pause an Item
+1. Select **Add item**.
+2. Fill in the form:
+   - **Item Name**: what guests see, for example `Paneer Tikka`.
+   - **Description**: ingredients, portion size, or spice level. Guests can search by description too.
+   - **Images**: select **Add image**, then choose a photo. You can add up to 5 photos per item. Each photo must be a JPG, PNG, WebP, or GIF under 5 MB.
+   - **Price**: in your restaurant's currency. Use the decimals your currency allows, for example `249.00` for INR or `1200` for JPY.
+   - **Category**: required before the item can go live.
+   - **Item Type**: Veg, Non-Veg, Egg, or Vegan. Guests see a colored marker for each type and can filter by it.
+   - **Status**: Draft, Active, or Archived. See the table below.
+   - **Available**: tick it when the kitchen can serve the item today.
+   - **Featured**: tick it to show a **Popular** badge on the guest menu.
+   - **Taxable** and **Tax Class**: leave **Taxable** ticked for items that carry tax, and pick the class. Your default tax class is preselected. Untick **Taxable** for items with no tax.
+3. Select **Save**.
 
-Mark an item unavailable when it sells out. Guests will no longer be able to add it to a new order. Restore availability when your kitchen can serve it again.
+## Item Status
 
-> Update availability instead of deleting an item during service. It keeps your menu organized and lets you restore the item later.
+| Status   | What it means                                                                       |
+| -------- | ----------------------------------------------------------------------------------- |
+| Draft    | Hidden from guests. Use it while you write the description and add photos.          |
+| Active   | Live on the guest menu. Requires a category.                                        |
+| Archived | Hidden from guests and kept for your records. Use it for seasonal or retired items. |
+
+## Available or Sold Out
+
+**Available** controls whether guests can order the item right now. Guests still see an unavailable active item, with a **Sold out** label and no way to add it. Untick **Available** when you run out during service and tick it again when you restock. This is faster than changing the status, and the item keeps its place on the menu.
+
+<Callout variant="tip" title="Ran out mid-service?">
+  Open the Menu page, find the item, select the three-dot menu, **Edit**, untick
+  **Available**, and **Save**. Guests see the change the next time their menu
+  refreshes.
+</Callout>
+
+## Find Items
+
+Use the search box to find items by name, description, or category. Use the filter buttons to narrow the list:
+
+- **Category**: items in one or more categories.
+- **Type**: Veg, Non-Veg, Egg, or Vegan.
+- **Status**: Draft, Active, or Archived.
+- **Availability**: Available or Unavailable.
+
+Select the **Item**, **Price**, or **Added** column header to sort.
+
+## Edit an Item
+
+Select the three-dot menu at the end of the row, then **Edit**. Change any field and select **Save**. Price changes apply to new orders only. Orders that were already placed keep the price they were placed at.
+
+## Delete an Item
+
+Select the three-dot menu, then **Delete**, and confirm. Deleting is permanent and removes the item from the guest menu at once. Past orders and invoices keep the item name and price they recorded. To keep the item for later, set its status to **Archived** instead.
+
+<Callout variant="note">
+  Your plan limits how many menu items you can have. When you reach the limit,
+  the app tells you when you try to add another. See [Plans and
+  Limits](/docs/plans-pricing).
+</Callout>

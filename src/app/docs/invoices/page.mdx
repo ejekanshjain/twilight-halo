@@ -1,57 +1,88 @@
+import { Access } from '../_components/access'
+import { Callout } from '../_components/callout'
+import { DocsRestaurantLink } from '../_components/restaurant-link'
+
 export const metadata = {
   title: 'Invoices',
   description:
-    'Create invoices, manage settlement status, and record payments against orders.'
+    'Create an invoice from completed orders, read it, print it, and void it when something went wrong.'
 }
 
-# Work With Invoices
+# Invoices
 
-Invoices let you bill guests for orders placed during a table session. You can group one or more completed orders onto a single invoice, then track whether the guest has paid.
+An invoice is the bill for one or more completed orders. It records the customer, the items, the tax split, and every payment made against it. Invoices are the documents your accounts are based on.
 
-## Invoice Lifecycle
+<Access
+  roles={['owner', 'admin', 'staff']}
+  note="Only owners and admins can void invoices."
+/>
 
-Each invoice moves through these states:
+Open <DocsRestaurantLink href="/app/[restaurantId]/invoices">Invoices</DocsRestaurantLink> under **Operations** in the sidebar.
 
-| Status     | What it means                                               |
-| ---------- | ----------------------------------------------------------- |
-| **Issued** | Created and open for payment.                               |
-| **Voided** | Cancelled before settlement. Record a reason when you void. |
+<Callout variant="note" title="Plan feature">
+  Invoicing is included in some plans only. See [Plans and
+  Limits](/docs/plans-pricing).
+</Callout>
 
-The settlement column tracks payment progress:
+## Two Ways to Create an Invoice
 
-- **Unpaid**: no payment recorded.
-- **Partially paid**: a payment covers part of the total.
-- **Paid**: total matches payments received.
+- **Close a live session**: the usual way. When guests leave, close their table session and every completed order of the visit goes onto one invoice. See [Live Sessions](/docs/live-sessions).
+- **From the Invoices page**: pick specific orders yourself. Use this for split bills or for orders from a session that was closed without an invoice.
 
-## Create an Invoice
+Only **Completed** orders can be invoiced, and each order can be on one active invoice at a time.
 
-From the **Invoices** page:
+## Create an Invoice From Orders
 
 1. Select **Create invoice**.
-2. Choose one or more completed orders from the same table session.
-3. Confirm the customer details. You can adjust the name, phone, email, or tax number on the spot.
-4. Select **Create** to issue the invoice.
+2. Tick the orders to include. The list shows every completed order that is not on an invoice yet, with its number, guest name, table, and total.
+3. Check the total under the list. It is the exact amount the invoice will carry.
+4. Confirm the customer details. They fill in from the first order you ticked:
+   - **Customer name**: required.
+   - **Phone**, **Email**, **Tax number**, and **Notes**: optional. Enter the guest's tax number if they need it on the bill for their own accounts.
+5. Select **Create invoice**. The new invoice opens.
 
-> Only completed orders appear. Orders already on another open invoice are excluded automatically.
+## Read an Invoice
 
-## Review an Invoice
+Select an invoice number in the list to open it. The page shows:
 
-Open any invoice to see its line items, discounts, and tax breakdown. The detail page shows:
+- **Status badges** at the top: **Issued** or **Voided**, the settlement status, and a refund status if any money was returned.
+- **Line items**: each item with quantity, extra options, and price. Below them: **Subtotal**, **Discount**, **Tax** with one row per rate, **Total**, **Paid (net)**, **Refunded**, and **Balance due**.
+- **Customer**: the details captured when the invoice was created.
+- **Restaurant**: your name, address, and tax numbers as they were at that time.
+- **Orders**: links to the orders on this invoice.
+- **Payments**: every payment and refund. See [Payments and Refunds](/docs/payments).
+- Who issued the invoice and when, under the title.
 
-- The customer and table information captured at issue time.
-- Each order linked to the invoice.
-- Item-level totals, taxes, and discounts.
-- A tax table with the taxable amount and tax for each rate.
-- The current settlement status and any recorded payments.
+## Settlement Status
 
-Amounts on an invoice are recomputed from the order lines with the rounding policy in your settings. Under the _once per rate per invoice_ policy the invoice total can differ from the sum of the orders by one minor unit per rate; the invoice is the document that counts.
+| Badge          | What it means                                       |
+| -------------- | --------------------------------------------------- |
+| Unpaid         | No payment recorded yet                             |
+| Partially paid | Some money received. **Balance due** shows the rest |
+| Paid           | The full total is received                          |
+
+Use the **Status**, **Settlement**, and **Refunds** filters on the Invoices page to find unpaid or refunded invoices.
+
+## Give the Guest a Copy
+
+Open the invoice and use your browser's print function, for example **⌘ P** on Mac or **Ctrl P** on Windows. Choose a printer or **Save as PDF**.
 
 ## Void an Invoice
 
-Select **Void invoice** from the detail page. Enter a reason. Voiding removes the invoice from the active ledger but keeps it in the system for audit.
+Void an invoice when it was created by mistake or has the wrong orders or customer on it:
 
-> An invoice tied to orders that already generated payments cannot be voided. Refund or void the payments first.
+1. Open the invoice and select **Void invoice**. Only owners and admins see this button.
+2. Enter a **Reason** and select **Void invoice**.
 
-## Share an Invoice
+The invoice stays in your records marked **Voided**, with the reason, who voided it, and when. Its orders are released, so you can fix them or put them on a new invoice.
 
-Open the invoice detail page and use your browser's print function to give the guest a copy.
+<Callout variant="warning" title="Settle the money first">
+  An invoice with money recorded against it cannot be voided. Void mistaken
+  payment entries, or refund money that was really received, until **Paid
+  (net)** is zero. Then void the invoice. See [Payments and
+  Refunds](/docs/payments).
+</Callout>
+
+## Fix an Order That Is Already Invoiced
+
+Orders on an active invoice are locked, so the invoice always matches its orders. To change quantities or cancel such an order, void the invoice first, fix the order, then create a new invoice.

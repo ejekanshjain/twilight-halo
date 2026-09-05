@@ -1,30 +1,96 @@
 import { siteConfig } from '~/lib/siteConfig'
+import { Access } from '../_components/access'
+import { Callout } from '../_components/callout'
 
 export const metadata = {
   title: 'Set Up Your Restaurant',
-  description: 'Set up your restaurant workspace before your first service.'
+  description:
+    'Create a restaurant, import your menu from photos, and get ready for your first service.'
 }
 
 # Set Up Your Restaurant
 
-Set up the restaurant before sharing a QR code with guests. The workspace stores its own country, currency, timezone, tax settings, menu, tables, and team members.
+Each restaurant, branch, or brand you run is a separate restaurant in {siteConfig.name}. Every restaurant has its own menu, tables, team, tax setup, and invoices. You can create as many restaurants as you need and switch between them from the sidebar.
 
-## Create the Restaurant
+<Access
+  roles={['owner']}
+  note="Anyone with an account can create a new restaurant. The person who creates it becomes its owner."
+/>
 
-From the dashboard, select **Add new restaurant**. Enter the restaurant name, country, and timezone. The currency follows the country and sets how many decimals prices carry. These settings shape how your team sees schedules, reports, and date-based records.
+## Start the Setup
 
-> Select the restaurant timezone carefully. {siteConfig.name} uses it to group orders and invoices by local day.
+- **First restaurant**: after you sign in, the setup form opens by itself.
+- **Another restaurant**: open the restaurant list at [/app](/app) and select **Add New Outlet**. You can also open the restaurant switcher at the top of the sidebar and select **Add new restaurant**.
 
-## Prepare for Service
+The form has three steps: **Details**, **Import Menu**, and **Review Items**.
+
+## Step 1: Details
+
+Fill in the basics of your restaurant. Fields marked **Optional** can stay empty.
+
+### Basic Details
+
+- **Restaurant Name**: the name guests see at the top of your menu and on invoices.
+- **URL Slug**: the short name used in your menu links, for example `moonlight-diner`. It fills in from the name. Use lowercase letters, numbers, and hyphens only.
+- **Business Email** and **Phone Number**: contact details printed on invoices.
+- **Number of Tables**: how many tables to create right away. You can add or remove tables later. See [Tables and QR Codes](/docs/tables).
+
+### Location and Billing
+
+- **Address**, **City**, **State / Province**, and postal code: printed on every invoice.
+- **Country**: pick the country your restaurant operates in. The country sets your currency, which tax numbers you need, and the default tax rounding rules.
+- **Currency**: set by the country. It cannot change later.
+- **Timezone**: fills in from the country. Change it if your restaurant is in a different zone. All reports, order times, and daily totals use this zone.
+- **Tax numbers**: the fields depend on your country. For example, restaurants in India enter a **GSTIN** and **PAN**. Restaurants in the United Kingdom can enter a **VAT number**.
+- **Billing Email**: an address for billing messages about your plan, if different from your business email. You can change it later in **Settings**.
+
+<Callout variant="warning" title="Country and currency are permanent">
+  Check the country before you continue. You cannot change the country or the
+  currency after the restaurant is created, because every past order and invoice
+  depends on them.
+</Callout>
+
+Select **Continue** when the step is complete.
+
+## Step 2: Import Menu
+
+You can build your menu from photos of your printed menu:
+
+1. Select the upload area, or drag and drop your menu photos onto it. You can also paste an image from your clipboard.
+2. Add up to 10 photos in JPG or PNG format. Each photo must be under 5 MB. A page of a menu per photo works best.
+3. Select **Extract items**. Wait while the photos are read. This can take a minute for a long menu.
+
+The items, prices, and categories found in the photos appear in the next step. If you prefer to type your menu yourself, select **Skip & setup manually**.
+
+<Callout variant="tip">
+  Clear, well-lit, straight-on photos give the best results. Blurry or angled
+  photos can miss items or misread prices.
+</Callout>
+
+## Step 3: Review Items
+
+Check every extracted item before you save:
+
+- Fix any **Item Name** or **Price** that was misread. Prices use your currency's decimals, for example two decimals for INR or USD and none for JPY.
+- Edit the **Category** name. Items with the same category name are grouped together.
+- Set the **Type** to Veg, Non-Veg, Egg, or Vegan. Guests can filter the menu by type.
+- Select the trash icon to remove a wrong item, or **Add item** to add one that was missed.
+
+Select **Create restaurant & menu** to finish. Your restaurant opens on its dashboard.
+
+<Callout variant="note">
+  Imported items are saved as drafts. Guests do not see them until you set each
+  item to **Active** on the Menu page. This gives you time to add photos and
+  descriptions first. See [Menu Items](/docs/menu-management).
+</Callout>
+
+## After Setup
 
 Complete these tasks before your first service:
 
-1. Add tax classes that match your local rules. See [Tax Classes](/docs/tax-classes) for details.
-2. Create menu categories and menu items
-3. Add each table in the restaurant. See [Tables and QR Codes](/docs/tables) for details.
-4. Generate and print the table QR codes
-5. Invite your team members
-
-## Check Your Guest Journey
-
-Scan one printed QR code with a phone. Confirm that the correct restaurant and table load, the menu appears as expected, and an order reaches the live order board.
+1. Check your tax setup on the **Tax Classes** page. See [Tax Classes](/docs/tax-classes).
+2. Review each menu item, add photos, and set it to **Active**. See [Menu Items](/docs/menu-management).
+3. Print and place a QR code on every table. See [Tables and QR Codes](/docs/tables).
+4. Invite your team. See [Team Access](/docs/team-access).
+5. Turn on **Online Ordering** in **Settings** if it is off. See [Restaurant Settings](/docs/restaurant-settings).
+6. Scan one printed QR code with your phone and place a test order. Then find it on **Live Orders**.

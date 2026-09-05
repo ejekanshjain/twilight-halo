@@ -33,6 +33,7 @@ import {
   SelectValue
 } from '~/components/ui/select'
 import { Textarea } from '~/components/ui/textarea'
+import { MAX_MENU_ITEM_IMAGES } from '~/lib/constants'
 import { currencyDigits, moneyInputStep } from '~/lib/currency'
 import { moneyString } from '~/lib/money'
 import {
@@ -92,8 +93,6 @@ export function UpsertMenuItemDialog({
   const slotCounter = useRef(0)
   const { currencyCode } = useRestaurantContext()
   const digits = currencyDigits(currencyCode)
-
-  const MAX_IMAGES = 5
 
   const {
     register,
@@ -292,7 +291,7 @@ export function UpsertMenuItemDialog({
                     />
                   ))}
                 </div>
-                {imageSlots.length < MAX_IMAGES && (
+                {imageSlots.length < MAX_MENU_ITEM_IMAGES && (
                   <Button
                     type="button"
                     variant="outline"
