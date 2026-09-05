@@ -1,4 +1,8 @@
-import { MAX_TRIALS_PER_USER } from '~/lib/constants'
+import {
+  AI_DAILY_WINDOW_HOURS,
+  MAX_MENU_IMPORTS_PER_DAY,
+  MAX_TRIALS_PER_USER
+} from '~/lib/constants'
 import { siteConfig } from '~/lib/siteConfig'
 import { Access } from '../_components/access'
 import { Callout } from '../_components/callout'
@@ -59,7 +63,7 @@ You can build your menu from photos of your printed menu:
 
 1. Select the upload area, or drag and drop your menu photos onto it. You can also paste an image from your clipboard.
 2. Add up to 10 photos in JPG or PNG format. Each photo must be under 5 MB. A page of a menu per photo works best.
-3. Select **Extract items**. Wait while the photos are read. This can take a minute for a long menu.
+3. Select **Extract items**. Wait while the photos are read. This can take a minute for a long menu. You can extract from photos up to {MAX_MENU_IMPORTS_PER_DAY} times in any {AI_DAILY_WINDOW_HOURS}-hour window.
 
 The items, prices, and categories found in the photos appear in the next step. If you prefer to type your menu yourself, select **Skip & setup manually**.
 

@@ -15,10 +15,15 @@ import {
 } from '~/app/(app)/actions/menu'
 import { upsertTaxClassAction } from '~/app/(app)/actions/tax-classes'
 import { db } from '~/db'
-import { fileUploadsTable, menuItemImagesTable } from '~/db/schema'
+import {
+  fileUploadsTable,
+  menuItemImagesTable,
+  userMenuImportCountsTable
+} from '~/db/schema'
 import {
   MAX_FILE_SIZE_BYTES,
   MAX_MENU_IMPORT_IMAGES,
+  MAX_MENU_IMPORTS_PER_DAY,
   MAX_MENU_ITEM_IMAGES
 } from '~/lib/constants'
 import { isR2Configured } from '~/lib/storage'
@@ -1057,6 +1062,28 @@ describe('getItemsFromImages', () => {
 
     const result = await asUser(ws.owner, () => getItemsFromImages(formData))
     expect(result).toEqual([])
+
+    const [count] = await db
+      .select({ importCount: userMenuImportCountsTable.importCount })
+      .from(userMenuImportCountsTable)
+      .where(eq(userMenuImportCountsTable.userId, ws.owner.id))
+    expect(count).toBeUndefined()
+  })
+
+  test('rejects a menu photo import once the user hits the daily cap', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    await db.insert(userMenuImportCountsTable).values({
+      userId: ws.owner.id,
+      importCount: MAX_MENU_IMPORTS_PER_DAY,
+      windowStartedAt: new Date()
+    })
+    const formData = new FormData()
+    formData.append('country', 'US')
+    formData.append('images', fakeImage('menu.png', 'image/png', 100))
+
+    expect(
+      asUser(ws.owner, () => getItemsFromImages(formData))
+    ).rejects.toThrow('menu photo imports')
   })
 })
 

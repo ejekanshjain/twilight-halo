@@ -116,6 +116,16 @@ export const MAX_INITIAL_MENU_ITEMS = 500
 /* Trial plans granted to one user across restaurants they create */
 export const MAX_TRIALS_PER_USER = 5
 
+/* AI theme generations allowed per restaurant in a rolling 24-hour window */
+export const MAX_THEME_GENERATIONS_PER_DAY = 5
+
+/* Menu photo imports allowed per user in a rolling 24-hour window */
+export const MAX_MENU_IMPORTS_PER_DAY = 3
+
+/* Length of the AI generation and menu-import quota window */
+export const AI_DAILY_WINDOW_HOURS = 24
+export const AI_DAILY_WINDOW_MS = AI_DAILY_WINDOW_HOURS * 60 * 60 * 1000
+
 /* Item rows the Items report returns for one range, best sellers first. The
    response includes the uncapped item count so the UI can say when it cut rows. */
 export const MAX_REPORT_ROWS = 5000

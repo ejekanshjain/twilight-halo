@@ -16,6 +16,7 @@ import {
   restaurantUsersTable,
   salesOrdersTable
 } from '~/db/schema'
+import { claimThemeGenerationSlot } from '~/lib/ai-daily-limits'
 import { countryFieldIssues, getCountry, type CountryInfo } from '~/lib/country'
 import { AppError, AppErrorCode } from '~/lib/errors'
 import { grantTrial } from '~/lib/plan-assignments'
@@ -548,6 +549,8 @@ export const generateThemeFromPromptAction = authActionClient
             'Your current plan does not include theme customization. Upgrade to use AI theme generation.'
           )
         }
+
+        await claimThemeGenerationSlot(parsedInput.restaurantId)
 
         const result = await generateText({
           model: google('gemini-3.8-flash'),

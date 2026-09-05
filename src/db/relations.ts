@@ -41,6 +41,7 @@ import {
   restaurantInvitationsTable,
   restaurantTableSessionsTable,
   restaurantTablesTable,
+  restaurantThemeGenerationCountsTable,
   restaurantUsersTable,
   restaurantsTable,
   salesOrderItemAddOnsTable,
@@ -54,6 +55,7 @@ import {
   supportTicketsTable,
   taxClassesTable,
   taxRatesTable,
+  userMenuImportCountsTable,
   userTrialCountsTable,
   usersTable
 } from './schema'
@@ -64,6 +66,7 @@ export const usersRelations = relations(usersTable, ({ many, one }) => ({
   ownedRestaurants: many(restaurantsTable),
   restaurantUsers: many(restaurantUsersTable),
   trialCount: one(userTrialCountsTable),
+  menuImportCount: one(userMenuImportCountsTable),
   issuedInvoices: many(invoicesTable, {
     relationName: 'invoiceIssuedBy'
   }),
@@ -94,6 +97,16 @@ export const userTrialCountsRelations = relations(
   })
 )
 
+export const userMenuImportCountsRelations = relations(
+  userMenuImportCountsTable,
+  ({ one }) => ({
+    user: one(usersTable, {
+      fields: [userMenuImportCountsTable.userId],
+      references: [usersTable.id]
+    })
+  })
+)
+
 export const accountsRelations = relations(accountsTable, ({ one }) => ({
   user: one(usersTable, {
     fields: [accountsTable.userId],
@@ -116,6 +129,7 @@ export const restaurantsRelations = relations(
       references: [usersTable.id]
     }),
     users: many(restaurantUsersTable),
+    themeGenerationCount: one(restaurantThemeGenerationCountsTable),
     subscriptions: many(subscriptionsTable),
     invitations: many(restaurantInvitationsTable),
     tables: many(restaurantTablesTable),
@@ -129,6 +143,16 @@ export const restaurantsRelations = relations(
     payments: many(paymentsTable),
     feedbacks: many(feedbacksTable),
     reviews: many(orderReviewsTable)
+  })
+)
+
+export const restaurantThemeGenerationCountsRelations = relations(
+  restaurantThemeGenerationCountsTable,
+  ({ one }) => ({
+    restaurant: one(restaurantsTable, {
+      fields: [restaurantThemeGenerationCountsTable.restaurantId],
+      references: [restaurantsTable.id]
+    })
   })
 )
 

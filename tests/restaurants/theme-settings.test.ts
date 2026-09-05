@@ -5,6 +5,9 @@ import {
   updateRestaurantSettingsAction,
   updateRestaurantThemeAction
 } from '~/app/(app)/actions/restaurants'
+import { db } from '~/db'
+import { restaurantThemeGenerationCountsTable } from '~/db/schema'
+import { MAX_THEME_GENERATIONS_PER_DAY } from '~/lib/constants'
 import {
   asAnonymous,
   asUser,
@@ -250,6 +253,25 @@ describe('theme generation access', () => {
         })
       ),
       'Unauthorized'
+    )
+  })
+
+  test('blocks AI theme generation once the restaurant hits the daily cap', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    await db.insert(restaurantThemeGenerationCountsTable).values({
+      restaurantId: ws.restaurant.id,
+      generationCount: MAX_THEME_GENERATIONS_PER_DAY,
+      windowStartedAt: new Date()
+    })
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        generateThemeFromPromptAction({
+          restaurantId: ws.restaurant.id,
+          prompt: 'warm wood and copper accents'
+        })
+      ),
+      'theme generations'
     )
   })
 })

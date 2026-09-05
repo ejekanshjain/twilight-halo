@@ -14,6 +14,7 @@ import {
   taxClassesTable
 } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
+import { claimMenuImportSlot } from '~/lib/ai-daily-limits'
 import { getAuthSession } from '~/lib/auth'
 import {
   MAX_FILE_SIZE_BYTES,
@@ -365,6 +366,8 @@ export async function getItemsFromImages(formData: FormData) {
       )
     }
     const currencyCode = getCountry(countryResult.data).currencyCode
+
+    await claimMenuImportSlot(authSession.user.id)
 
     try {
       const imageData = []
