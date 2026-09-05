@@ -30,6 +30,7 @@ export function DocsRestaurantLink({
       href={href.replace('[restaurantId]', restaurantId)}
       aria-label={label}
       className="text-primary underline-offset-4 hover:underline"
+      target="_blank"
     >
       {children}
     </Link>
