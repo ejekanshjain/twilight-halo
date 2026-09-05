@@ -17,7 +17,10 @@ import { start } from 'workflow/api'
 import { z } from 'zod'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
-import { restaurantInvitationStatusEnum } from '~/db/enums'
+import {
+  restaurantInvitationStatusEnum,
+  restaurantUserRoleEnum
+} from '~/db/enums'
 import {
   restaurantInvitationsTable,
   restaurantUsersTable,
@@ -71,7 +74,10 @@ export const getMembersAction = authActionClient
       search: optionalStringValidation,
       filters: z
         .object({
-          role: z.array(z.string()).max(MAX_FILTER_VALUES).optional()
+          role: z
+            .array(z.enum(restaurantUserRoleEnum.enumValues))
+            .max(MAX_FILTER_VALUES)
+            .optional()
         })
         .optional()
     })
@@ -101,7 +107,7 @@ export const getMembersAction = authActionClient
               )
             : undefined,
           filters?.role && filters.role.length > 0
-            ? inArray(restaurantUsersTable.role, filters.role as any)
+            ? inArray(restaurantUsersTable.role, filters.role)
             : undefined
         )
 
@@ -573,6 +579,13 @@ export const changeMemberRoleAction = authActionClient
           return target
         }
 
+        if (target.userId === user.id) {
+          throw new AppError(
+            AppErrorCode.FORBIDDEN,
+            'You cannot change your own role. Ask the owner to change it.'
+          )
+        }
+
         const [updated] = await db
           .update(restaurantUsersTable)
           .set({ role })
@@ -633,13 +646,6 @@ export const removeMemberAction = authActionClient
             throw new AppError(
               AppErrorCode.FORBIDDEN,
               'You cannot remove the primary owner. Transfer ownership to another member first.'
-            )
-          }
-
-          if (target.userId === user.id) {
-            throw new AppError(
-              AppErrorCode.BAD_REQUEST,
-              'You cannot remove yourself. Ask another owner to remove you instead.'
             )
           }
 

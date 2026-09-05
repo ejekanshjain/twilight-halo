@@ -32,7 +32,7 @@ import {
 import {
   CART_SESSION_COOKIE_NAME,
   GUEST_SESSION_COOKIE_NAME,
-  MAX_CART_ITEM_QUANTITY
+  MAX_ORDER_ITEM_QUANTITY
 } from '~/lib/constants'
 import {
   asAnonymous,
@@ -511,7 +511,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
           restaurantId: ws.restaurant.id,
           tableId: ops.table.id,
           itemId: ops.menuItem.id,
-          quantity: MAX_CART_ITEM_QUANTITY + 1
+          quantity: MAX_ORDER_ITEM_QUANTITY + 1
         })
       )
       expectValidationError(
@@ -519,7 +519,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
           restaurantId: ws.restaurant.id,
           tableId: ops.table.id,
           cartItemId: 'cart_item_x',
-          quantity: MAX_CART_ITEM_QUANTITY + 1
+          quantity: MAX_ORDER_ITEM_QUANTITY + 1
         })
       )
     })

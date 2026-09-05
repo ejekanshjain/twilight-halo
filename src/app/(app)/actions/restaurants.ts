@@ -16,6 +16,7 @@ import {
   restaurantUsersTable,
   salesOrdersTable
 } from '~/db/schema'
+import { claimThemeGenerationSlot } from '~/lib/ai-daily-limits'
 import { countryFieldIssues, getCountry, type CountryInfo } from '~/lib/country'
 import { AppError, AppErrorCode } from '~/lib/errors'
 import { grantTrial } from '~/lib/plan-assignments'
@@ -25,6 +26,7 @@ import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { setupIndiaTaxConfig } from '~/lib/setup-india-tax-config'
 import {
   assertOwnedR2Key,
+  assertPersistableImageValue,
   confirmUpload,
   deleteOwnedFile,
   isR2Configured,
@@ -170,7 +172,7 @@ export const createRestaurantAction = authActionClient
           )
         }
 
-        await grantTrial(restaurantId, tx)
+        await grantTrial(restaurantId, ctx.user.id, tx)
 
         return restaurantRecord
       })
@@ -387,6 +389,7 @@ export const updateRestaurantSettingsAction = authActionClient
         }
 
         await assertCanManageRestaurant(restaurant.id, user.id)
+        assertPersistableImageValue(parsedInput.logoUrl)
 
         const country = getCountry(restaurant.country)
         const countryIssue = countryFieldIssues(country.code, parsedInput)[0]
@@ -547,8 +550,10 @@ export const generateThemeFromPromptAction = authActionClient
           )
         }
 
+        await claimThemeGenerationSlot(parsedInput.restaurantId)
+
         const result = await generateText({
-          model: google('gemini-3.6-flash'),
+          model: google('gemini-3.8-flash'),
           instructions: `You are a professional UI/UX color system designer specializing in restaurant digital menus.
 Generate a complete, beautiful, and cohesive color theme for a restaurant menu.
 

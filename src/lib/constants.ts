@@ -11,9 +11,6 @@
 // CART CONFIGURATION
 // ============================================
 
-/** Maximum quantity allowed for a single cart item */
-export const MAX_CART_ITEM_QUANTITY = 20
-
 /** Maximum total number of items in cart (different items) */
 export const MAX_CART_TOTAL_ITEMS = 20
 
@@ -95,6 +92,9 @@ export const MAX_FILTER_VALUES = 100
 /* Line items accepted on a single staff-created order */
 export const MAX_ORDER_ITEMS = 100
 
+/* Quantity on one cart line, staff-placed order line, or edited order line */
+export const MAX_ORDER_ITEM_QUANTITY = 99
+
 /* Add-ons accepted on a single order or cart line item */
 export const MAX_LINE_ITEM_ADD_ONS = 50
 
@@ -113,6 +113,19 @@ export const MAX_INITIAL_TABLES = 200
 /* Menu items seeded with a new restaurant in one request */
 export const MAX_INITIAL_MENU_ITEMS = 500
 
+/* Trial plans granted to one user across restaurants they create */
+export const MAX_TRIALS_PER_USER = 5
+
+/* AI theme generations allowed per restaurant in a rolling 24-hour window */
+export const MAX_THEME_GENERATIONS_PER_DAY = 5
+
+/* Menu photo imports allowed per user in a rolling 24-hour window */
+export const MAX_MENU_IMPORTS_PER_DAY = 3
+
+/* Length of the AI generation and menu-import quota window */
+export const AI_DAILY_WINDOW_HOURS = 24
+export const AI_DAILY_WINDOW_MS = AI_DAILY_WINDOW_HOURS * 60 * 60 * 1000
+
 /* Item rows the Items report returns for one range, best sellers first. The
    response includes the uncapped item count so the UI can say when it cut rows. */
 export const MAX_REPORT_ROWS = 5000
@@ -125,8 +138,8 @@ export const MAX_REPORT_ROWS = 5000
 export const MAX_DESCRIPTION_LENGTH = 2_000
 
 /**
- * Image URL / storage key ceiling.
- * Covers R2 keys, https URLs, and base64 data URLs for the max upload size.
+ * Image value ceiling.
+ * Covers R2 object keys and base64 data URLs for the max upload size.
  */
 export const MAX_IMAGE_URL_LENGTH =
   Math.ceil(MAX_FILE_SIZE_BYTES * (4 / 3)) + 64

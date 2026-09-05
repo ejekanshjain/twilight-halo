@@ -29,9 +29,6 @@ import {
 } from '~/lib/money'
 import { AppError, AppErrorCode } from './errors'
 
-export { PAYMENT_METHOD_LABELS } from '~/lib/billing-domain'
-export type { PaymentMethod } from '~/lib/billing-domain'
-
 export type SettlementStatus =
   (typeof invoiceSettlementStatusEnum.enumValues)[number]
 export type RefundStatus = (typeof invoiceRefundStatusEnum.enumValues)[number]

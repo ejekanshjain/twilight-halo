@@ -169,7 +169,7 @@ export function UpsertTaxClassDialog({
                         Name
                       </FieldTitle>
                       <Input
-                        placeholder="e.g. GST 5%"
+                        placeholder="e.g. Standard rate"
                         {...register('name')}
                         aria-invalid={!!errors.name}
                       />
@@ -286,7 +286,7 @@ export function UpsertTaxClassDialog({
                                 Name
                               </FieldTitle>
                               <Input
-                                placeholder="CGST / SGST / IGST / VAT"
+                                placeholder="VAT / sales tax"
                                 {...register(`rates.${index}.name` as const)}
                                 aria-invalid={!!nameError}
                               />

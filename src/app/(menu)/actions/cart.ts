@@ -12,9 +12,9 @@ import {
 } from '~/db/schema'
 import { resolveAddOnSelection } from '~/lib/add-ons'
 import {
-  MAX_CART_ITEM_QUANTITY,
   MAX_CART_TOTAL_ITEMS,
-  MAX_LINE_ITEM_ADD_ONS
+  MAX_LINE_ITEM_ADD_ONS,
+  MAX_ORDER_ITEM_QUANTITY
 } from '~/lib/constants'
 import { currencyDigits } from '~/lib/currency'
 import { AppError, AppErrorCode } from '~/lib/errors'
@@ -50,7 +50,7 @@ export const addToCart = actionClient
       restaurantId: stringValidation,
       tableId: stringValidation,
       itemId: stringValidation,
-      quantity: z.int().positive().min(1).max(MAX_CART_ITEM_QUANTITY),
+      quantity: z.int().positive().min(1).max(MAX_ORDER_ITEM_QUANTITY),
       addOnIds: z.array(stringValidation).max(MAX_LINE_ITEM_ADD_ONS).nullish()
     })
   )
@@ -145,11 +145,11 @@ export const addToCart = actionClient
               if (existingAddOnIdsString === newItemAddOnsString) {
                 if (
                   Math.round(existingCartItem.quantity + quantity) >
-                  MAX_CART_ITEM_QUANTITY
+                  MAX_ORDER_ITEM_QUANTITY
                 ) {
                   throw new AppError(
                     AppErrorCode.BAD_REQUEST,
-                    `You can add at most ${MAX_CART_ITEM_QUANTITY} of this item.`
+                    `You can add at most ${MAX_ORDER_ITEM_QUANTITY} of this item.`
                   )
                 }
 
@@ -233,7 +233,7 @@ export const updateCartItemQuantity = actionClient
       restaurantId: stringValidation,
       tableId: stringValidation,
       cartItemId: stringValidation,
-      quantity: z.int().gte(0).max(MAX_CART_ITEM_QUANTITY)
+      quantity: z.int().gte(0).max(MAX_ORDER_ITEM_QUANTITY)
     })
   )
   .action(

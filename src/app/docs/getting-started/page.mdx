@@ -1,3 +1,8 @@
+import {
+  AI_DAILY_WINDOW_HOURS,
+  MAX_MENU_IMPORTS_PER_DAY,
+  MAX_TRIALS_PER_USER
+} from '~/lib/constants'
 import { siteConfig } from '~/lib/siteConfig'
 import { Access } from '../_components/access'
 import { Callout } from '../_components/callout'
@@ -10,7 +15,7 @@ export const metadata = {
 
 # Set Up Your Restaurant
 
-Each restaurant, branch, or brand you run is a separate restaurant in {siteConfig.name}. Every restaurant has its own menu, tables, team, tax setup, and invoices. You can create as many restaurants as you need and switch between them from the sidebar.
+Each restaurant, branch, or brand you run is a separate restaurant in {siteConfig.name}. Every restaurant has its own menu, tables, team, tax setup, and invoices. Switch between them from the sidebar. The first {MAX_TRIALS_PER_USER} restaurants you create each start on a trial. See [Plans and Limits](/docs/plans-pricing).
 
 <Access
   roles={['owner']}
@@ -20,7 +25,7 @@ Each restaurant, branch, or brand you run is a separate restaurant in {siteConfi
 ## Start the Setup
 
 - **First restaurant**: after you sign in, the setup form opens by itself.
-- **Another restaurant**: open the restaurant list at [/app](/app) and select **Add New Outlet**. You can also open the restaurant switcher at the top of the sidebar and select **Add new restaurant**.
+- **Another restaurant**: open the restaurant list at [/app](/app) and select **Add New Outlet**. You can also open the restaurant switcher at the top of the sidebar and select **Add new restaurant**. Select **Back to restaurants** on the setup form to return to the list.
 
 The form has three steps: **Details**, **Import Menu**, and **Review Items**.
 
@@ -31,7 +36,7 @@ Fill in the basics of your restaurant. Fields marked **Optional** can stay empty
 ### Basic Details
 
 - **Restaurant Name**: the name guests see at the top of your menu and on invoices.
-- **URL Slug**: the short name used in your menu links, for example `moonlight-diner`. It fills in from the name. Use lowercase letters, numbers, and hyphens only.
+- **URL Slug**: the short name used in your menu links, for example `moonlight-diner`. It fills in from the name until you edit it. Use lowercase letters, numbers, and hyphens only.
 - **Business Email** and **Phone Number**: contact details printed on invoices.
 - **Number of Tables**: how many tables to create right away. You can add or remove tables later. See [Tables and QR Codes](/docs/tables).
 
@@ -58,7 +63,7 @@ You can build your menu from photos of your printed menu:
 
 1. Select the upload area, or drag and drop your menu photos onto it. You can also paste an image from your clipboard.
 2. Add up to 10 photos in JPG or PNG format. Each photo must be under 5 MB. A page of a menu per photo works best.
-3. Select **Extract items**. Wait while the photos are read. This can take a minute for a long menu.
+3. Select **Extract items**. Wait while the photos are read. This can take a minute for a long menu. You can extract from photos up to {MAX_MENU_IMPORTS_PER_DAY} times in any {AI_DAILY_WINDOW_HOURS}-hour window.
 
 The items, prices, and categories found in the photos appear in the next step. If you prefer to type your menu yourself, select **Skip & setup manually**.
 

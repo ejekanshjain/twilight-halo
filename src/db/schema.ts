@@ -127,6 +127,46 @@ export const verificationsTable = pgTable(
   table => [index().on(table.identifier)]
 )
 
+export const userTrialCountsTable = pgTable(
+  'user_trial_counts',
+  {
+    id: commonFieldDefs.id('user_trial_count'),
+    userId: varchar('user_id')
+      .notNull()
+      .references(() => usersTable.id, { onDelete: 'cascade' }),
+    trialCount: integer('trial_count').notNull().default(0),
+    ...commonFieldDefs.dates
+  },
+  table => [
+    uniqueIndex('user_trial_counts_user_id_key').on(table.userId),
+    nonNegativeCheck('user_trial_counts_trial_count_non_negative', [
+      table.trialCount
+    ])
+  ]
+)
+
+export const userMenuImportCountsTable = pgTable(
+  'user_menu_import_counts',
+  {
+    id: commonFieldDefs.id('user_menu_import_count'),
+    userId: varchar('user_id')
+      .notNull()
+      .references(() => usersTable.id, { onDelete: 'cascade' }),
+    importCount: integer('import_count').notNull().default(0),
+    windowStartedAt: commonFieldDefs
+      .date('window_started_at')
+      .notNull()
+      .defaultNow(),
+    ...commonFieldDefs.dates
+  },
+  table => [
+    uniqueIndex('user_menu_import_counts_user_id_key').on(table.userId),
+    nonNegativeCheck('user_menu_import_counts_import_count_non_negative', [
+      table.importCount
+    ])
+  ]
+)
+
 export const plansTable = pgTable(
   'plans',
   {
@@ -252,6 +292,31 @@ export const restaurantsTable = pgTable(
     ...commonFieldDefs.dates
   },
   table => [index().on(table.ownerId)]
+)
+
+export const restaurantThemeGenerationCountsTable = pgTable(
+  'restaurant_theme_generation_counts',
+  {
+    id: commonFieldDefs.id('restaurant_theme_generation_count'),
+    restaurantId: varchar('restaurant_id')
+      .notNull()
+      .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
+    generationCount: integer('generation_count').notNull().default(0),
+    windowStartedAt: commonFieldDefs
+      .date('window_started_at')
+      .notNull()
+      .defaultNow(),
+    ...commonFieldDefs.dates
+  },
+  table => [
+    uniqueIndex('restaurant_theme_generation_counts_restaurant_id_key').on(
+      table.restaurantId
+    ),
+    nonNegativeCheck(
+      'restaurant_theme_generation_counts_generation_count_non_negative',
+      [table.generationCount]
+    )
+  ]
 )
 
 export const subscriptionsTable = pgTable(

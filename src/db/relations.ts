@@ -41,6 +41,7 @@ import {
   restaurantInvitationsTable,
   restaurantTableSessionsTable,
   restaurantTablesTable,
+  restaurantThemeGenerationCountsTable,
   restaurantUsersTable,
   restaurantsTable,
   salesOrderItemAddOnsTable,
@@ -54,14 +55,18 @@ import {
   supportTicketsTable,
   taxClassesTable,
   taxRatesTable,
+  userMenuImportCountsTable,
+  userTrialCountsTable,
   usersTable
 } from './schema'
 
-export const usersRelations = relations(usersTable, ({ many }) => ({
+export const usersRelations = relations(usersTable, ({ many, one }) => ({
   accounts: many(accountsTable),
   sessions: many(sessionsTable),
   ownedRestaurants: many(restaurantsTable),
   restaurantUsers: many(restaurantUsersTable),
+  trialCount: one(userTrialCountsTable),
+  menuImportCount: one(userMenuImportCountsTable),
   issuedInvoices: many(invoicesTable, {
     relationName: 'invoiceIssuedBy'
   }),
@@ -81,6 +86,26 @@ export const usersRelations = relations(usersTable, ({ many }) => ({
     relationName: 'paymentRefundRecordedBy'
   })
 }))
+
+export const userTrialCountsRelations = relations(
+  userTrialCountsTable,
+  ({ one }) => ({
+    user: one(usersTable, {
+      fields: [userTrialCountsTable.userId],
+      references: [usersTable.id]
+    })
+  })
+)
+
+export const userMenuImportCountsRelations = relations(
+  userMenuImportCountsTable,
+  ({ one }) => ({
+    user: one(usersTable, {
+      fields: [userMenuImportCountsTable.userId],
+      references: [usersTable.id]
+    })
+  })
+)
 
 export const accountsRelations = relations(accountsTable, ({ one }) => ({
   user: one(usersTable, {
@@ -104,6 +129,7 @@ export const restaurantsRelations = relations(
       references: [usersTable.id]
     }),
     users: many(restaurantUsersTable),
+    themeGenerationCount: one(restaurantThemeGenerationCountsTable),
     subscriptions: many(subscriptionsTable),
     invitations: many(restaurantInvitationsTable),
     tables: many(restaurantTablesTable),
@@ -117,6 +143,16 @@ export const restaurantsRelations = relations(
     payments: many(paymentsTable),
     feedbacks: many(feedbacksTable),
     reviews: many(orderReviewsTable)
+  })
+)
+
+export const restaurantThemeGenerationCountsRelations = relations(
+  restaurantThemeGenerationCountsTable,
+  ({ one }) => ({
+    restaurant: one(restaurantsTable, {
+      fields: [restaurantThemeGenerationCountsTable.restaurantId],
+      references: [restaurantsTable.id]
+    })
   })
 )
 

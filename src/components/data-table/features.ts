@@ -37,7 +37,7 @@ export const dataTableFeatures = tableFeatures({
   }
 })
 
-export type DataTableFeatures = typeof dataTableFeatures
+type DataTableFeatures = typeof dataTableFeatures
 
 /**
  * Column definition typed to the DataTable feature set.

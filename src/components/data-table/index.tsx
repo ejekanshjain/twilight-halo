@@ -957,5 +957,5 @@ export function DataTable<TData extends RowData>({
 
 export { SortOrderEnum } from './enum'
 export { dataTableFeatures } from './features'
-export type { DataTableColumnDef, DataTableFeatures } from './features'
+export type { DataTableColumnDef } from './features'
 export type { DataTableFilter, DataTableProps } from './types'

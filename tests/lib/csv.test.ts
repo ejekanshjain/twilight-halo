@@ -24,20 +24,35 @@ describe('toCsv', () => {
     // newline inside the quoted field.
     expect(csv).toBe(
       '﻿' +
-        '"Name","Note","Amount"\n' +
-        '"Doe, Jane","said ""hi""","10.50"\n' +
-        '"Line","one\ntwo","0.00"'
+        '"=""Name""","=""Note""","=""Amount"""\n' +
+        '"=""Doe, Jane""","=""said """"hi""""""","=""10.50"""\n' +
+        '"=""Line""","=""one\ntwo""","=""0.00"""'
     )
   })
 
   test('writes null cells as empty', () => {
     const csv = toCsv(columns, [{ name: 'Water', note: null, amount: 0 }])
     const lines = csv.replace('﻿', '').split('\n')
-    expect(lines[1]).toBe('"Water",,"0.00"')
+    expect(lines[1]).toBe('"=""Water""",,"=""0.00"""')
   })
 
   test('writes only the header when there are no rows', () => {
     const csv = toCsv(columns, [])
-    expect(csv.replace('﻿', '')).toBe('"Name","Note","Amount"')
+    expect(csv.replace('﻿', '')).toBe('"=""Name""","=""Note""","=""Amount"""')
+  })
+
+  test('writes formula-looking strings as Excel text so they stay inert', () => {
+    const csv = toCsv(columns, [
+      {
+        name: '=HYPERLINK("http://evil.example","x")',
+        note: '+1+1',
+        amount: 0
+      }
+    ])
+    expect(csv).toBe(
+      '﻿' +
+        '"=""Name""","=""Note""","=""Amount"""\n' +
+        '"=""=HYPERLINK(""""http://evil.example"""",""""x"""")""","=""+1+1""","=""0.00"""'
+    )
   })
 })

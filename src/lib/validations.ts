@@ -30,12 +30,10 @@ import {
   MIN_SORT_ORDER
 } from '~/lib/constants'
 import { COUNTRY_CODES } from '~/lib/country'
-import { CURRENCY_CODES, getCurrency } from '~/lib/currency'
+import { getCurrency } from '~/lib/currency'
 import { AppError, AppErrorCode } from '~/lib/errors'
+import { isStoredImageValue } from '~/lib/image-url'
 import { isAtScale } from '~/lib/money'
-
-/** Currency the restaurant bills in. Derived from the country on the server. */
-export const currencyCodeValidation = z.enum(CURRENCY_CODES)
 
 /** ISO 3166-1 alpha-2 code from the country registry. */
 export const countryCodeValidation = z.enum(COUNTRY_CODES)
@@ -241,16 +239,23 @@ export const themePromptValidation = z
     `Prompt must be under ${MAX_THEME_PROMPT_LENGTH} characters`
   )
 
+const IMAGE_VALUE_MESSAGE =
+  'Upload an image file. External URLs are not stored.'
+
 /**
- * Image URL, R2 object key, or base64 data URL (required non-empty).
+ * R2 object key or `data:image/*;base64,...` URL. Empty after trim is
+ * allowed so optional slots and clears still parse; the action drops blanks.
  */
 export const imageUrlStringValidation = z
   .string()
   .trim()
   .max(MAX_IMAGE_URL_LENGTH)
+  .refine(value => value === '' || isStoredImageValue(value), {
+    message: IMAGE_VALUE_MESSAGE
+  })
 
 /**
- * Optional image URL, R2 object key, or base64 data URL stored on a resource.
+ * Optional image value stored on a resource. Empty string clears the field.
  */
 export const imageUrlValidation = imageUrlStringValidation
   .optional()

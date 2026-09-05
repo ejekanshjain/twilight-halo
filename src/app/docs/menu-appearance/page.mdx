@@ -1,3 +1,7 @@
+import {
+  AI_DAILY_WINDOW_HOURS,
+  MAX_THEME_GENERATIONS_PER_DAY
+} from '~/lib/constants'
 import { Access } from '../_components/access'
 import { Callout } from '../_components/callout'
 import { DocsRestaurantLink } from '../_components/restaurant-link'
@@ -32,7 +36,7 @@ The fastest way to get a matching palette:
 4. A full palette for both light and dark mode is applied to the preview on the page. Nothing is saved yet.
 5. Adjust any color below, then select **Save Theme**.
 
-You can generate as many times as you like until you find a palette you like.
+You can generate up to {MAX_THEME_GENERATIONS_PER_DAY} themes in any {AI_DAILY_WINDOW_HOURS}-hour window. When you reach the cap, the app tells you how long to wait.
 
 ## Set the Corner Roundness
 

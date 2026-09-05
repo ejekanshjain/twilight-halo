@@ -202,6 +202,16 @@ describe('members', () => {
         })
       )
     )
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        removeMemberAction({
+          restaurantId: ws.restaurant.id,
+          membershipId: ownerMembership!.id
+        })
+      ),
+      'primary owner'
+    )
   })
 
   test('owner can transfer ownership to another member', async () => {
@@ -473,18 +483,87 @@ describe('members', () => {
     expectData(accepted)
   })
 
-  test('admin cannot remove themselves', async () => {
+  test('admin can remove themselves', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
     const adminMembership = await getMembership(ws.restaurant.id, ws.admin.id)
 
-    expectServerError(
+    expectData(
       await asUser(ws.admin, () =>
         removeMemberAction({
           restaurantId: ws.restaurant.id,
           membershipId: adminMembership!.id
         })
+      )
+    )
+
+    expect(await getMembership(ws.restaurant.id, ws.admin.id)).toBeUndefined()
+  })
+
+  test('admin cannot demote themselves', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const adminMembership = await getMembership(ws.restaurant.id, ws.admin.id)
+
+    expectServerError(
+      await asUser(ws.admin, () =>
+        changeMemberRoleAction({
+          restaurantId: ws.restaurant.id,
+          membershipId: adminMembership!.id,
+          role: 'staff'
+        })
       ),
-      'yourself'
+      'your own role'
+    )
+  })
+
+  test('admin can change and remove another admin', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const extraAdmin = await fx.addMember(ws.restaurant.id, 'admin')
+    const membership = await getMembership(ws.restaurant.id, extraAdmin.id)
+    expect(membership).toBeTruthy()
+
+    const changed = await asUser(ws.admin, () =>
+      changeMemberRoleAction({
+        restaurantId: ws.restaurant.id,
+        membershipId: membership!.id,
+        role: 'staff'
+      })
+    )
+    expectData(changed)
+    expect(changed.data.role).toBe('staff')
+
+    expectData(
+      await asUser(ws.admin, () =>
+        removeMemberAction({
+          restaurantId: ws.restaurant.id,
+          membershipId: membership!.id
+        })
+      )
+    )
+  })
+
+  test('owner can demote and remove an admin', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const extraAdmin = await fx.addMember(ws.restaurant.id, 'admin')
+    const membership = await getMembership(ws.restaurant.id, extraAdmin.id)
+    expect(membership).toBeTruthy()
+
+    const demoted = await asUser(ws.owner, () =>
+      changeMemberRoleAction({
+        restaurantId: ws.restaurant.id,
+        membershipId: membership!.id,
+        role: 'staff'
+      })
+    )
+    expectData(demoted)
+    expect(demoted.data.role).toBe('staff')
+
+    expectData(
+      await asUser(ws.owner, () =>
+        removeMemberAction({
+          restaurantId: ws.restaurant.id,
+          membershipId: membership!.id
+        })
+      )
     )
   })
 
@@ -981,6 +1060,39 @@ describe('members security (IDOR, scoping)', () => {
     )
   })
 
+  test('getMembers rejects an unknown role filter', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        getMembersAction({
+          restaurantId: ws.restaurant.id,
+          page: 1,
+          limit: 20,
+          // @ts-expect-error unknown roles must fail validation, not reach SQL
+          filters: { role: ['superadmin'] }
+        })
+      )
+    )
+  })
+
+  test('getMembers filters by a valid role', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const list = await asUser(ws.owner, () =>
+      getMembersAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 20,
+        filters: { role: ['staff'] }
+      })
+    )
+    expectData(list)
+    expect(list.data[0].every(m => m.role === 'staff')).toBe(true)
+    expect(list.data[0].some(m => m.userId === ws.staff.id)).toBe(true)
+    expect(list.data[1]).toBe(1)
+  })
+
   test('member list is restaurant-scoped', async () => {
     const a = await fx.workspace({ plan: 'pro' })
     const b = await fx.workspace({ plan: 'pro' })
@@ -1123,7 +1235,6 @@ describe('members invitation lifecycle and transfer targets', () => {
   })
 
   test('admin can remove another admin; owner can too', async () => {
-    // Managers may remove any non-owner. Lock this so a future restriction is deliberate.
     const ws = await fx.workspace({ plan: 'pro' })
     const extraAdmin = await fx.addMember(ws.restaurant.id, 'admin')
     const membership = await getMembership(ws.restaurant.id, extraAdmin.id)

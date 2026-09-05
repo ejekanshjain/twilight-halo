@@ -16,10 +16,13 @@ import {
   paymentsTable,
   plansTable,
   restaurantTablesTable,
+  restaurantThemeGenerationCountsTable,
   salesOrderItemTaxRatesTable,
   salesOrderItemsTable,
   salesOrdersTable,
-  taxClassesTable
+  taxClassesTable,
+  userMenuImportCountsTable,
+  userTrialCountsTable
 } from '~/db/schema'
 import { Fixtures, asUser, expectData } from '../helpers'
 
@@ -296,6 +299,25 @@ describe('database CHECK constraints', () => {
       .update(restaurantTablesTable)
       .set({ capacity: null })
       .where(eq(restaurantTablesTable.id, ops.table.id))
+
+    await expectRejected(
+      db.insert(userTrialCountsTable).values({
+        userId: ws.owner.id,
+        trialCount: -1
+      })
+    )
+    await expectRejected(
+      db.insert(restaurantThemeGenerationCountsTable).values({
+        restaurantId: ws.restaurant.id,
+        generationCount: -1
+      })
+    )
+    await expectRejected(
+      db.insert(userMenuImportCountsTable).values({
+        userId: ws.owner.id,
+        importCount: -1
+      })
+    )
   })
 
   test('rejects a taxable row with no tax class, and an untaxed row with one', async () => {

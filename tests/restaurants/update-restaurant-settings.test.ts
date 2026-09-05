@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm'
 import { updateRestaurantSettingsAction } from '~/app/(app)/actions/restaurants'
 import { db } from '~/db'
 import { fileUploadsTable } from '~/db/schema'
+import { isR2Configured } from '~/lib/storage'
 import {
   asUser,
   expectData,
@@ -233,6 +234,38 @@ describe('updateRestaurantSettingsAction', () => {
       where: eq(fileUploadsTable.key, victimUpload.key)
     })
     expect(stillThere).toBeTruthy()
+  })
+
+  test('rejects an external logo URL', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        updateRestaurantSettingsAction(
+          restaurantSettingsInput(ws.restaurant, {
+            logoUrl: 'https://evil.example/logo.jpg'
+          })
+        )
+      )
+    )
+
+    const persisted = await getRestaurantById(ws.restaurant.id)
+    expect(persisted?.logoUrl).not.toBe('https://evil.example/logo.jpg')
+  })
+
+  test('accepts a data image logo when R2 is off', async () => {
+    if (isR2Configured()) return
+
+    const ws = await fx.workspace({ plan: 'pro' })
+    const dataUrl = 'data:image/png;base64,abc'
+
+    const result = await asUser(ws.owner, () =>
+      updateRestaurantSettingsAction(
+        restaurantSettingsInput(ws.restaurant, { logoUrl: dataUrl })
+      )
+    )
+    expectData<NonNullable<(typeof result)['data']>>(result)
+    expect(result.data.logoUrl).toBe(dataUrl)
   })
 
   test('clearing an owned logo deletes the old upload; a foreign logo key is left alone', async () => {

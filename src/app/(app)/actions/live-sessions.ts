@@ -10,14 +10,18 @@ import {
   restaurantTableSessionsTable,
   restaurantTablesTable,
   salesOrderItemAddOnsTable,
-  salesOrderItemTaxRatesTable,
   salesOrderItemsTable,
+  salesOrderItemTaxRatesTable,
   salesOrdersTable,
   taxRatesTable
 } from '~/db/schema'
 import { resolveAddOnSelection } from '~/lib/add-ons'
 import { calculate, type CalcItem } from '~/lib/calculation'
-import { MAX_LINE_ITEM_ADD_ONS, MAX_ORDER_ITEMS } from '~/lib/constants'
+import {
+  MAX_LINE_ITEM_ADD_ONS,
+  MAX_ORDER_ITEM_QUANTITY,
+  MAX_ORDER_ITEMS
+} from '~/lib/constants'
 import { currencyDigits } from '~/lib/currency'
 import { AppError, AppErrorCode } from '~/lib/errors'
 import { money } from '~/lib/money'
@@ -261,7 +265,7 @@ export const createSessionOrderAction = authActionClient
         .array(
           z.object({
             menuItemId: stringValidation,
-            quantity: z.number().int().min(1).max(99),
+            quantity: z.number().int().min(1).max(MAX_ORDER_ITEM_QUANTITY),
             addOnIds: z
               .array(stringValidation)
               .max(MAX_LINE_ITEM_ADD_ONS)
@@ -454,6 +458,26 @@ export const createSessionOrderAction = authActionClient
         )
 
         return db.transaction(async tx => {
+          const [lockedSession] = await tx
+            .select({ id: restaurantTableSessionsTable.id })
+            .from(restaurantTableSessionsTable)
+            .where(
+              and(
+                eq(restaurantTableSessionsTable.id, sessionId),
+                eq(restaurantTableSessionsTable.restaurantId, restaurantId),
+                isNull(restaurantTableSessionsTable.endedAt)
+              )
+            )
+            .for('update')
+            .limit(1)
+
+          if (!lockedSession) {
+            throw new AppError(
+              AppErrorCode.NOT_FOUND,
+              'Active session not found.'
+            )
+          }
+
           const [order] = await tx
             .insert(salesOrdersTable)
             .values({

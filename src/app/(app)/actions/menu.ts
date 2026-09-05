@@ -14,6 +14,7 @@ import {
   taxClassesTable
 } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
+import { claimMenuImportSlot } from '~/lib/ai-daily-limits'
 import { getAuthSession } from '~/lib/auth'
 import {
   MAX_FILE_SIZE_BYTES,
@@ -35,6 +36,7 @@ import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
 import {
   assertOwnedR2Key,
+  assertPersistableImageValue,
   confirmUpload,
   deleteOwnedFile,
   isR2Configured,
@@ -58,6 +60,9 @@ export const upsertMenuItemAction = authActionClient
       const imageUrls = (rawImageUrls ?? []).filter(url => url.trim() !== '')
 
       await assertCanManageRestaurant(data.restaurantId, user.id)
+      for (const url of imageUrls) {
+        assertPersistableImageValue(url)
+      }
 
       const restaurant = await db.query.restaurantsTable.findFirst({
         where: eq(restaurantsTable.id, data.restaurantId),
@@ -362,6 +367,8 @@ export async function getItemsFromImages(formData: FormData) {
     }
     const currencyCode = getCountry(countryResult.data).currencyCode
 
+    await claimMenuImportSlot(authSession.user.id)
+
     try {
       const imageData = []
       for (const image of images) {
@@ -372,7 +379,7 @@ export async function getItemsFromImages(formData: FormData) {
       }
 
       const result = await generateText({
-        model: google('gemini-3.6-flash'),
+        model: google('gemini-3.8-flash'),
         instructions:
           'You are a professional menu digitizer. Extract menu items from the images provided and return them as a structured JSON list.',
         messages: [{ role: 'user', content: imageData }],

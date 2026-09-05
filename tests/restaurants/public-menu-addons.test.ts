@@ -16,7 +16,7 @@ import {
   menuItemAddOnsTable,
   menuItemsTable
 } from '~/db/schema'
-import { MAX_CART_ITEM_QUANTITY, MAX_CART_TOTAL_ITEMS } from '~/lib/constants'
+import { MAX_CART_TOTAL_ITEMS, MAX_ORDER_ITEM_QUANTITY } from '~/lib/constants'
 import {
   asAnonymous,
   asUser,
@@ -503,7 +503,7 @@ describe('public menu add-ons (cart + checkout)', () => {
     )
   })
 
-  test('merging quantity stops at MAX_CART_ITEM_QUANTITY', async () => {
+  test('merging quantity stops at MAX_ORDER_ITEM_QUANTITY', async () => {
     const ws = await fx.workspace({
       plan: 'pro',
       restaurant: { enableOrdering: true }
@@ -515,7 +515,7 @@ describe('public menu add-ons (cart + checkout)', () => {
         restaurantId: ws.restaurant.id,
         tableId: ops.table.id,
         itemId: ops.menuItem.id,
-        quantity: MAX_CART_ITEM_QUANTITY
+        quantity: MAX_ORDER_ITEM_QUANTITY
       })
       expectServerError(
         await addToCart({
@@ -524,7 +524,7 @@ describe('public menu add-ons (cart + checkout)', () => {
           itemId: ops.menuItem.id,
           quantity: 1
         }),
-        `at most ${MAX_CART_ITEM_QUANTITY}`
+        `at most ${MAX_ORDER_ITEM_QUANTITY}`
       )
 
       const cart = await getCartItems({
@@ -532,7 +532,7 @@ describe('public menu add-ons (cart + checkout)', () => {
         tableId: ops.table.id
       })
       expectData(cart)
-      expect(cart.data![0]!.quantity).toBe(MAX_CART_ITEM_QUANTITY)
+      expect(cart.data![0]!.quantity).toBe(MAX_ORDER_ITEM_QUANTITY)
     })
   })
 

@@ -344,7 +344,7 @@ export function RestaurantSettingsForm({
         />
         <TextField
           label="Phone Number"
-          placeholder="+91 9999999999"
+          placeholder="+1 555 0100"
           error={errors.phone}
           {...register('phone')}
         />
@@ -381,14 +381,14 @@ export function RestaurantSettingsForm({
         />
         <TextField
           label="City"
-          placeholder="Mumbai"
+          placeholder="City"
           error={errors.city}
           {...register('city')}
         />
         <TextField
           label="State / Province"
           optional
-          placeholder="Maharashtra"
+          placeholder="State or province"
           error={errors.state}
           {...register('state')}
         />

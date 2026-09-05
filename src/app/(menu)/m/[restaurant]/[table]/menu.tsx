@@ -80,7 +80,7 @@ import {
 } from '~/components/ui/sheet'
 import { Textarea } from '~/components/ui/textarea'
 import { cn } from '~/lib/cn'
-import { MAX_CART_ITEM_QUANTITY } from '~/lib/constants'
+import { MAX_ORDER_ITEM_QUANTITY } from '~/lib/constants'
 import { formatCurrency } from '~/lib/format-currency'
 import { formatDate } from '~/lib/format-date'
 import { money as toDecimal } from '~/lib/money'
@@ -183,7 +183,7 @@ function money(currencyCode: string, amount: number | string) {
 }
 
 function clampQuantity(value: number) {
-  return Math.max(0, Math.min(MAX_CART_ITEM_QUANTITY, value))
+  return Math.max(0, Math.min(MAX_ORDER_ITEM_QUANTITY, value))
 }
 
 function getTypeMeta(type: MenuItem['type']): {
@@ -2109,7 +2109,7 @@ function MenuItemCard({
                     size="icon-xs"
                     className="rounded-full"
                     onClick={onAddSimple}
-                    disabled={cartBusy || quantity >= MAX_CART_ITEM_QUANTITY}
+                    disabled={cartBusy || quantity >= MAX_ORDER_ITEM_QUANTITY}
                     aria-label="Increase quantity"
                   >
                     <Plus />
@@ -2257,7 +2257,7 @@ function CartSheet({
                             disabled={
                               busy ||
                               optimistic ||
-                              ci.quantity >= MAX_CART_ITEM_QUANTITY
+                              ci.quantity >= MAX_ORDER_ITEM_QUANTITY
                             }
                             aria-label="Increase quantity"
                           >
@@ -2390,7 +2390,7 @@ const CheckoutDialog: FC<{
             <FieldContent>
               <Input
                 {...register('customerPhone')}
-                placeholder="9876543210"
+                placeholder="+1 555 0100"
                 type="tel"
                 autoComplete="tel"
               />
@@ -2416,7 +2416,7 @@ const CheckoutDialog: FC<{
             <FieldContent>
               <Input
                 {...register('customerNotes')}
-                placeholder="E.g. No spicy, extra cheese"
+                placeholder="e.g. no onions, extra sauce"
               />
               <FieldError errors={[errors.customerNotes]} />
             </FieldContent>

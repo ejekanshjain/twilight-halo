@@ -15,12 +15,18 @@ import {
 } from '~/app/(app)/actions/menu'
 import { upsertTaxClassAction } from '~/app/(app)/actions/tax-classes'
 import { db } from '~/db'
-import { fileUploadsTable, menuItemImagesTable } from '~/db/schema'
+import {
+  fileUploadsTable,
+  menuItemImagesTable,
+  userMenuImportCountsTable
+} from '~/db/schema'
 import {
   MAX_FILE_SIZE_BYTES,
   MAX_MENU_IMPORT_IMAGES,
+  MAX_MENU_IMPORTS_PER_DAY,
   MAX_MENU_ITEM_IMAGES
 } from '~/lib/constants'
+import { isR2Configured } from '~/lib/storage'
 import {
   asAnonymous,
   asUser,
@@ -798,6 +804,60 @@ describe('menu security (IDOR, auth, scoping)', () => {
     expect(confirmed?.isTemp).toBe(false)
   })
 
+  test('category and menu item saves reject an external image URL', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+    const remote = 'https://evil.example/photo.jpg'
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertCategoryAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Remote Image',
+          imageUrl: remote,
+          sortOrder: 0
+        })
+      )
+    )
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertMenuItemAction({
+          id: ops.menuItem.id,
+          restaurantId: ws.restaurant.id,
+          name: ops.menuItem.name,
+          status: 'active',
+          type: 'veg',
+          categoryId: ops.category.id,
+          price: '1',
+          isAvailable: true,
+          isFeatured: false,
+          sortOrder: 0,
+          isTaxable: false,
+          imageUrls: [remote]
+        })
+      )
+    )
+  })
+
+  test('category save accepts a data image URL when R2 is off', async () => {
+    if (isR2Configured()) return
+
+    const ws = await fx.workspace({ plan: 'pro' })
+    const dataUrl = 'data:image/png;base64,abc'
+
+    const created = await asUser(ws.owner, () =>
+      upsertCategoryAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Embedded Image',
+        imageUrl: dataUrl,
+        sortOrder: 0
+      })
+    )
+    expectData(created)
+    expect(created.data.imageUrl).toBe(dataUrl)
+  })
+
   test("menu item save rejects another restaurant's category and tax class", async () => {
     const victim = await fx.workspace({ plan: 'pro' })
     const attacker = await fx.workspace({ plan: 'pro' })
@@ -1002,6 +1062,28 @@ describe('getItemsFromImages', () => {
 
     const result = await asUser(ws.owner, () => getItemsFromImages(formData))
     expect(result).toEqual([])
+
+    const [count] = await db
+      .select({ importCount: userMenuImportCountsTable.importCount })
+      .from(userMenuImportCountsTable)
+      .where(eq(userMenuImportCountsTable.userId, ws.owner.id))
+    expect(count).toBeUndefined()
+  })
+
+  test('rejects a menu photo import once the user hits the daily cap', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    await db.insert(userMenuImportCountsTable).values({
+      userId: ws.owner.id,
+      importCount: MAX_MENU_IMPORTS_PER_DAY,
+      windowStartedAt: new Date()
+    })
+    const formData = new FormData()
+    formData.append('country', 'US')
+    formData.append('images', fakeImage('menu.png', 'image/png', 100))
+
+    expect(
+      asUser(ws.owner, () => getItemsFromImages(formData))
+    ).rejects.toThrow('menu photo imports')
   })
 })
 

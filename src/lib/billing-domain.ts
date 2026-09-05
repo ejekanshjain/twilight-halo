@@ -24,7 +24,6 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
 
 /** Keep in sync with `invoiceStatusEnum`. */
 export const INVOICE_STATUSES = ['issued', 'voided'] as const
-export type InvoiceStatus = (typeof INVOICE_STATUSES)[number]
 
 /** Keep in sync with `invoiceSettlementStatusEnum`. */
 export const INVOICE_SETTLEMENT_STATUSES = [
@@ -32,8 +31,6 @@ export const INVOICE_SETTLEMENT_STATUSES = [
   'partially_paid',
   'paid'
 ] as const
-export type InvoiceSettlementStatus =
-  (typeof INVOICE_SETTLEMENT_STATUSES)[number]
 
 /** Keep in sync with `invoiceRefundStatusEnum`. */
 export const INVOICE_REFUND_STATUSES = [
@@ -41,4 +38,3 @@ export const INVOICE_REFUND_STATUSES = [
   'partially_refunded',
   'fully_refunded'
 ] as const
-export type InvoiceRefundStatus = (typeof INVOICE_REFUND_STATUSES)[number]

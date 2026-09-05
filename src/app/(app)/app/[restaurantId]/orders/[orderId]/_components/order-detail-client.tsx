@@ -27,6 +27,7 @@ import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
 import { Separator } from '~/components/ui/separator'
+import { MAX_ORDER_ITEM_QUANTITY } from '~/lib/constants'
 import { formatCurrency } from '~/lib/format-currency'
 import { formatDateTime } from '~/lib/format-date'
 import { money } from '~/lib/money'
@@ -442,10 +443,15 @@ export function OrderDetailClient({
                             onClick={() =>
                               setEditQuantities(prev => ({
                                 ...prev,
-                                [item.id]: qty + 1
+                                [item.id]: Math.min(
+                                  MAX_ORDER_ITEM_QUANTITY,
+                                  qty + 1
+                                )
                               }))
                             }
-                            disabled={isRemoved}
+                            disabled={
+                              isRemoved || qty >= MAX_ORDER_ITEM_QUANTITY
+                            }
                           >
                             <Plus className="h-3 w-3" aria-hidden />
                           </Button>

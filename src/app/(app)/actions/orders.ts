@@ -24,7 +24,11 @@ import {
 } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { calculate, type CalcItem } from '~/lib/calculation'
-import { MAX_FILTER_VALUES } from '~/lib/constants'
+import {
+  MAX_FILTER_VALUES,
+  MAX_ORDER_ITEM_QUANTITY,
+  MAX_ORDER_ITEMS
+} from '~/lib/constants'
 import { AppError, AppErrorCode } from '~/lib/errors'
 import {
   assertCanOperateRestaurant,
@@ -334,10 +338,11 @@ export const updateOrderItemsAction = authActionClient
         .array(
           z.object({
             id: stringValidation,
-            quantity: z.number().int().min(0)
+            quantity: z.number().int().min(0).max(MAX_ORDER_ITEM_QUANTITY)
           })
         )
         .min(1)
+        .max(MAX_ORDER_ITEMS)
     })
   )
   .action(

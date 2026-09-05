@@ -1,3 +1,4 @@
+import { MAX_ORDER_ITEM_QUANTITY } from '~/lib/constants'
 import { Access } from '../_components/access'
 import { Callout } from '../_components/callout'
 import { DocsRestaurantLink } from '../_components/restaurant-link'
@@ -72,7 +73,7 @@ Open an order from any board or list to see everything about it:
 Fix a mistake before the food is served:
 
 1. Select **Edit items**.
-2. Use the plus and minus buttons next to each item, or the trash icon to remove it. A removed item is greyed out with **Will be removed on save**. Select the undo arrow to restore it.
+2. Use the plus and minus buttons next to each item, or the trash icon to remove it. You can set up to {MAX_ORDER_ITEM_QUANTITY} of one item. A removed item is greyed out with **Will be removed on save**. Select the undo arrow to restore it.
 3. Select **Save Changes**.
 
 Totals and tax are recalculated. You cannot remove every item. Cancel the order instead.
