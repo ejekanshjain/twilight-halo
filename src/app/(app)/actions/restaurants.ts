@@ -550,7 +550,7 @@ export const generateThemeFromPromptAction = authActionClient
         }
 
         const result = await generateText({
-          model: google('gemini-3.6-flash'),
+          model: google('gemini-3.8-flash'),
           instructions: `You are a professional UI/UX color system designer specializing in restaurant digital menus.
 Generate a complete, beautiful, and cohesive color theme for a restaurant menu.
 
