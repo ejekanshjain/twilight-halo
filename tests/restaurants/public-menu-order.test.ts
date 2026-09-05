@@ -688,7 +688,7 @@ describe('public menu ordering (guest checkout)', () => {
         tableId: ops.table.id
       })
       expectData(cart)
-      expect(cart.data![0]!.price).toBe(50)
+      expect(cart.data![0]!.price).toBe('50.00')
       expect(cart.data![0]!.error).toBe(false)
 
       return createOrderAction({

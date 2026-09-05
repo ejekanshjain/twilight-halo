@@ -435,7 +435,7 @@ describe('table sessions', () => {
         status: 'active',
         type: 'veg',
         categoryId: ops.category.id,
-        price: 60,
+        price: '60',
         isAvailable: false,
         isFeatured: false,
         sortOrder: 0,

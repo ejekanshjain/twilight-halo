@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import {
   createInvoiceFromOrdersAction,
-  getUninvoicedOrdersAction
+  getUninvoicedOrdersAction,
+  previewInvoiceFromOrdersAction
 } from '~/app/(app)/actions/invoices'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
@@ -23,6 +24,7 @@ import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { Textarea } from '~/components/ui/textarea'
 import { formatCurrency } from '~/lib/format-currency'
+import { money } from '~/lib/money'
 import {
   useSafeActionMutation,
   useSafeActionQuery
@@ -99,11 +101,23 @@ export function CreateInvoiceDialog({
     [orders, selected]
   )
 
-  const estimatedTotal = useMemo(() => {
-    return selectedOrders
-      .reduce((acc, o) => acc + Number(o.total), 0)
-      .toFixed(2)
-  }, [selectedOrders])
+  // The server recomputes the invoice from the order lines, so the figure
+  // shown is the one the invoice will print. Under the `invoice` policy it
+  // can differ from the sum of order totals, which stands in while it loads.
+  const selectedIds = useMemo(() => [...selected].sort(), [selected])
+  const { data: preview } = useSafeActionQuery(
+    `invoice-preview-${restaurantId}`,
+    previewInvoiceFromOrdersAction,
+    { restaurantId, salesOrderIds: selectedIds },
+    { enabled: open && selectedIds.length > 0 }
+  )
+  const estimatedTotal = useMemo(
+    () =>
+      selectedOrders
+        .reduce((acc, o) => acc.add(money(o.total)), money(0))
+        .toString(),
+    [selectedOrders]
+  )
 
   const prefillCustomerFromOrder = (orderId: string) => {
     if (customerName || !orders?.length) return
@@ -211,8 +225,9 @@ export function CreateInvoiceDialog({
             )}
             {selected.size > 0 && (
               <p className="text-muted-foreground text-xs">
-                {selected.size} order{selected.size === 1 ? '' : 's'} · est.{' '}
-                {formatCurrency(currencyCode, estimatedTotal)}
+                {selected.size} order{selected.size === 1 ? '' : 's'} ·{' '}
+                {preview ? 'total' : 'est.'}{' '}
+                {formatCurrency(currencyCode, preview?.total ?? estimatedTotal)}
               </p>
             )}
           </div>

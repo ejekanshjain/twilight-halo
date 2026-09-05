@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger
 } from '~/components/ui/dropdown-menu'
 import { formatDate } from '~/lib/format-date'
+import { money } from '~/lib/money'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { toastIfActionFailed, toastSuccessMessage } from '~/lib/toast-message'
 import {
@@ -45,7 +46,9 @@ type TaxClass = {
 function formatRateSummary(rates: TaxRate[]) {
   if (!rates.length) return '-'
 
-  const total = rates.reduce((sum, r) => sum + (parseFloat(r.rate) || 0), 0)
+  const total = rates
+    .reduce((sum, r) => sum.add(money(r.rate)), money(0))
+    .toString()
 
   const rateCount = rates.length
   const suffix = rateCount === 1 ? 'rate' : 'rates'

@@ -7,7 +7,8 @@ import {
   cartItemAddOnsTable,
   cartItemsTable,
   menuItemAddOnsTable,
-  menuItemsTable
+  menuItemsTable,
+  restaurantsTable
 } from '~/db/schema'
 import { resolveAddOnSelection } from '~/lib/add-ons'
 import {
@@ -15,6 +16,7 @@ import {
   MAX_CART_TOTAL_ITEMS,
   MAX_LINE_ITEM_ADD_ONS
 } from '~/lib/constants'
+import { currencyDigits } from '~/lib/currency'
 import { AppError, AppErrorCode } from '~/lib/errors'
 import { actionClient, withWideEvent } from '~/lib/safe-action'
 import { stringValidation } from '~/lib/validations'
@@ -58,7 +60,7 @@ export const addToCart = actionClient
       async ({
         parsedInput: { restaurantId, tableId, itemId, quantity, addOnIds }
       }) => {
-        const [cartSessionId, item] = await Promise.all([
+        const [cartSessionId, item, restaurant] = await Promise.all([
           handleCartSession({ restaurantId, tableId, create: true }),
           db.query.menuItemsTable.findFirst({
             where: and(
@@ -92,10 +94,14 @@ export const addToCart = actionClient
                 }
               }
             }
+          }),
+          db.query.restaurantsTable.findFirst({
+            where: eq(restaurantsTable.id, restaurantId),
+            columns: { currencyCode: true }
           })
         ])
 
-        if (!cartSessionId) {
+        if (!cartSessionId || !restaurant) {
           throw new AppError(
             AppErrorCode.BAD_REQUEST,
             'Could not start a cart session. Reload the page and try again.'
@@ -163,7 +169,8 @@ export const addToCart = actionClient
           if (item.addOnGroups.length) {
             const resolution = resolveAddOnSelection(
               item.addOnGroups,
-              addOnIds ?? []
+              addOnIds ?? [],
+              currencyDigits(restaurant.currencyCode)
             )
             if (!resolution.valid) {
               throw new AppError(AppErrorCode.BAD_REQUEST, resolution.reason)

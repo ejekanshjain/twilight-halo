@@ -204,7 +204,10 @@ export const getInvitationsAction = authActionClient
 
         await assertCanManageRestaurant(restaurantId, user.id)
 
-        const now = new Date()
+        // Bind the instant through the column's driver mapping. A bare Date in
+        // a raw fragment is sent unmapped, which postgres-js rejects even
+        // though PGlite accepts it.
+        const now = sql.param(new Date(), restaurantInvitationsTable.expiresAt)
         const effectiveStatus = sql<
           typeof restaurantInvitationsTable.$inferSelect.status
         >`case

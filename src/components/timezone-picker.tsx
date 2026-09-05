@@ -96,7 +96,7 @@ export function TimezonePicker({
         className="w-(--radix-popover-trigger-width) p-0"
       >
         <Command>
-          <CommandInput placeholder="Search city or region..." />
+          <CommandInput placeholder="Search city or region…" />
           <CommandList>
             <CommandEmpty>No matching time zone.</CommandEmpty>
             <CommandGroup>

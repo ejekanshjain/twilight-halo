@@ -17,6 +17,7 @@ import { db } from '~/db'
 import { plansTable, restaurantsTable, subscriptionsTable } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { MAX_FILTER_VALUES } from '~/lib/constants'
+import { getCountry, isCountryCode } from '~/lib/country'
 import { AppError, AppErrorCode } from '~/lib/errors'
 import { activePlanAssignmentWhere } from '~/lib/plan-assignments'
 import { adminActionClient, withWideEvent } from '~/lib/safe-action'
@@ -268,7 +269,9 @@ export const getDistinctCountries = adminActionClient
           .filter(r => r.country !== null)
           .map(r => ({
             value: r.country!,
-            label: r.country!
+            label: isCountryCode(r.country!)
+              ? getCountry(r.country!).name
+              : r.country!
           }))
       }
     )

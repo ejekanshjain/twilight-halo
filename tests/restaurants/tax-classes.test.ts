@@ -218,7 +218,7 @@ describe('tax classes', () => {
         type: 'veg',
         status: 'active',
         categoryId: ops.category.id,
-        price: 200,
+        price: '200',
         isAvailable: true,
         isTaxable: true,
         taxClassId: tax.data.id
@@ -315,7 +315,7 @@ describe('tax classes', () => {
         type: 'veg',
         status: 'active',
         categoryId: ops.category.id,
-        price: 60,
+        price: '60',
         isAvailable: true,
         isTaxable: true
       })
@@ -347,7 +347,7 @@ describe('tax classes', () => {
         type: 'veg',
         status: 'active',
         categoryId: ops.category.id,
-        price: 120,
+        price: '120',
         isAvailable: true,
         isTaxable: true,
         taxClassId: tax.data.id
@@ -377,7 +377,7 @@ describe('tax classes', () => {
         type: 'veg',
         status: 'active',
         categoryId: ops.category.id,
-        price: 150,
+        price: '150',
         isAvailable: true,
         isTaxable: true,
         taxClassId: tax.data.id
@@ -394,7 +394,7 @@ describe('tax classes', () => {
           type: 'veg',
           status: 'active',
           categoryId: ops.category.id,
-          price: 80,
+          price: '80',
           isAvailable: true,
           isTaxable: true,
           taxClassId: tax.data.id

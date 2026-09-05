@@ -5,7 +5,7 @@ import {
   INVOICE_STATUSES,
   PAYMENT_METHODS
 } from '~/lib/billing-domain'
-import { MAX_CURRENCY_FRACTION_DIGITS, MAX_ORDER_ITEMS } from '~/lib/constants'
+import { MAX_ORDER_ITEMS } from '~/lib/constants'
 import {
   optionalNullableEmailValidation,
   optionalNullableNotesValidation,
@@ -13,6 +13,7 @@ import {
   optionalNullableTaxNumberValidation,
   optionalReferenceValidation,
   paymentReceivedAtValidation,
+  positiveMoneyStringValidation,
   requiredReasonValidation,
   stringValidation
 } from '~/lib/validations'
@@ -31,20 +32,25 @@ export const createInvoiceFromOrdersSchema = z.object({
   customer: customerSnapshotSchema
 })
 
+/** Totals the invoice would carry for these orders, before creating it. */
+export const previewInvoiceFromOrdersSchema =
+  createInvoiceFromOrdersSchema.pick({
+    restaurantId: true,
+    salesOrderIds: true
+  })
+
 export const closeSessionWithInvoiceSchema = z.object({
   restaurantId: stringValidation,
   sessionId: stringValidation,
   customer: customerSnapshotSchema.optional()
 })
 
-const paymentAmountValidation = z
-  .string()
-  .trim()
-  .regex(
-    new RegExp(`^\\d+(\\.\\d{1,${MAX_CURRENCY_FRACTION_DIGITS}})?$`),
-    'Enter a valid amount'
-  )
-  .refine(v => Number(v) > 0, 'Amount must be greater than zero')
+/**
+ * Payment and refund amounts: bounded decimal text with at most the ISO
+ * maximum of fraction digits. The action checks the exact scale against the
+ * invoice currency after it has locked the invoice.
+ */
+const paymentAmountValidation = positiveMoneyStringValidation
 
 export const recordPaymentSchema = z.object({
   restaurantId: stringValidation,

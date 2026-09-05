@@ -17,20 +17,13 @@ import { db } from '~/db'
 import {
   invoiceOrdersTable,
   salesOrderItemsTable,
+  salesOrderItemTaxRatesTable,
   salesOrderSourceEnum,
   salesOrdersTable,
   salesOrderStatusEnum
 } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
-import {
-  Calc_DiscountApply,
-  Calc_DiscountType,
-  Calc_TaxCalculationType,
-  Calc_TaxExemptionType,
-  Calc_TransactionItem,
-  calculate,
-  toDecimal
-} from '~/lib/calculation'
+import { calculate, type CalcItem } from '~/lib/calculation'
 import { MAX_FILTER_VALUES } from '~/lib/constants'
 import { AppError, AppErrorCode } from '~/lib/errors'
 import {
@@ -364,7 +357,9 @@ export const updateOrderItemsAction = authActionClient
               id: salesOrdersTable.id,
               status: salesOrdersTable.status,
               orderNumber: salesOrdersTable.orderNumber,
-              currencyCode: salesOrdersTable.currencyCode
+              currencyCode: salesOrdersTable.currencyCode,
+              taxRounding: salesOrdersTable.taxRounding,
+              roundingMode: salesOrdersTable.roundingMode
             })
             .from(salesOrdersTable)
             .where(
@@ -417,93 +412,81 @@ export const updateOrderItemsAction = authActionClient
             )
           }
 
-          const currencyCode = locked.currencyCode
-
+          // Delete removed lines first, then recompute every remaining line
+          // through the engine with the order's own rounding policy. Summing
+          // stored line values is only exact under the `line` policy, so the
+          // header always comes from a fresh calculation.
           for (const [itemId, newQty] of updateMap) {
-            const orderItem = orderItems.find(i => i.id === itemId)
-            if (!orderItem) continue
-
-            if (newQty === 0) {
+            if (newQty === 0 && orderItems.some(item => item.id === itemId)) {
               await tx
                 .delete(salesOrderItemsTable)
-                .where(eq(salesOrderItemsTable.id, itemId))
-            } else {
-              const calcItem: Calc_TransactionItem = {
-                id: orderItem.id,
-                price: orderItem.unitPrice,
-                quantity: newQty,
-                discounts: orderItem.discounts.map(d => ({
-                  sortOrder: d.sortOrder,
-                  name: d.name,
-                  type: d.type as Calc_DiscountType,
-                  value: d.value,
-                  apply: d.apply as Calc_DiscountApply
-                })),
-                taxCalculationType:
-                  orderItem.taxCalculationType === 'inclusive'
-                    ? Calc_TaxCalculationType.inclusive
-                    : Calc_TaxCalculationType.exclusive,
-                taxRates: orderItem.taxRates.map(tr => ({
-                  sortOrder: tr.sortOrder,
-                  name: tr.name,
-                  rate: tr.rate,
-                  exemptionType:
-                    tr.exemptionType === 'percentage'
-                      ? Calc_TaxExemptionType.percentage
-                      : tr.exemptionType === 'amount'
-                        ? Calc_TaxExemptionType.amount
-                        : Calc_TaxExemptionType.none,
-                  exemptionValue: tr.exemptionValue
-                }))
-              }
-
-              const { itemsWithTotal } = calculate([calcItem], currencyCode)
-              const calc = itemsWithTotal[0]!
-
-              await tx
-                .update(salesOrderItemsTable)
-                .set({
-                  quantity: newQty,
-                  subtotal: calc.subtotal,
-                  totalDiscount: calc.totalDiscount,
-                  totalTax: calc.totalTax,
-                  total: calc.total,
-                  updatedAt: new Date()
-                })
                 .where(eq(salesOrderItemsTable.id, itemId))
             }
           }
 
-          const remaining = await tx.query.salesOrderItemsTable.findMany({
-            where: eq(salesOrderItemsTable.salesOrderId, orderId)
+          const remaining = orderItems
+            .filter(item => updateMap.get(item.id) !== 0)
+            .map(item => ({
+              ...item,
+              quantity: updateMap.get(item.id) ?? item.quantity
+            }))
+
+          const calcItems: (CalcItem & { rowId: string })[] = remaining.map(
+            item => ({
+              rowId: item.id,
+              id: item.id,
+              price: item.unitPrice,
+              quantity: item.quantity,
+              discounts: item.discounts,
+              taxCalculationType: item.taxCalculationType,
+              taxRates: item.taxRates
+            })
+          )
+
+          const { overall, itemsWithTotal } = calculate(calcItems, {
+            currencyCode: locked.currencyCode,
+            taxRounding: locked.taxRounding,
+            roundingMode: locked.roundingMode
           })
 
-          const itemSubtotal = remaining
-            .reduce((acc, i) => acc.add(toDecimal(i.subtotal)), toDecimal(0))
-            .toString()
-          const itemTotalDiscount = remaining
-            .reduce(
-              (acc, i) => acc.add(toDecimal(i.totalDiscount)),
-              toDecimal(0)
-            )
-            .toString()
-          const itemTotalTax = remaining
-            .reduce((acc, i) => acc.add(toDecimal(i.totalTax)), toDecimal(0))
-            .toString()
-          const total = remaining
-            .reduce((acc, i) => acc.add(toDecimal(i.total)), toDecimal(0))
-            .toString()
+          for (const calc of itemsWithTotal) {
+            await tx
+              .update(salesOrderItemsTable)
+              .set({
+                quantity: calc.quantity,
+                subtotal: calc.subtotal,
+                totalDiscount: calc.totalDiscount,
+                totalTax: calc.totalTax,
+                total: calc.total,
+                updatedAt: new Date()
+              })
+              .where(eq(salesOrderItemsTable.id, calc.rowId))
+
+            await tx
+              .delete(salesOrderItemTaxRatesTable)
+              .where(
+                eq(salesOrderItemTaxRatesTable.salesOrderItemId, calc.rowId)
+              )
+            if (calc.taxComponents.length) {
+              await tx.insert(salesOrderItemTaxRatesTable).values(
+                calc.taxComponents.map(component => ({
+                  ...component,
+                  salesOrderItemId: calc.rowId
+                }))
+              )
+            }
+          }
 
           const [header] = await tx
             .update(salesOrdersTable)
             .set({
-              itemSubtotal,
-              itemTotalDiscount,
-              itemTotalTax,
-              subTotal: itemSubtotal,
-              totalDiscount: itemTotalDiscount,
-              totalTax: itemTotalTax,
-              total,
+              itemSubtotal: overall.item.subtotal,
+              itemTotalDiscount: overall.item.totalDiscount,
+              itemTotalTax: overall.item.totalTax,
+              subTotal: overall.item.subtotal,
+              totalDiscount: overall.item.totalDiscount,
+              totalTax: overall.item.totalTax,
+              total: overall.total,
               updatedAt: new Date()
             })
             .where(

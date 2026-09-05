@@ -12,6 +12,7 @@ import { SortOrderEnum } from '~/components/data-table/enum'
 import { DataTableFilter } from '~/components/data-table/types'
 import { PageHeading } from '~/components/page-heading'
 import { Badge } from '~/components/ui/badge'
+import { getCountry, isCountryCode } from '~/lib/country'
 import { formatDate } from '~/lib/format-date'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 import {
@@ -111,7 +112,9 @@ const columns: DataTableColumnDef<Restaurant>[] = [
         <span className="text-sm">{row.original.city}</span>
         <span className="text-muted-foreground text-xs">
           {row.original.state ? `${row.original.state}, ` : ''}
-          {row.original.country}
+          {isCountryCode(row.original.country)
+            ? getCountry(row.original.country).name
+            : row.original.country}
         </span>
       </div>
     )

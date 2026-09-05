@@ -16,6 +16,7 @@ import {
   restaurantUsersTable,
   salesOrdersTable
 } from '~/db/schema'
+import { countryFieldIssues, getCountry, type CountryInfo } from '~/lib/country'
 import { AppError, AppErrorCode } from '~/lib/errors'
 import { grantTrial } from '~/lib/plan-assignments'
 import { getRestaurantPlanCached, planRequired } from '~/lib/plan-limits'
@@ -33,13 +34,31 @@ import {
 import { THEME_COLOR_KEYS } from '~/lib/theme'
 import { stringValidation } from '~/lib/validations'
 import {
-  countryFieldIssues,
   createRestaurantWithMenuSchema,
   deleteRestaurantSchema,
   generateThemeFromPromptSchema,
   updateRestaurantSettingsSchema,
   updateRestaurantThemeSchema
 } from './restaurants.validation'
+
+/**
+ * Tax ids the country declares, uppercased and null when empty. Ids the
+ * country does not use are dropped even when the client sends them.
+ */
+function taxIdColumns(
+  country: CountryInfo,
+  data: { gstin?: string; pan?: string; taxNumber?: string }
+) {
+  const keep = (key: 'gstin' | 'pan' | 'taxNumber') =>
+    country.taxIds.some(field => field.key === key)
+      ? data[key]?.trim().toUpperCase() || null
+      : null
+  return {
+    gstin: keep('gstin'),
+    pan: keep('pan'),
+    taxNumber: keep('taxNumber')
+  }
+}
 
 export const createRestaurantAction = authActionClient
   .inputSchema(createRestaurantWithMenuSchema)
@@ -48,10 +67,15 @@ export const createRestaurantAction = authActionClient
       const { menuItems, ...data } = parsedInput
 
       const { slug } = data
+      const country = getCountry(data.country)
       const restaurantData = {
         ...data,
-        gstin: data.country === 'India' ? data.gstin : null,
-        pan: data.country === 'India' ? data.pan : null
+        // Countries without postal codes store an empty string.
+        postalCode: country.postalCode ? data.postalCode : '',
+        currencyCode: country.currencyCode,
+        taxRounding: country.taxRounding,
+        roundingMode: country.roundingMode,
+        ...taxIdColumns(country, data)
       }
 
       const existing = await db.query.restaurantsTable.findFirst({
@@ -84,7 +108,7 @@ export const createRestaurantAction = authActionClient
         const restaurantId = inserted.id
         const restaurantRecord = inserted
 
-        if (inserted.country === 'India') {
+        if (inserted.country === 'IN') {
           const { GST5Id } = await setupIndiaTaxConfig(tx, restaurantId)
           taxClassId = GST5Id as string
         }
@@ -133,7 +157,7 @@ export const createRestaurantAction = authActionClient
               restaurantId,
               name: item.name,
               type: item.type,
-              price: item.price.toString(),
+              price: item.price,
               description: item.description || null,
               categoryId: categoriesMap.get(item.category.name.trim()) || null,
               sortOrder: index,
@@ -235,10 +259,13 @@ export const getRestaurantSettingsAction = authActionClient
             country: restaurantsTable.country,
             currencyCode: restaurantsTable.currencyCode,
             timezone: restaurantsTable.timezone,
+            taxRounding: restaurantsTable.taxRounding,
+            roundingMode: restaurantsTable.roundingMode,
             enableOrdering: restaurantsTable.enableOrdering,
             enablePayment: restaurantsTable.enablePayment,
             gstin: restaurantsTable.gstin,
             pan: restaurantsTable.pan,
+            taxNumber: restaurantsTable.taxNumber,
             logoUrl: restaurantsTable.logoUrl,
             theme: restaurantsTable.theme,
             ownerId: restaurantsTable.ownerId,
@@ -265,17 +292,13 @@ export const getRestaurantSettingsAction = authActionClient
         return {
           restaurant: {
             ...restaurant,
-            country: (restaurant.country === 'USA' ? 'USA' : 'India') as
-              'India' | 'USA',
-            currencyCode: (restaurant.currencyCode === 'USD'
-              ? 'USD'
-              : 'INR') as 'INR' | 'USD',
             phone: restaurant.phone ?? '',
             email: restaurant.email ?? '',
             addressLine2: restaurant.addressLine2 ?? '',
             state: restaurant.state ?? '',
             gstin: restaurant.gstin ?? '',
             pan: restaurant.pan ?? '',
+            taxNumber: restaurant.taxNumber ?? '',
             logoUrl: restaurant.logoUrl ?? '',
             theme: restaurant.theme ?? { light: {}, dark: {} },
             isOwner: restaurant.ownerId === user.id
@@ -362,10 +385,8 @@ export const updateRestaurantSettingsAction = authActionClient
 
         await assertCanManageRestaurant(restaurant.id, user.id)
 
-        const countryIssue = countryFieldIssues(
-          restaurant.country,
-          parsedInput
-        )[0]
+        const country = getCountry(restaurant.country)
+        const countryIssue = countryFieldIssues(country.code, parsedInput)[0]
         if (countryIssue) {
           throw new AppError(AppErrorCode.BAD_REQUEST, countryIssue.message)
         }
@@ -419,8 +440,6 @@ export const updateRestaurantSettingsAction = authActionClient
           await assertOwnedR2Key(newLogoKey, restaurant.id)
         }
 
-        const isIndia = restaurant.country === 'India'
-
         const [updated] = await db
           .update(restaurantsTable)
           .set({
@@ -432,10 +451,11 @@ export const updateRestaurantSettingsAction = authActionClient
             addressLine2: parsedInput.addressLine2 || null,
             city: parsedInput.city,
             state: parsedInput.state || null,
-            postalCode: parsedInput.postalCode,
+            postalCode: country.postalCode ? parsedInput.postalCode : '',
             timezone: parsedInput.timezone,
-            gstin: isIndia ? parsedInput.gstin : null,
-            pan: isIndia ? parsedInput.pan : null,
+            ...taxIdColumns(country, parsedInput),
+            taxRounding: parsedInput.taxRounding,
+            roundingMode: parsedInput.roundingMode,
             logoUrl: parsedInput.logoUrl || null,
             enableOrdering: parsedInput.enableOrdering,
             enablePayment: parsedInput.enablePayment,

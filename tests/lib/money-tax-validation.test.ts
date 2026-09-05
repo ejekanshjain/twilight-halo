@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, setSystemTime, test } from 'bun:test'
 import { recordPaymentSchema } from '~/app/(app)/actions/invoices.validation'
 import { upsertMenuItemSchema } from '~/app/(app)/actions/menu.validation'
+import { createRestaurantWithMenuSchema } from '~/app/(app)/actions/restaurants.validation'
 import { upsertTableSchema } from '~/app/(app)/actions/tables.validation'
 import { upsertTaxRateSchema } from '~/app/(app)/actions/tax-classes.validation'
 import {
   MAX_CITY_LENGTH,
   MAX_DESCRIPTION_LENGTH,
-  MAX_MONEY_AMOUNT,
   MAX_PAYMENT_BACKDATE_DAYS,
   MAX_PAYMENT_FUTURE_DAYS,
   MAX_TABLE_CAPACITY,
@@ -14,9 +14,12 @@ import {
 } from '~/lib/constants'
 import {
   addressFieldsValidation,
-  moneyAmountValidation,
+  assertAtCurrencyScale,
+  moneyStringValidation,
   optionalTextValidation,
   paymentReceivedAtValidation,
+  phoneValidation,
+  positiveMoneyStringValidation,
   slugValidation,
   taxRatePercentValidation
 } from '~/lib/validations'
@@ -60,28 +63,6 @@ describe('taxRatePercentValidation', () => {
     expect(
       upsertTaxRateSchema.safeParse({ name: 'CGST', rate: 2.5 }).success
     ).toBe(true)
-  })
-})
-
-describe('moneyAmountValidation', () => {
-  test('accepts amounts within decimal(18,8)', () => {
-    expect(moneyAmountValidation.parse(0)).toBe(0)
-    expect(moneyAmountValidation.parse(199.99)).toBe(199.99)
-    expect(moneyAmountValidation.parse(MAX_MONEY_AMOUNT)).toBe(MAX_MONEY_AMOUNT)
-  })
-
-  test('rejects values that would overflow decimal(18,8)', () => {
-    expect(moneyAmountValidation.safeParse(1e21).success).toBe(false)
-    expect(moneyAmountValidation.safeParse(MAX_MONEY_AMOUNT + 1).success).toBe(
-      false
-    )
-    expect(
-      moneyAmountValidation.safeParse(Number.POSITIVE_INFINITY).success
-    ).toBe(false)
-  })
-
-  test('rejects negative amounts', () => {
-    expect(moneyAmountValidation.safeParse(-0.01).success).toBe(false)
   })
 })
 
@@ -150,7 +131,7 @@ describe('upsertMenuItemSchema price bounds', () => {
   test('rejects prices above the money ceiling', () => {
     const result = upsertMenuItemSchema.safeParse({
       ...base,
-      price: 1e21
+      price: '10000000000'
     })
     expect(result.success).toBe(false)
   })
@@ -158,8 +139,8 @@ describe('upsertMenuItemSchema price bounds', () => {
   test('rejects compareAtPrice below price', () => {
     const result = upsertMenuItemSchema.safeParse({
       ...base,
-      price: 200,
-      compareAtPrice: 150
+      price: '200',
+      compareAtPrice: '150'
     })
     expect(result.success).toBe(false)
     if (!result.success) {
@@ -173,15 +154,15 @@ describe('upsertMenuItemSchema price bounds', () => {
     expect(
       upsertMenuItemSchema.safeParse({
         ...base,
-        price: 200,
-        compareAtPrice: 200
+        price: '200',
+        compareAtPrice: '200'
       }).success
     ).toBe(true)
     expect(
       upsertMenuItemSchema.safeParse({
         ...base,
-        price: 200,
-        compareAtPrice: 250
+        price: '200',
+        compareAtPrice: '250'
       }).success
     ).toBe(true)
   })
@@ -190,9 +171,93 @@ describe('upsertMenuItemSchema price bounds', () => {
     expect(
       upsertMenuItemSchema.safeParse({
         ...base,
-        price: 200
+        price: '200'
       }).success
     ).toBe(true)
+  })
+
+  // Zod 4 runs the object refine even when a field failed, so the compare-at
+  // comparison must not parse text the field check already rejected.
+  test('reports blank or malformed money text as a field issue, not a throw', () => {
+    const cases = [
+      { input: { price: '', compareAtPrice: '20' }, path: 'price' },
+      { input: { price: 'abc', compareAtPrice: '20' }, path: 'price' },
+      {
+        input: { price: '10.00', compareAtPrice: 'abc' },
+        path: 'compareAtPrice'
+      }
+    ]
+    for (const { input, path } of cases) {
+      const result = upsertMenuItemSchema.safeParse({ ...base, ...input })
+      expect(result.success).toBe(false)
+      if (!result.success) {
+        expect(
+          result.error.issues.map(issue => issue.path.join('.'))
+        ).toContain(path)
+      }
+    }
+  })
+})
+
+describe('createRestaurantWithMenuSchema initial prices', () => {
+  const restaurant = {
+    name: 'Dar Al Machboos',
+    slug: 'dar-al-machboos',
+    phone: '22345678',
+    email: 'owner@example.com',
+    addressLine1: 'Block 4',
+    addressLine2: '',
+    city: 'Salmiya',
+    state: '',
+    postalCode: '13001',
+    country: 'KW',
+    timezone: 'Asia/Kuwait',
+    gstin: '',
+    pan: '',
+    taxNumber: '',
+    billingEmail: ''
+  }
+  const item = (price: string) => ({
+    name: 'Karak Tea',
+    type: 'veg' as const,
+    category: { name: 'Drinks', description: '' },
+    description: '',
+    price
+  })
+  const pricePaths = (
+    result: ReturnType<typeof createRestaurantWithMenuSchema.safeParse>
+  ) =>
+    result.success ? [] : result.error.issues.map(issue => issue.path.join('.'))
+
+  test('accepts a price at the currency scale', () => {
+    expect(
+      createRestaurantWithMenuSchema.safeParse({
+        ...restaurant,
+        menuItems: [item('0.375')]
+      }).success
+    ).toBe(true)
+  })
+
+  test('rejects a price below the currency scale on the item path', () => {
+    const result = createRestaurantWithMenuSchema.safeParse({
+      ...restaurant,
+      menuItems: [item('0.3755')]
+    })
+    expect(result.success).toBe(false)
+    expect(pricePaths(result)).toContain('menuItems.0.price')
+  })
+
+  // A new row in the wizard starts with an empty price; the scale check must
+  // leave malformed text to the field check instead of parsing it.
+  test('reports a blank or malformed price as a field issue, not a throw', () => {
+    for (const price of ['', 'abc']) {
+      const result = createRestaurantWithMenuSchema.safeParse({
+        ...restaurant,
+        menuItems: [item(price)]
+      })
+      expect(result.success).toBe(false)
+      expect(pricePaths(result)).toContain('menuItems.0.price')
+    }
   })
 })
 
@@ -278,5 +343,72 @@ describe('paymentReceivedAtValidation', () => {
         receivedAt: FIXED_NOW
       }).success
     ).toBe(true)
+  })
+})
+
+describe('moneyStringValidation', () => {
+  test('accepts decimal text up to the ISO maximum of fraction digits', () => {
+    expect(moneyStringValidation.parse('0')).toBe('0')
+    expect(moneyStringValidation.parse(' 12.50 ')).toBe('12.50')
+    expect(moneyStringValidation.parse('1.2345')).toBe('1.2345')
+    expect(moneyStringValidation.parse('9999999999.99')).toBe('9999999999.99')
+  })
+
+  test('rejects junk, exponents, signs, and values above the cap', () => {
+    for (const bad of [
+      'abc',
+      '1e3',
+      '-1',
+      '.5',
+      '1.',
+      '10,50',
+      '1.23456',
+      '',
+      '10000000000'
+    ]) {
+      expect([bad, moneyStringValidation.safeParse(bad).success]).toEqual([
+        bad,
+        false
+      ])
+    }
+  })
+
+  test('positive variant rejects zero', () => {
+    expect(positiveMoneyStringValidation.safeParse('0').success).toBe(false)
+    expect(positiveMoneyStringValidation.safeParse('0.00').success).toBe(false)
+    expect(positiveMoneyStringValidation.safeParse('0.001').success).toBe(true)
+  })
+})
+
+describe('assertAtCurrencyScale', () => {
+  test('accepts amounts at or below the currency scale', () => {
+    expect(() => assertAtCurrencyScale('10.50', 'USD')).not.toThrow()
+    expect(() => assertAtCurrencyScale('10.500', 'USD')).not.toThrow()
+    expect(() => assertAtCurrencyScale('1.250', 'KWD')).not.toThrow()
+    expect(() => assertAtCurrencyScale('1357', 'JPY')).not.toThrow()
+    expect(() => assertAtCurrencyScale('1357.0', 'JPY')).not.toThrow()
+  })
+
+  test('rejects amounts below the scale with a currency-specific message', () => {
+    expect(() => assertAtCurrencyScale('10.005', 'USD')).toThrow(
+      'Amounts in USD use up to 2 decimal places.'
+    )
+    expect(() => assertAtCurrencyScale('1.2505', 'KWD', 'Price')).toThrow(
+      'Prices in KWD use up to 3 decimal places.'
+    )
+    expect(() => assertAtCurrencyScale('1.5', 'JPY')).toThrow(
+      'Amounts in JPY have no decimal places.'
+    )
+  })
+})
+
+describe('phoneValidation', () => {
+  test('counts digits, not characters', () => {
+    expect(phoneValidation.safeParse('22345678').success).toBe(true)
+    expect(phoneValidation.safeParse('+965 2234 5678').success).toBe(true)
+    expect(phoneValidation.safeParse('+1 (555) 123-4567').success).toBe(true)
+    expect(phoneValidation.safeParse('123456').success).toBe(false)
+    expect(phoneValidation.safeParse('1234567890123456').success).toBe(false)
+    expect(phoneValidation.safeParse('call me').success).toBe(false)
   })
 })

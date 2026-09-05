@@ -16,12 +16,7 @@ import {
   salesOrdersTable,
   taxRatesTable
 } from '~/db/schema'
-import {
-  Calc_TaxCalculationType,
-  Calc_TaxExemptionType,
-  Calc_TransactionItem,
-  calculate
-} from '~/lib/calculation'
+import { calculate, type CalcItem } from '~/lib/calculation'
 import { AppError, AppErrorCode } from '~/lib/errors'
 import { assertOrderQuota, getRestaurantPlanCached } from '~/lib/plan-limits'
 import { actionClient, withWideEvent } from '~/lib/safe-action'
@@ -127,7 +122,9 @@ export const createOrderAction = actionClient
             columns: {
               id: true,
               enableOrdering: true,
-              currencyCode: true
+              currencyCode: true,
+              taxRounding: true,
+              roundingMode: true
             }
           }),
           getRestaurantPlanCached(restaurantId),
@@ -198,7 +195,7 @@ export const createOrderAction = actionClient
           {} as Record<string, typeof allTaxRates>
         )
 
-        const calcItems: Calc_TransactionItem[] = cartItems.map(item => {
+        const calcItems: CalcItem[] = cartItems.map(item => {
           const rates =
             item.isTaxable && item.taxClassId
               ? taxRatesByClassId[item.taxClassId] || []
@@ -208,26 +205,27 @@ export const createOrderAction = actionClient
 
           return {
             id: item.itemId,
-            price: item.priceWithAddOns.toString(),
+            price: item.priceWithAddOns,
             quantity: item.quantity,
             discounts: [],
-            taxCalculationType: isInclusive
-              ? Calc_TaxCalculationType.inclusive
-              : Calc_TaxCalculationType.exclusive,
+            taxCalculationType: isInclusive ? 'inclusive' : 'exclusive',
             taxRates: rates.map(r => ({
               sortOrder: r.priority,
               name: r.name,
               rate: r.rate,
-              exemptionType: Calc_TaxExemptionType.none,
+              exemptionType: 'none' as const,
               exemptionValue: '0'
             }))
           }
         })
 
-        const { overall, itemsWithTotal } = calculate(
-          calcItems,
-          restaurant.currencyCode
-        )
+        // Prices are validated at the currency scale by the engine, so a
+        // mis-scaled menu or add-on price fails here instead of persisting.
+        const { overall, itemsWithTotal } = calculate(calcItems, {
+          currencyCode: restaurant.currencyCode,
+          taxRounding: restaurant.taxRounding,
+          roundingMode: restaurant.roundingMode
+        })
 
         const result = await db.transaction(async tx => {
           const sessionId = await getOrCreateActiveTableSession(tx, {
@@ -253,6 +251,8 @@ export const createOrderAction = actionClient
               customerEmail,
               customerNotes,
               currencyCode: restaurant.currencyCode,
+              taxRounding: restaurant.taxRounding,
+              roundingMode: restaurant.roundingMode,
               itemSubtotal: overall.item.subtotal,
               itemTotalDiscount: overall.item.totalDiscount,
               itemTotalTax: overall.item.totalTax,
@@ -289,7 +289,7 @@ export const createOrderAction = actionClient
                 itemName: cartItem.name,
                 categoryName: cartItem.categoryName ?? null,
                 quantity: cartItem.quantity,
-                unitPrice: cartItem.priceWithAddOns.toString(),
+                unitPrice: cartItem.priceWithAddOns,
                 isTaxable: cartItem.isTaxable,
                 taxClassId: cartItem.taxClassId,
                 taxCalculationType: calcItem.taxCalculationType,
@@ -308,15 +308,15 @@ export const createOrderAction = actionClient
                   salesOrderItemId: orderItem!.id,
                   addOnId: addOn.addOnId,
                   addOnName: addOn.name,
-                  unitPrice: addOn.price.toString()
+                  unitPrice: addOn.price
                 }))
               )
             }
 
-            if (calcItem.taxRates?.length) {
+            if (calcItem.taxComponents.length) {
               await tx.insert(salesOrderItemTaxRatesTable).values(
-                calcItem.taxRates.map(r => ({
-                  ...r,
+                calcItem.taxComponents.map(component => ({
+                  ...component,
                   salesOrderItemId: orderItem!.id
                 }))
               )

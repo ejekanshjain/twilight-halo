@@ -19,6 +19,7 @@ import {
 import {
   Field,
   FieldContent,
+  FieldDescription,
   FieldError,
   FieldTitle
 } from '~/components/ui/field'
@@ -32,6 +33,8 @@ import {
   SelectValue
 } from '~/components/ui/select'
 import { Textarea } from '~/components/ui/textarea'
+import { currencyDigits, moneyInputStep } from '~/lib/currency'
+import { moneyString } from '~/lib/money'
 import {
   toastErrorMessage,
   toastIfActionFailed,
@@ -88,6 +91,7 @@ export function UpsertMenuItemDialog({
   >([])
   const slotCounter = useRef(0)
   const { currencyCode } = useRestaurantContext()
+  const digits = currencyDigits(currencyCode)
 
   const MAX_IMAGES = 5
 
@@ -105,7 +109,7 @@ export function UpsertMenuItemDialog({
       restaurantId: restaurantId,
       name: item?.name || '',
       description: item?.description || '',
-      price: item?.price ? parseFloat(item.price) : 0,
+      price: item?.price ? moneyString(item.price, digits) : '',
       type: (item?.type as any) || 'veg',
       status: (item?.status as any) || 'draft',
       categoryId: item?.categoryId || '',
@@ -139,7 +143,7 @@ export function UpsertMenuItemDialog({
       restaurantId: restaurantId,
       name: item?.name || '',
       description: item?.description || '',
-      price: item?.price ? parseFloat(item.price) : 0,
+      price: item?.price ? moneyString(item.price, digits) : '',
       type: (item?.type as any) || 'veg',
       status: (item?.status as any) || 'draft',
       categoryId: item?.categoryId || '',
@@ -315,10 +319,16 @@ export function UpsertMenuItemDialog({
                 </FieldTitle>
                 <Input
                   type="number"
-                  step="0.01"
-                  {...register('price', { valueAsNumber: true })}
+                  inputMode="decimal"
+                  step={moneyInputStep(currencyCode)}
+                  {...register('price')}
                   aria-invalid={!!errors.price}
                 />
+                <FieldDescription className="mt-1.5 text-[12px]">
+                  {digits === 0
+                    ? `${currencyCode} prices have no decimal places.`
+                    : `${currencyCode} prices use up to ${digits} decimal places.`}
+                </FieldDescription>
                 <FieldError
                   errors={[errors.price]}
                   className="mt-1.5 text-[13px]"

@@ -41,7 +41,10 @@ Open any invoice to see its line items, discounts, and tax breakdown. The detail
 - The customer and table information captured at issue time.
 - Each order linked to the invoice.
 - Item-level totals, taxes, and discounts.
+- A tax table with the taxable amount and tax for each rate.
 - The current settlement status and any recorded payments.
+
+Amounts on an invoice are recomputed from the order lines with the rounding policy in your settings. Under the _once per rate per invoice_ policy the invoice total can differ from the sum of the orders by one minor unit per rate; the invoice is the document that counts.
 
 ## Void an Invoice
 
@@ -49,6 +52,6 @@ Select **Void invoice** from the detail page. Enter a reason. Voiding removes th
 
 > An invoice tied to orders that already generated payments cannot be voided. Refund or void the payments first.
 
-## Print or Share an Invoice
+## Share an Invoice
 
-Select **Download PDF** to generate a printable invoice. Send the PDF to your guest by email directly from the invoice detail page.
+Open the invoice detail page and use your browser's print function to give the guest a copy.

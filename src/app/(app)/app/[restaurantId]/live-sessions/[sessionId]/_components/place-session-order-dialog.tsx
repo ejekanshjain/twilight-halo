@@ -35,7 +35,9 @@ import {
 } from '~/components/ui/input-group'
 import { Textarea } from '~/components/ui/textarea'
 import { resolveAddOnSelection } from '~/lib/add-ons'
+import { currencyDigits } from '~/lib/currency'
 import { formatCurrency } from '~/lib/format-currency'
+import { money } from '~/lib/money'
 import {
   useSafeActionMutation,
   useSafeActionQuery
@@ -54,13 +56,17 @@ type OrderLine = {
   id: string
   menuItemId: string
   name: string
-  basePrice: number
+  basePrice: string
   quantity: number
-  addOns: { addOnId: string; name: string; price: number }[]
+  addOns: { addOnId: string; name: string; price: string }[]
 }
 
+/** Exact unit price, the same sum the server stores on the order line. */
 const lineUnitPrice = (line: OrderLine) =>
-  line.basePrice + line.addOns.reduce((acc, a) => acc + a.price, 0)
+  line.addOns.reduce(
+    (acc, addOn) => acc.add(money(addOn.price)),
+    money(line.basePrice)
+  )
 
 // Stable key for an item + its add-on selection, so the same item with the
 // same add-ons collapses into a single line (order-agnostic).
@@ -114,10 +120,12 @@ export function PlaceSessionOrderDialog({
     })
   }, [menuItems, search])
 
-  const total = lines.reduce(
-    (acc, line) => acc + lineUnitPrice(line) * line.quantity,
-    0
-  )
+  const total = lines
+    .reduce(
+      (acc, line) => acc.add(lineUnitPrice(line).mul(line.quantity)),
+      money(0)
+    )
+    .toString()
 
   const reset = () => {
     setSearch('')
@@ -163,7 +171,7 @@ export function PlaceSessionOrderDialog({
             id: nextLineId(),
             menuItemId: item.id,
             name: item.name,
-            basePrice: Number(item.price),
+            basePrice: item.price,
             quantity: clamped,
             addOns: []
           }
@@ -189,7 +197,8 @@ export function PlaceSessionOrderDialog({
     // Validate + resolve add-ons with the same rules the server enforces.
     const resolution = resolveAddOnSelection(
       item.addOnGroups ?? [],
-      addOnIds ?? []
+      addOnIds ?? [],
+      currencyDigits(currencyCode)
     )
     if (!resolution.valid) {
       toastErrorMessage(resolution.reason)
@@ -224,7 +233,7 @@ export function PlaceSessionOrderDialog({
           id: nextLineId(),
           menuItemId: item.id,
           name: item.name,
-          basePrice: Number(item.price),
+          basePrice: item.price,
           quantity,
           addOns: resolvedAddOns
         }
@@ -398,7 +407,7 @@ export function PlaceSessionOrderDialog({
                         <span className="shrink-0 font-medium">
                           {formatCurrency(
                             currencyCode,
-                            lineUnitPrice(line) * line.quantity
+                            lineUnitPrice(line).mul(line.quantity).toString()
                           )}
                         </span>
                       </div>

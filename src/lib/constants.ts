@@ -131,9 +131,6 @@ export const MAX_STATE_LENGTH = 100
 /** restaurants.postal_code */
 export const MAX_POSTAL_CODE_LENGTH = 20
 
-/** restaurants.country */
-export const MAX_COUNTRY_LENGTH = 100
-
 /** Indian GSTIN is 15 characters */
 export const MAX_GSTIN_LENGTH = 15
 
@@ -192,9 +189,10 @@ export const MAX_RATING = 5
 export const MAX_TAX_RATE_PERCENT = 100
 
 /**
- * Ceiling for money amounts stored as decimal(18,8).
- * Column hard max is 9999999999.99999999; this value stays inside both that
- * limit and JS Number precision (the full 8-scale max rounds to 1e10 in IEEE-754).
+ * Ceiling for money amounts stored as numeric(18,4).
+ * The column accepts up to 99999999999999.9999. This value stays far inside
+ * that and inside the 15 significant digits a JS Number holds exactly, so
+ * dashboard aggregates that read money as numbers stay exact.
  */
 export const MAX_MONEY_AMOUNT = 9_999_999_999.99
 

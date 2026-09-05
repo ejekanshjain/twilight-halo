@@ -83,6 +83,7 @@ import { cn } from '~/lib/cn'
 import { MAX_CART_ITEM_QUANTITY } from '~/lib/constants'
 import { formatCurrency } from '~/lib/format-currency'
 import { formatDate } from '~/lib/format-date'
+import { money as toDecimal } from '~/lib/money'
 import {
   useSafeActionMutation,
   useSafeActionQuery
@@ -95,15 +96,15 @@ type CartItem = {
   itemId: string
   name: string
   quantity: number
-  price: number
-  compareAtPrice?: number | null
+  price: string
+  compareAtPrice?: string | null
   imageUrl?: string | null
   imageAltText?: string | null
   addOns?: {
     id: string
     addOnId: string
     name: string
-    price: number
+    price: string
     groupId: string
   }[]
   error: boolean
@@ -177,7 +178,7 @@ const RECENT_ORDERS_QUERY_KEY = 'menu-recent-guest-orders'
 
 const VEG_TYPES = new Set<MenuItem['type']>(['veg', 'vegan'])
 
-function money(currencyCode: string, amount: number) {
+function money(currencyCode: string, amount: number | string) {
   return formatCurrency(currencyCode, amount)
 }
 
@@ -240,9 +241,12 @@ function normalize(s: string) {
   return s.trim().toLowerCase()
 }
 
-function sumAddOns(addOns?: CartItem['addOns']) {
-  if (!addOns?.length) return 0
-  return addOns.reduce((acc, a) => acc + (Number(a.price) || 0), 0)
+/** Base price plus selected add-ons, exact. Mirrors the server's unit price. */
+function lineUnitPrice(item: Pick<CartItem, 'price' | 'addOns'>) {
+  return (item.addOns ?? []).reduce(
+    (acc, addOn) => acc.add(toDecimal(addOn.price)),
+    toDecimal(item.price)
+  )
 }
 
 function groupByCategory(
@@ -350,10 +354,12 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
   const cartTotals = useMemo(() => {
     const items = typedCartItems.filter(i => !i.error && i.quantity > 0)
     const itemCount = items.reduce((acc, i) => acc + i.quantity, 0)
-    const subtotal = items.reduce(
-      (acc, i) => acc + (i.price + sumAddOns(i.addOns)) * i.quantity,
-      0
-    )
+    const subtotal = items
+      .reduce(
+        (acc, i) => acc.add(lineUnitPrice(i).mul(i.quantity)),
+        toDecimal(0)
+      )
+      .toString()
     return { itemCount, subtotal }
   }, [typedCartItems])
 
@@ -426,7 +432,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
                 id: `optimistic-addon-${addOnId}`,
                 addOnId,
                 name: found.addOn.name,
-                price: Number(found.addOn.price),
+                price: found.addOn.price,
                 groupId: found.groupId
               })
             }
@@ -437,10 +443,8 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
             itemId: item.id,
             name: item.name,
             quantity: clampQuantity(input.quantity),
-            price: Number(item.price),
-            compareAtPrice: item.compareAtPrice
-              ? Number(item.compareAtPrice)
-              : undefined,
+            price: item.price,
+            compareAtPrice: item.compareAtPrice || undefined,
             imageUrl: itemImage?.url,
             imageAltText: itemImage?.altText,
             addOns,
@@ -1641,7 +1645,7 @@ function OrdersScreen({
                 <div className="mt-3 flex items-center justify-between border-t pt-3 text-sm">
                   <span className="text-muted-foreground">Total</span>
                   <span className="font-semibold">
-                    {money(currencyCode, Number(order.total))}
+                    {money(currencyCode, order.total)}
                   </span>
                 </div>
 
@@ -2032,11 +2036,11 @@ function MenuItemCard({
               </div>
               <div className="mt-1 flex items-center gap-2">
                 <div className="text-sm font-semibold tabular-nums">
-                  {money(currencyCode, Number(item.price))}
+                  {money(currencyCode, item.price)}
                 </div>
                 {item.compareAtPrice ? (
                   <div className="text-muted-foreground text-xs tabular-nums line-through">
-                    {money(currencyCode, Number(item.compareAtPrice))}
+                    {money(currencyCode, item.compareAtPrice)}
                   </div>
                 ) : null}
               </div>
@@ -2158,10 +2162,9 @@ function CartSheet({
   onCheckout: () => void
 }) {
   const usableItems = items.filter(i => !i.error && i.quantity > 0)
-  const subtotal = usableItems.reduce(
-    (acc, i) => acc + (i.price + sumAddOns(i.addOns)) * i.quantity,
-    0
-  )
+  const subtotal = usableItems
+    .reduce((acc, i) => acc.add(lineUnitPrice(i).mul(i.quantity)), toDecimal(0))
+    .toString()
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -2182,8 +2185,7 @@ function CartSheet({
           ) : (
             <div className="space-y-2 pb-3">
               {usableItems.map(ci => {
-                const lineUnit = ci.price + sumAddOns(ci.addOns)
-                const lineTotal = lineUnit * ci.quantity
+                const lineTotal = lineUnitPrice(ci).mul(ci.quantity).toString()
                 const optimistic = ci.id.startsWith('optimistic-')
 
                 return (

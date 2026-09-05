@@ -35,7 +35,7 @@ describe('addressSchema and restaurant address fields', () => {
         city: 'Mumbai',
         state: 'MH',
         postalCode: '400001',
-        country: 'India'
+        country: 'IN'
       }).success
     ).toBe(true)
   })
@@ -47,7 +47,7 @@ describe('addressSchema and restaurant address fields', () => {
         city: 'c'.repeat(MAX_CITY_LENGTH + 1),
         state: '',
         postalCode: '400001',
-        country: 'India'
+        country: 'IN'
       }).success
     ).toBe(false)
 
@@ -57,7 +57,7 @@ describe('addressSchema and restaurant address fields', () => {
         city: 'Mumbai',
         state: 's'.repeat(MAX_STATE_LENGTH + 1),
         postalCode: '400001',
-        country: 'India'
+        country: 'IN'
       }).success
     ).toBe(false)
   })
@@ -71,8 +71,7 @@ describe('addressSchema and restaurant address fields', () => {
       addressLine1: '1 St',
       city: 'c'.repeat(MAX_CITY_LENGTH + 1),
       postalCode: '400001',
-      country: 'India',
-      currencyCode: 'INR',
+      country: 'IN',
       timezone: 'Asia/Kolkata',
       gstin: '27AABCU9603R1ZM',
       pan: 'AABCU9603R'
@@ -133,7 +132,7 @@ describe('text and integer ceilings', () => {
         restaurantId: 'restaurant_x',
         name: 'Item',
         type: 'veg',
-        price: 10,
+        price: '10',
         description: 'd'.repeat(MAX_DESCRIPTION_LENGTH + 1),
         imageUrls: []
       }).success
@@ -152,7 +151,7 @@ describe('text and integer ceilings', () => {
         restaurantId: 'restaurant_x',
         name: 'Item',
         type: 'veg',
-        price: 10,
+        price: '10',
         imageUrls: ['u'.repeat(MAX_IMAGE_URL_LENGTH + 1)]
       }).success
     ).toBe(false)
@@ -167,8 +166,7 @@ describe('text and integer ceilings', () => {
       addressLine1: '1 St',
       city: 'Mumbai',
       postalCode: '400001',
-      country: 'India' as const,
-      currencyCode: 'INR' as const,
+      country: 'IN' as const,
       timezone: 'Asia/Kolkata'
     }
 
@@ -221,6 +219,9 @@ describe('text and integer ceilings', () => {
       timezone: 'Asia/Kolkata',
       gstin: '27AABCU9603R1ZM',
       pan: 'AABCU9603R',
+      taxNumber: '',
+      taxRounding: 'line',
+      roundingMode: 'half_up',
       enableOrdering: false,
       enablePayment: false,
       confirmSlugChange: true

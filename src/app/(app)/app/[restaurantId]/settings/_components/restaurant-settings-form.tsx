@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import {
   AlertTriangle,
   BadgeCheck,
+  Calculator,
   Loader2,
   MapPin,
   Save,
@@ -46,7 +47,15 @@ import {
   FieldTitle
 } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '~/components/ui/select'
 import { Switch } from '~/components/ui/switch'
+import { getCountry, isCountryCode } from '~/lib/country'
 import { OWNERSHIP_DEMOTION_NOTICE } from '~/lib/rbac'
 import {
   toastActionError,
@@ -61,8 +70,8 @@ type RestaurantSettings = UpdateRestaurantSettingsForm & {
   role: string
   isOwner: boolean
   id: string
-  country: 'India' | 'USA'
-  currencyCode: 'INR' | 'USD'
+  country: string
+  currencyCode: string
 }
 
 type PlanCapabilities = {
@@ -176,6 +185,9 @@ export function RestaurantSettingsForm({
       timezone: restaurant.timezone,
       gstin: restaurant.gstin,
       pan: restaurant.pan,
+      taxNumber: restaurant.taxNumber,
+      taxRounding: restaurant.taxRounding,
+      roundingMode: restaurant.roundingMode,
       logoUrl: restaurant.logoUrl,
       enableOrdering: canEnableOrdering && restaurant.enableOrdering,
       enablePayment: canEnablePayment && restaurant.enablePayment,
@@ -184,6 +196,7 @@ export function RestaurantSettingsForm({
   })
 
   const country = restaurant.country
+  const countryInfo = isCountryCode(country) ? getCountry(country) : null
   const watchedSlug = useWatch({ control, name: 'slug' })
   const confirmSlugChange = useWatch({ control, name: 'confirmSlugChange' })
   const slugChanged =
@@ -369,15 +382,17 @@ export function RestaurantSettingsForm({
           error={errors.state}
           {...register('state')}
         />
-        <TextField
-          label="Postal Code"
-          placeholder={country === 'USA' ? '10001' : '400001'}
-          error={errors.postalCode}
-          {...register('postalCode')}
-        />
+        {countryInfo?.postalCode ? (
+          <TextField
+            label={countryInfo.postalCode.label}
+            placeholder={countryInfo.postalCode.example}
+            error={errors.postalCode}
+            {...register('postalCode')}
+          />
+        ) : null}
         <TextField
           label="Country"
-          value={restaurant.country}
+          value={countryInfo?.name ?? restaurant.country}
           disabled
           readOnly
           description="Fixed at restaurant creation. Changing it would rewrite tax rules and invoice identity."
@@ -410,28 +425,96 @@ export function RestaurantSettingsForm({
         />
       </Section>
 
-      {country === 'India' ? (
+      {countryInfo?.taxIds.length ? (
         <Section
           icon={BadgeCheck}
-          title="Tax"
-          description="Required Indian tax identifiers for invoices and reports."
+          title="Tax Identifiers"
+          description={`Tax registration details printed on invoices for restaurants in ${countryInfo.name}.`}
         >
-          <TextField
-            label="GSTIN"
-            placeholder="22AAAAA0000A1Z5"
-            error={errors.gstin}
-            className="uppercase"
-            {...register('gstin')}
-          />
-          <TextField
-            label="PAN"
-            placeholder="ABCDE1234F"
-            error={errors.pan}
-            className="uppercase"
-            {...register('pan')}
-          />
+          {countryInfo.taxIds.map(field => (
+            <TextField
+              key={field.key}
+              label={field.label}
+              optional={!field.required}
+              placeholder={field.example}
+              error={errors[field.key]}
+              className="uppercase"
+              {...register(field.key)}
+            />
+          ))}
         </Section>
       ) : null}
+
+      <Section
+        icon={Calculator}
+        title="Tax Rounding"
+        description={`How tax amounts are rounded on orders and invoices. The defaults follow ${countryInfo?.name ?? 'your country'}; change them only if your accountant asks for it.`}
+      >
+        <Controller
+          control={control}
+          name="taxRounding"
+          render={({ field }) => (
+            <Field orientation="vertical" data-invalid={!!errors.taxRounding}>
+              <FieldContent>
+                <FieldTitle className="mb-1.5 text-[13px] font-semibold">
+                  Rounding policy
+                </FieldTitle>
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger className={inputClass}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="line">Per line</SelectItem>
+                    <SelectItem value="invoice">
+                      Once per rate per invoice
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+                <FieldDescription className="mt-1.5 text-[12px]">
+                  Per line rounds each item&apos;s tax and adds them up. Once
+                  per rate rounds the invoice total for each rate, which Japan
+                  requires and US and UK tills use.
+                </FieldDescription>
+                <FieldError
+                  errors={[errors.taxRounding]}
+                  className="text-[13px]"
+                />
+              </FieldContent>
+            </Field>
+          )}
+        />
+        <Controller
+          control={control}
+          name="roundingMode"
+          render={({ field }) => (
+            <Field orientation="vertical" data-invalid={!!errors.roundingMode}>
+              <FieldContent>
+                <FieldTitle className="mb-1.5 text-[13px] font-semibold">
+                  Rounding mode
+                </FieldTitle>
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger className={inputClass}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="half_up">Half up</SelectItem>
+                    <SelectItem value="down">Down</SelectItem>
+                    <SelectItem value="up">Up</SelectItem>
+                  </SelectContent>
+                </Select>
+                <FieldDescription className="mt-1.5 text-[12px]">
+                  Applies to each tax amount and discount. Sums are never
+                  rounded.
+                </FieldDescription>
+                <FieldError
+                  errors={[errors.roundingMode]}
+                  className="text-[13px]"
+                />
+              </FieldContent>
+            </Field>
+          )}
+        />
+      </Section>
 
       <Section
         icon={ShoppingBag}

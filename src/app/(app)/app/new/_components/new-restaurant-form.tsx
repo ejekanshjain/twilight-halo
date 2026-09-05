@@ -55,11 +55,11 @@ export function NewRestaurantForm({
       city: '',
       state: '',
       postalCode: '',
-      country: 'India',
-      currencyCode: 'INR',
+      country: 'IN',
       timezone: browserTimeZone(),
       gstin: '',
       pan: '',
+      taxNumber: '',
       billingEmail: '',
       menuItems: [],
       numberOfTables: 10
@@ -138,6 +138,7 @@ export function NewRestaurantForm({
     startExtracting(async () => {
       try {
         const formData = new FormData()
+        formData.append('country', form.getValues('country'))
         images.forEach(img => formData.append('images', img))
         const data = await getItemsFromImages(formData)
         if (data && data.length > 0) {

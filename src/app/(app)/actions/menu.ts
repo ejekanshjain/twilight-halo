@@ -10,6 +10,7 @@ import {
   menuCategoriesTable,
   menuItemImagesTable,
   menuItemsTable,
+  restaurantsTable,
   taxClassesTable
 } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
@@ -21,7 +22,9 @@ import {
   MAX_MENU_IMPORT_IMAGES,
   MENU_IMPORT_IMAGE_MIME_TYPES
 } from '~/lib/constants'
+import { getCountry } from '~/lib/country'
 import { AppError, AppErrorCode } from '~/lib/errors'
+import { normalizeImportedPrices } from '~/lib/menu-import'
 import { recordError, recordWideEvent } from '~/lib/otel'
 import { assertMenuItemQuota } from '~/lib/plan-limits'
 import {
@@ -39,7 +42,8 @@ import {
   resolveImageUrl
 } from '~/lib/storage'
 import {
-  moneyAmountValidation,
+  assertAtCurrencyScale,
+  countryCodeValidation,
   optionalStringValidation,
   optionalTextValidation,
   stringValidation
@@ -54,6 +58,22 @@ export const upsertMenuItemAction = authActionClient
       const imageUrls = (rawImageUrls ?? []).filter(url => url.trim() !== '')
 
       await assertCanManageRestaurant(data.restaurantId, user.id)
+
+      const restaurant = await db.query.restaurantsTable.findFirst({
+        where: eq(restaurantsTable.id, data.restaurantId),
+        columns: { currencyCode: true }
+      })
+      if (!restaurant) {
+        throw new AppError(AppErrorCode.NOT_FOUND, 'Restaurant not found.')
+      }
+      assertAtCurrencyScale(data.price, restaurant.currencyCode, 'Price')
+      if (data.compareAtPrice) {
+        assertAtCurrencyScale(
+          data.compareAtPrice,
+          restaurant.currencyCode,
+          'Compare-at price'
+        )
+      }
 
       const newR2Keys = imageUrls.filter(isR2Key)
       let oldImageKeys: string[] = []
@@ -146,11 +166,8 @@ export const upsertMenuItemAction = authActionClient
 
       const menuItemData = {
         ...data,
-        price: data.price.toString(),
-        compareAtPrice:
-          data.compareAtPrice !== undefined
-            ? data.compareAtPrice.toString()
-            : null,
+        price: data.price,
+        compareAtPrice: data.compareAtPrice || null,
         categoryId,
         description: data.description || null,
         isTaxable,
@@ -332,6 +349,19 @@ export async function getItemsFromImages(formData: FormData) {
       }
     }
 
+    // The wizard sends the chosen country so extracted prices can be rounded
+    // to that currency's digits before the review step sees them.
+    const countryResult = countryCodeValidation.safeParse(
+      formData.get('country')
+    )
+    if (!countryResult.success) {
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
+        'Select a country before importing a menu.'
+      )
+    }
+    const currencyCode = getCountry(countryResult.data).currencyCode
+
     try {
       const imageData = []
       for (const image of images) {
@@ -357,14 +387,14 @@ export async function getItemsFromImages(formData: FormData) {
                   description: optionalTextValidation
                 }),
                 description: optionalTextValidation,
-                price: moneyAmountValidation
+                price: z.number().min(0)
               })
             )
           })
         })
       })
 
-      const items = result.output.items
+      const items = normalizeImportedPrices(result.output.items, currencyCode)
       recordWideEvent({
         outcome: 'success',
         duration_ms: Date.now() - startedAt,

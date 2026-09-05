@@ -29,6 +29,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
 import { Separator } from '~/components/ui/separator'
 import { formatCurrency } from '~/lib/format-currency'
 import { formatDateTime } from '~/lib/format-date'
+import { money } from '~/lib/money'
 import {
   useSafeActionMutation,
   useSafeActionQuery
@@ -178,6 +179,33 @@ export function OrderDetailClient({
   }
 
   const items = order.items || []
+
+  // Per-rate tax from the line snapshots. Under the `invoice` rounding policy
+  // the header is rounded once per rate, so these rows can differ from it by
+  // a minor unit; the invoice is the authoritative document.
+  const taxRows = (() => {
+    const rows = new Map<
+      string,
+      { name: string; rate: string; amount: ReturnType<typeof money> }
+    >()
+    for (const item of items) {
+      for (const rate of item.taxRates ?? []) {
+        const rateLabel = money(rate.rate).toString()
+        const key = `${rate.name}|${rateLabel}`
+        const row = rows.get(key) ?? {
+          name: rate.name,
+          rate: rateLabel,
+          amount: money(0)
+        }
+        row.amount = row.amount.add(money(rate.amount))
+        rows.set(key, row)
+      }
+    }
+    return Array.from(rows.values()).map(row => ({
+      ...row,
+      amount: row.amount.toString()
+    }))
+  })()
   const isTerminal =
     ['completed', 'cancelled'].includes(order.status) || !!order.activeInvoice
   const allRemoved =
@@ -527,7 +555,7 @@ export function OrderDetailClient({
                 <span>Subtotal</span>
                 <span>{formatCurrency(currencyCode, order.itemSubtotal)}</span>
               </div>
-              {parseFloat(order.itemTotalTax) > 0 && (
+              {money(order.itemTotalTax).gt(0) && (
                 <div className="text-muted-foreground flex justify-between">
                   <span>Tax</span>
                   <span>
@@ -535,7 +563,24 @@ export function OrderDetailClient({
                   </span>
                 </div>
               )}
-              {parseFloat(order.itemTotalDiscount) > 0 && (
+              {taxRows.map(row => (
+                <div
+                  key={`${row.name}-${row.rate}`}
+                  className="text-muted-foreground flex justify-between text-xs"
+                >
+                  <span>
+                    {row.name} {row.rate}%
+                  </span>
+                  <span>{formatCurrency(currencyCode, row.amount)}</span>
+                </div>
+              ))}
+              {order.taxRounding === 'invoice' && taxRows.length > 0 && (
+                <p className="text-muted-foreground text-xs">
+                  Tax is rounded once per rate on the invoice, so the invoice
+                  can differ from these line amounts by one minor unit per rate.
+                </p>
+              )}
+              {money(order.itemTotalDiscount).gt(0) && (
                 <div className="text-muted-foreground flex justify-between">
                   <span>Discount</span>
                   <span>

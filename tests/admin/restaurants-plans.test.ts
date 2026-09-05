@@ -144,7 +144,7 @@ describe('admin restaurants & plans', () => {
     const admin = await fx.platformUser('admin')
     await fx.workspace({
       plan: 'pro',
-      restaurant: { city: 'Mumbai', country: 'India' }
+      restaurant: { city: 'Mumbai', country: 'IN' }
     })
 
     const cities = await asUser(admin, () =>
@@ -157,6 +157,6 @@ describe('admin restaurants & plans', () => {
       getDistinctCountries({ page: 1, limit: 50 })
     )
     expectData(countries)
-    expect(countries.data.some(c => c.value === 'India')).toBe(true)
+    expect(countries.data.some(c => c.value === 'IN')).toBe(true)
   })
 })

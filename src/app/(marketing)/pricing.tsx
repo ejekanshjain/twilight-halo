@@ -8,6 +8,7 @@ import { usePricingSelector } from '~/hooks/use-pricing-selector'
 import { cn } from '~/lib/cn'
 import { features } from '~/lib/features'
 import { formatCurrency } from '~/lib/format-currency'
+import { money } from '~/lib/money'
 import { getFeatureLabel, type PublicPlan } from '~/lib/public-pricing-client'
 import { siteConfig } from '~/lib/siteConfig'
 import { SectionHeader } from './section-header'
@@ -147,9 +148,7 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
 
                 <div className="mb-4">
                   <div className="flex items-baseline gap-1">
-                    {price &&
-                    price.displayAmount !== '0' &&
-                    price.displayAmount !== '0.00' ? (
+                    {price && !money(price.displayAmount).isZero() ? (
                       <>
                         <span className="text-[32px] font-bold tracking-tighter text-[#0A0A0A] dark:text-white">
                           {formatCurrency(

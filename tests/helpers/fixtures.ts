@@ -187,7 +187,7 @@ export class Fixtures {
         city: 'Mumbai',
         state: 'MH',
         postalCode: '400001',
-        country: 'India',
+        country: 'IN',
         currencyCode: 'INR',
         timezone: 'Asia/Kolkata',
         gstin: '27AABCU9603R1ZM',
@@ -650,6 +650,9 @@ export function restaurantSettingsInput(
     timezone: string
     gstin: string
     pan: string
+    taxNumber: string
+    taxRounding: 'line' | 'invoice'
+    roundingMode: 'half_up' | 'down' | 'up'
     billingEmail: string
     logoUrl: string
     enableOrdering: boolean
@@ -671,6 +674,9 @@ export function restaurantSettingsInput(
     timezone: restaurant.timezone,
     gstin: restaurant.gstin ?? '',
     pan: restaurant.pan ?? '',
+    taxNumber: restaurant.taxNumber ?? '',
+    taxRounding: restaurant.taxRounding,
+    roundingMode: restaurant.roundingMode,
     billingEmail: '',
     logoUrl: '',
     enableOrdering: restaurant.enableOrdering,

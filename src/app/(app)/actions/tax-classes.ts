@@ -13,6 +13,7 @@ import {
 } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { AppError, AppErrorCode } from '~/lib/errors'
+import { money } from '~/lib/money'
 import {
   assertCanManageRestaurant,
   assertMember
@@ -98,7 +99,7 @@ export const upsertTaxClassAction = authActionClient
             rates.map((r, index) => ({
               taxClassId: taxClass.id,
               name: r.name,
-              rate: r.rate.toString(),
+              rate: money(r.rate).toFixed(4),
               priority: index
             }))
           )

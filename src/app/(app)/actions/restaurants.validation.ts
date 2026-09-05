@@ -1,12 +1,22 @@
 import { z } from 'zod'
 import { MAX_INITIAL_MENU_ITEMS, MAX_INITIAL_TABLES } from '~/lib/constants'
+import {
+  countryFieldIssues,
+  getCountry,
+  isCountryCode,
+  TAX_ROUNDINGS
+} from '~/lib/country'
+import { currencyDigits } from '~/lib/currency'
+import { isAtScale, ROUNDING_MODES } from '~/lib/money'
 import { THEME_COLOR_KEYS } from '~/lib/theme'
 import {
   addressFieldsValidation,
+  countryCodeValidation,
   emailValidation,
   gstinValidation,
   imageUrlValidation,
-  moneyAmountValidation,
+  isMoneyString,
+  moneyStringValidation,
   optionalEmailValidation,
   optionalTextValidation,
   panValidation,
@@ -17,56 +27,26 @@ import {
   timezoneValidation
 } from '~/lib/validations'
 
-export const countrySchema = z.enum(['India', 'USA'])
-export const currencyCodeSchema = z.enum(['INR', 'USD'])
+/**
+ * VAT number, TRN, or registration number. Format is a country rule checked
+ * by `countryFieldIssues`; this only bounds and normalises.
+ */
+export const taxNumberValidation = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .max(50)
+  .optional()
+  .or(z.literal(''))
 
-type CountryDependentFields = {
-  postalCode: string
-  gstin?: string | null
-  pan?: string | null
-}
+const taxRoundingValidation = z.enum(TAX_ROUNDINGS)
+const roundingModeValidation = z.enum(ROUNDING_MODES)
 
 /**
- * Postal and tax-id rules that depend on country.
- * Used by create (Zod superRefine) and update (action, country from the row).
+ * Country-dependent field rules (postal code, tax ids) come from the country
+ * registry. The currency is derived from the country on the server, so it is
+ * not part of the input.
  */
-export function countryFieldIssues(
-  country: string,
-  data: CountryDependentFields
-): { path: string[]; message: string }[] {
-  const issues: { path: string[]; message: string }[] = []
-
-  if (country === 'India') {
-    if (!/^[0-9]{6}$/.test(data.postalCode)) {
-      issues.push({
-        path: ['postalCode'],
-        message: 'Must be a valid 6-digit postal code'
-      })
-    }
-    if (!data.gstin?.trim()) {
-      issues.push({
-        path: ['gstin'],
-        message: 'GSTIN is required for restaurants in India'
-      })
-    }
-    if (!data.pan?.trim()) {
-      issues.push({
-        path: ['pan'],
-        message: 'PAN is required for restaurants in India'
-      })
-    }
-  }
-
-  if (country === 'USA' && !/^[0-9]{5}(-[0-9]{4})?$/.test(data.postalCode)) {
-    issues.push({
-      path: ['postalCode'],
-      message: 'Must be a valid 5-digit ZIP code'
-    })
-  }
-
-  return issues
-}
-
 export const createRestaurantSchema = z
   .object({
     name: stringValidation,
@@ -78,14 +58,16 @@ export const createRestaurantSchema = z
     city: addressFieldsValidation.city,
     state: addressFieldsValidation.state,
     postalCode: addressFieldsValidation.postalCode,
-    country: countrySchema,
-    currencyCode: currencyCodeSchema,
+    country: countryCodeValidation,
     timezone: timezoneValidation,
     gstin: gstinValidation,
     pan: panValidation,
+    taxNumber: taxNumberValidation,
     billingEmail: optionalEmailValidation
   })
   .superRefine((data, ctx) => {
+    // The enum check above already reported an unknown country.
+    if (!isCountryCode(data.country)) return
     for (const issue of countryFieldIssues(data.country, data)) {
       ctx.addIssue({
         code: 'custom',
@@ -109,6 +91,9 @@ export const updateRestaurantSettingsSchema = z.object({
   timezone: timezoneValidation,
   gstin: gstinValidation,
   pan: panValidation,
+  taxNumber: taxNumberValidation,
+  taxRounding: taxRoundingValidation,
+  roundingMode: roundingModeValidation,
   billingEmail: optionalEmailValidation,
   logoUrl: imageUrlValidation,
   enableOrdering: z.boolean(),
@@ -131,11 +116,11 @@ export const menuItemSchema = z.object({
     description: optionalTextValidation
   }),
   description: optionalTextValidation,
-  price: moneyAmountValidation
+  price: moneyStringValidation
 })
 
-export const createRestaurantWithMenuSchema = createRestaurantSchema.safeExtend(
-  {
+export const createRestaurantWithMenuSchema = createRestaurantSchema
+  .safeExtend({
     menuItems: z.array(menuItemSchema).max(MAX_INITIAL_MENU_ITEMS).optional(),
     numberOfTables: z
       .number()
@@ -146,8 +131,25 @@ export const createRestaurantWithMenuSchema = createRestaurantSchema.safeExtend(
         `You can start with at most ${MAX_INITIAL_TABLES} tables. Add the rest from the Tables page.`
       )
       .default(10)
-  }
-)
+  })
+  .superRefine((data, ctx) => {
+    // Initial prices must fit the currency the country implies.
+    if (!isCountryCode(data.country)) return
+    const code = getCountry(data.country).currencyCode
+    const digits = currencyDigits(code)
+    data.menuItems?.forEach((item, index) => {
+      // The field check reports malformed text; only the scale is checked here.
+      if (!isMoneyString(item.price) || isAtScale(item.price, digits)) return
+      ctx.addIssue({
+        code: 'custom',
+        path: ['menuItems', index, 'price'],
+        message:
+          digits === 0
+            ? `Prices in ${code} have no decimal places`
+            : `Prices in ${code} use up to ${digits} decimal places`
+      })
+    })
+  })
 
 export type CreateRestaurantWithMenuForm = z.infer<
   typeof createRestaurantWithMenuSchema

@@ -20,6 +20,7 @@ import { db, type DbTx } from '~/db'
 import {
   invoiceOrdersTable,
   invoicesTable,
+  invoiceTaxSummaryTable,
   paymentRefundsTable,
   paymentsTable,
   restaurantsTable,
@@ -27,23 +28,21 @@ import {
   salesOrdersTable
 } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
-import { toDecimal } from '~/lib/calculation'
+import { currencyDigits } from '~/lib/currency'
 import { AppError, AppErrorCode } from '~/lib/errors'
+import { formatCurrency } from '~/lib/format-currency'
 import {
+  computeInvoiceTotals,
   createInvoiceFromOrders,
   customerKey,
   deriveBalanceDue,
   lockInvoice,
   lockInvoiceThenPayment,
-  moneyEq,
-  moneyGt,
-  moneyGte,
-  moneyString,
   recomputeInvoicePaymentCaches,
-  roundMoney2,
   type CustomerSnapshot,
   type OrderForInvoice
 } from '~/lib/invoices'
+import { money, moneyEq, moneyGt, moneyGte, moneyString } from '~/lib/money'
 import { assertInvoicingEnabled } from '~/lib/plan-limits'
 import {
   assertCanManageRestaurant,
@@ -52,11 +51,16 @@ import {
 } from '~/lib/restaurant-access'
 import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
-import { optionalStringValidation, stringValidation } from '~/lib/validations'
+import {
+  assertAtCurrencyScale,
+  optionalStringValidation,
+  stringValidation
+} from '~/lib/validations'
 import {
   closeSessionWithInvoiceSchema,
   createInvoiceFromOrdersSchema,
   listInvoicesFiltersSchema,
+  previewInvoiceFromOrdersSchema,
   recordPaymentSchema,
   refundPaymentSchema,
   voidInvoiceSchema,
@@ -104,13 +108,16 @@ async function loadRestaurantSnapshot(restaurantId: string) {
       email: true,
       gstin: true,
       pan: true,
+      taxNumber: true,
       addressLine1: true,
       addressLine2: true,
       city: true,
       state: true,
       postalCode: true,
       country: true,
-      currencyCode: true
+      currencyCode: true,
+      taxRounding: true,
+      roundingMode: true
     }
   })
   if (!restaurant)
@@ -293,6 +300,9 @@ export const getInvoiceByIdAction = authActionClient
                 taxRates: true
               }
             },
+            taxSummary: {
+              orderBy: asc(invoiceTaxSummaryTable.sortOrder)
+            },
             orders: {
               with: {
                 salesOrder: {
@@ -331,11 +341,23 @@ export const getInvoiceByIdAction = authActionClient
         if (!invoice)
           throw new AppError(AppErrorCode.NOT_FOUND, 'Invoice not found.')
 
+        const digits = currencyDigits(invoice.currencyCode)
         const balanceDue = moneyString(
-          deriveBalanceDue(invoice.total, invoice.amountPaid)
+          deriveBalanceDue(invoice.total, invoice.amountPaid),
+          digits
         )
 
-        return { ...invoice, balanceDue }
+        // Refundable amounts are computed here, at scale, so the client never
+        // subtracts money in floating point.
+        const payments = invoice.payments.map(payment => ({
+          ...payment,
+          refundableAmount: moneyString(
+            money(payment.amount).sub(payment.refundedAmount),
+            digits
+          )
+        }))
+
+        return { ...invoice, payments, balanceDue }
       }
     )
   )
@@ -447,7 +469,7 @@ export const previewSessionCloseAction = authActionClient
             )
           )
 
-        const billableOrders = await db.query.salesOrdersTable.findMany({
+        const billableOrders = (await db.query.salesOrdersTable.findMany({
           where: table =>
             and(
               eq(table.sessionId, sessionId),
@@ -455,54 +477,89 @@ export const previewSessionCloseAction = authActionClient
               eq(table.status, 'completed'),
               notActivelyInvoiced(table.id)
             ),
-          columns: {
-            id: true,
-            orderNumber: true,
-            customerName: true,
-            customerEmail: true,
-            customerPhone: true,
-            customerTaxNumber: true,
-            customerNotes: true,
-            currencyCode: true,
-            total: true
+          with: {
+            items: {
+              with: {
+                addOns: true,
+                discounts: true,
+                taxRates: true
+              }
+            }
           },
           orderBy: asc(salesOrdersTable.createdAt)
-        })
+        })) as OrderForInvoice[]
 
-        const customerKeys = new Set(
-          billableOrders.map(o =>
-            customerKey({
-              customerName: o.customerName,
-              customerEmail: o.customerEmail,
-              customerPhone: o.customerPhone,
-              customerTaxNumber: o.customerTaxNumber
-            })
-          )
-        )
+        const customerKeys = new Set(billableOrders.map(o => customerKey(o)))
 
-        let total = toDecimal(0)
-        for (const o of billableOrders) {
-          total = total.add(toDecimal(o.total))
-        }
+        // The estimate is the invoice computation itself, so what the staff
+        // member sees before closing is what the invoice will say.
+        const restaurant = await loadRestaurantSnapshot(restaurantId)
+        const estimatedTotal =
+          billableOrders.length > 0
+            ? computeInvoiceTotals(billableOrders, restaurant).overall.total
+            : moneyString(0, currencyDigits(restaurant.currencyCode))
 
         return {
           sessionId: session.id,
           tableName: session.table?.name ?? null,
           activeOrderCount: activeOrders?.count ?? 0,
-          billableOrders,
+          billableOrders: billableOrders.map(order => ({
+            id: order.id,
+            orderNumber: order.orderNumber,
+            customerName: order.customerName,
+            customerEmail: order.customerEmail,
+            customerPhone: order.customerPhone,
+            customerTaxNumber: order.customerTaxNumber,
+            customerNotes: order.customerNotes,
+            currencyCode: order.currencyCode,
+            total: order.total
+          })),
           customerDetailsDiffer: customerKeys.size > 1,
           suggestedCustomer:
             billableOrders.length > 0
-              ? defaultCustomerFromOrders(billableOrders as OrderForInvoice[])
+              ? defaultCustomerFromOrders(billableOrders)
               : null,
-          estimatedTotal: moneyString(total),
-          currencyCode: billableOrders[0]?.currencyCode ?? null
+          estimatedTotal,
+          currencyCode: restaurant.currencyCode
         }
       }
     )
   )
 
 // ─── Mutations ───────────────────────────────────────────────────────────────
+
+/**
+ * Totals the invoice would carry for these orders, computed the way
+ * `createInvoiceFromOrdersAction` computes them. The dialog shows this figure
+ * rather than a sum of order totals, which differs under the `invoice` policy.
+ */
+export const previewInvoiceFromOrdersAction = authActionClient
+  .inputSchema(previewInvoiceFromOrdersSchema)
+  .action(
+    withWideEvent(
+      'previewInvoiceFromOrdersAction',
+      async ({
+        parsedInput: { restaurantId, salesOrderIds },
+        ctx: { user }
+      }) => {
+        await assertMember(restaurantId, user.id)
+
+        const uniqueIds = Array.from(new Set(salesOrderIds))
+        const [restaurant, orders] = await Promise.all([
+          loadRestaurantSnapshot(restaurantId),
+          loadOrdersForInvoice(restaurantId, uniqueIds)
+        ])
+        const { overall } = computeInvoiceTotals(orders, restaurant)
+
+        return {
+          currencyCode: restaurant.currencyCode,
+          subTotal: overall.item.subtotal,
+          totalTax: overall.item.totalTax,
+          total: overall.total
+        }
+      }
+    )
+  )
 
 export const createInvoiceFromOrdersAction = authActionClient
   .inputSchema(createInvoiceFromOrdersSchema)
@@ -834,7 +891,10 @@ export const recordPaymentAction = authActionClient
             )
           }
 
-          if (!moneyGt(amount, 0)) {
+          assertAtCurrencyScale(amount, invoice.currencyCode, 'Payment')
+          const digits = currencyDigits(invoice.currencyCode)
+
+          if (!moneyGt(amount, 0, digits)) {
             throw new AppError(
               AppErrorCode.BAD_REQUEST,
               'Payment amount must be greater than zero.'
@@ -842,10 +902,13 @@ export const recordPaymentAction = authActionClient
           }
 
           const balanceDue = deriveBalanceDue(invoice.total, invoice.amountPaid)
-          if (moneyGt(amount, balanceDue)) {
+          if (moneyGt(amount, balanceDue, digits)) {
             throw new AppError(
               AppErrorCode.BAD_REQUEST,
-              `Payment amount exceeds balance due (${balanceDue.toFixed(2)}). Overpayment is not allowed.`
+              `Payment amount exceeds the balance due of ${formatCurrency(
+                invoice.currencyCode,
+                moneyString(balanceDue, digits)
+              )}. Overpayment is not allowed.`
             )
           }
 
@@ -858,8 +921,8 @@ export const recordPaymentAction = authActionClient
               method,
               paymentReference: paymentReference || null,
               currencyCode: invoice.currencyCode,
-              amount: moneyString(amount),
-              refundedAmount: '0',
+              amount: moneyString(amount, digits),
+              refundedAmount: moneyString(0, digits),
               receivedAt: receivedAt ?? new Date(),
               recordedByUserId: user.id,
               notes: notes || null
@@ -879,7 +942,8 @@ export const recordPaymentAction = authActionClient
           const caches = await recomputeInvoicePaymentCaches(
             tx,
             invoiceId,
-            invoice.total
+            invoice.total,
+            invoice.currencyCode
           )
 
           await tx
@@ -897,7 +961,8 @@ export const recordPaymentAction = authActionClient
             settlementStatus: caches.settlementStatus,
             amountPaid: caches.amountPaid,
             balanceDue: moneyString(
-              deriveBalanceDue(invoice.total, caches.amountPaid)
+              deriveBalanceDue(invoice.total, caches.amountPaid),
+              digits
             )
           }
         })
@@ -951,7 +1016,11 @@ export const voidPaymentAction = authActionClient
           if (
             payment.status === 'partially_refunded' ||
             payment.status === 'refunded' ||
-            moneyGt(payment.refundedAmount, 0)
+            moneyGt(
+              payment.refundedAmount,
+              0,
+              currencyDigits(invoice.currencyCode)
+            )
           ) {
             throw new AppError(
               AppErrorCode.BAD_REQUEST,
@@ -979,7 +1048,8 @@ export const voidPaymentAction = authActionClient
           const caches = await recomputeInvoicePaymentCaches(
             tx,
             invoice.id,
-            invoice.total
+            invoice.total,
+            invoice.currencyCode
           )
 
           await tx
@@ -1034,20 +1104,24 @@ export const refundPaymentAction = authActionClient
             )
           }
 
-          if (!moneyGt(amount, 0)) {
+          assertAtCurrencyScale(amount, invoice.currencyCode, 'Refund')
+          const digits = currencyDigits(invoice.currencyCode)
+
+          if (!moneyGt(amount, 0, digits)) {
             throw new AppError(
               AppErrorCode.BAD_REQUEST,
               'Refund amount must be greater than zero.'
             )
           }
 
-          const remaining = roundMoney2(payment.amount).sub(
-            roundMoney2(payment.refundedAmount)
-          )
-          if (moneyGt(amount, remaining)) {
+          const remaining = money(payment.amount).sub(payment.refundedAmount)
+          if (moneyGt(amount, remaining, digits)) {
             throw new AppError(
               AppErrorCode.BAD_REQUEST,
-              `Refund exceeds remaining refundable amount (${remaining.toFixed(2)}).`
+              `Refund exceeds the remaining refundable amount of ${formatCurrency(
+                invoice.currencyCode,
+                moneyString(remaining, digits)
+              )}.`
             )
           }
 
@@ -1058,11 +1132,9 @@ export const refundPaymentAction = authActionClient
             )
           }
 
-          const newRefunded = toDecimal(payment.refundedAmount).add(
-            toDecimal(amount)
-          )
-          const newRefundedStr = moneyString(newRefunded)
-          const paymentStatus = moneyGte(newRefundedStr, payment.amount)
+          const newRefunded = money(payment.refundedAmount).add(money(amount))
+          const newRefundedStr = moneyString(newRefunded, digits)
+          const paymentStatus = moneyGte(newRefundedStr, payment.amount, digits)
             ? ('refunded' as const)
             : ('partially_refunded' as const)
 
@@ -1071,7 +1143,7 @@ export const refundPaymentAction = authActionClient
             method,
             paymentReference: paymentReference || null,
             currencyCode: payment.currencyCode,
-            amount: moneyString(amount),
+            amount: moneyString(amount, digits),
             reason,
             recordedByUserId: user.id
           })
@@ -1087,7 +1159,8 @@ export const refundPaymentAction = authActionClient
           const caches = await recomputeInvoicePaymentCaches(
             tx,
             invoice.id,
-            invoice.total
+            invoice.total,
+            invoice.currencyCode
           )
 
           await tx
@@ -1151,7 +1224,13 @@ export const voidInvoiceAction = authActionClient
             }
           }
 
-          if (!moneyEq(invoice.amountPaid, 0)) {
+          if (
+            !moneyEq(
+              invoice.amountPaid,
+              0,
+              currencyDigits(invoice.currencyCode)
+            )
+          ) {
             throw new AppError(
               AppErrorCode.BAD_REQUEST,
               'Invoice still has a net amount paid. Fully refund or void payments first.'
@@ -1167,7 +1246,7 @@ export const voidInvoiceAction = authActionClient
               voidedAt: now,
               voidedByUserId: user.id,
               voidReason,
-              amountPaid: '0',
+              amountPaid: moneyString(0, currencyDigits(invoice.currencyCode)),
               settlementStatus: 'unpaid'
               // preserve amountRefunded and refundStatus for audit
             })

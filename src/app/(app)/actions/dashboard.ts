@@ -23,6 +23,7 @@ import {
   salesOrderItemsTable,
   salesOrdersTable
 } from '~/db/schema'
+import { currencyDigits } from '~/lib/currency'
 import {
   assertDashboardDateRangeInput,
   bucketExpr,
@@ -34,6 +35,7 @@ import {
   toNumber,
   zeroFill
 } from '~/lib/dashboard-metrics'
+import { money, roundMoney } from '~/lib/money'
 import { isManagerRole } from '~/lib/rbac'
 import { assertMember } from '~/lib/restaurant-access'
 import { authActionClient, withWideEvent } from '~/lib/safe-action'
@@ -64,7 +66,7 @@ export const getRestaurantDashboard = authActionClient
         // all have to agree or the chart series silently comes back empty.
         const restaurant = await db.query.restaurantsTable.findFirst({
           where: eq(restaurantsTable.id, restaurantId),
-          columns: { timezone: true }
+          columns: { timezone: true, currencyCode: true }
         })
         const timeZone = restaurant?.timezone ?? 'UTC'
 
@@ -376,7 +378,12 @@ export const getRestaurantDashboard = authActionClient
             orders: ordersCount,
             ordersDelta: pctDelta(ordersCount, ordersPrev),
             averageOrderValue:
-              completedCount > 0 ? revenue / completedCount : 0,
+              completedCount > 0
+                ? roundMoney(
+                    money(revenueRow[0]?.value ?? 0).div(completedCount),
+                    currencyDigits(restaurant?.currencyCode ?? 'USD')
+                  ).toNumber()
+                : 0,
             paymentsReceived: toNumber(paymentsRow[0]?.value),
             revenueOverTime: zeroFill(keys, revenueSeriesRows),
             topItemsByRevenue: topItemsRevenueRows.map(r => ({

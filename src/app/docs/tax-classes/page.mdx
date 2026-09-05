@@ -35,6 +35,17 @@ Common stacks:
 - US sales tax: a single rate.
 - India GST: separate CGST and SGST rates, or a single IGST rate for inter-state sales.
 
+## Rounding
+
+Every amount is stored with exactly the decimals your currency uses: two for USD, INR, GBP, EUR, and AED, three for KWD, none for JPY. Tax is worked out on the whole line (unit price times quantity), each rate is rounded once, and totals are sums of those rounded amounts. Sums are never rounded again, so the numbers on a bill add up.
+
+Two settings under **Restaurant Settings** control how that rounding happens. Both default to the practice in your country and are stamped on every order and invoice:
+
+- **Rounding policy**: _Per line_ rounds each item's tax and adds the lines up, the usual practice in India and the UAE. _Once per rate per invoice_ adds the unrounded tax across the whole invoice and rounds once for each rate, which Japan requires and US and UK tills use. Under this policy an invoice can differ from the sum of its orders by one minor unit per rate; the invoice is the document that counts.
+- **Rounding mode**: _Half up_ (the default outside Japan), _Down_ (the Japanese default), or _Up_.
+
+Worked example, three lines of $9.99 at 8.25 percent: per line gives $0.82 tax on each line and $2.46 in total; once per rate gives $2.47, because 3 × $0.824175 rounds once to $2.47.
+
 ## Edit or Archive a Tax Class
 
 Select the three-dot menu on a tax class row:

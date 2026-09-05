@@ -1,4 +1,5 @@
 import { expect } from 'bun:test'
+import { moneyString } from '~/lib/money'
 
 type ActionResult = {
   data?: unknown
@@ -67,4 +68,21 @@ export function expectServerError(
     }
   }
   return result.serverError
+}
+
+/**
+ * Compare a money value to an expected string at the currency scale.
+ * Postgres pads `numeric(18,4)` reads to four decimals (`'10.8100'`), so the
+ * actual value is normalised first; the expected string must already be at
+ * scale, which keeps every assertion explicit about digits.
+ */
+export function expectMoney(
+  actual: string | number | null | undefined,
+  expected: string,
+  digits: number
+) {
+  if (actual === null || actual === undefined) {
+    throw new Error(`Expected money ${expected}, got ${String(actual)}`)
+  }
+  expect(moneyString(actual, digits)).toBe(expected)
 }

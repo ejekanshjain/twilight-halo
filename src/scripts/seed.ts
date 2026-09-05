@@ -176,7 +176,6 @@ export async function seedDatabase(database: typeof db = db) {
         planId: plan1Id,
         currencyCode: 'INR',
         cycle: 'monthly',
-        amountInSmallestUnit: 179900,
         displayAmount: '1799',
         effectiveFrom: today
       },
@@ -184,7 +183,6 @@ export async function seedDatabase(database: typeof db = db) {
         planId: plan1Id,
         currencyCode: 'INR',
         cycle: 'annual',
-        amountInSmallestUnit: 1799900,
         displayAmount: '17999',
         effectiveFrom: today
       },
@@ -192,7 +190,6 @@ export async function seedDatabase(database: typeof db = db) {
         planId: plan1Id,
         currencyCode: 'USD',
         cycle: 'monthly',
-        amountInSmallestUnit: 2000,
         displayAmount: '20.00',
         effectiveFrom: today
       },
@@ -200,15 +197,27 @@ export async function seedDatabase(database: typeof db = db) {
         planId: plan1Id,
         currencyCode: 'USD',
         cycle: 'annual',
-        amountInSmallestUnit: 20000,
         displayAmount: '200.00',
+        effectiveFrom: today
+      },
+      {
+        planId: plan1Id,
+        currencyCode: 'GBP',
+        cycle: 'monthly',
+        displayAmount: '16.00',
+        effectiveFrom: today
+      },
+      {
+        planId: plan1Id,
+        currencyCode: 'GBP',
+        cycle: 'annual',
+        displayAmount: '160.00',
         effectiveFrom: today
       },
       {
         planId: plan2Id,
         currencyCode: 'INR',
         cycle: 'monthly',
-        amountInSmallestUnit: 299900,
         displayAmount: '2999',
         effectiveFrom: today
       },
@@ -216,7 +225,6 @@ export async function seedDatabase(database: typeof db = db) {
         planId: plan2Id,
         currencyCode: 'INR',
         cycle: 'annual',
-        amountInSmallestUnit: 2999900,
         displayAmount: '29999',
         effectiveFrom: today
       },
@@ -224,7 +232,6 @@ export async function seedDatabase(database: typeof db = db) {
         planId: plan2Id,
         currencyCode: 'USD',
         cycle: 'monthly',
-        amountInSmallestUnit: 3500,
         displayAmount: '35.00',
         effectiveFrom: today
       },
@@ -232,15 +239,27 @@ export async function seedDatabase(database: typeof db = db) {
         planId: plan2Id,
         currencyCode: 'USD',
         cycle: 'annual',
-        amountInSmallestUnit: 35000,
         displayAmount: '350.00',
+        effectiveFrom: today
+      },
+      {
+        planId: plan2Id,
+        currencyCode: 'GBP',
+        cycle: 'monthly',
+        displayAmount: '28.00',
+        effectiveFrom: today
+      },
+      {
+        planId: plan2Id,
+        currencyCode: 'GBP',
+        cycle: 'annual',
+        displayAmount: '280.00',
         effectiveFrom: today
       },
       {
         planId: plan3Id,
         currencyCode: 'INR',
         cycle: 'monthly',
-        amountInSmallestUnit: 599900,
         displayAmount: '5999',
         effectiveFrom: today
       },
@@ -248,7 +267,6 @@ export async function seedDatabase(database: typeof db = db) {
         planId: plan3Id,
         currencyCode: 'INR',
         cycle: 'annual',
-        amountInSmallestUnit: 5999900,
         displayAmount: '59999',
         effectiveFrom: today
       },
@@ -256,7 +274,6 @@ export async function seedDatabase(database: typeof db = db) {
         planId: plan3Id,
         currencyCode: 'USD',
         cycle: 'monthly',
-        amountInSmallestUnit: 7500,
         displayAmount: '75.00',
         effectiveFrom: today
       },
@@ -264,8 +281,21 @@ export async function seedDatabase(database: typeof db = db) {
         planId: plan3Id,
         currencyCode: 'USD',
         cycle: 'annual',
-        amountInSmallestUnit: 75000,
         displayAmount: '750.00',
+        effectiveFrom: today
+      },
+      {
+        planId: plan3Id,
+        currencyCode: 'GBP',
+        cycle: 'monthly',
+        displayAmount: '60.00',
+        effectiveFrom: today
+      },
+      {
+        planId: plan3Id,
+        currencyCode: 'GBP',
+        cycle: 'annual',
+        displayAmount: '600.00',
         effectiveFrom: today
       }
     ])
@@ -274,9 +304,10 @@ export async function seedDatabase(database: typeof db = db) {
     // SECTION 2: Restaurants
     // -------------------------------------------------------------------------
 
-    // Create two restaurants with different locale and tax setups.
+    // US, India, and UK restaurants with different currency and tax setups.
     const restaurant1Id = restaurantsTable.id.defaultFn!()
     const restaurant2Id = restaurantsTable.id.defaultFn!()
+    const restaurant3Id = restaurantsTable.id.defaultFn!()
     await tx.insert(restaurantsTable).values([
       {
         id: restaurant1Id,
@@ -289,9 +320,11 @@ export async function seedDatabase(database: typeof db = db) {
         city: 'Anytown',
         state: 'CA',
         postalCode: '12345',
-        country: 'USA',
+        country: 'US',
         currencyCode: 'USD',
         timezone: 'America/Los_Angeles',
+        taxRounding: 'invoice',
+        roundingMode: 'half_up',
         enableOrdering: true,
         enablePayment: false,
         ownerId: user1Id
@@ -306,10 +339,12 @@ export async function seedDatabase(database: typeof db = db) {
         addressLine2: '',
         city: 'Udaipur',
         state: 'Rajasthan',
-        postalCode: '54321',
-        country: 'India',
+        postalCode: '313001',
+        country: 'IN',
         currencyCode: 'INR',
         timezone: 'Asia/Kolkata',
+        taxRounding: 'line',
+        roundingMode: 'half_up',
         enableOrdering: true,
         enablePayment: false,
         gstin: '27ABCDE1234F1Z5',
@@ -317,6 +352,27 @@ export async function seedDatabase(database: typeof db = db) {
         logoUrl:
           'https://plus.unsplash.com/premium_photo-1684952851239-a9cc9567884e',
         ownerId: user2Id
+      },
+      {
+        id: restaurant3Id,
+        name: 'The Green Fork',
+        slug: 'the-green-fork',
+        phone: '020 7946 0123',
+        email: 'greenfork@example.com',
+        addressLine1: '12 Camden High Street',
+        addressLine2: '',
+        city: 'London',
+        state: '',
+        postalCode: 'NW1 0JH',
+        country: 'GB',
+        currencyCode: 'GBP',
+        timezone: 'Europe/London',
+        taxRounding: 'invoice',
+        roundingMode: 'half_up',
+        enableOrdering: true,
+        enablePayment: false,
+        taxNumber: 'GB123456789',
+        ownerId: user1Id
       }
     ])
 
@@ -330,6 +386,12 @@ export async function seedDatabase(database: typeof db = db) {
       },
       {
         restaurantId: restaurant2Id,
+        planId: plan3Id,
+        startedAt: today,
+        endsAt: oneYearLater
+      },
+      {
+        restaurantId: restaurant3Id,
         planId: plan3Id,
         startedAt: today,
         endsAt: oneYearLater
@@ -367,7 +429,10 @@ export async function seedDatabase(database: typeof db = db) {
         restaurantId: restaurant2Id,
         userId: superadmin2Id,
         role: 'admin'
-      }
+      },
+      { restaurantId: restaurant3Id, userId: user1Id, role: 'owner' },
+      { restaurantId: restaurant3Id, userId: superadmin1Id, role: 'admin' },
+      { restaurantId: restaurant3Id, userId: superadmin2Id, role: 'admin' }
     ])
 
     // -------------------------------------------------------------------------
@@ -399,6 +464,18 @@ export async function seedDatabase(database: typeof db = db) {
         name: 'Table 2',
         slug: 'table-2',
         capacity: 3
+      },
+      {
+        restaurantId: restaurant3Id,
+        name: 'Table 1',
+        slug: 'table-1',
+        capacity: 4
+      },
+      {
+        restaurantId: restaurant3Id,
+        name: 'Table 2',
+        slug: 'table-2',
+        capacity: 2
       }
     ])
 
@@ -409,6 +486,7 @@ export async function seedDatabase(database: typeof db = db) {
     // Create one tax class per restaurant based on region/business rules.
     const salesTaxId = taxClassesTable.id.defaultFn!()
     const GST5Id = taxClassesTable.id.defaultFn!()
+    const VAT20Id = taxClassesTable.id.defaultFn!()
     await tx.insert(taxClassesTable).values([
       {
         id: salesTaxId,
@@ -423,6 +501,13 @@ export async function seedDatabase(database: typeof db = db) {
         isDefault: true,
         includedInPrice: true,
         restaurantId: restaurant2Id
+      },
+      {
+        id: VAT20Id,
+        name: 'VAT 20%',
+        isDefault: true,
+        includedInPrice: true,
+        restaurantId: restaurant3Id
       }
     ])
 
@@ -430,6 +515,7 @@ export async function seedDatabase(database: typeof db = db) {
      * Seed tax rates for each tax class:
      * - US restaurant: single Sales Tax rate
      * - Indian restaurant: CGST + SGST (intrastate), IGST (interstate)
+     * - UK restaurant: VAT 20% included in prices
      */
     await tx.insert(taxRatesTable).values([
       {
@@ -449,6 +535,12 @@ export async function seedDatabase(database: typeof db = db) {
         name: 'SGST',
         rate: '2.5', // Half of 5%
         priority: 1
+      },
+      {
+        taxClassId: VAT20Id,
+        name: 'VAT',
+        rate: '20',
+        priority: 0
       }
     ])
 
@@ -459,17 +551,20 @@ export async function seedDatabase(database: typeof db = db) {
     // Create menu groups for each restaurant.
     const menuCategory1Id = menuCategoriesTable.id.defaultFn!()
     const menuCategory2Id = menuCategoriesTable.id.defaultFn!()
+    const menuCategory3Id = menuCategoriesTable.id.defaultFn!()
+    const menuCategory4Id = menuCategoriesTable.id.defaultFn!()
     const menuCategory5Id = menuCategoriesTable.id.defaultFn!()
     const menuCategory6Id = menuCategoriesTable.id.defaultFn!()
     const menuCategory7Id = menuCategoriesTable.id.defaultFn!()
-    const menuCategory3Id = menuCategoriesTable.id.defaultFn!()
-    const menuCategory4Id = menuCategoriesTable.id.defaultFn!()
     const menuCategory8Id = menuCategoriesTable.id.defaultFn!()
     const menuCategory9Id = menuCategoriesTable.id.defaultFn!()
     const menuCategory10Id = menuCategoriesTable.id.defaultFn!()
     const menuCategory11Id = menuCategoriesTable.id.defaultFn!()
     const menuCategory12Id = menuCategoriesTable.id.defaultFn!()
     const menuCategory13Id = menuCategoriesTable.id.defaultFn!()
+    const menuCategory14Id = menuCategoriesTable.id.defaultFn!()
+    const menuCategory15Id = menuCategoriesTable.id.defaultFn!()
+    const menuCategory16Id = menuCategoriesTable.id.defaultFn!()
     await tx.insert(menuCategoriesTable).values([
       // Restaurant 1 categories
       {
@@ -552,6 +647,25 @@ export async function seedDatabase(database: typeof db = db) {
         name: 'Waffles',
         restaurantId: restaurant2Id,
         sortOrder: 5
+      },
+      // Restaurant 3 categories
+      {
+        id: menuCategory14Id,
+        name: 'Starters',
+        restaurantId: restaurant3Id,
+        sortOrder: 0
+      },
+      {
+        id: menuCategory15Id,
+        name: 'Mains',
+        restaurantId: restaurant3Id,
+        sortOrder: 1
+      },
+      {
+        id: menuCategory16Id,
+        name: 'Puddings',
+        restaurantId: restaurant3Id,
+        sortOrder: 2
       }
     ])
 
@@ -587,6 +701,11 @@ export async function seedDatabase(database: typeof db = db) {
     const menuItem25Id = menuItemsTable.id.defaultFn!()
     const menuItem26Id = menuItemsTable.id.defaultFn!()
     const menuItem27Id = menuItemsTable.id.defaultFn!()
+    const menuItem28Id = menuItemsTable.id.defaultFn!()
+    const menuItem29Id = menuItemsTable.id.defaultFn!()
+    const menuItem30Id = menuItemsTable.id.defaultFn!()
+    const menuItem31Id = menuItemsTable.id.defaultFn!()
+    const menuItem32Id = menuItemsTable.id.defaultFn!()
 
     // Seed representative menu items across categories.
     await tx.insert(menuItemsTable).values([
@@ -946,6 +1065,110 @@ export async function seedDatabase(database: typeof db = db) {
         sortOrder: 1,
         isTaxable: true,
         taxClassId: GST5Id
+      },
+      // Restaurant 3 menu items, every one vegetarian or vegan
+      {
+        id: menuItem28Id,
+        restaurantId: restaurant3Id,
+        name: 'Soup of the Day',
+        status: 'active',
+        type: 'vegan',
+        categoryId: menuCategory14Id,
+        description: 'Seasonal vegetable soup with crusty sourdough',
+        price: '6.50',
+        sortOrder: 0,
+        isTaxable: true,
+        taxClassId: VAT20Id
+      },
+      {
+        id: menuItem29Id,
+        restaurantId: restaurant3Id,
+        name: 'Halloumi Fries',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory14Id,
+        description: 'Crispy halloumi with pomegranate and mint yoghurt',
+        price: '7.95',
+        sortOrder: 1,
+        isTaxable: true,
+        taxClassId: VAT20Id
+      },
+      {
+        restaurantId: restaurant3Id,
+        name: 'Welsh Rarebit',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory14Id,
+        description: 'Toasted bread under a mustard and cheddar sauce',
+        price: '7.25',
+        sortOrder: 2,
+        isTaxable: true,
+        taxClassId: VAT20Id
+      },
+      {
+        id: menuItem30Id,
+        restaurantId: restaurant3Id,
+        name: 'Cheese and Onion Pie',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory15Id,
+        description:
+          'Shortcrust pie with mature cheddar and onion, mash, and gravy',
+        price: '14.50',
+        compareAtPrice: '16.00',
+        sortOrder: 0,
+        isTaxable: true,
+        taxClassId: VAT20Id
+      },
+      {
+        id: menuItem31Id,
+        restaurantId: restaurant3Id,
+        name: 'Nut Roast',
+        status: 'active',
+        type: 'vegan',
+        categoryId: menuCategory15Id,
+        description: 'Roast vegetables, roast potatoes, and onion gravy',
+        price: '15.95',
+        sortOrder: 1,
+        isTaxable: true,
+        taxClassId: VAT20Id
+      },
+      {
+        restaurantId: restaurant3Id,
+        name: 'Cauliflower Cheese Bake',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory15Id,
+        description: 'Baked cauliflower in mature cheddar sauce with greens',
+        price: '13.75',
+        sortOrder: 2,
+        isTaxable: true,
+        taxClassId: VAT20Id
+      },
+      {
+        id: menuItem32Id,
+        restaurantId: restaurant3Id,
+        name: 'Sticky Toffee Pudding',
+        status: 'active',
+        type: 'veg',
+        categoryId: menuCategory16Id,
+        description: 'Date sponge with toffee sauce and vanilla ice cream',
+        price: '7.50',
+        sortOrder: 0,
+        isTaxable: true,
+        taxClassId: VAT20Id
+      },
+      {
+        restaurantId: restaurant3Id,
+        name: 'Apple Crumble',
+        status: 'active',
+        type: 'vegan',
+        categoryId: menuCategory16Id,
+        description: 'Bramley apple crumble with oat topping and custard',
+        price: '6.95',
+        sortOrder: 1,
+        isTaxable: true,
+        taxClassId: VAT20Id
       }
     ])
 
@@ -984,6 +1207,31 @@ export async function seedDatabase(database: typeof db = db) {
         menuItemId: menuItem6Id,
         url: 'https://images.unsplash.com/photo-1623065422902-30a2d299bbe4',
         altText: 'Mango Lassi'
+      },
+      {
+        menuItemId: menuItem28Id,
+        url: 'https://images.unsplash.com/photo-1547592166-23ac45744acd',
+        altText: 'Soup of the Day'
+      },
+      {
+        menuItemId: menuItem29Id,
+        url: 'https://images.unsplash.com/photo-1608039829572-78524f79c4c7',
+        altText: 'Halloumi Fries'
+      },
+      {
+        menuItemId: menuItem30Id,
+        url: 'https://images.unsplash.com/photo-1621996346565-e3dbc646d9a9',
+        altText: 'Cheese and Onion Pie'
+      },
+      {
+        menuItemId: menuItem31Id,
+        url: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c',
+        altText: 'Nut Roast'
+      },
+      {
+        menuItemId: menuItem32Id,
+        url: 'https://images.unsplash.com/photo-1551024506-0bccd828d307',
+        altText: 'Sticky Toffee Pudding'
       }
     ])
 
@@ -994,6 +1242,8 @@ export async function seedDatabase(database: typeof db = db) {
     // Create configuration groups used to customize selected items.
     const addOnGroup1Id = menuItemAddOnGroupsTable.id.defaultFn!()
     const addOnGroup2Id = menuItemAddOnGroupsTable.id.defaultFn!()
+    const addOnGroup3Id = menuItemAddOnGroupsTable.id.defaultFn!()
+    const addOnGroup4Id = menuItemAddOnGroupsTable.id.defaultFn!()
     await tx.insert(menuItemAddOnGroupsTable).values([
       {
         id: addOnGroup1Id,
@@ -1004,6 +1254,19 @@ export async function seedDatabase(database: typeof db = db) {
         id: addOnGroup2Id,
         menuItemId: menuItem6Id,
         name: 'Size Options',
+        isRequired: true,
+        minSelections: 1,
+        maxSelections: 1
+      },
+      {
+        id: addOnGroup3Id,
+        menuItemId: menuItem30Id,
+        name: 'Sides'
+      },
+      {
+        id: addOnGroup4Id,
+        menuItemId: menuItem32Id,
+        name: 'Served With',
         isRequired: true,
         minSelections: 1,
         maxSelections: 1
@@ -1020,7 +1283,7 @@ export async function seedDatabase(database: typeof db = db) {
       },
       {
         groupId: addOnGroup1Id,
-        name: 'Mushrooms',
+        name: 'Sweetcorn',
         price: '1.5',
         sortOrder: 1
       },
@@ -1041,6 +1304,42 @@ export async function seedDatabase(database: typeof db = db) {
         name: 'Large',
         price: '10',
         sortOrder: 1
+      },
+      {
+        groupId: addOnGroup3Id,
+        name: 'Mushy Peas',
+        price: '2.50',
+        sortOrder: 0
+      },
+      {
+        groupId: addOnGroup3Id,
+        name: 'Chips',
+        price: '3.00',
+        sortOrder: 1
+      },
+      {
+        groupId: addOnGroup3Id,
+        name: 'Extra Gravy',
+        price: '1.00',
+        sortOrder: 2
+      },
+      {
+        groupId: addOnGroup4Id,
+        name: 'Vanilla Ice Cream',
+        price: '0',
+        sortOrder: 0
+      },
+      {
+        groupId: addOnGroup4Id,
+        name: 'Custard',
+        price: '0',
+        sortOrder: 1
+      },
+      {
+        groupId: addOnGroup4Id,
+        name: 'Clotted Cream',
+        price: '1.50',
+        sortOrder: 2
       }
     ])
   })

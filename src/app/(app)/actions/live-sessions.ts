@@ -16,15 +16,11 @@ import {
   taxRatesTable
 } from '~/db/schema'
 import { resolveAddOnSelection } from '~/lib/add-ons'
-import {
-  Calc_TaxCalculationType,
-  Calc_TaxExemptionType,
-  Calc_TransactionItem,
-  calculate,
-  toDecimal
-} from '~/lib/calculation'
+import { calculate, type CalcItem } from '~/lib/calculation'
 import { MAX_LINE_ITEM_ADD_ONS, MAX_ORDER_ITEMS } from '~/lib/constants'
+import { currencyDigits } from '~/lib/currency'
 import { AppError, AppErrorCode } from '~/lib/errors'
+import { money } from '~/lib/money'
 import { assertOrderQuota } from '~/lib/plan-limits'
 import {
   assertCanOperateRestaurant,
@@ -299,7 +295,9 @@ export const createSessionOrderAction = authActionClient
             },
             restaurant: {
               columns: {
-                currencyCode: true
+                currencyCode: true,
+                taxRounding: true,
+                roundingMode: true
               }
             }
           }
@@ -405,13 +403,14 @@ export const createSessionOrderAction = authActionClient
 
           const resolution = resolveAddOnSelection(
             menuItem.addOnGroups,
-            line.addOnIds ?? []
+            line.addOnIds ?? [],
+            currencyDigits(session.restaurant.currencyCode)
           )
           if (!resolution.valid) {
             throw new AppError(AppErrorCode.BAD_REQUEST, resolution.reason)
           }
 
-          const unitPrice = toDecimal(menuItem.price)
+          const unitPrice = money(menuItem.price)
             .add(resolution.addOnPriceTotal)
             .toString()
 
@@ -421,19 +420,17 @@ export const createSessionOrderAction = authActionClient
               : []
           const isInclusive = rates[0]?.taxClass.includedInPrice ?? false
 
-          const calcItem: Calc_TransactionItem = {
+          const calcItem: CalcItem = {
             id: String(index),
             price: unitPrice,
             quantity: line.quantity,
             discounts: [],
-            taxCalculationType: isInclusive
-              ? Calc_TaxCalculationType.inclusive
-              : Calc_TaxCalculationType.exclusive,
+            taxCalculationType: isInclusive ? 'inclusive' : 'exclusive',
             taxRates: rates.map(rate => ({
               sortOrder: rate.priority,
               name: rate.name,
               rate: rate.rate,
-              exemptionType: Calc_TaxExemptionType.none,
+              exemptionType: 'none' as const,
               exemptionValue: '0'
             }))
           }
@@ -449,7 +446,11 @@ export const createSessionOrderAction = authActionClient
 
         const { overall, itemsWithTotal } = calculate(
           orderLines.map(line => line.calcItem),
-          session.restaurant.currencyCode
+          {
+            currencyCode: session.restaurant.currencyCode,
+            taxRounding: session.restaurant.taxRounding,
+            roundingMode: session.restaurant.roundingMode
+          }
         )
 
         return db.transaction(async tx => {
@@ -466,6 +467,8 @@ export const createSessionOrderAction = authActionClient
               customerPhone: parsedInput.customerPhone || null,
               customerNotes: parsedInput.customerNotes || null,
               currencyCode: session.restaurant.currencyCode,
+              taxRounding: session.restaurant.taxRounding,
+              roundingMode: session.restaurant.roundingMode,
               itemSubtotal: overall.item.subtotal,
               itemTotalDiscount: overall.item.totalDiscount,
               itemTotalTax: overall.item.totalTax,
@@ -517,15 +520,15 @@ export const createSessionOrderAction = authActionClient
                   salesOrderItemId: orderItem.id,
                   addOnId: addOn.addOnId,
                   addOnName: addOn.name,
-                  unitPrice: addOn.price.toString()
+                  unitPrice: addOn.price
                 }))
               )
             }
 
-            if (calcItem.taxRates?.length) {
+            if (calcItem.taxComponents.length) {
               await tx.insert(salesOrderItemTaxRatesTable).values(
-                calcItem.taxRates.map(rate => ({
-                  ...rate,
+                calcItem.taxComponents.map(component => ({
+                  ...component,
                   salesOrderItemId: orderItem.id
                 }))
               )

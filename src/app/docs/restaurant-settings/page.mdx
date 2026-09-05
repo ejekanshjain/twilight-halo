@@ -22,19 +22,30 @@ From **Settings**, select the **Profile** tab. Here you can update:
 
 Set your physical address, city, state, and postal code. These values appear on invoices and receipts for compliance.
 
-**Country** and **currency** are chosen when you create the restaurant and cannot be changed later. That keeps historical orders, invoices, and tax IDs consistent.
+**Country** is chosen when you create the restaurant and cannot be changed later. The currency follows the country and is locked with it, so historical orders, invoices, and tax IDs stay consistent. Supported countries: India, the United States, the United Kingdom, the United Arab Emirates, Kuwait, Japan, and the euro-area members of the EU.
 
-Enter your phone number and email for customer inquiries. The email also receives invoice PDFs when you send them.
+The postal code field follows the country's format. Restaurants in the UAE, which has no postal codes, do not enter one.
+
+Enter your phone number and email for customer inquiries.
 
 ## Tax Identification
 
-When your restaurant is in India, the **GSTIN** and **PAN** fields become available. Enter your registration numbers so invoices carry the correct legal information.
+The tax identifiers your country uses appear on this page and print on invoices:
+
+- **India**: GSTIN and PAN, both required.
+- **United Kingdom** and the euro area: VAT number, optional.
+- **United Arab Emirates**: TRN, optional.
+- **Japan**: invoice registration number, optional.
+
+## Tax Rounding
+
+Two settings control how tax amounts are rounded on orders and invoices. They default to the practice in your country; change them only if your accountant asks for it. See [Tax Classes](/docs/tax-classes) for what each setting does and a worked example.
 
 ## Timezone and Currency
 
 **Timezone**: all order dates, invoice periods, and dashboard charts group by your restaurant's local day. Pick the zone that matches your kitchen clock.
 
-**Currency**: set at restaurant creation. It formats prices for guests and staff and is locked so past invoices cannot be re-labeled under a different currency.
+**Currency**: set by the country at restaurant creation. It formats prices for guests and staff, decides how many decimals every amount carries (two for USD or INR, three for KWD, none for JPY), and is locked so past invoices cannot be re-labeled under a different currency.
 
 ## Ordering and Payment Toggles
 

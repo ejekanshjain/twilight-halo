@@ -45,11 +45,17 @@ export const commonFieldDefs = {
   },
   /** Boolean `is_active` flag, defaults to `true`. */
   isActive: boolean('is_active').notNull().default(true),
-  /** Required decimal(18,8) price column, defaults to '0'. */
+  /**
+   * Required money column, defaults to '0'.
+   *
+   * Scale 4 is the ISO 4217 maximum. The application rounds every value to
+   * the restaurant currency's digits (2 for USD, 3 for KWD, 0 for JPY)
+   * before writing; the column only caps the worst case.
+   */
   priceRequired: (name: string) =>
-    decimal(name, { precision: 18, scale: 8 }).notNull().default('0'),
-  /** Optional decimal(18,8) price column (nullable). */
-  priceOptional: (name: string) => decimal(name, { precision: 18, scale: 8 })
+    decimal(name, { precision: 18, scale: 4 }).notNull().default('0'),
+  /** Optional money column (nullable), same scale as `priceRequired`. */
+  priceOptional: (name: string) => decimal(name, { precision: 18, scale: 4 })
 }
 
 /**

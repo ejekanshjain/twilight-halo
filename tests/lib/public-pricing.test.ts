@@ -46,7 +46,6 @@ describe('getPublicPlans', () => {
         planId: plan.id,
         currencyCode: 'INR',
         cycle: 'monthly',
-        amountInSmallestUnit: 10000,
         displayAmount: '100',
         effectiveFrom: past
       },
@@ -54,7 +53,6 @@ describe('getPublicPlans', () => {
         planId: plan.id,
         currencyCode: 'INR',
         cycle: 'monthly',
-        amountInSmallestUnit: 20000,
         displayAmount: '200',
         effectiveFrom: current
       },
@@ -62,7 +60,6 @@ describe('getPublicPlans', () => {
         planId: plan.id,
         currencyCode: 'INR',
         cycle: 'monthly',
-        amountInSmallestUnit: 30000,
         displayAmount: '300',
         effectiveFrom: future
       }

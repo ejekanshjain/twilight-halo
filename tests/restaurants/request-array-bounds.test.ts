@@ -52,8 +52,7 @@ describe('request array bounds', () => {
       city: 'Mumbai',
       state: 'MH',
       postalCode: '400001',
-      country: 'India' as const,
-      currencyCode: 'INR' as const,
+      country: 'IN' as const,
       timezone: 'Asia/Kolkata',
       gstin: '27AABCU9603R1ZM',
       pan: 'AABCU9603R'
@@ -99,7 +98,7 @@ describe('request array bounds', () => {
             name: `Item ${i}`,
             type: 'veg' as const,
             category: { name: 'Drinks' },
-            price: 30
+            price: '30'
           })
         )
       })

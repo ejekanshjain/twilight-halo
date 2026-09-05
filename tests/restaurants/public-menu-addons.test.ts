@@ -108,11 +108,11 @@ describe('public menu add-ons (cart + checkout)', () => {
       expectData(cart)
       expect(cart.data).toHaveLength(1)
       expect(cart.data![0]!.quantity).toBe(2)
-      expect(cart.data![0]!.price).toBe(100)
-      expect(cart.data![0]!.priceWithAddOns).toBe(130)
+      expect(cart.data![0]!.price).toBe('100.00')
+      expect(cart.data![0]!.priceWithAddOns).toBe('130.00')
       expect(cart.data![0]!.addOns).toHaveLength(1)
       expect(cart.data![0]!.addOns![0]!.name).toBe('Large')
-      expect(cart.data![0]!.addOns![0]!.price).toBe(30)
+      expect(cart.data![0]!.addOns![0]!.price).toBe('30')
       expect(cart.data![0]!.error).toBe(false)
     })
   })
@@ -248,9 +248,9 @@ describe('public menu add-ons (cart + checkout)', () => {
         i.addOns?.some(a => a.addOnId === olives.id)
       )
       expect(cheeseLine?.quantity).toBe(3)
-      expect(cheeseLine?.priceWithAddOns).toBe(100)
+      expect(cheeseLine?.priceWithAddOns).toBe('100.00')
       expect(oliveLine?.quantity).toBe(1)
-      expect(oliveLine?.priceWithAddOns).toBe(95)
+      expect(oliveLine?.priceWithAddOns).toBe('95.00')
     })
   })
 
@@ -284,7 +284,7 @@ describe('public menu add-ons (cart + checkout)', () => {
         tableId: ops.table.id
       })
       expectData(cart)
-      expect(cart.data![0]!.priceWithAddOns).toBe(75)
+      expect(cart.data![0]!.priceWithAddOns).toBe('75.00')
       expect(cart.data![0]!.addOns).toHaveLength(1)
 
       const rows = await db.query.cartItemAddOnsTable.findMany({

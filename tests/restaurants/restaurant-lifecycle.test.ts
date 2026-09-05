@@ -62,8 +62,7 @@ describe('restaurant lifecycle', () => {
         city: 'Mumbai',
         state: 'MH',
         postalCode: '400001',
-        country: 'India',
-        currencyCode: 'INR',
+        country: 'IN',
         timezone: 'Asia/Kolkata',
         gstin: '27AABCU9603R1ZM',
         pan: 'AABCU9603R',
@@ -74,7 +73,7 @@ describe('restaurant lifecycle', () => {
             name: 'Chai',
             type: 'veg',
             category: { name: 'Drinks' },
-            price: 30
+            price: '30'
           }
         ]
       })
@@ -107,8 +106,7 @@ describe('restaurant lifecycle', () => {
         city: 'Mumbai',
         state: 'MH',
         postalCode: '400001',
-        country: 'India',
-        currencyCode: 'INR',
+        country: 'IN',
         timezone: 'Asia/Kolkata',
         gstin: '27AABCU9603R1ZM',
         pan: 'AABCU9603R',
@@ -139,8 +137,7 @@ describe('restaurant lifecycle', () => {
         city: 'Mumbai',
         state: 'MH',
         postalCode: '400001',
-        country: 'India',
-        currencyCode: 'INR',
+        country: 'IN',
         timezone: 'Asia/Kolkata',
         gstin: '27AABCU9603R1ZM',
         pan: 'AABCU9603R',
@@ -202,8 +199,7 @@ describe('restaurant lifecycle', () => {
         city: 'Mumbai',
         state: 'MH',
         postalCode: '400001',
-        country: 'India',
-        currencyCode: 'INR',
+        country: 'IN',
         timezone: 'Asia/Kolkata',
         gstin: '27AABCU9603R1ZM',
         pan: 'AABCU9603R',
@@ -228,8 +224,7 @@ describe('restaurant lifecycle', () => {
         city: 'Mumbai',
         state: 'MH',
         postalCode: '400001',
-        country: 'India',
-        currencyCode: 'INR',
+        country: 'IN',
         timezone: 'Asia/Kolkata',
         gstin: '27AABCU9603R1ZM',
         pan: 'AABCU9603R',
@@ -240,19 +235,19 @@ describe('restaurant lifecycle', () => {
             name: 'Idli',
             type: 'veg',
             category: { name: 'Breakfast' },
-            price: 40
+            price: '40'
           },
           {
             name: 'Dosa',
             type: 'veg',
             category: { name: 'Breakfast' },
-            price: 60
+            price: '60'
           },
           {
             name: 'Coffee',
             type: 'veg',
             category: { name: 'Drinks' },
-            price: 25
+            price: '25'
           }
         ]
       })
@@ -642,8 +637,7 @@ describe('restaurant listing and create validation', () => {
           city: 'Mumbai',
           state: 'MH',
           postalCode: '400001',
-          country: 'India',
-          currencyCode: 'INR',
+          country: 'IN',
           timezone: 'Asia/Kolkata',
           gstin: '',
           pan: 'AABCU9603R',
@@ -663,8 +657,7 @@ describe('restaurant listing and create validation', () => {
           city: 'Mumbai',
           state: 'MH',
           postalCode: '400001',
-          country: 'India',
-          currencyCode: 'INR',
+          country: 'IN',
           timezone: 'Asia/Kolkata',
           gstin: '27AABCU9603R1ZM',
           pan: 'AABCU9603R',
