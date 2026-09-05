@@ -1,0 +1,104 @@
+import { Access } from '../_components/access'
+import { Callout } from '../_components/callout'
+import { DocsRestaurantLink } from '../_components/restaurant-link'
+
+export const metadata = {
+  title: 'Reports',
+  description:
+    'Read sales, item, tax, payment, and table reports for any date range, and export each one as a CSV file.'
+}
+
+# Reports
+
+Reports turn your orders, invoices, and payments into figures you can hand to your accountant or use to plan the week. Every report covers one date range, shows its totals at the top, and ends with a table you can export.
+
+<Access
+  roles={['owner', 'admin']}
+  note="Staff do not see the Reports page, because every report shows money."
+/>
+
+Open <DocsRestaurantLink href="/app/[restaurantId]/reports">Reports</DocsRestaurantLink> under **Operations** in the sidebar.
+
+## Pick a Report and a Date Range
+
+Select a tab to switch between the five reports. The date button in the top-right corner works the same way as on the [Dashboard](/docs/dashboard): pick **Today**, **Last 7 days**, **Last 30 days**, **Last 90 days**, or a custom range of up to one year.
+
+Days follow your restaurant's timezone. An order placed at 00:30 at your restaurant belongs to that day, whatever the timezone of the device you read the report on.
+
+The report and the range are saved in the page address. Bookmark a report or share the link with your accountant and it opens on the same figures.
+
+## Sales
+
+Sales come from **completed orders**, by the time the order was placed. Orders that are still pending, preparing, or ready are not counted until they complete. Cancelled orders are counted but carry no money.
+
+| Figure           | What it means                                           |
+| ---------------- | ------------------------------------------------------- |
+| Net sales        | What guests owed after discounts, including tax         |
+| Completed orders | How many orders completed in the range                  |
+| Avg order value  | Net sales divided by completed orders                   |
+| Discounts        | Total discounts applied                                 |
+| Cancelled orders | How many orders were cancelled                          |
+| Gross sales      | Item prices before discounts and tax, in the table only |
+
+**Net sales** and **Completed orders** show the change compared with the period just before your range.
+
+The table has one row per day, or one row per week when the range is longer than a month. Each row shows gross sales, discounts, tax, and net sales, with totals at the bottom.
+
+## Items
+
+Items show what sold, from the item lines of completed orders. Items group by the name and category they had when the order was placed, so an item you renamed or deleted last week still appears under the name guests saw.
+
+The table lists every item with its quantity sold, the number of orders it appeared on, gross sales, discounts, and net sales. Best sellers come first. The charts show the top ten items and the share of each category.
+
+## Taxes
+
+Taxes come from **issued invoices**, by invoice date, so the figures match the bills you gave your guests. Voided invoices are excluded. If your plan does not include invoicing, this report stays empty.
+
+| Figure            | What it means                                                 |
+| ----------------- | ------------------------------------------------------------- |
+| Tax collected     | Total tax on issued invoices                                  |
+| Taxable sales     | Sales of taxable items, net of tax                            |
+| Non-taxable sales | Sales of items with no tax                                    |
+| Invoices issued   | How many invoices were issued, with the total amount invoiced |
+
+Taxable sales, non-taxable sales, and tax collected add up to the amount invoiced.
+
+The table has one row per tax rate, exactly as printed on your invoices. A class with two rates, such as CGST and SGST, shows two rows. Each row shows the number of invoices, the taxable amount, and the tax collected. Export this table when you file your tax return.
+
+## Payments
+
+Payments show money in and money out: payments by the date they were received and refunds by the date they were returned. Voided payments never count.
+
+| Figure       | What it means                                     |
+| ------------ | ------------------------------------------------- |
+| Collected    | Payments received in the range                    |
+| Refunded     | Refunds returned in the range                     |
+| Net received | Collected minus refunded                          |
+| Outstanding  | Balance still due on invoices issued in the range |
+
+The table has one row per payment method. A refund counts against the method it was returned through, which can differ from the method of the original payment: a card payment refunded in cash shows under **Cash**.
+
+<Callout
+  variant="note"
+  title="Why the dashboard shows a different payments figure"
+>
+  The dashboard's **Payments received** subtracts every refund from the payment
+  it belongs to, whenever the refund happened. This report counts a refund on
+  the day it was returned. The two agree when no refund crosses the edge of your
+  range.
+</Callout>
+
+## Tables
+
+Tables show how each table performed: sessions started, completed orders, average order value, and net sales. Every table appears, including inactive tables that had activity in the range, with the best earners first.
+
+## Export a Report
+
+Select **Export CSV** above any table. The file downloads at once and opens in Excel, Numbers, or Google Sheets. It contains the rows of the table and uses the same columns, with amounts written as plain numbers so you can add them up.
+
+The file name carries the report and the range, for example `taxes-2026-03-01-to-2026-03-31.csv`.
+
+<Callout variant="tip">
+  Figures on every report come from your orders and invoices. If a number looks
+  wrong, check the **Orders** and **Invoices** pages for the same range first.
+</Callout>

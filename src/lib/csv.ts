@@ -1,30 +1,25 @@
+import { Parser } from '@json2csv/plainjs'
+
+/** One CSV column: the header text and how to read the cell from a row. */
+export type CsvColumn<T extends object> = {
+  label: string
+  value: (row: T) => string | number | null
+}
+
 /**
- * Build an RFC-4180-safe UTF-8 CSV document.
+ * Build a UTF-8 CSV document from typed rows with `@json2csv/plainjs`.
  *
- * Quotes fields that contain commas, quotes, or newlines, doubles embedded
- * quotes, and prefixes the output with a UTF-8 BOM so Excel opens UTF-8
- * values (₹, GSTIN text) correctly instead of mojibake.
- *
- * Pure and dependency-free so both the server (action) and client (download)
- * can use it.
+ * The output starts with a UTF-8 BOM so Excel reads currency symbols and
+ * accented names correctly. Pure and dependency-free beyond the parser, so the
+ * browser can build downloads from data it already holds.
  */
-export function toCsv(
-  headers: string[],
-  rows: (string | number | null)[][]
+export function toCsv<T extends object>(
+  columns: CsvColumn<T>[],
+  rows: T[]
 ): string {
-  const escape = (value: string): string => {
-    if (/[",\n\r]/.test(value)) {
-      return `"${value.replace(/"/g, '""')}"`
-    }
-    return value
-  }
-
-  const line = (cells: (string | number | null)[]) =>
-    cells
-      .map(cell =>
-        escape(cell === null || cell === undefined ? '' : String(cell))
-      )
-      .join(',')
-
-  return '\uFEFF' + line(headers) + '\n' + rows.map(line).join('\n') + '\n'
+  return new Parser<T, T>({
+    fields: columns,
+    withBOM: true,
+    eol: '\n'
+  }).parse(rows)
 }

@@ -9,7 +9,7 @@ import {
 import type { SafeActionResult } from 'next-safe-action'
 
 /** Type helper for any server action function */
-type AnyAction = (
+export type AnyAction = (
   ...args: any[]
 ) => Promise<SafeActionResult<any, any, any, any, any>>
 
