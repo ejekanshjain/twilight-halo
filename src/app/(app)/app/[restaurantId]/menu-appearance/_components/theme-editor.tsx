@@ -519,7 +519,7 @@ function LivePreview({
                 </p>
               </div>
               <div className="shrink-0 text-right">
-                <p className="text-sm font-bold">₹299</p>
+                <p className="text-sm font-bold">$12</p>
                 <button
                   style={{
                     backgroundColor: get('primary'),
@@ -549,7 +549,7 @@ function LivePreview({
               fontSize: '12px'
             }}
           >
-            Paneer Tikka - ₹249
+            Garden Salad - $9
           </div>
 
           {/* Cart button */}

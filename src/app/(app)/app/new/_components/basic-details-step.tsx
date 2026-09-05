@@ -139,7 +139,7 @@ export function BasicDetailsStep({
               <FieldContent>
                 <FieldTitle>Phone Number</FieldTitle>
                 <Input
-                  placeholder="+91 9999999999"
+                  placeholder="+1 555 0100"
                   {...register('phone')}
                   aria-invalid={!!errors.phone}
                 />
@@ -218,7 +218,7 @@ export function BasicDetailsStep({
               <FieldContent>
                 <FieldTitle>City</FieldTitle>
                 <Input
-                  placeholder="Mumbai"
+                  placeholder="City"
                   {...register('city')}
                   aria-invalid={!!errors.city}
                 />
@@ -230,7 +230,7 @@ export function BasicDetailsStep({
               <FieldContent>
                 <FieldTitle>State / Province</FieldTitle>
                 <Input
-                  placeholder="Maharashtra"
+                  placeholder="State or province"
                   {...register('state')}
                   aria-invalid={!!errors.state}
                 />

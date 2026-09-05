@@ -661,7 +661,7 @@ export function InvoiceDetailClient({
                 id="pay-ref"
                 value={payRef}
                 onChange={e => setPayRef(e.target.value)}
-                placeholder="UPI RRN, bank ref, etc."
+                placeholder="Transaction ID or bank reference"
               />
             </div>
             <div className="space-y-1.5">

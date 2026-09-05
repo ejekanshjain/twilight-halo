@@ -233,7 +233,7 @@ export function UpsertMenuItemDialog({
                     Item Name
                   </FieldTitle>
                   <Input
-                    placeholder="e.g. Paneer Tikka"
+                    placeholder="e.g. Margherita Pizza"
                     {...register('name')}
                     aria-invalid={!!errors.name}
                   />

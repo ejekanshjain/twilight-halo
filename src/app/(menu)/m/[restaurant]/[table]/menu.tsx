@@ -2390,7 +2390,7 @@ const CheckoutDialog: FC<{
             <FieldContent>
               <Input
                 {...register('customerPhone')}
-                placeholder="9876543210"
+                placeholder="+1 555 0100"
                 type="tel"
                 autoComplete="tel"
               />
@@ -2416,7 +2416,7 @@ const CheckoutDialog: FC<{
             <FieldContent>
               <Input
                 {...register('customerNotes')}
-                placeholder="E.g. No spicy, extra cheese"
+                placeholder="e.g. no onions, extra sauce"
               />
               <FieldError errors={[errors.customerNotes]} />
             </FieldContent>
