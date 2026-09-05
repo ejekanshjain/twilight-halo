@@ -127,6 +127,24 @@ export const verificationsTable = pgTable(
   table => [index().on(table.identifier)]
 )
 
+export const userTrialCountsTable = pgTable(
+  'user_trial_counts',
+  {
+    id: commonFieldDefs.id('user_trial_count'),
+    userId: varchar('user_id')
+      .notNull()
+      .references(() => usersTable.id, { onDelete: 'cascade' }),
+    trialCount: integer('trial_count').notNull().default(0),
+    ...commonFieldDefs.dates
+  },
+  table => [
+    uniqueIndex('user_trial_counts_user_id_key').on(table.userId),
+    nonNegativeCheck('user_trial_counts_trial_count_non_negative', [
+      table.trialCount
+    ])
+  ]
+)
+
 export const plansTable = pgTable(
   'plans',
   {

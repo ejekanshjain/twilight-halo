@@ -171,7 +171,7 @@ export const createRestaurantAction = authActionClient
           )
         }
 
-        await grantTrial(restaurantId, tx)
+        await grantTrial(restaurantId, ctx.user.id, tx)
 
         return restaurantRecord
       })

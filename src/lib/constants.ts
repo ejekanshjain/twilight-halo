@@ -113,6 +113,9 @@ export const MAX_INITIAL_TABLES = 200
 /* Menu items seeded with a new restaurant in one request */
 export const MAX_INITIAL_MENU_ITEMS = 500
 
+/* Trial plans granted to one user across restaurants they create */
+export const MAX_TRIALS_PER_USER = 5
+
 /* Item rows the Items report returns for one range, best sellers first. The
    response includes the uncapped item count so the UI can say when it cut rows. */
 export const MAX_REPORT_ROWS = 5000

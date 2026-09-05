@@ -1,3 +1,4 @@
+import { MAX_TRIALS_PER_USER } from '~/lib/constants'
 import { siteConfig } from '~/lib/siteConfig'
 import { Access } from '../_components/access'
 import { Callout } from '../_components/callout'
@@ -10,7 +11,7 @@ export const metadata = {
 
 # Set Up Your Restaurant
 
-Each restaurant, branch, or brand you run is a separate restaurant in {siteConfig.name}. Every restaurant has its own menu, tables, team, tax setup, and invoices. You can create as many restaurants as you need and switch between them from the sidebar.
+Each restaurant, branch, or brand you run is a separate restaurant in {siteConfig.name}. Every restaurant has its own menu, tables, team, tax setup, and invoices. Switch between them from the sidebar. The first {MAX_TRIALS_PER_USER} restaurants you create each start on a trial. See [Plans and Limits](/docs/plans-pricing).
 
 <Access
   roles={['owner']}

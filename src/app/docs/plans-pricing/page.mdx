@@ -1,3 +1,4 @@
+import { MAX_TRIALS_PER_USER } from '~/lib/constants'
 import { siteConfig } from '~/lib/siteConfig'
 import { Callout } from '../_components/callout'
 import { DocsRestaurantLink } from '../_components/restaurant-link'
@@ -33,7 +34,9 @@ Compare the plans on the [pricing page](/pricing).
 
 ## Your Trial
 
-Every new restaurant starts on a trial plan, so you can set up and test the full flow before you choose a plan. When the trial ends, the {siteConfig.name} team assigns your paid plan.
+You get a trial on the first {MAX_TRIALS_PER_USER} restaurants you create. Each trial lets you set up and test the full flow before you choose a plan. When a trial ends, the {siteConfig.name} team assigns your paid plan.
+
+A restaurant after that has no plan until the team assigns one. Open a support ticket so they can attach a plan.
 
 ## When You Reach a Limit
 

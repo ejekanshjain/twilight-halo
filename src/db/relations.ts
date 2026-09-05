@@ -54,14 +54,16 @@ import {
   supportTicketsTable,
   taxClassesTable,
   taxRatesTable,
+  userTrialCountsTable,
   usersTable
 } from './schema'
 
-export const usersRelations = relations(usersTable, ({ many }) => ({
+export const usersRelations = relations(usersTable, ({ many, one }) => ({
   accounts: many(accountsTable),
   sessions: many(sessionsTable),
   ownedRestaurants: many(restaurantsTable),
   restaurantUsers: many(restaurantUsersTable),
+  trialCount: one(userTrialCountsTable),
   issuedInvoices: many(invoicesTable, {
     relationName: 'invoiceIssuedBy'
   }),
@@ -81,6 +83,16 @@ export const usersRelations = relations(usersTable, ({ many }) => ({
     relationName: 'paymentRefundRecordedBy'
   })
 }))
+
+export const userTrialCountsRelations = relations(
+  userTrialCountsTable,
+  ({ one }) => ({
+    user: one(usersTable, {
+      fields: [userTrialCountsTable.userId],
+      references: [usersTable.id]
+    })
+  })
+)
 
 export const accountsRelations = relations(accountsTable, ({ one }) => ({
   user: one(usersTable, {

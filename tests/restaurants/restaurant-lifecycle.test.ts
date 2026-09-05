@@ -31,8 +31,10 @@ import {
   salesOrdersTable,
   subscriptionsTable,
   supportTicketsTable,
-  taxClassesTable
+  taxClassesTable,
+  userTrialCountsTable
 } from '~/db/schema'
+import { MAX_TRIALS_PER_USER } from '~/lib/constants'
 import {
   asAnonymous,
   asUser,
@@ -189,6 +191,113 @@ describe('restaurant lifecycle', () => {
       .where(eq(subscriptionsTable.restaurantId, created.data.id))
     expect(subscriptions).toHaveLength(1)
     expect(subscriptions[0]?.planId).toBe(ws.plan.id)
+
+    const [trialCount] = await db
+      .select({ trialCount: userTrialCountsTable.trialCount })
+      .from(userTrialCountsTable)
+      .where(eq(userTrialCountsTable.userId, ws.owner.id))
+    expect(trialCount?.trialCount).toBe(1)
+  })
+
+  test('a second restaurant for the same owner increments the trial count', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    await fx.updatePlan(ws.plan.id, { trial: true })
+    const stamp = Date.now().toString(36)
+
+    const first = await asUser(ws.owner, () =>
+      createRestaurantAction({
+        name: 'First Trial Cafe',
+        slug: `trial-a-${stamp}`,
+        phone: '9876543210',
+        email: 'first-trial@example.com',
+        addressLine1: '1 Main St',
+        city: 'Mumbai',
+        state: 'MH',
+        postalCode: '400001',
+        country: 'IN',
+        timezone: 'Asia/Kolkata',
+        gstin: '27AABCU9603R1ZM',
+        pan: 'AABCU9603R',
+        numberOfTables: 1
+      })
+    )
+    expectData<NonNullable<(typeof first)['data']>>(first)
+    fx.trackRestaurant(first.data.id)
+
+    const second = await asUser(ws.owner, () =>
+      createRestaurantAction({
+        name: 'Second Trial Cafe',
+        slug: `trial-b-${stamp}`,
+        phone: '9876543210',
+        email: 'second-trial@example.com',
+        addressLine1: '1 Main St',
+        city: 'Mumbai',
+        state: 'MH',
+        postalCode: '400001',
+        country: 'IN',
+        timezone: 'Asia/Kolkata',
+        gstin: '27AABCU9603R1ZM',
+        pan: 'AABCU9603R',
+        numberOfTables: 1
+      })
+    )
+    expectData<NonNullable<(typeof second)['data']>>(second)
+    fx.trackRestaurant(second.data.id)
+
+    const secondSubscriptions = await db
+      .select({ planId: subscriptionsTable.planId })
+      .from(subscriptionsTable)
+      .where(eq(subscriptionsTable.restaurantId, second.data.id))
+    expect(secondSubscriptions).toHaveLength(1)
+    expect(secondSubscriptions[0]?.planId).toBe(ws.plan.id)
+
+    const [trialCount] = await db
+      .select({ trialCount: userTrialCountsTable.trialCount })
+      .from(userTrialCountsTable)
+      .where(eq(userTrialCountsTable.userId, ws.owner.id))
+    expect(trialCount?.trialCount).toBe(2)
+  })
+
+  test('creation skips the trial once the owner is at the trial cap', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    await fx.updatePlan(ws.plan.id, { trial: true })
+    await db.insert(userTrialCountsTable).values({
+      userId: ws.owner.id,
+      trialCount: MAX_TRIALS_PER_USER
+    })
+    const slug = `trial-cap-${Date.now().toString(36)}`
+
+    const created = await asUser(ws.owner, () =>
+      createRestaurantAction({
+        name: 'Capped Cafe',
+        slug,
+        phone: '9876543210',
+        email: 'capped@example.com',
+        addressLine1: '1 Main St',
+        city: 'Mumbai',
+        state: 'MH',
+        postalCode: '400001',
+        country: 'IN',
+        timezone: 'Asia/Kolkata',
+        gstin: '27AABCU9603R1ZM',
+        pan: 'AABCU9603R',
+        numberOfTables: 1
+      })
+    )
+    expectData<NonNullable<(typeof created)['data']>>(created)
+    fx.trackRestaurant(created.data.id)
+
+    const subscriptions = await db
+      .select({ id: subscriptionsTable.id })
+      .from(subscriptionsTable)
+      .where(eq(subscriptionsTable.restaurantId, created.data.id))
+    expect(subscriptions).toHaveLength(0)
+
+    const [trialCount] = await db
+      .select({ trialCount: userTrialCountsTable.trialCount })
+      .from(userTrialCountsTable)
+      .where(eq(userTrialCountsTable.userId, ws.owner.id))
+    expect(trialCount?.trialCount).toBe(MAX_TRIALS_PER_USER)
   })
 
   test('duplicate slug is rejected', async () => {
