@@ -1,3 +1,4 @@
+import { MAX_REPORT_ROWS } from '~/lib/constants'
 import { Access } from '../_components/access'
 import { Callout } from '../_components/callout'
 import { DocsRestaurantLink } from '../_components/restaurant-link'
@@ -48,7 +49,7 @@ The table has one row per day, or one row per week when the range is longer than
 
 Items show what sold, from the item lines of completed orders. Items group by the name and category they had when the order was placed, so an item you renamed or deleted last week still appears under the name guests saw.
 
-The table lists every item with its quantity sold, the number of orders it appeared on, gross sales, discounts, and net sales. Best sellers come first. The charts show the top ten items and the share of each category.
+The table lists every item with its quantity sold, the number of orders it appeared on, gross sales, discounts, and net sales. Best sellers come first. When a range has more than {MAX_REPORT_ROWS.toLocaleString()} items, the table and its export keep the top {MAX_REPORT_ROWS.toLocaleString()} by net sales and say so above the table. The charts show the top ten items and the share of each category.
 
 ## Taxes
 

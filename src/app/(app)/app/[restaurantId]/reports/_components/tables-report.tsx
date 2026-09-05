@@ -13,13 +13,9 @@ import { StatCard } from '~/components/dashboard/stat-card'
 import { Badge } from '~/components/ui/badge'
 import { currencyDigits } from '~/lib/currency'
 import { formatCurrency } from '~/lib/format-currency'
-import { ReportFrame } from './report-frame'
-import {
-  csvAmount,
-  ExportCsvButton,
-  ReportTable,
-  type ReportColumn
-} from './report-table'
+import { moneyGt } from '~/lib/money'
+import { chartValue, ReportFrame } from './report-frame'
+import { ExportCsvButton, ReportTable, type ReportColumn } from './report-table'
 import { useReport } from './use-report'
 
 type TableRow = NonNullable<
@@ -31,9 +27,8 @@ const TOP_TABLES = 10
 export function TablesReport() {
   const report = useReport('tables', getTablesReport)
   const { data, loading, currencyCode } = report
-  const money = (value: number) => formatCurrency(currencyCode, value)
+  const money = (value: string) => formatCurrency(currencyCode, value)
   const digits = currencyDigits(currencyCode)
-  const fixed = (value: number) => csvAmount(value, digits)
 
   const rows = data?.rows ?? []
   const totals = data?.totals
@@ -68,14 +63,14 @@ export function TablesReport() {
       header: 'Avg order value',
       align: 'right',
       cell: row => money(row.averageOrderValue),
-      csv: row => fixed(row.averageOrderValue)
+      csv: row => row.averageOrderValue
     },
     {
       header: 'Net sales',
       align: 'right',
       cell: row => money(row.net),
-      csv: row => fixed(row.net),
-      footer: money(totals?.net ?? 0)
+      csv: row => row.net,
+      footer: money(totals?.net ?? '0')
     }
   ]
 
@@ -97,7 +92,7 @@ export function TablesReport() {
         />
         <StatCard
           label="Net sales"
-          value={money(totals?.net ?? 0)}
+          value={money(totals?.net ?? '0')}
           icon={BanknoteIcon}
           loading={loading}
         />
@@ -112,11 +107,11 @@ export function TablesReport() {
         ) : (
           <CategoryBars
             data={rows
-              .filter(row => row.net > 0)
+              .filter(row => moneyGt(row.net, 0, digits))
               .slice(0, TOP_TABLES)
-              .map(row => ({ label: row.name, value: row.net }))}
+              .map(row => ({ label: row.name, value: chartValue(row.net) }))}
             color={chartColor(0)}
-            valueFormatter={money}
+            valueFormatter={value => formatCurrency(currencyCode, value)}
           />
         )}
       </ChartCard>

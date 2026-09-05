@@ -1,14 +1,15 @@
 import 'server-only'
 
-import { and, count, eq, gte, lt } from 'drizzle-orm'
+import { and, count, desc, eq, gte, lt } from 'drizzle-orm'
 import { db } from '~/db'
 import { salesOrdersTable } from '~/db/schema'
 import { bucketExpr, pctDelta } from '~/lib/dashboard-metrics'
 import type { SalesOrderSource } from '~/lib/sales-order-source'
 import {
+  amount,
   averageAmount,
+  moneyDelta,
   sumOf,
-  toNumber,
   zeroFillRows,
   type ReportContext
 } from './context'
@@ -17,28 +18,28 @@ import {
 export type SalesRow = {
   bucket: string
   orders: number
-  gross: number
-  discounts: number
-  tax: number
-  net: number
+  gross: string
+  discounts: string
+  tax: string
+  net: string
 }
 
 export type SalesReport = {
   totals: {
     orders: number
     cancelledOrders: number
-    gross: number
-    discounts: number
-    tax: number
-    net: number
-    averageOrderValue: number
+    gross: string
+    discounts: string
+    tax: string
+    net: string
+    averageOrderValue: string
   }
   deltas: {
     net: number | null
     orders: number | null
   }
   rows: SalesRow[]
-  bySource: { source: SalesOrderSource; orders: number; net: number }[]
+  bySource: { source: SalesOrderSource; orders: number; net: string }[]
 }
 
 /**
@@ -116,23 +117,25 @@ export async function salesReport(ctx: ReportContext): Promise<SalesReport> {
         .from(salesOrdersTable)
         .where(inRange)
         .groupBy(salesOrdersTable.source)
+        .orderBy(desc(sumOf(salesOrdersTable.total)))
     ])
 
   const orders = totals?.orders ?? 0
-  const net = toNumber(totals?.net)
+  const net = amount(totals?.net, digits)
+  const zero = amount(0, digits)
 
   return {
     totals: {
       orders,
       cancelledOrders: cancelled?.orders ?? 0,
-      gross: toNumber(totals?.gross),
-      discounts: toNumber(totals?.discounts),
-      tax: toNumber(totals?.tax),
+      gross: amount(totals?.gross, digits),
+      discounts: amount(totals?.discounts, digits),
+      tax: amount(totals?.tax, digits),
       net,
       averageOrderValue: averageAmount(totals?.net, orders, digits)
     },
     deltas: {
-      net: pctDelta(net, toNumber(previous?.net)),
+      net: moneyDelta(net, amount(previous?.net, digits)),
       orders: pctDelta(orders, previous?.orders ?? 0)
     },
     rows: zeroFillRows(
@@ -140,17 +143,17 @@ export async function salesReport(ctx: ReportContext): Promise<SalesReport> {
       seriesRows.map(row => ({
         bucket: row.bucket,
         orders: row.orders,
-        gross: toNumber(row.gross),
-        discounts: toNumber(row.discounts),
-        tax: toNumber(row.tax),
-        net: toNumber(row.net)
+        gross: amount(row.gross, digits),
+        discounts: amount(row.discounts, digits),
+        tax: amount(row.tax, digits),
+        net: amount(row.net, digits)
       })),
-      { orders: 0, gross: 0, discounts: 0, tax: 0, net: 0 }
+      { orders: 0, gross: zero, discounts: zero, tax: zero, net: zero }
     ),
     bySource: sourceRows.map(row => ({
       source: row.source,
       orders: row.orders,
-      net: toNumber(row.net)
+      net: amount(row.net, digits)
     }))
   }
 }

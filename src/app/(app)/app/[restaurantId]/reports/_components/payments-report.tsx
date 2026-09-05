@@ -17,15 +17,9 @@ import {
 import { formatNumber } from '~/components/dashboard/format'
 import { StatCard } from '~/components/dashboard/stat-card'
 import { PAYMENT_METHOD_LABELS } from '~/lib/billing-domain'
-import { currencyDigits } from '~/lib/currency'
 import { formatCurrency, formatCurrencyCompact } from '~/lib/format-currency'
-import { ReportFrame } from './report-frame'
-import {
-  csvAmount,
-  ExportCsvButton,
-  ReportTable,
-  type ReportColumn
-} from './report-table'
+import { chartSeries, chartValue, ReportFrame } from './report-frame'
+import { ExportCsvButton, ReportTable, type ReportColumn } from './report-table'
 import { useReport } from './use-report'
 
 type PaymentMethodRow = NonNullable<
@@ -35,11 +29,9 @@ type PaymentMethodRow = NonNullable<
 export function PaymentsReport() {
   const report = useReport('payments', getPaymentsReport)
   const { data, loading, currencyCode } = report
-  const money = (value: number) => formatCurrency(currencyCode, value)
+  const money = (value: string) => formatCurrency(currencyCode, value)
   const moneyCompact = (value: number) =>
     formatCurrencyCompact(currencyCode, value)
-  const digits = currencyDigits(currencyCode)
-  const fixed = (value: number) => csvAmount(value, digits)
 
   const rows = data?.rows ?? []
   const totals = data?.totals
@@ -64,8 +56,8 @@ export function PaymentsReport() {
       header: 'Collected',
       align: 'right',
       cell: row => money(row.collected),
-      csv: row => fixed(row.collected),
-      footer: money(totals?.collected ?? 0)
+      csv: row => row.collected,
+      footer: money(totals?.collected ?? '0')
     },
     {
       header: 'Refunds',
@@ -78,15 +70,15 @@ export function PaymentsReport() {
       header: 'Refunded',
       align: 'right',
       cell: row => money(row.refunded),
-      csv: row => fixed(row.refunded),
-      footer: money(totals?.refunded ?? 0)
+      csv: row => row.refunded,
+      footer: money(totals?.refunded ?? '0')
     },
     {
       header: 'Net',
       align: 'right',
       cell: row => money(row.net),
-      csv: row => fixed(row.net),
-      footer: money(totals?.net ?? 0)
+      csv: row => row.net,
+      footer: money(totals?.net ?? '0')
     }
   ]
 
@@ -95,28 +87,28 @@ export function PaymentsReport() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Collected"
-          value={money(totals?.collected ?? 0)}
+          value={money(totals?.collected ?? '0')}
           hint={`${formatNumber(totals?.payments ?? 0)} payments`}
           icon={BanknoteIcon}
           loading={loading}
         />
         <StatCard
           label="Refunded"
-          value={money(totals?.refunded ?? 0)}
+          value={money(totals?.refunded ?? '0')}
           hint={`${formatNumber(totals?.refunds ?? 0)} refunds`}
           icon={RotateCcwIcon}
           loading={loading}
         />
         <StatCard
           label="Net received"
-          value={money(totals?.net ?? 0)}
+          value={money(totals?.net ?? '0')}
           hint="collected minus refunded"
           icon={WalletIcon}
           loading={loading}
         />
         <StatCard
           label="Outstanding"
-          value={money(totals?.outstanding ?? 0)}
+          value={money(totals?.outstanding ?? '0')}
           hint="due on invoices issued in range"
           icon={ClockIcon}
           loading={loading}
@@ -133,7 +125,7 @@ export function PaymentsReport() {
             <ChartSkeleton />
           ) : (
             <TrendArea
-              data={data?.series ?? []}
+              data={chartSeries(data?.series ?? [])}
               dataKey="value"
               label="Collected"
               color={chartColor(1)}
@@ -149,7 +141,7 @@ export function PaymentsReport() {
             <CategoryDonut
               data={rows.map(row => ({
                 label: PAYMENT_METHOD_LABELS[row.method],
-                value: row.collected
+                value: chartValue(row.collected)
               }))}
             />
           )}

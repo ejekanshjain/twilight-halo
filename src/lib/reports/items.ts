@@ -4,26 +4,27 @@ import { and, countDistinct, desc, eq, gte, lt, sql } from 'drizzle-orm'
 import { db } from '~/db'
 import { salesOrderItemsTable, salesOrdersTable } from '~/db/schema'
 import { MAX_REPORT_ROWS } from '~/lib/constants'
-import { sumOf, toNumber, type ReportContext } from './context'
+import { amount, sumOf, toNumber, type ReportContext } from './context'
 
 export type ItemRow = {
   name: string
   category: string
   quantity: number
   orders: number
-  gross: number
-  discounts: number
-  net: number
+  gross: string
+  discounts: string
+  net: string
 }
 
 export type ItemsReport = {
   totals: {
     quantity: number
+    /** Distinct item rows in the range, counted before the row cap. */
     items: number
-    net: number
+    net: string
   }
   rows: ItemRow[]
-  byCategory: { category: string; quantity: number; net: number }[]
+  byCategory: { category: string; quantity: number; net: string }[]
 }
 
 /**
@@ -37,10 +38,12 @@ const UNCATEGORIZED = sql.raw("'Uncategorized'")
  *
  * Lines group by the item and category names captured at order time, so a
  * renamed or deleted menu item still reports under the name the guest saw.
- * The item list is capped at `MAX_REPORT_ROWS`, ordered by net sales.
+ * The row list is capped at `MAX_REPORT_ROWS`, best sellers first;
+ * `totals.items` counts every group, so a caller can tell when the cap cut
+ * rows off.
  */
 export async function itemsReport(ctx: ReportContext): Promise<ItemsReport> {
-  const { restaurantId, from, to } = ctx
+  const { restaurantId, from, to, digits } = ctx
 
   const inRange = and(
     eq(salesOrdersTable.restaurantId, restaurantId),
@@ -50,12 +53,17 @@ export async function itemsReport(ctx: ReportContext): Promise<ItemsReport> {
   )
   const category = sql<string>`coalesce(${salesOrderItemsTable.categoryName}, ${UNCATEGORIZED})`
   const quantity = sql<string>`coalesce(sum(${salesOrderItemsTable.quantity}), 0)`
+  // Same grouping as the rows, so the count matches the uncapped row list.
+  const itemGroups =
+    sql<number>`count(distinct (${salesOrderItemsTable.itemName}, ${category}))`.mapWith(
+      Number
+    )
 
   const [[totals], itemRows, categoryRows] = await Promise.all([
     db
       .select({
         quantity,
-        items: countDistinct(salesOrderItemsTable.itemName),
+        items: itemGroups,
         net: sumOf(salesOrderItemsTable.total)
       })
       .from(salesOrderItemsTable)
@@ -106,21 +114,21 @@ export async function itemsReport(ctx: ReportContext): Promise<ItemsReport> {
     totals: {
       quantity: toNumber(totals?.quantity),
       items: totals?.items ?? 0,
-      net: toNumber(totals?.net)
+      net: amount(totals?.net, digits)
     },
     rows: itemRows.map(row => ({
       name: row.name,
       category: row.category,
       quantity: toNumber(row.quantity),
       orders: row.orders,
-      gross: toNumber(row.gross),
-      discounts: toNumber(row.discounts),
-      net: toNumber(row.net)
+      gross: amount(row.gross, digits),
+      discounts: amount(row.discounts, digits),
+      net: amount(row.net, digits)
     })),
     byCategory: categoryRows.map(row => ({
       category: row.category,
       quantity: toNumber(row.quantity),
-      net: toNumber(row.net)
+      net: amount(row.net, digits)
     }))
   }
 }

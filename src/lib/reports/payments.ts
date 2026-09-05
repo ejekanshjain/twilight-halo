@@ -4,11 +4,12 @@ import { and, count, eq, gte, lt, ne, sql } from 'drizzle-orm'
 import { db } from '~/db'
 import { invoicesTable, paymentRefundsTable, paymentsTable } from '~/db/schema'
 import { PAYMENT_METHODS, type PaymentMethod } from '~/lib/billing-domain'
-import { bucketExpr, zeroFill } from '~/lib/dashboard-metrics'
-import { money, sumMoney } from '~/lib/money'
+import { bucketExpr } from '~/lib/dashboard-metrics'
+import { money, moneyString, sumMoney } from '~/lib/money'
 import {
+  amount,
   sumOf,
-  toNumber,
+  zeroFillSeries,
   type ReportContext,
   type SeriesPoint
 } from './context'
@@ -16,21 +17,21 @@ import {
 export type PaymentMethodRow = {
   method: PaymentMethod
   payments: number
-  collected: number
+  collected: string
   refunds: number
-  refunded: number
-  net: number
+  refunded: string
+  net: string
 }
 
 export type PaymentsReport = {
   totals: {
     payments: number
-    collected: number
+    collected: string
     refunds: number
-    refunded: number
-    net: number
+    refunded: string
+    net: string
     /** Balance still due on invoices issued in the range. */
-    outstanding: number
+    outstanding: string
   }
   rows: PaymentMethodRow[]
   series: SeriesPoint[]
@@ -110,17 +111,15 @@ export async function paymentsReport(
   const byMethod = new Map(paymentRows.map(row => [row.method, row]))
   const refundsByMethod = new Map(refundRows.map(row => [row.method, row]))
 
-  // Sums stay in decimal until the last step: adding binary floats would drift
-  // by a cent over a busy month.
   const methodRows = PAYMENT_METHODS.map(method => {
     const payment = byMethod.get(method)
     const refund = refundsByMethod.get(method)
     return {
       method,
       payments: payment?.payments ?? 0,
-      collected: payment?.collected ?? '0',
+      collected: amount(payment?.collected, digits),
       refunds: refund?.refunds ?? 0,
-      refunded: refund?.refunded ?? '0'
+      refunded: amount(refund?.refunded, digits)
     }
   }).filter(row => row.payments > 0 || row.refunds > 0)
 
@@ -136,20 +135,16 @@ export async function paymentsReport(
   return {
     totals: {
       payments: methodRows.reduce((sum, row) => sum + row.payments, 0),
-      collected: collected.toNumber(),
+      collected: moneyString(collected, digits),
       refunds: methodRows.reduce((sum, row) => sum + row.refunds, 0),
-      refunded: refundedTotal.toNumber(),
-      net: collected.sub(refundedTotal).toNumber(),
-      outstanding: toNumber(outstanding?.value)
+      refunded: moneyString(refundedTotal, digits),
+      net: moneyString(collected.sub(refundedTotal), digits),
+      outstanding: amount(outstanding?.value, digits)
     },
     rows: methodRows.map(row => ({
-      method: row.method,
-      payments: row.payments,
-      collected: toNumber(row.collected),
-      refunds: row.refunds,
-      refunded: toNumber(row.refunded),
-      net: money(row.collected).sub(money(row.refunded)).toNumber()
+      ...row,
+      net: moneyString(money(row.collected).sub(row.refunded), digits)
     })),
-    series: zeroFill(keys, seriesRows)
+    series: zeroFillSeries(keys, seriesRows, digits)
   }
 }

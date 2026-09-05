@@ -7,8 +7,8 @@ import {
   restaurantTablesTable,
   salesOrdersTable
 } from '~/db/schema'
-import { sumMoney } from '~/lib/money'
-import { averageAmount, sumOf, toNumber, type ReportContext } from './context'
+import { compareMoney, moneyString, sumMoney } from '~/lib/money'
+import { amount, averageAmount, sumOf, type ReportContext } from './context'
 
 export type TableRow = {
   id: string
@@ -16,15 +16,15 @@ export type TableRow = {
   isActive: boolean
   sessions: number
   orders: number
-  net: number
-  averageOrderValue: number
+  net: string
+  averageOrderValue: string
 }
 
 export type TablesReport = {
   totals: {
     sessions: number
     orders: number
-    net: number
+    net: string
   }
   rows: TableRow[]
 }
@@ -90,7 +90,7 @@ export async function tablesReport(ctx: ReportContext): Promise<TablesReport> {
         isActive: table.isActive,
         sessions: sessionsByTable.get(table.id) ?? 0,
         orders: orders?.orders ?? 0,
-        net: toNumber(orders?.net),
+        net: amount(orders?.net, digits),
         averageOrderValue: averageAmount(
           orders?.net,
           orders?.orders ?? 0,
@@ -101,17 +101,22 @@ export async function tablesReport(ctx: ReportContext): Promise<TablesReport> {
     .filter(row => row.isActive || row.sessions > 0 || row.orders > 0)
     .sort(
       (a, b) =>
-        b.net - a.net || b.orders - a.orders || a.name.localeCompare(b.name)
+        compareMoney(b.net, a.net, digits) ||
+        b.orders - a.orders ||
+        a.name.localeCompare(b.name)
     )
 
   return {
     totals: {
       sessions: sessionRows.reduce((sum, row) => sum + row.sessions, 0),
       orders: orderRows.reduce((sum, row) => sum + row.orders, 0),
-      net: sumMoney(
-        orderRows.map(row => row.net),
+      net: moneyString(
+        sumMoney(
+          orderRows.map(row => row.net),
+          digits
+        ),
         digits
-      ).toNumber()
+      )
     },
     rows
   }

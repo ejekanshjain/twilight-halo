@@ -9,10 +9,12 @@ import {
   buildBucketKeys,
   getGranularity,
   getPreviousRange,
+  pctDelta,
   toNumber,
   type Granularity
 } from '~/lib/dashboard-metrics'
-import { money, roundMoney } from '~/lib/money'
+import { AppError, AppErrorCode } from '~/lib/errors'
+import { money, moneyString, roundMoney, type MoneyInput } from '~/lib/money'
 import { assertCanManageRestaurant } from '~/lib/restaurant-access'
 
 /**
@@ -51,8 +53,10 @@ export async function loadReportContext(
     where: eq(restaurantsTable.id, restaurantId),
     columns: { timezone: true, currencyCode: true }
   })
-  const timeZone = restaurant?.timezone ?? 'UTC'
-  const currencyCode = restaurant?.currencyCode ?? 'INR'
+  if (!restaurant) {
+    throw new AppError(AppErrorCode.NOT_FOUND, 'Restaurant not found.')
+  }
+  const { timezone: timeZone, currencyCode } = restaurant
 
   assertDashboardDateRangeInput(from, to, timeZone)
   const granularity = getGranularity(from, to, timeZone)
@@ -76,20 +80,35 @@ export function sumOf(column: AnyColumn) {
 }
 
 /**
+ * Normalise a money aggregate read from the database (`'150.0000'`, or null
+ * for an empty group) to a fixed string at the currency scale, the form every
+ * report returns. Throws when a value carries more precision than the
+ * currency, because that means a write skipped its rounding.
+ */
+export function amount(value: MoneyInput | null | undefined, digits: number) {
+  return moneyString(value ?? 0, digits)
+}
+
+/**
  * `total / count` rounded to the currency scale, or 0 when there is nothing to
  * average. Division happens in decimal, never in binary floating point.
  */
 export function averageAmount(
-  total: string | number | null | undefined,
+  total: MoneyInput | null | undefined,
   count: number,
   digits: number
-): number {
-  if (count <= 0) return 0
-  return roundMoney(money(total ?? 0).div(count), digits).toNumber()
+): string {
+  if (count <= 0) return amount(0, digits)
+  return moneyString(roundMoney(money(total ?? 0).div(count), digits), digits)
+}
+
+/** Percentage change between two money strings, for period-over-period cards. */
+export function moneyDelta(current: string, previous: string) {
+  return pctDelta(money(current).toNumber(), money(previous).toNumber())
 }
 
 /** A point on a time-series chart, keyed by the restaurant-local bucket. */
-export type SeriesPoint = { date: string; value: number }
+export type SeriesPoint = { date: string; value: string }
 
 /**
  * Merge grouped rows onto the full list of bucket keys so every bucket is
@@ -103,6 +122,19 @@ export function zeroFillRows<T extends object>(
 ): Array<{ bucket: string } & T> {
   const byBucket = new Map(rows.map(row => [row.bucket, row]))
   return keys.map(key => byBucket.get(key) ?? { bucket: key, ...empty })
+}
+
+/** Zero-filled money series from `{ bucket, value }` aggregate rows. */
+export function zeroFillSeries(
+  keys: string[],
+  rows: Array<{ bucket: string; value: string | null }>,
+  digits: number
+): SeriesPoint[] {
+  const byBucket = new Map(rows.map(row => [row.bucket, row.value]))
+  return keys.map(key => ({
+    date: key,
+    value: amount(byBucket.get(key), digits)
+  }))
 }
 
 export { toNumber }

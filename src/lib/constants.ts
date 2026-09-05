@@ -113,8 +113,8 @@ export const MAX_INITIAL_TABLES = 200
 /* Menu items seeded with a new restaurant in one request */
 export const MAX_INITIAL_MENU_ITEMS = 500
 
-/* Order rows returned for a report's CSV export. Bounds response size while
-   still covering a 366-day window for an active restaurant. */
+/* Item rows the Items report returns for one range, best sellers first. The
+   response includes the uncapped item count so the UI can say when it cut rows. */
 export const MAX_REPORT_ROWS = 5000
 
 // ============================================

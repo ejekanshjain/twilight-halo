@@ -1,16 +1,19 @@
 import 'server-only'
 
-import { and, countDistinct, eq, gte, lt, sql } from 'drizzle-orm'
+import { and, count, countDistinct, eq, gte, lt, sql } from 'drizzle-orm'
 import { db } from '~/db'
 import {
   invoiceItemsTable,
   invoicesTable,
   invoiceTaxSummaryTable
 } from '~/db/schema'
-import { bucketExpr, zeroFill } from '~/lib/dashboard-metrics'
+import { bucketExpr } from '~/lib/dashboard-metrics'
+import { money, moneyString } from '~/lib/money'
 import {
+  amount,
   sumOf,
   toNumber,
+  zeroFillSeries,
   type ReportContext,
   type SeriesPoint
 } from './context'
@@ -20,17 +23,17 @@ export type TaxRateRow = {
   /** Percentage, such as 2.5 for CGST at 2.5%. */
   rate: number
   invoices: number
-  taxable: number
-  tax: number
+  taxable: string
+  tax: string
 }
 
 export type TaxesReport = {
   totals: {
     invoices: number
-    invoiced: number
-    taxableSales: number
-    nonTaxableSales: number
-    tax: number
+    invoiced: string
+    taxableSales: string
+    nonTaxableSales: string
+    tax: string
   }
   rows: TaxRateRow[]
   series: SeriesPoint[]
@@ -41,11 +44,16 @@ export type TaxesReport = {
  *
  * Per-rate rows come from `invoice_tax_summary`, the table each invoice
  * prints, so they are exact under both rounding policies. Voided invoices
- * are excluded. Taxable and non-taxable sales are item totals net of tax, so
- * `taxableSales + nonTaxableSales + tax` equals the invoiced total.
+ * are excluded.
+ *
+ * Non-taxable sales sum the lines that carry no tax, which is exact. Taxable
+ * sales are the invoiced total minus the header tax minus that, rather than a
+ * sum of line nets: under `invoice` rounding an inclusive line's tax is
+ * informational and its net can differ from the header by a minor unit. This
+ * way `taxableSales + nonTaxableSales + tax` equals the invoiced total.
  */
 export async function taxesReport(ctx: ReportContext): Promise<TaxesReport> {
-  const { restaurantId, from, to, timeZone, granularity, keys } = ctx
+  const { restaurantId, from, to, timeZone, granularity, keys, digits } = ctx
 
   const issuedInRange = and(
     eq(invoicesTable.restaurantId, restaurantId),
@@ -54,12 +62,11 @@ export async function taxesReport(ctx: ReportContext): Promise<TaxesReport> {
     lt(invoicesTable.issuedAt, to)
   )
   const bucket = bucketExpr(invoicesTable.issuedAt, granularity, timeZone)
-  const netOfTax = sql`${invoiceItemsTable.total} - ${invoiceItemsTable.totalTax}`
 
-  const [[totals], [sales], rateRows, seriesRows] = await Promise.all([
+  const [[totals], [lines], rateRows, seriesRows] = await Promise.all([
     db
       .select({
-        invoices: countDistinct(invoicesTable.id),
+        invoices: count(),
         invoiced: sumOf(invoicesTable.total),
         tax: sumOf(invoicesTable.totalTax)
       })
@@ -67,7 +74,6 @@ export async function taxesReport(ctx: ReportContext): Promise<TaxesReport> {
       .where(issuedInRange),
     db
       .select({
-        taxable: sql<string>`coalesce(sum(case when ${invoiceItemsTable.isTaxable} then ${netOfTax} else 0 end), 0)`,
         nonTaxable: sql<string>`coalesce(sum(case when ${invoiceItemsTable.isTaxable} then 0 else ${invoiceItemsTable.total} end), 0)`
       })
       .from(invoiceItemsTable)
@@ -99,21 +105,29 @@ export async function taxesReport(ctx: ReportContext): Promise<TaxesReport> {
       .groupBy(bucket)
   ])
 
+  const invoiced = amount(totals?.invoiced, digits)
+  const tax = amount(totals?.tax, digits)
+  const nonTaxableSales = amount(lines?.nonTaxable, digits)
+  const taxableSales = moneyString(
+    money(invoiced).sub(tax).sub(nonTaxableSales),
+    digits
+  )
+
   return {
     totals: {
       invoices: totals?.invoices ?? 0,
-      invoiced: toNumber(totals?.invoiced),
-      taxableSales: toNumber(sales?.taxable),
-      nonTaxableSales: toNumber(sales?.nonTaxable),
-      tax: toNumber(totals?.tax)
+      invoiced,
+      taxableSales,
+      nonTaxableSales,
+      tax
     },
     rows: rateRows.map(row => ({
       name: row.name,
       rate: toNumber(row.rate),
       invoices: row.invoices,
-      taxable: toNumber(row.taxable),
-      tax: toNumber(row.tax)
+      taxable: amount(row.taxable, digits),
+      tax: amount(row.tax, digits)
     })),
-    series: zeroFill(keys, seriesRows)
+    series: zeroFillSeries(keys, seriesRows, digits)
   }
 }

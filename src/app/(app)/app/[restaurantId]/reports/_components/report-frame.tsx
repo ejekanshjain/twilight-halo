@@ -55,3 +55,20 @@ export function isWeeklySeries(keys: string[]): boolean {
   if (!first || !second) return false
   return Date.parse(second) - Date.parse(first) === 7 * 86_400_000
 }
+
+/**
+ * Money strings feed the charts as binary floats. This is the one place a
+ * report amount becomes a number, and it is for drawing only: nothing is
+ * summed or compared after this point.
+ */
+export function chartValue(value: string): number {
+  return Number(value)
+}
+
+/** A money time series in the shape `TrendArea` draws. */
+export function chartSeries(points: Array<{ date: string; value: string }>) {
+  return points.map(point => ({
+    date: point.date,
+    value: chartValue(point.value)
+  }))
+}

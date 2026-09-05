@@ -16,15 +16,9 @@ import {
 } from '~/components/dashboard/charts'
 import { formatNumber } from '~/components/dashboard/format'
 import { StatCard } from '~/components/dashboard/stat-card'
-import { currencyDigits } from '~/lib/currency'
 import { formatCurrency, formatCurrencyCompact } from '~/lib/format-currency'
-import { ReportFrame } from './report-frame'
-import {
-  csvAmount,
-  ExportCsvButton,
-  ReportTable,
-  type ReportColumn
-} from './report-table'
+import { chartSeries, chartValue, ReportFrame } from './report-frame'
+import { ExportCsvButton, ReportTable, type ReportColumn } from './report-table'
 import { useReport } from './use-report'
 
 type TaxRateRow = NonNullable<
@@ -34,11 +28,9 @@ type TaxRateRow = NonNullable<
 export function TaxesReport() {
   const report = useReport('taxes', getTaxesReport)
   const { data, loading, currencyCode } = report
-  const money = (value: number) => formatCurrency(currencyCode, value)
+  const money = (value: string) => formatCurrency(currencyCode, value)
   const moneyCompact = (value: number) =>
     formatCurrencyCompact(currencyCode, value)
-  const digits = currencyDigits(currencyCode)
-  const fixed = (value: number) => csvAmount(value, digits)
 
   const rows = data?.rows ?? []
   const totals = data?.totals
@@ -66,14 +58,14 @@ export function TaxesReport() {
       header: 'Taxable amount',
       align: 'right',
       cell: row => money(row.taxable),
-      csv: row => fixed(row.taxable)
+      csv: row => row.taxable
     },
     {
       header: 'Tax collected',
       align: 'right',
       cell: row => money(row.tax),
-      csv: row => fixed(row.tax),
-      footer: money(totals?.tax ?? 0)
+      csv: row => row.tax,
+      footer: money(totals?.tax ?? '0')
     }
   ]
 
@@ -82,28 +74,28 @@ export function TaxesReport() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Tax collected"
-          value={money(totals?.tax ?? 0)}
+          value={money(totals?.tax ?? '0')}
           hint="on issued invoices"
           icon={BadgePercentIcon}
           loading={loading}
         />
         <StatCard
           label="Taxable sales"
-          value={money(totals?.taxableSales ?? 0)}
+          value={money(totals?.taxableSales ?? '0')}
           hint="net of tax"
           icon={BanknoteIcon}
           loading={loading}
         />
         <StatCard
           label="Non-taxable sales"
-          value={money(totals?.nonTaxableSales ?? 0)}
+          value={money(totals?.nonTaxableSales ?? '0')}
           icon={ShieldOffIcon}
           loading={loading}
         />
         <StatCard
           label="Invoices issued"
           value={formatNumber(totals?.invoices ?? 0)}
-          hint={`${money(totals?.invoiced ?? 0)} invoiced`}
+          hint={`${money(totals?.invoiced ?? '0')} invoiced`}
           icon={FileTextIcon}
           loading={loading}
         />
@@ -115,7 +107,7 @@ export function TaxesReport() {
             <ChartSkeleton />
           ) : (
             <TrendArea
-              data={data?.series ?? []}
+              data={chartSeries(data?.series ?? [])}
               dataKey="value"
               label="Tax"
               color={chartColor(2)}
@@ -131,10 +123,10 @@ export function TaxesReport() {
             <CategoryBars
               data={rows.map(row => ({
                 label: `${row.name} ${row.rate}%`,
-                value: row.tax
+                value: chartValue(row.tax)
               }))}
               color={chartColor(4)}
-              valueFormatter={money}
+              valueFormatter={value => formatCurrency(currencyCode, value)}
             />
           )}
         </ChartCard>

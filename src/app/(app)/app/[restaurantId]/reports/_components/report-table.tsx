@@ -15,7 +15,6 @@ import {
 } from '~/components/ui/table'
 import { cn } from '~/lib/cn'
 import { toCsv } from '~/lib/csv'
-import { moneyString } from '~/lib/money'
 
 /**
  * One column of a report, declared once and used for both the on-screen
@@ -28,11 +27,6 @@ export type ReportColumn<T> = {
   cell: (row: T) => ReactNode
   csv: (row: T) => string | number | null
   footer?: ReactNode
-}
-
-/** Plain fixed-decimal amount for a CSV cell, at the currency scale. */
-export function csvAmount(value: number, digits: number): string {
-  return moneyString(value, digits)
 }
 
 type ReportTableProps<T> = {

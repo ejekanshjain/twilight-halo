@@ -23,6 +23,7 @@ import {
   menuItemsTable,
   paymentRefundsTable,
   paymentsTable,
+  restaurantsTable,
   restaurantTableSessionsTable,
   salesOrdersTable
 } from '~/db/schema'
@@ -100,15 +101,18 @@ async function invoiceFor(ws: Workspace, orderIds: string[], issuedAt: Date) {
 
 async function taxedMenu(
   ws: Workspace,
-  rates: { name: string; rate: number }[]
+  rates: { name: string; rate: number }[],
+  options: { includedInPrice?: boolean; menuPrice?: string } = {}
 ) {
-  const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+  const ops = await fx.ops(ws.restaurant, {
+    menuPrice: options.menuPrice ?? '100.00'
+  })
   const taxClass = await asUser(ws.owner, () =>
     upsertTaxClassAction({
       restaurantId: ws.restaurant.id,
       name: 'GST',
       isDefault: false,
-      includedInPrice: false,
+      includedInPrice: options.includedInPrice ?? false,
       rates
     })
   )
@@ -237,9 +241,9 @@ describe('sales report', () => {
 
     expect(totals.orders).toBe(2)
     expect(totals.cancelledOrders).toBe(1)
-    expect(totals.net).toBe(133.33)
+    expect(totals.net).toBe('133.33')
     // 133.33 / 2 = 66.665, rounded half up at the INR scale.
-    expect(totals.averageOrderValue).toBe(66.67)
+    expect(totals.averageOrderValue).toBe('66.67')
     expect(deltas.net).toBeNull()
     expect(deltas.orders).toBeNull()
 
@@ -249,11 +253,11 @@ describe('sales report', () => {
       '2026-03-03'
     ])
     expect(rows.map(row => [row.orders, row.net])).toEqual([
-      [1, 100],
-      [1, 33.33],
-      [0, 0]
+      [1, '100.00'],
+      [1, '33.33'],
+      [0, '0.00']
     ])
-    expect(bySource).toEqual([{ source: 'qr', orders: 2, net: 133.33 }])
+    expect(bySource).toEqual([{ source: 'qr', orders: 2, net: '133.33' }])
   })
 
   test('compares against the previous period of equal length', async () => {
@@ -285,7 +289,7 @@ describe('sales report', () => {
       getSalesReport(localRange(ws, '2026-03-01', '2026-03-02'))
     )
     expectData(result)
-    expect(result.data.totals.net).toBe(100)
+    expect(result.data.totals.net).toBe('100.00')
     expect(result.data.deltas.net).toBe(100)
     expect(result.data.deltas.orders).toBe(0)
   })
@@ -308,11 +312,16 @@ describe('items report', () => {
       price: '20.00',
       categoryName: null
     }
+    const dessertChai = { ...chai, categoryName: 'Desserts' }
 
     const orders = [
       await fx.seedOrder(ws.restaurant, { menuItem: dosa, ...placement }),
       await fx.seedOrder(ws.restaurant, { menuItem: dosa, ...placement }),
       await fx.seedOrder(ws.restaurant, { menuItem: chai, ...placement }),
+      await fx.seedOrder(ws.restaurant, {
+        menuItem: dessertChai,
+        ...placement
+      }),
       await fx.seedOrder(ws.restaurant, {
         menuItem: dosa,
         ...placement,
@@ -332,30 +341,41 @@ describe('items report', () => {
     expectData(result)
     const { totals, rows, byCategory } = result.data
 
-    expect(totals).toEqual({ quantity: 3, items: 2, net: 220 })
+    // Chai sold under two categories, so totals.items counts 3 (item, category) groups.
+    expect(totals).toEqual({ quantity: 4, items: 3, net: '240.00' })
     expect(rows).toEqual([
       {
         name: 'Dosa',
         category: 'Mains',
         quantity: 2,
         orders: 2,
-        gross: 200,
-        discounts: 0,
-        net: 200
+        gross: '200.00',
+        discounts: '0.00',
+        net: '200.00'
+      },
+      {
+        name: 'Chai',
+        category: 'Desserts',
+        quantity: 1,
+        orders: 1,
+        gross: '20.00',
+        discounts: '0.00',
+        net: '20.00'
       },
       {
         name: 'Chai',
         category: 'Uncategorized',
         quantity: 1,
         orders: 1,
-        gross: 20,
-        discounts: 0,
-        net: 20
+        gross: '20.00',
+        discounts: '0.00',
+        net: '20.00'
       }
     ])
     expect(byCategory).toEqual([
-      { category: 'Mains', quantity: 2, net: 200 },
-      { category: 'Uncategorized', quantity: 1, net: 20 }
+      { category: 'Mains', quantity: 2, net: '200.00' },
+      { category: 'Desserts', quantity: 1, net: '20.00' },
+      { category: 'Uncategorized', quantity: 1, net: '20.00' }
     ])
   })
 })
@@ -399,19 +419,64 @@ describe('taxes report', () => {
 
     expect(totals).toEqual({
       invoices: 2,
-      invoiced: 155,
-      taxableSales: 100,
-      nonTaxableSales: 50,
-      tax: 5
+      invoiced: '155.00',
+      taxableSales: '100.00',
+      nonTaxableSales: '50.00',
+      tax: '5.00'
     })
     expect(rows).toEqual([
-      { name: 'CGST', rate: 2.5, invoices: 1, taxable: 100, tax: 2.5 },
-      { name: 'SGST', rate: 2.5, invoices: 1, taxable: 100, tax: 2.5 }
+      { name: 'CGST', rate: 2.5, invoices: 1, taxable: '100.00', tax: '2.50' },
+      { name: 'SGST', rate: 2.5, invoices: 1, taxable: '100.00', tax: '2.50' }
     ])
     // The taxed invoice was issued at 23:30 local on 1 March.
     expect(series).toEqual([
-      { date: '2026-03-01', value: 5 },
-      { date: '2026-03-02', value: 0 }
+      { date: '2026-03-01', value: '5.00' },
+      { date: '2026-03-02', value: '0.00' }
+    ])
+  })
+
+  test('taxable sales reconcile to the invoice header under invoice rounding', async () => {
+    setSystemTime(new Date('2026-03-01T10:00:00.000Z'))
+    const ws = await fx.workspace({ plan: 'pro' })
+    await db
+      .update(restaurantsTable)
+      .set({ taxRounding: 'invoice' })
+      .where(eq(restaurantsTable.id, ws.restaurant.id))
+    const menu = await taxedMenu(ws, [{ name: 'GST', rate: 5 }], {
+      includedInPrice: true,
+      menuPrice: '10.00'
+    })
+
+    // Three inclusive lines of 10.00 at 5%: each line's own tax rounds to
+    // 0.48 (1.44 in total), but the header rounds once to 1.43. Summing line
+    // nets would give 28.56 against an invoiced 30.00 and 1.43 tax.
+    const orders = []
+    for (let i = 0; i < 3; i++) {
+      orders.push(
+        await completedOrder(ws, menu.session.id, [
+          { menuItemId: menu.menuItem.id, quantity: 1 }
+        ])
+      )
+    }
+    await invoiceFor(
+      ws,
+      orders.map(order => order.id),
+      LATE_MAR_1
+    )
+
+    const result = await asUser(ws.owner, () =>
+      getTaxesReport(localRange(ws, '2026-03-01', '2026-03-02'))
+    )
+    expectData(result)
+    expect(result.data.totals).toEqual({
+      invoices: 1,
+      invoiced: '30.00',
+      taxableSales: '28.57',
+      nonTaxableSales: '0.00',
+      tax: '1.43'
+    })
+    expect(result.data.rows).toEqual([
+      { name: 'GST', rate: 5, invoices: 1, taxable: '28.57', tax: '1.43' }
     ])
   })
 })
@@ -497,41 +562,41 @@ describe('payments report', () => {
     // on the paid one, because an invoice's paid amount is net of refunds.
     expect(totals).toEqual({
       payments: 2,
-      collected: 105,
+      collected: '105.00',
       refunds: 1,
-      refunded: 5,
-      net: 100,
-      outstanding: 55
+      refunded: '5.00',
+      net: '100.00',
+      outstanding: '55.00'
     })
     expect(rows).toEqual([
       {
         method: 'cash',
         payments: 1,
-        collected: 60,
+        collected: '60.00',
         refunds: 0,
-        refunded: 0,
-        net: 60
+        refunded: '0.00',
+        net: '60.00'
       },
       {
         method: 'card',
         payments: 1,
-        collected: 45,
+        collected: '45.00',
         refunds: 0,
-        refunded: 0,
-        net: 45
+        refunded: '0.00',
+        net: '45.00'
       },
       {
         method: 'upi',
         payments: 0,
-        collected: 0,
+        collected: '0.00',
         refunds: 1,
-        refunded: 5,
-        net: -5
+        refunded: '5.00',
+        net: '-5.00'
       }
     ])
     expect(series).toEqual([
-      { date: '2026-03-01', value: 105 },
-      { date: '2026-03-02', value: 0 }
+      { date: '2026-03-01', value: '105.00' },
+      { date: '2026-03-02', value: '0.00' }
     ])
   })
 
@@ -576,9 +641,9 @@ describe('payments report', () => {
       getPaymentsReport(localRange(ws, '2026-03-01', '2026-03-02'))
     )
     expectData(result)
-    expect(result.data.totals.collected).toBe(105)
-    expect(result.data.totals.refunded).toBe(0)
-    expect(result.data.totals.net).toBe(105)
+    expect(result.data.totals.collected).toBe('105.00')
+    expect(result.data.totals.refunded).toBe('0.00')
+    expect(result.data.totals.net).toBe('105.00')
   })
 })
 
@@ -631,13 +696,13 @@ describe('tables report', () => {
     expectData(result)
     const { totals, rows } = result.data
 
-    expect(totals).toEqual({ sessions: 1, orders: 2, net: 150 })
+    expect(totals).toEqual({ sessions: 1, orders: 2, net: '150.00' })
     expect(
       rows.map(row => [row.name, row.sessions, row.orders, row.net])
     ).toEqual([
-      [busy.table.name, 1, 2, 150],
-      [quiet.table.name, 0, 0, 0]
+      [busy.table.name, 1, 2, '150.00'],
+      [quiet.table.name, 0, 0, '0.00']
     ])
-    expect(rows[0]?.averageOrderValue).toBe(75)
+    expect(rows[0]?.averageOrderValue).toBe('75.00')
   })
 })

@@ -11,15 +11,10 @@ import {
 } from '~/components/dashboard/charts'
 import { formatNumber } from '~/components/dashboard/format'
 import { StatCard } from '~/components/dashboard/stat-card'
-import { currencyDigits } from '~/lib/currency'
+import { MAX_REPORT_ROWS } from '~/lib/constants'
 import { formatCurrency } from '~/lib/format-currency'
-import { ReportFrame } from './report-frame'
-import {
-  csvAmount,
-  ExportCsvButton,
-  ReportTable,
-  type ReportColumn
-} from './report-table'
+import { chartValue, ReportFrame } from './report-frame'
+import { ExportCsvButton, ReportTable, type ReportColumn } from './report-table'
 import { useReport } from './use-report'
 
 type ItemRow = NonNullable<
@@ -31,12 +26,12 @@ const TOP_ITEMS = 10
 export function ItemsReport() {
   const report = useReport('items', getItemsReport)
   const { data, loading, currencyCode } = report
-  const money = (value: number) => formatCurrency(currencyCode, value)
-  const digits = currencyDigits(currencyCode)
-  const fixed = (value: number) => csvAmount(value, digits)
+  const money = (value: string) => formatCurrency(currencyCode, value)
 
   const rows = data?.rows ?? []
   const totals = data?.totals
+  // The server caps the row list; the distinct count is taken before the cap.
+  const truncated = rows.length < (totals?.items ?? 0)
 
   const columns: ReportColumn<ItemRow>[] = [
     {
@@ -67,20 +62,20 @@ export function ItemsReport() {
       header: 'Gross sales',
       align: 'right',
       cell: row => money(row.gross),
-      csv: row => fixed(row.gross)
+      csv: row => row.gross
     },
     {
       header: 'Discounts',
       align: 'right',
       cell: row => money(row.discounts),
-      csv: row => fixed(row.discounts)
+      csv: row => row.discounts
     },
     {
       header: 'Net sales',
       align: 'right',
       cell: row => money(row.net),
-      csv: row => fixed(row.net),
-      footer: money(totals?.net ?? 0)
+      csv: row => row.net,
+      footer: money(totals?.net ?? '0')
     }
   ]
 
@@ -102,7 +97,7 @@ export function ItemsReport() {
         />
         <StatCard
           label="Net item sales"
-          value={money(totals?.net ?? 0)}
+          value={money(totals?.net ?? '0')}
           hint="after discounts, including tax"
           icon={BanknoteIcon}
           loading={loading}
@@ -120,10 +115,10 @@ export function ItemsReport() {
             <CategoryBars
               data={rows.slice(0, TOP_ITEMS).map(row => ({
                 label: row.name,
-                value: row.net
+                value: chartValue(row.net)
               }))}
               color={chartColor(3)}
-              valueFormatter={money}
+              valueFormatter={value => formatCurrency(currencyCode, value)}
             />
           )}
         </ChartCard>
@@ -138,7 +133,7 @@ export function ItemsReport() {
             <CategoryDonut
               data={(data?.byCategory ?? []).map(entry => ({
                 label: entry.category,
-                value: entry.net
+                value: chartValue(entry.net)
               }))}
             />
           )}
@@ -147,7 +142,11 @@ export function ItemsReport() {
 
       <ChartCard
         title="All items"
-        description="Every item sold in the range, best sellers first"
+        description={
+          truncated
+            ? `Top ${formatNumber(MAX_REPORT_ROWS)} of ${formatNumber(totals?.items ?? 0)} items by net sales. Narrow the date range to see every item.`
+            : 'Every item sold in the range, best sellers first'
+        }
         contentClassName="px-0 sm:px-0"
         action={
           <ExportCsvButton
