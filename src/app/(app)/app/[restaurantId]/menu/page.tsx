@@ -4,9 +4,11 @@ import {
   Edit2,
   MoreHorizontal,
   Plus,
+  SlidersHorizontal,
   Trash2,
   UtensilsCrossed
 } from 'lucide-react'
+import Link from 'next/link'
 import {
   parseAsInteger,
   parseAsJson,
@@ -299,6 +301,14 @@ export default function MenuPage() {
                       Edit
                     </DropdownMenuItem>
                   </UpsertMenuItemDialog>
+                  <DropdownMenuItem asChild>
+                    <Link
+                      href={`/app/${restaurantId}/menu/${row.original.id}/add-ons`}
+                    >
+                      <SlidersHorizontal className="mr-2 h-4 w-4" />
+                      Add-ons
+                    </Link>
+                  </DropdownMenuItem>
                   <DropdownMenuItem
                     className="text-destructive"
                     onClick={() =>

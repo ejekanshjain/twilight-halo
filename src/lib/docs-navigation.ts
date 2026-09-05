@@ -13,6 +13,7 @@ export const docsNavigation = [
     items: [
       { title: 'Categories', href: '/docs/categories' },
       { title: 'Menu Items', href: '/docs/menu-management' },
+      { title: 'Add-ons and Options', href: '/docs/add-ons' },
       { title: 'Menu Appearance', href: '/docs/menu-appearance' },
       { title: 'What Guests See', href: '/docs/guest-ordering' }
     ]

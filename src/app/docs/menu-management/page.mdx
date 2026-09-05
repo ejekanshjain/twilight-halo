@@ -1,3 +1,4 @@
+import { MAX_MENU_ITEM_IMAGES } from '~/lib/constants'
 import { Access } from '../_components/access'
 import { Callout } from '../_components/callout'
 import { DocsRestaurantLink } from '../_components/restaurant-link'
@@ -26,7 +27,7 @@ Create your [categories](/docs/categories) and check your [tax classes](/docs/ta
 2. Fill in the form:
    - **Item Name**: what guests see, for example `Paneer Tikka`.
    - **Description**: ingredients, portion size, or spice level. Guests can search by description too.
-   - **Images**: select **Add image**, then choose a photo. You can add up to 5 photos per item. Each photo must be a JPG, PNG, WebP, or GIF under 5 MB.
+   - **Images**: select **Add image**, then choose a photo. You can add up to {MAX_MENU_ITEM_IMAGES} photos per item. Each photo must be a JPG, PNG, WebP, or GIF under 5 MB.
    - **Price**: in your restaurant's currency. Use the decimals your currency allows, for example `249.00` for INR or `1200` for JPY.
    - **Category**: required before the item can go live.
    - **Item Type**: Veg, Non-Veg, Egg, or Vegan. Guests see a colored marker for each type and can filter by it.
@@ -35,6 +36,10 @@ Create your [categories](/docs/categories) and check your [tax classes](/docs/ta
    - **Featured**: tick it to show a **Popular** badge on the guest menu.
    - **Taxable** and **Tax Class**: leave **Taxable** ticked for items that carry tax, and pick the class. Your default tax class is preselected. Untick **Taxable** for items with no tax.
 3. Select **Save**.
+
+## Offer Choices on an Item
+
+Open the three-dot menu on an item and select **Add-ons** to offer choices such as size, toppings, or spice level, each with its own price. See [Add-ons and Options](/docs/add-ons).
 
 ## Item Status
 

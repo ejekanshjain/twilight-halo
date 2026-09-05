@@ -101,6 +101,12 @@ export const MAX_LINE_ITEM_ADD_ONS = 50
 /* Images accepted on a single menu item, enforced by the form and the action */
 export const MAX_MENU_ITEM_IMAGES = 5
 
+/* Add-on groups one menu item can offer, e.g. Size, Toppings, Spice level */
+export const MAX_ADD_ON_GROUPS_PER_ITEM = 10
+
+/* Options inside one add-on group */
+export const MAX_ADD_ONS_PER_GROUP = 10
+
 /* Tables created with a new restaurant in one request */
 export const MAX_INITIAL_TABLES = 200
 
