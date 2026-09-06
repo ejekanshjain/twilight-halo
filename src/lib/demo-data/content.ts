@@ -62,14 +62,6 @@ export const DEMO_GUEST_NAMES = [
   'Omar Haddad'
 ] as const
 
-/** Party labels for sessions a staff member opened at the table. */
-export const DEMO_WALK_IN_LABELS = [
-  'Walk-in party',
-  'Counter order',
-  'Table booking',
-  'Regular guest'
-] as const
-
 export const DEMO_CUSTOMER_NOTES = [
   'Less spice, please.',
   'Serve everything together.',

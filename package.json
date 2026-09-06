@@ -18,6 +18,7 @@
     "test:real": "TEST_DATABASE=postgres bun test",
     "db:push": "bun --conditions=react-server ./src/scripts/setup-db.ts && drizzle-kit push",
     "db:seed": "bun --conditions=react-server ./src/scripts/seed.ts",
+    "db:seed:demo": "bun --conditions=react-server ./src/scripts/seed.ts --demo",
     "db:reset": "bun --conditions=react-server ./src/scripts/reset-db.ts",
     "db:studio": "drizzle-kit studio",
     "gen:auth": "bunx auth@latest generate"

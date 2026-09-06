@@ -65,7 +65,6 @@ import {
   DEMO_REVIEW_COMMENTS,
   DEMO_REVIEW_SHARE,
   DEMO_SESSIONS_PER_DAY,
-  DEMO_WALK_IN_LABELS,
   type DemoInvoiceOutcome
 } from './content'
 import { createRandom, hashSeed, type Random } from './random'
@@ -400,8 +399,7 @@ function pickCustomer(random: Random, source: 'qr' | 'staff') {
   const name = random.pick(DEMO_GUEST_NAMES)
   const handle = name.toLowerCase().replace(/[^a-z]+/g, '.')
   return {
-    name:
-      source === 'qr' ? name : `${random.pick(DEMO_WALK_IN_LABELS)}: ${name}`,
+    name,
     email: source === 'qr' ? `${handle}@example.com` : null,
     // A plain 10-digit number reads sensibly in every country the platform
     // supports and passes the phone validation the forms apply.

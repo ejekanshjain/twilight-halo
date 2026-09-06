@@ -34,7 +34,11 @@ describe('seed script', () => {
     await apply()
     await setupDatabase(db as unknown as Parameters<typeof setupDatabase>[0])
 
-    await seedDatabase(db as unknown as Parameters<typeof seedDatabase>[0])
+    // Sample data on: it writes orders, invoices, payments, and refunds, so
+    // this run exercises far more of the schema than the base seed alone.
+    await seedDatabase(db as unknown as Parameters<typeof seedDatabase>[0], {
+      demoData: true
+    })
 
     const counts = await Promise.all(
       [
@@ -42,7 +46,10 @@ describe('seed script', () => {
         schema.plansTable,
         schema.restaurantsTable,
         schema.menuItemsTable,
-        schema.subscriptionsTable
+        schema.subscriptionsTable,
+        schema.salesOrdersTable,
+        schema.invoicesTable,
+        schema.paymentsTable
       ].map(async table => (await db.select().from(table)).length)
     )
     for (const count of counts) expect(count).toBeGreaterThan(0)

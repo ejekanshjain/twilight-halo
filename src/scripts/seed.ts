@@ -10,7 +10,8 @@
  * - Menu categories and menu items
  * - Item images
  * - Add-on groups and add-ons
- * - A week of sample orders, invoices, payments, refunds, and live sessions
+ * - A week of sample orders, invoices, payments, refunds, and live sessions,
+ *   only when asked for with `--demo`
  *
  * All inserts are executed inside a single transaction for atomicity.
  * If any insert fails, every change in this run is rolled back.
@@ -35,6 +36,14 @@ import {
 } from '~/db/schema'
 import { generateDemoData } from '~/lib/demo-data/generate'
 
+export type SeedOptions = {
+  /**
+   * Generate a week of sample trading data per restaurant, as
+   * `~/lib/demo-data` does for the Settings buttons. Off by default.
+   */
+  demoData?: boolean
+}
+
 /**
  * Main seeding entry point.
  *
@@ -49,9 +58,14 @@ import { generateDemoData } from '~/lib/demo-data/generate'
  * 7. Menu items
  * 8. Menu item images
  * 9. Add-on groups and add-ons
- * 10. Sample trading data, generated per restaurant
+ * 10. Sample trading data, generated per restaurant when `demoData` is on
  */
-export async function seedDatabase(database: typeof db = db) {
+export async function seedDatabase(
+  database: typeof db = db,
+  options: SeedOptions = {}
+) {
+  const { demoData = false } = options
+
   const today = new Date()
   const oneYearLater = new Date(today)
   oneYearLater.setUTCFullYear(oneYearLater.getUTCFullYear() + 1)
@@ -1474,17 +1488,25 @@ export async function seedDatabase(database: typeof db = db) {
     // -------------------------------------------------------------------------
 
     // A week of orders, invoices, payments, refunds, reviews, and live table
-    // sessions per restaurant, so a freshly seeded database shows a working
-    // dashboard and populated reports on first login.
-    for (const [restaurantId, ownerId] of [
-      [restaurant1Id, user1Id],
-      [restaurant2Id, user2Id],
-      [restaurant3Id, user3Id]
-    ] as [string, string][]) {
-      await generateDemoData(tx, { restaurantId, actorUserId: ownerId })
+    // sessions per restaurant, so a seeded database shows a working dashboard
+    // and populated reports on first login. Off unless asked for: a seed is the
+    // starting point for real data, and sample rows would mix into it.
+    if (demoData) {
+      for (const [restaurantId, ownerId] of [
+        [restaurant1Id, user1Id],
+        [restaurant2Id, user2Id],
+        [restaurant3Id, user3Id]
+      ] as [string, string][]) {
+        await generateDemoData(tx, { restaurantId, actorUserId: ownerId })
+      }
     }
   })
 }
 
-// Execute the seeding function and exit the process on completion
-if (import.meta.main) seedDatabase().then(() => process.exit())
+// Execute the seeding function and exit the process on completion.
+// Pass --demo to add a week of sample trading data (`bun run db:seed:demo`).
+if (import.meta.main) {
+  seedDatabase(db, { demoData: process.argv.includes('--demo') }).then(() =>
+    process.exit()
+  )
+}
