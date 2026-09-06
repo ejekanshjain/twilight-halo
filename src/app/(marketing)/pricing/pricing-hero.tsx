@@ -56,7 +56,7 @@ export function PricingHero() {
             className="relative flex justify-center lg:justify-end"
           >
             <div
-              className="relative aspect-4/3 w-full max-w-[1000px] overflow-hidden rounded-[2.5rem] bg-zinc-50/50 p-2 backdrop-blur-sm dark:bg-zinc-900/50"
+              className="relative aspect-4/3 w-full max-w-250 overflow-hidden rounded-[2.5rem] bg-zinc-50/50 p-2 backdrop-blur-sm dark:bg-zinc-900/50"
               style={{
                 maskImage:
                   'radial-gradient(circle at center, black 80%, transparent 100%)',
