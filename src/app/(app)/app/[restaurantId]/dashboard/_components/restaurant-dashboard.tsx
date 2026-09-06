@@ -36,6 +36,7 @@ import { isManagerRole } from '~/lib/rbac'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { salesOrderSourceLabel } from '~/lib/sales-order-source'
 import { useRestaurantContext } from '../../../_components/restaurant-context'
+import { QuotaUsage } from './quota-usage'
 
 export function RestaurantDashboard() {
   const {
@@ -408,6 +409,9 @@ export function RestaurantDashboard() {
               })}
             />
           </ChartCard>
+
+          {/* Plan quota usage (owner/admin only), last on the page */}
+          {canSeeFinancials ? <QuotaUsage restaurantId={restaurantId} /> : null}
         </>
       ) : null}
     </div>

@@ -16,9 +16,13 @@ import {
 } from '~/db/schema'
 import { AppError, AppErrorCode } from '~/lib/errors'
 import { activePlanAssignmentWhere } from '~/lib/plan-assignments'
+import {
+  formatStorageSize,
+  megabytesToBytes,
+  menuCategoryLimit,
+  type PlanUsageMetric
+} from '~/lib/plan-usage'
 import { startOfMonthInTimeZone } from '~/lib/timezone'
-
-const BYTES_PER_MB = 1024 * 1024
 
 type Plan = typeof plansTable.$inferSelect
 
@@ -81,13 +85,6 @@ const getStorageUsageBytes = async (restaurantId: string) => {
     .from(fileUploadsTable)
     .where(eq(fileUploadsTable.restaurantId, restaurantId))
   return Number(row?.total ?? 0)
-}
-
-function formatStorageLimit(mb: number): string {
-  if (mb >= 1024 && mb % 1024 === 0) {
-    return `${mb / 1024} GB`
-  }
-  return `${mb} MB`
 }
 
 /**
@@ -183,7 +180,7 @@ export async function assertMenuCategoriesQuota(
   planRequired(plan)
   if (plan.maxMenuItems < 0) return
   const current = await getMenuCategoryCount(restaurantId)
-  const categoryLimit = Math.ceil(plan.maxMenuItems / 4)
+  const categoryLimit = menuCategoryLimit(plan.maxMenuItems)
   if (current + adding > categoryLimit) {
     throw new AppError(
       AppErrorCode.QUOTA_EXCEEDED,
@@ -234,12 +231,12 @@ export async function assertStorageQuota(
   planRequired(plan)
   if (plan.maxStorageMb < 0) return
 
-  const limitBytes = plan.maxStorageMb * BYTES_PER_MB
+  const limitBytes = megabytesToBytes(plan.maxStorageMb)
   const current = await getStorageUsageBytes(restaurantId)
   if (current + addingBytes > limitBytes) {
     throw new AppError(
       AppErrorCode.QUOTA_EXCEEDED,
-      `Your ${plan.name} plan allows up to ${formatStorageLimit(plan.maxStorageMb)} of file storage. Upgrade your plan to add more.`,
+      `Your ${plan.name} plan allows up to ${formatStorageSize(limitBytes)} of file storage. Upgrade your plan to add more.`,
       { resource: 'storage', limit: plan.maxStorageMb }
     )
   }
@@ -260,4 +257,64 @@ export async function assertInvoicingEnabled(restaurantId: string) {
     )
   }
   return plan
+}
+
+/**
+ * Current usage against every quota the plan enforces.
+ *
+ * Reads the same counters the `assert*Quota` functions do, so the figures an
+ * owner sees are the ones that decide whether the next order or upload is
+ * allowed. Returns `null` when no plan assignment is active.
+ */
+export async function getPlanUsage(restaurantId: string): Promise<{
+  planName: string
+  metrics: PlanUsageMetric[]
+} | null> {
+  const plan = await getRestaurantPlanCached(restaurantId)
+  if (!plan) return null
+
+  const [orders, tables, menuItems, menuCategories, staff, storageBytes] =
+    await Promise.all([
+      getMonthlyOrderCount(restaurantId),
+      getTableCount(restaurantId),
+      getMenuItemCount(restaurantId),
+      getMenuCategoryCount(restaurantId),
+      getStaffCount(restaurantId),
+      getStorageUsageBytes(restaurantId)
+    ])
+
+  return {
+    planName: plan.name,
+    metrics: [
+      {
+        key: 'orders',
+        used: orders,
+        limit: plan.maxOrdersPerMonth,
+        unit: 'count'
+      },
+      { key: 'tables', used: tables, limit: plan.maxTables, unit: 'count' },
+      {
+        key: 'menuItems',
+        used: menuItems,
+        limit: plan.maxMenuItems,
+        unit: 'count'
+      },
+      {
+        key: 'menuCategories',
+        used: menuCategories,
+        limit: menuCategoryLimit(plan.maxMenuItems),
+        unit: 'count'
+      },
+      { key: 'staff', used: staff, limit: plan.maxStaffUsers, unit: 'count' },
+      {
+        key: 'storage',
+        used: storageBytes,
+        limit:
+          plan.maxStorageMb < 0
+            ? plan.maxStorageMb
+            : megabytesToBytes(plan.maxStorageMb),
+        unit: 'bytes'
+      }
+    ]
+  }
 }

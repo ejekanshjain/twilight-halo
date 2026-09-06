@@ -36,8 +36,12 @@ import {
   zeroFill
 } from '~/lib/dashboard-metrics'
 import { money, roundMoney } from '~/lib/money'
+import { getPlanUsage } from '~/lib/plan-limits'
 import { isManagerRole } from '~/lib/rbac'
-import { assertMember } from '~/lib/restaurant-access'
+import {
+  assertCanManageRestaurant,
+  assertMember
+} from '~/lib/restaurant-access'
 import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { startOfDayInTimeZone } from '~/lib/timezone'
 import { withDashboardDateRange } from '~/lib/validations'
@@ -408,6 +412,25 @@ export const getRestaurantDashboard = authActionClient
             }
           }
         }
+      }
+    )
+  )
+
+/**
+ * Plan quota usage for the dashboard panel.
+ *
+ * Manager-only: staff work orders and have no say over the plan, so the numbers
+ * that decide an upgrade are not theirs to see. Separate from the dashboard
+ * query because quotas describe the restaurant now, not the selected range.
+ */
+export const getRestaurantQuotaUsage = authActionClient
+  .inputSchema(z.object({ restaurantId: z.string() }))
+  .action(
+    withWideEvent(
+      'getRestaurantQuotaUsage',
+      async ({ parsedInput: { restaurantId }, ctx }) => {
+        await assertCanManageRestaurant(restaurantId, ctx.user.id)
+        return getPlanUsage(restaurantId)
       }
     )
   )
