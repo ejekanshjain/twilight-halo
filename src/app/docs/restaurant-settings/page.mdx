@@ -14,7 +14,7 @@ The settings page holds everything about the restaurant itself: its name and log
 
 <Access
   roles={['owner', 'admin']}
-  note="Ownership transfer and deletion are for the owner only."
+  note="Sample data, ownership transfer, and deletion are for the owner only."
 />
 
 Open <DocsRestaurantLink href="/app/[restaurantId]/settings">Settings</DocsRestaurantLink> under **Configuration** in the sidebar. Make your changes in any section, then select **Save Settings** at the bottom. The button saves every section at once.
@@ -73,6 +73,18 @@ See [Tax Classes](/docs/tax-classes) for what each option does, with a worked ex
 - **Payments**: reserved for online payment by guests once a payment provider is connected to your restaurant. Today guests pay you directly and you record payments on invoices. See [Payments and Refunds](/docs/payments).
 
 A switch marked **Plan locked** is not included in your plan. See [Plans and Limits](/docs/plans-pricing).
+
+## Sample Data
+
+Only the owner sees this section. Sample data fills the last 7 days with example orders, invoices, payments, refunds, reviews, and live table sessions, so you can try the dashboard and reports before you open.
+
+- **Generate**: builds a week from your own tables, menu items, and add-ons. Generate again to add another week on top.
+- **Delete**: removes every row the generator created. Orders and invoices you took yourself stay.
+
+<Callout variant="warning">
+  Sample orders count towards your plan's monthly order limit and appear in
+  every report. Delete them before you open to guests.
+</Callout>
 
 ## Ownership
 
