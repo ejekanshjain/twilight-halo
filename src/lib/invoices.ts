@@ -345,6 +345,10 @@ export function computeInvoiceTotals(
 /**
  * Create an invoice + line snapshots + order links from completed orders.
  * Caller must hold appropriate locks and have validated plan/membership.
+ *
+ * `issuedAt` and `isDemo` exist for the sample data generator, which backdates
+ * an invoice across the past week and marks it for later cleanup. Every other
+ * caller leaves both alone: an invoice is issued when it is created.
  */
 export async function createInvoiceFromOrders(
   tx: DbTx,
@@ -357,6 +361,8 @@ export async function createInvoiceFromOrders(
     tableId?: string | null
     tableName?: string | null
     issuedByUserId: string
+    issuedAt?: Date
+    isDemo?: boolean
   }
 ) {
   const {
@@ -367,7 +373,9 @@ export async function createInvoiceFromOrders(
     sessionId = null,
     tableId = null,
     tableName = null,
-    issuedByUserId
+    issuedByUserId,
+    issuedAt,
+    isDemo = false
   } = params
 
   if (orders.length === 0) {
@@ -408,6 +416,10 @@ export async function createInvoiceFromOrders(
       tableId,
       tableName,
       issuedByUserId,
+      ...(issuedAt
+        ? { issuedAt, createdAt: issuedAt, updatedAt: issuedAt }
+        : {}),
+      isDemo,
       customerName: customer.customerName,
       customerEmail: customer.customerEmail || null,
       customerPhone: customer.customerPhone || null,
