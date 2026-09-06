@@ -63,6 +63,7 @@ import {
   toastSuccessMessage
 } from '~/lib/toast-message'
 import { FileUpload } from '../../../../../../components/file-upload'
+import { DemoDataSection } from './demo-data-section'
 import { TransferOwnershipDialog } from './transfer-ownership-dialog'
 
 type RestaurantSettings = UpdateRestaurantSettingsForm & {
@@ -590,6 +591,10 @@ export function RestaurantSettingsForm({
           )}
         />
       </Section>
+
+      {restaurant.isOwner ? (
+        <DemoDataSection restaurantId={restaurant.id} />
+      ) : null}
 
       {restaurant.isOwner ? (
         <section className="border-border bg-card rounded-lg border shadow-sm">
