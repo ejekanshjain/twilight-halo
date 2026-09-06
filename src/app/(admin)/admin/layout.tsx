@@ -3,7 +3,6 @@ import { notFound, redirect } from 'next/navigation'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import { AdminHeader } from '~/app/(admin)/admin/_components/admin-header'
 import { AdminSidebar } from '~/app/(admin)/admin/_components/admin-sidebar'
-import { ImpersonationBanner } from '~/components/impersonation-banner'
 import { SidebarInset, SidebarProvider } from '~/components/ui/sidebar'
 import { getAuthSession } from '~/lib/auth'
 import { siteConfig } from '~/lib/siteConfig'
@@ -35,7 +34,6 @@ export default async function Layout({
           isSuperAdmin={authSession.isSuperAdmin}
         />
         <SidebarInset>
-          {authSession.session.impersonatedBy ? <ImpersonationBanner /> : null}
           <AdminHeader
             user={{
               name: authSession.user?.name,
@@ -43,6 +41,7 @@ export default async function Layout({
               image: authSession.user?.image
             }}
             isSuperAdmin={authSession.isSuperAdmin}
+            isImpersonating={!!authSession.session.impersonatedBy}
           />
           <div className="flex flex-1 flex-col gap-4 p-4">{children}</div>
         </SidebarInset>

@@ -2,7 +2,6 @@ import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import { ErrorDisplay } from '~/components/error'
-import { ImpersonationBanner } from '~/components/impersonation-banner'
 import { SidebarInset, SidebarProvider } from '~/components/ui/sidebar'
 import { getAuthSession } from '~/lib/auth'
 import { sanitizeCallbackUrl } from '~/lib/callback-url'
@@ -45,8 +44,12 @@ export default async function AppLayout({
       <SidebarProvider defaultOpen={defaultOpen}>
         <AppSidebar restaurants={restaurants.data} />
         <SidebarInset>
-          {authSession.session.impersonatedBy ? <ImpersonationBanner /> : null}
-          <AppHeader user={authSession.user} restaurants={restaurants.data} />
+          <AppHeader
+            user={authSession.user}
+            restaurants={restaurants.data}
+            isSuperAdmin={authSession.isSuperAdmin}
+            isImpersonating={!!authSession.session.impersonatedBy}
+          />
           <div className="flex flex-1 flex-col gap-4 p-4">{children}</div>
         </SidebarInset>
       </SidebarProvider>

@@ -1,11 +1,12 @@
 'use server'
 
-import { and, count, eq } from 'drizzle-orm'
+import { and, asc, count, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '~/db'
 import {
   cartItemAddOnsTable,
   cartItemsTable,
+  menuItemAddOnGroupsTable,
   menuItemAddOnsTable,
   menuItemsTable,
   restaurantsTable
@@ -89,9 +90,11 @@ export const addToCart = actionClient
                       name: true,
                       price: true,
                       isAvailable: true
-                    }
+                    },
+                    orderBy: asc(menuItemAddOnsTable.sortOrder)
                   }
-                }
+                },
+                orderBy: asc(menuItemAddOnGroupsTable.sortOrder)
               }
             }
           }),

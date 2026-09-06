@@ -188,6 +188,31 @@ describe('order totals at the currency scale', () => {
     expect(amounts.map(a => a.slice(0, 4))).toEqual(['2.38', '2.38'])
   })
 
+  test('tax rows come back in the order the tax class defines', async () => {
+    const ws = await fx.workspace({ plan: 'pro', restaurant: restaurants.IN })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+    await taxItem(ws, ops.menuItem.id, {
+      name: 'GST 5%',
+      includedInPrice: true,
+      rates: [
+        { name: 'CGST', rate: 2.5 },
+        { name: 'SGST', rate: 2.5 }
+      ]
+    })
+
+    const order = await guestCheckout(ws, ops.table.id, [
+      { itemId: ops.menuItem.id, quantity: 1 }
+    ])
+    expectData(order)
+    const detail = await orderDetail(ws, order.data.id)
+
+    // The order detail page prints these as it receives them, so the query has
+    // to name the order rather than take whatever Postgres returns.
+    const rates = detail.items[0]!.taxRates
+    expect(rates.map(rate => rate.name)).toEqual(['CGST', 'SGST'])
+    expect(rates.map(rate => rate.sortOrder)).toEqual([0, 1])
+  })
+
   test('KWD staff order with an add-on keeps three decimals on every row', async () => {
     const ws = await fx.workspace({ plan: 'pro', restaurant: restaurants.KW })
     const ops = await fx.ops(ws.restaurant, { menuPrice: '1.250' })

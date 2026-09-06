@@ -1,9 +1,10 @@
 import 'server-only'
 
-import { inArray } from 'drizzle-orm'
+import { asc, inArray } from 'drizzle-orm'
 import type { db, DbTx } from '~/db'
 import {
   salesOrderItemAddOnsTable,
+  salesOrderItemDiscountsTable,
   salesOrderItemsTable,
   salesOrderItemTaxRatesTable,
   salesOrdersTable,
@@ -317,4 +318,29 @@ export async function createOrder(tx: DbTx, params: CreateOrderParams) {
     /** Each written line with the id it carries, for callers that invoice it. */
     items: items.map(({ id, calc }) => ({ id, ...calc.line }))
   }
+}
+
+/**
+ * Read ordering for an order's lines and their child rows.
+ *
+ * Postgres returns rows in whatever order suits it unless the query says
+ * otherwise, so anything that renders or aggregates these has to name the order
+ * it wants. Tax and discount rows carry `sortOrder` for exactly this; lines and
+ * add-ons have no such column, so they fall back to when they were written,
+ * with the id as a tiebreak so the result is stable across reads.
+ */
+export const orderedOrderItems = [
+  asc(salesOrderItemsTable.createdAt),
+  asc(salesOrderItemsTable.id)
+]
+
+export const withOrderedOrderItemRows = {
+  addOns: {
+    orderBy: [
+      asc(salesOrderItemAddOnsTable.createdAt),
+      asc(salesOrderItemAddOnsTable.id)
+    ]
+  },
+  discounts: { orderBy: [asc(salesOrderItemDiscountsTable.sortOrder)] },
+  taxRates: { orderBy: [asc(salesOrderItemTaxRatesTable.sortOrder)] }
 }

@@ -23,6 +23,16 @@ import {
 } from '~/app/(app)/actions/orders'
 import { useRestaurantContext } from '~/app/(app)/app/_components/restaurant-context'
 import { PageHeading } from '~/components/page-heading'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from '~/components/ui/alert-dialog'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
@@ -74,6 +84,8 @@ export function OrderDetailClient({
   const queryClient = useQueryClient()
 
   const [isEditing, setIsEditing] = useState(false)
+  // Cancelling cannot be undone, so it asks first. Same rule as the live board.
+  const [cancelOpen, setCancelOpen] = useState(false)
   const [editQuantities, setEditQuantities] = useState<Record<string, number>>(
     {}
   )
@@ -305,15 +317,45 @@ export function OrderDetailClient({
               </Button>
             )}
             {['pending', 'preparing'].includes(order.status) && (
-              <Button
-                size="sm"
-                variant="ghost"
-                className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                onClick={() => handleStatusUpdate('cancelled')}
-                disabled={isUpdatingStatus}
-              >
-                Cancel order
-              </Button>
+              <>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                  onClick={() => setCancelOpen(true)}
+                  disabled={isUpdatingStatus}
+                >
+                  Cancel order
+                </Button>
+                <AlertDialog open={cancelOpen} onOpenChange={setCancelOpen}>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Cancel Order?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This cancels order{' '}
+                        <span className="text-foreground font-medium">
+                          #{order.orderNumber}
+                        </span>
+                        . The kitchen stops work on it and it cannot be
+                        reopened. A cancelled order still counts towards your
+                        monthly order limit.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Keep order</AlertDialogCancel>
+                      <AlertDialogAction
+                        variant="destructive"
+                        onClick={() => {
+                          setCancelOpen(false)
+                          handleStatusUpdate('cancelled')
+                        }}
+                      >
+                        Yes, cancel order
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </>
             )}
           </div>
         </div>

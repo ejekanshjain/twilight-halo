@@ -20,6 +20,8 @@ type DashboardHeaderProps = {
   actions?: ReactNode
   fallbackName?: string
   fallbackInitials?: string
+  isSuperAdmin?: boolean
+  isImpersonating?: boolean
 }
 
 export function DashboardHeader({
@@ -27,7 +29,9 @@ export function DashboardHeader({
   search,
   actions,
   fallbackName,
-  fallbackInitials
+  fallbackInitials,
+  isSuperAdmin,
+  isImpersonating
 }: DashboardHeaderProps) {
   return (
     <header className="bg-background sticky top-0 z-50 flex h-14 shrink-0 items-center gap-2 border-b px-4">
@@ -57,6 +61,8 @@ export function DashboardHeader({
           user={user}
           fallbackName={fallbackName}
           fallbackInitials={fallbackInitials}
+          isSuperAdmin={isSuperAdmin}
+          isImpersonating={isImpersonating}
         />
       </div>
     </header>

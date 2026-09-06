@@ -14,6 +14,17 @@ import {
   X
 } from 'lucide-react'
 import Link from 'next/link'
+import { useState } from 'react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from '~/components/ui/alert-dialog'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Card } from '~/components/ui/card'
@@ -125,6 +136,10 @@ export function LiveOrderBoard({
   emptyDescription?: string
   onStatusUpdate: (orderId: string, status: LiveOrderStatus) => void
 }) {
+  // Cancelling is one click away from Prepare on a busy pass, and it cannot be
+  // undone, so it asks first.
+  const [cancelTarget, setCancelTarget] = useState<LiveOrder | null>(null)
+
   const grouped = statuses.reduce(
     (acc, status) => {
       acc[status] = orders.filter(order => order.status === status)
@@ -348,9 +363,7 @@ export function LiveOrderBoard({
                                   size="sm"
                                   variant="ghost"
                                   className="text-destructive hover:text-destructive hover:bg-destructive/10 h-7 w-7 px-0"
-                                  onClick={() =>
-                                    onStatusUpdate(order.id, 'cancelled')
-                                  }
+                                  onClick={() => setCancelTarget(order)}
                                   disabled={isUpdating}
                                   title="Cancel order"
                                 >
@@ -425,6 +438,40 @@ export function LiveOrderBoard({
           })}
         </div>
       )}
+
+      <AlertDialog
+        open={cancelTarget !== null}
+        onOpenChange={open => {
+          if (!open) setCancelTarget(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cancel Order?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This cancels order{' '}
+              <span className="text-foreground font-medium">
+                #{cancelTarget?.orderNumber}
+              </span>
+              {cancelTarget?.table ? ` on ${cancelTarget.table.name}` : ''}. The
+              kitchen stops work on it and it cannot be reopened. A cancelled
+              order still counts towards your monthly order limit.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep order</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                if (cancelTarget) onStatusUpdate(cancelTarget.id, 'cancelled')
+                setCancelTarget(null)
+              }}
+            >
+              Yes, cancel order
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

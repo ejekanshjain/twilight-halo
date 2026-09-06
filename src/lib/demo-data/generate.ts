@@ -1,12 +1,14 @@
 import 'server-only'
 
-import { and, count, eq, isNull } from 'drizzle-orm'
+import { and, asc, count, eq, isNull } from 'drizzle-orm'
 import type { DbTx } from '~/db'
 import {
   cartItemAddOnsTable,
   cartItemsTable,
   cartsTable,
   guestSessionsTable,
+  menuItemAddOnGroupsTable,
+  menuItemAddOnsTable,
   menuItemsTable,
   orderReviewsTable,
   restaurantsTable,
@@ -229,9 +231,13 @@ export async function generateDemoData(
         },
         with: {
           addOns: {
-            columns: { id: true, name: true, price: true, isAvailable: true }
+            columns: { id: true, name: true, price: true, isAvailable: true },
+            orderBy: asc(menuItemAddOnsTable.sortOrder)
           }
-        }
+        },
+        // The seeded picker walks these in order, so a run is only repeatable
+        // if the rows arrive in one.
+        orderBy: asc(menuItemAddOnGroupsTable.sortOrder)
       }
     }
   })

@@ -1,7 +1,7 @@
 import 'server-only'
 
 import type Decimal from 'decimal.js'
-import { and, eq, isNull, ne } from 'drizzle-orm'
+import { and, asc, eq, isNull, ne } from 'drizzle-orm'
 import type { DbTx } from '~/db'
 import {
   invoiceItemAddOnsTable,
@@ -660,4 +660,28 @@ export function customerKey(order: {
     (order.customerPhone ?? '').trim(),
     (order.customerTaxNumber ?? '').trim().toLowerCase()
   ].join('|')
+}
+
+/**
+ * Read ordering for an invoice's lines and their child rows.
+ *
+ * Same rule as `~/lib/orders`: nothing that reaches a page or a total may rely
+ * on the order Postgres happens to return rows in. Tax and discount rows sort
+ * by the `sortOrder` they were written with; lines and add-ons have no such
+ * column and fall back to insertion order with the id as a stable tiebreak.
+ */
+export const orderedInvoiceItems = [
+  asc(invoiceItemsTable.createdAt),
+  asc(invoiceItemsTable.id)
+]
+
+export const withOrderedInvoiceItemRows = {
+  addOns: {
+    orderBy: [
+      asc(invoiceItemAddOnsTable.createdAt),
+      asc(invoiceItemAddOnsTable.id)
+    ]
+  },
+  discounts: { orderBy: [asc(invoiceItemDiscountsTable.sortOrder)] },
+  taxRates: { orderBy: [asc(invoiceItemTaxRatesTable.sortOrder)] }
 }

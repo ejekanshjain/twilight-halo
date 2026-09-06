@@ -21,14 +21,23 @@ type AppHeaderProps = {
     image?: string | null
   }
   restaurants: Restaurant[]
+  isSuperAdmin: boolean
+  isImpersonating: boolean
 }
 
-export function AppHeader({ user, restaurants }: AppHeaderProps) {
+export function AppHeader({
+  user,
+  restaurants,
+  isSuperAdmin,
+  isImpersonating
+}: AppHeaderProps) {
   const docsHref = useDocsFromHref()
 
   return (
     <DashboardHeader
       user={user}
+      isSuperAdmin={isSuperAdmin}
+      isImpersonating={isImpersonating}
       search={<AppSearch restaurants={restaurants} />}
       actions={
         <>

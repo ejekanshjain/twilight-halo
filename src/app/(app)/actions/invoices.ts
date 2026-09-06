@@ -36,11 +36,14 @@ import {
   deriveBalanceDue,
   lockInvoice,
   lockInvoiceThenPayment,
+  orderedInvoiceItems,
   voidInvoice,
+  withOrderedInvoiceItemRows,
   type CustomerSnapshot,
   type OrderForInvoice
 } from '~/lib/invoices'
 import { money, moneyString } from '~/lib/money'
+import { orderedOrderItems, withOrderedOrderItemRows } from '~/lib/orders'
 import { recordPayment, refundPayment, voidPayment } from '~/lib/payments'
 import { assertInvoicingEnabled } from '~/lib/plan-limits'
 import {
@@ -132,11 +135,8 @@ async function loadOrdersForInvoice(
     ),
     with: {
       items: {
-        with: {
-          addOns: true,
-          discounts: true,
-          taxRates: true
-        }
+        with: withOrderedOrderItemRows,
+        orderBy: orderedOrderItems
       },
       invoiceOrders: {
         where: isNull(invoiceOrdersTable.releasedAt),
@@ -289,11 +289,8 @@ export const getInvoiceByIdAction = authActionClient
           ),
           with: {
             items: {
-              with: {
-                addOns: true,
-                discounts: true,
-                taxRates: true
-              }
+              with: withOrderedInvoiceItemRows,
+              orderBy: orderedInvoiceItems
             },
             taxSummary: {
               orderBy: asc(invoiceTaxSummaryTable.sortOrder)
@@ -474,11 +471,8 @@ export const previewSessionCloseAction = authActionClient
             ),
           with: {
             items: {
-              with: {
-                addOns: true,
-                discounts: true,
-                taxRates: true
-              }
+              with: withOrderedOrderItemRows,
+              orderBy: orderedOrderItems
             }
           },
           orderBy: asc(salesOrdersTable.createdAt)
@@ -754,11 +748,8 @@ export const closeTableSessionWithInvoiceAction = authActionClient
                 where: inArray(salesOrdersTable.id, billableIds),
                 with: {
                   items: {
-                    with: {
-                      addOns: true,
-                      discounts: true,
-                      taxRates: true
-                    }
+                    with: withOrderedOrderItemRows,
+                    orderBy: orderedOrderItems
                   },
                   invoiceOrders: {
                     where: isNull(invoiceOrdersTable.releasedAt),

@@ -354,9 +354,11 @@ export const createSessionOrderAction = authActionClient
                     name: true,
                     price: true,
                     isAvailable: true
-                  }
+                  },
+                  orderBy: asc(menuItemAddOnsTable.sortOrder)
                 }
-              }
+              },
+              orderBy: asc(menuItemAddOnGroupsTable.sortOrder)
             }
           }
         })

@@ -30,7 +30,11 @@ import {
   MAX_ORDER_ITEMS
 } from '~/lib/constants'
 import { AppError, AppErrorCode } from '~/lib/errors'
-import { orderHeaderTotals } from '~/lib/orders'
+import {
+  orderedOrderItems,
+  orderHeaderTotals,
+  withOrderedOrderItemRows
+} from '~/lib/orders'
 import {
   assertCanOperateRestaurant,
   assertMember
@@ -152,11 +156,8 @@ export const getOrdersAction = authActionClient
               }
             },
             items: {
-              with: {
-                addOns: true,
-                discounts: true,
-                taxRates: true
-              }
+              with: withOrderedOrderItemRows,
+              orderBy: orderedOrderItems
             }
           },
           limit,
@@ -284,11 +285,8 @@ export const getOrderByIdAction = authActionClient
               columns: { rating: true, comment: true, createdAt: true }
             },
             items: {
-              with: {
-                addOns: true,
-                discounts: true,
-                taxRates: true
-              }
+              with: withOrderedOrderItemRows,
+              orderBy: orderedOrderItems
             },
             invoiceOrders: {
               columns: {
