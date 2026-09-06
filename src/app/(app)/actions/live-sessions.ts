@@ -9,14 +9,9 @@ import {
   menuItemsTable,
   restaurantTableSessionsTable,
   restaurantTablesTable,
-  salesOrderItemAddOnsTable,
-  salesOrderItemsTable,
-  salesOrderItemTaxRatesTable,
-  salesOrdersTable,
-  taxRatesTable
+  salesOrdersTable
 } from '~/db/schema'
 import { resolveAddOnSelection } from '~/lib/add-ons'
-import { calculate, type CalcItem } from '~/lib/calculation'
 import {
   MAX_LINE_ITEM_ADD_ONS,
   MAX_ORDER_ITEM_QUANTITY,
@@ -25,6 +20,12 @@ import {
 import { currencyDigits } from '~/lib/currency'
 import { AppError, AppErrorCode } from '~/lib/errors'
 import { money } from '~/lib/money'
+import {
+  createOrder,
+  loadTaxRatesByClass,
+  taxTreatmentFor,
+  type OrderLine
+} from '~/lib/orders'
 import { assertOrderQuota } from '~/lib/plan-limits'
 import {
   assertCanOperateRestaurant,
@@ -377,26 +378,12 @@ export const createSessionOrderAction = authActionClient
           )
         )
 
-        const allTaxRates = taxClassIds.length
-          ? await db.query.taxRatesTable.findMany({
-              where: inArray(taxRatesTable.taxClassId, taxClassIds),
-              with: { taxClass: true }
-            })
-          : []
-
-        const taxRatesByClassId = allTaxRates.reduce(
-          (acc, rate) => {
-            if (!acc[rate.taxClassId]) acc[rate.taxClassId] = []
-            acc[rate.taxClassId]!.push(rate)
-            return acc
-          },
-          {} as Record<string, typeof allTaxRates>
-        )
+        const taxRatesByClass = await loadTaxRatesByClass(db, taxClassIds)
 
         // Each input entry is its own order line: the same menu item with a
         // different add-on selection is stored separately. The combined item +
         // add-on price is what gets persisted as the line's unit price.
-        const orderLines = items.map((line, index) => {
+        const lines: OrderLine[] = items.map(line => {
           const menuItem = menuItemById.get(line.menuItemId)
           if (!menuItem) {
             throw new AppError(
@@ -414,48 +401,24 @@ export const createSessionOrderAction = authActionClient
             throw new AppError(AppErrorCode.BAD_REQUEST, resolution.reason)
           }
 
-          const unitPrice = money(menuItem.price)
-            .add(resolution.addOnPriceTotal)
-            .toString()
-
-          const rates =
-            menuItem.isTaxable && menuItem.taxClassId
-              ? taxRatesByClassId[menuItem.taxClassId] || []
-              : []
-          const isInclusive = rates[0]?.taxClass.includedInPrice ?? false
-
-          const calcItem: CalcItem = {
-            id: String(index),
-            price: unitPrice,
+          return {
+            menuItemId: menuItem.id,
+            itemName: menuItem.name,
+            categoryName: menuItem.category?.name ?? null,
             quantity: line.quantity,
-            discounts: [],
-            taxCalculationType: isInclusive ? 'inclusive' : 'exclusive',
-            taxRates: rates.map(rate => ({
-              sortOrder: rate.priority,
-              name: rate.name,
-              rate: rate.rate,
-              exemptionType: 'none' as const,
-              exemptionValue: '0'
+            unitPrice: money(menuItem.price)
+              .add(resolution.addOnPriceTotal)
+              .toString(),
+            isTaxable: menuItem.isTaxable,
+            taxClassId: menuItem.taxClassId,
+            ...taxTreatmentFor(menuItem, taxRatesByClass),
+            addOns: resolution.addOns.map(addOn => ({
+              addOnId: addOn.addOnId,
+              addOnName: addOn.name,
+              unitPrice: addOn.price
             }))
           }
-
-          return {
-            menuItem,
-            quantity: line.quantity,
-            unitPrice,
-            addOns: resolution.addOns,
-            calcItem
-          }
         })
-
-        const { overall, itemsWithTotal } = calculate(
-          orderLines.map(line => line.calcItem),
-          {
-            currencyCode: session.restaurant.currencyCode,
-            taxRounding: session.restaurant.taxRounding,
-            roundingMode: session.restaurant.roundingMode
-          }
-        )
 
         return db.transaction(async tx => {
           const [lockedSession] = await tx
@@ -478,88 +441,27 @@ export const createSessionOrderAction = authActionClient
             )
           }
 
-          const [order] = await tx
-            .insert(salesOrdersTable)
-            .values({
-              restaurantId,
-              tableId: session.tableId,
-              sessionId,
-              source: 'staff',
-              customerName:
+          const order = await createOrder(tx, {
+            restaurantId,
+            tableId: session.tableId,
+            sessionId,
+            source: 'staff',
+            customer: {
+              name:
                 parsedInput.customerName?.trim() ||
                 `${session.table.name} guest`,
-              customerPhone: parsedInput.customerPhone || null,
-              customerNotes: parsedInput.customerNotes || null,
+              phone: parsedInput.customerPhone || null,
+              notes: parsedInput.customerNotes || null
+            },
+            pricing: {
               currencyCode: session.restaurant.currencyCode,
               taxRounding: session.restaurant.taxRounding,
-              roundingMode: session.restaurant.roundingMode,
-              itemSubtotal: overall.item.subtotal,
-              itemTotalDiscount: overall.item.totalDiscount,
-              itemTotalTax: overall.item.totalTax,
-              subTotal: overall.item.subtotal,
-              totalDiscount: overall.item.totalDiscount,
-              totalTax: overall.item.totalTax,
-              total: overall.total
-            })
-            .returning({
-              id: salesOrdersTable.id,
-              orderNumber: salesOrdersTable.orderNumber
-            })
+              roundingMode: session.restaurant.roundingMode
+            },
+            lines
+          })
 
-          if (!order)
-            throw new AppError(AppErrorCode.INTERNAL, 'Failed to create order.')
-
-          for (let i = 0; i < orderLines.length; i++) {
-            const line = orderLines[i]!
-            const calcItem = itemsWithTotal[i]!
-
-            const [orderItem] = await tx
-              .insert(salesOrderItemsTable)
-              .values({
-                salesOrderId: order.id,
-                menuItemId: line.menuItem.id,
-                itemName: line.menuItem.name,
-                categoryName: line.menuItem.category?.name ?? null,
-                quantity: line.quantity,
-                unitPrice: line.unitPrice,
-                isTaxable: line.menuItem.isTaxable,
-                taxClassId: line.menuItem.taxClassId,
-                taxCalculationType: calcItem.taxCalculationType,
-                subtotal: calcItem.subtotal,
-                totalDiscount: calcItem.totalDiscount,
-                totalTax: calcItem.totalTax,
-                total: calcItem.total
-              })
-              .returning({ id: salesOrderItemsTable.id })
-
-            if (!orderItem)
-              throw new AppError(
-                AppErrorCode.INTERNAL,
-                'Failed to create order item.'
-              )
-
-            if (line.addOns.length) {
-              await tx.insert(salesOrderItemAddOnsTable).values(
-                line.addOns.map(addOn => ({
-                  salesOrderItemId: orderItem.id,
-                  addOnId: addOn.addOnId,
-                  addOnName: addOn.name,
-                  unitPrice: addOn.price
-                }))
-              )
-            }
-
-            if (calcItem.taxComponents.length) {
-              await tx.insert(salesOrderItemTaxRatesTable).values(
-                calcItem.taxComponents.map(component => ({
-                  ...component,
-                  salesOrderItemId: orderItem.id
-                }))
-              )
-            }
-          }
-
-          return order
+          return { id: order.id, orderNumber: order.orderNumber }
         })
       }
     )

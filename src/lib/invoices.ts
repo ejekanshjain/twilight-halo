@@ -1,7 +1,7 @@
 import 'server-only'
 
 import type Decimal from 'decimal.js'
-import { and, eq, ne } from 'drizzle-orm'
+import { and, eq, isNull, ne } from 'drizzle-orm'
 import type { DbTx } from '~/db'
 import {
   invoiceItemAddOnsTable,
@@ -138,6 +138,37 @@ export async function recomputeInvoicePaymentCaches(
     ),
     refundStatus: deriveRefundStatus(amountPaidStr, amountRefundedStr, digits)
   }
+}
+
+/**
+ * Recompute an invoice's payment caches and write them back.
+ *
+ * Every path that touches money on an invoice ends here: recording a payment,
+ * refunding one, voiding one, and voiding the invoice itself. Keeping the read
+ * and the write together is what stops one of them from drifting.
+ */
+export async function applyInvoicePaymentCaches(
+  tx: DbTx,
+  invoice: { id: string; total: string; currencyCode: string }
+): Promise<InvoicePaymentCaches> {
+  const caches = await recomputeInvoicePaymentCaches(
+    tx,
+    invoice.id,
+    invoice.total,
+    invoice.currencyCode
+  )
+
+  await tx
+    .update(invoicesTable)
+    .set({
+      amountPaid: caches.amountPaid,
+      amountRefunded: caches.amountRefunded,
+      settlementStatus: caches.settlementStatus,
+      refundStatus: caches.refundStatus
+    })
+    .where(eq(invoicesTable.id, invoice.id))
+
+  return caches
 }
 
 /**
@@ -538,6 +569,82 @@ export async function createInvoiceFromOrders(
   }
 
   return invoice
+}
+
+/**
+ * Void an issued invoice and release the orders on it.
+ *
+ * Terminal: `voidedAt`, `voidedByUserId`, and `voidReason` are written once and
+ * never edited. `amountRefunded` and `refundStatus` are deliberately preserved,
+ * since money that was actually returned stays on the record.
+ *
+ * `payments` is the invoice's payment rows, which the caller has locked. Every
+ * one of them must already be settled: a payment still holding money is voided
+ * or refunded first, so voiding never makes a balance disappear.
+ */
+export async function voidInvoice(
+  tx: DbTx,
+  params: {
+    invoice: Pick<
+      typeof invoicesTable.$inferSelect,
+      'id' | 'status' | 'amountPaid' | 'currencyCode'
+    >
+    payments: readonly Pick<typeof paymentsTable.$inferSelect, 'status'>[]
+    voidReason: string
+    voidedAt?: Date
+    voidedByUserId: string | null
+  }
+) {
+  const { invoice } = params
+
+  if (invoice.status !== 'issued') {
+    throw new AppError(AppErrorCode.CONFLICT, 'This invoice is already voided.')
+  }
+
+  for (const payment of params.payments) {
+    if (
+      payment.status === 'completed' ||
+      payment.status === 'partially_refunded'
+    ) {
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
+        'Resolve all payments (void mistaken entries or fully refund received money) before voiding this invoice.'
+      )
+    }
+  }
+
+  const digits = currencyDigits(invoice.currencyCode)
+  if (!moneyEq(invoice.amountPaid, 0, digits)) {
+    throw new AppError(
+      AppErrorCode.BAD_REQUEST,
+      'Invoice still has a net amount paid. Fully refund or void payments first.'
+    )
+  }
+
+  const voidedAt = params.voidedAt ?? new Date()
+
+  await tx
+    .update(invoicesTable)
+    .set({
+      status: 'voided',
+      voidedAt,
+      voidedByUserId: params.voidedByUserId,
+      voidReason: params.voidReason,
+      amountPaid: moneyString(0, digits),
+      settlementStatus: 'unpaid',
+      updatedAt: voidedAt
+    })
+    .where(eq(invoicesTable.id, invoice.id))
+
+  await tx
+    .update(invoiceOrdersTable)
+    .set({ releasedAt: voidedAt })
+    .where(
+      and(
+        eq(invoiceOrdersTable.invoiceId, invoice.id),
+        isNull(invoiceOrdersTable.releasedAt)
+      )
+    )
 }
 
 /** Customer fingerprint for detecting differing customer details across orders. */

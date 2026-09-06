@@ -1,40 +1,39 @@
 import 'server-only'
 
-import { and, count, eq, inArray, isNull } from 'drizzle-orm'
+import { and, count, eq, isNull } from 'drizzle-orm'
 import type { DbTx } from '~/db'
 import {
   cartItemAddOnsTable,
   cartItemsTable,
   cartsTable,
   guestSessionsTable,
-  invoiceOrdersTable,
-  invoicesTable,
   menuItemsTable,
   orderReviewsTable,
-  paymentRefundsTable,
-  paymentsTable,
   restaurantsTable,
   restaurantTableSessionsTable,
   restaurantTablesTable,
-  salesOrderItemAddOnsTable,
-  salesOrderItemsTable,
-  salesOrderItemTaxRatesTable,
   salesOrdersTable,
   subscriptionsTable,
-  taxRatesTable,
   type salesOrderStatusEnum
 } from '~/db/schema'
 import { resolveAddOnSelection, type AddOnGroup } from '~/lib/add-ons'
-import { calculate, type CalcItem } from '~/lib/calculation'
 import { currencyDigits } from '~/lib/currency'
 import { AppError, AppErrorCode } from '~/lib/errors'
 import {
   createInvoiceFromOrders,
-  recomputeInvoicePaymentCaches,
+  voidInvoice,
   type OrderForInvoice,
   type RestaurantSnapshot
 } from '~/lib/invoices'
 import { money, moneyGt, moneyString, roundMoney } from '~/lib/money'
+import {
+  createOrder,
+  loadTaxRatesByClass,
+  taxTreatmentFor,
+  type OrderLine,
+  type TaxClassRates
+} from '~/lib/orders'
+import { recordPayment, refundPayment, voidPayment } from '~/lib/payments'
 import { activePlanAssignmentWhere } from '~/lib/plan-assignments'
 import { resolveTimeZone, startOfDaysAgoInTimeZone } from '~/lib/timezone'
 import {
@@ -81,6 +80,11 @@ import { createRandom, hashSeed, type Random } from './random'
  * items offer, taxes a line only when the item carries a tax class, and skips
  * invoices, payments, and refunds when the plan has no invoicing. Add a feature
  * to the platform, then teach this file to exercise it.
+ *
+ * Every row goes through the same writers the product uses: `createOrder`,
+ * `createInvoiceFromOrders`, `recordPayment`, `refundPayment`, and
+ * `voidPayment`. Sample data therefore obeys the same invariants as real
+ * trading, and a rule added to one of those writers reaches this file for free.
  */
 
 const MINUTE_MS = 60_000
@@ -108,13 +112,6 @@ type DemoMenuItem = {
   addOnGroups: AddOnGroup[]
 }
 
-type TaxRate = {
-  name: string
-  rate: string
-  priority: number
-  includedInPrice: boolean
-}
-
 type GenerationContext = {
   tx: DbTx
   random: Random
@@ -122,7 +119,7 @@ type GenerationContext = {
   actorUserId: string
   digits: number
   menuItems: DemoMenuItem[]
-  ratesByTaxClassId: Map<string, TaxRate[]>
+  taxRatesByClass: Map<string, TaxClassRates>
   restaurant: {
     id: string
     currencyCode: string
@@ -254,24 +251,7 @@ export async function generateDemoData(
     )
   )
 
-  const rateRows = taxClassIds.length
-    ? await tx.query.taxRatesTable.findMany({
-        where: inArray(taxRatesTable.taxClassId, taxClassIds),
-        with: { taxClass: { columns: { includedInPrice: true } } }
-      })
-    : []
-
-  const ratesByTaxClassId = new Map<string, TaxRate[]>()
-  for (const row of rateRows) {
-    const rates = ratesByTaxClassId.get(row.taxClassId) ?? []
-    rates.push({
-      name: row.name,
-      rate: row.rate,
-      priority: row.priority,
-      includedInPrice: row.taxClass.includedInPrice
-    })
-    ratesByTaxClassId.set(row.taxClassId, rates)
-  }
+  const taxRatesByClass = await loadTaxRatesByClass(tx, taxClassIds)
 
   // Invoicing is a plan feature. Without it a run stops at orders, which is
   // what the restaurant itself would see.
@@ -304,7 +284,7 @@ export async function generateDemoData(
     actorUserId,
     digits: currencyDigits(restaurant.currencyCode),
     menuItems: menuRows,
-    ratesByTaxClassId,
+    taxRatesByClass,
     restaurant: {
       id: restaurant.id,
       currencyCode: restaurant.currencyCode,
@@ -646,29 +626,22 @@ async function fillCart(context: GenerationContext, cartId: string) {
       .insert(cartItemsTable)
       .values({
         cartId,
-        menuItemId: line.item.id,
+        menuItemId: line.menuItemId!,
         quantity: line.quantity
       })
       .returning({ id: cartItemsTable.id })
 
     if (row && line.addOns.length) {
       await tx.insert(cartItemAddOnsTable).values(
-        line.addOns.map(addOn => ({
-          cartItemId: row.id,
-          addOnId: addOn.addOnId
-        }))
+        line.addOns
+          .filter(addOn => addOn.addOnId)
+          .map(addOn => ({
+            cartItemId: row.id,
+            addOnId: addOn.addOnId!
+          }))
       )
     }
   }
-}
-
-type DemoLine = {
-  item: DemoMenuItem
-  quantity: number
-  unitPrice: string
-  addOns: { addOnId: string; name: string; price: string }[]
-  taxRates: TaxRate[]
-  inclusive: boolean
 }
 
 /**
@@ -705,9 +678,9 @@ function pickAddOnIds(groups: AddOnGroup[], random: Random): string[] {
 }
 
 /** Build up to `count` order lines from the restaurant's own menu. */
-function buildLines(context: GenerationContext, count: number): DemoLine[] {
-  const { random, digits, menuItems, ratesByTaxClassId } = context
-  const lines: DemoLine[] = []
+function buildLines(context: GenerationContext, count: number): OrderLine[] {
+  const { random, digits, menuItems, taxRatesByClass } = context
+  const lines: OrderLine[] = []
 
   for (const item of random.sample(menuItems, count)) {
     const resolution = resolveAddOnSelection(
@@ -719,29 +692,32 @@ function buildLines(context: GenerationContext, count: number): DemoLine[] {
     // price below the currency scale) is skipped rather than half-ordered.
     if (!resolution.valid) continue
 
-    const rates =
-      item.isTaxable && item.taxClassId
-        ? (ratesByTaxClassId.get(item.taxClassId) ?? [])
-        : []
-
     lines.push({
-      item,
+      menuItemId: item.id,
+      itemName: item.name,
+      categoryName: item.category?.name ?? null,
       quantity: random.int(DEMO_MIN_LINE_QUANTITY, DEMO_MAX_LINE_QUANTITY),
       unitPrice: money(item.price).add(resolution.addOnPriceTotal).toString(),
+      isTaxable: item.isTaxable,
+      taxClassId: item.taxClassId,
+      ...taxTreatmentFor(item, taxRatesByClass),
       addOns: resolution.addOns.map(addOn => ({
         addOnId: addOn.addOnId,
-        name: addOn.name,
-        price: addOn.price
-      })),
-      taxRates: rates,
-      inclusive: rates[0]?.includedInPrice ?? false
+        addOnName: addOn.name,
+        unitPrice: addOn.price
+      }))
     })
   }
 
   return lines
 }
 
-/** Write one order with its lines, add-ons, and per-rate tax rows. */
+/**
+ * Write one order through the shared order writer.
+ *
+ * Returns it in the shape the invoice builder consumes, or null when the menu
+ * offered nothing that could be ordered.
+ */
 async function insertOrder(
   context: GenerationContext,
   request: OrderRequest
@@ -757,123 +733,33 @@ async function insertOrder(
   )
   if (!lines.length) return null
 
-  const calcItems: CalcItem[] = lines.map((line, index) => ({
-    id: String(index),
-    price: line.unitPrice,
-    quantity: line.quantity,
-    discounts: [],
-    taxCalculationType: line.inclusive ? 'inclusive' : 'exclusive',
-    taxRates: line.taxRates.map(rate => ({
-      sortOrder: rate.priority,
-      name: rate.name,
-      rate: rate.rate,
-      exemptionType: 'none' as const,
-      exemptionValue: '0'
-    }))
-  }))
-
-  const { overall, itemsWithTotal } = calculate(calcItems, {
-    currencyCode: restaurant.currencyCode,
-    taxRounding: restaurant.taxRounding,
-    roundingMode: restaurant.roundingMode
-  })
-
   const cancelled = request.status === 'cancelled'
-  const [order] = await tx
-    .insert(salesOrdersTable)
-    .values({
-      restaurantId: restaurant.id,
-      tableId: request.tableId,
-      sessionId: request.sessionId,
-      cartId: request.cartId,
-      guestSessionId: request.guestSessionId,
-      status: request.status,
-      source: request.source,
-      cancelledAt: cancelled ? request.createdAt : null,
-      cancelledByUserId: cancelled ? context.actorUserId : null,
-      cancellationReason: cancelled
-        ? random.pick(DEMO_CANCELLATION_REASONS)
-        : null,
-      customerName: request.customerName,
-      customerEmail: request.customerEmail,
-      customerPhone: request.customerPhone,
-      customerNotes: request.customerNotes,
-      currencyCode: restaurant.currencyCode,
-      taxRounding: restaurant.taxRounding,
-      roundingMode: restaurant.roundingMode,
-      itemSubtotal: overall.item.subtotal,
-      itemTotalDiscount: overall.item.totalDiscount,
-      itemTotalTax: overall.item.totalTax,
-      subTotal: overall.item.subtotal,
-      totalDiscount: overall.item.totalDiscount,
-      totalTax: overall.item.totalTax,
-      total: overall.total,
-      isDemo: true,
-      createdAt: request.createdAt,
-      updatedAt: request.createdAt
-    })
-    .returning({
-      id: salesOrdersTable.id,
-      orderNumber: salesOrdersTable.orderNumber
-    })
-
-  if (!order) {
-    throw new AppError(
-      AppErrorCode.INTERNAL,
-      'Sample data could not create an order.'
-    )
-  }
-
-  const itemRows = await tx
-    .insert(salesOrderItemsTable)
-    .values(
-      lines.map((line, index) => ({
-        salesOrderId: order.id,
-        menuItemId: line.item.id,
-        itemName: line.item.name,
-        categoryName: line.item.category?.name ?? null,
-        quantity: line.quantity,
-        unitPrice: line.unitPrice,
-        isTaxable: line.taxRates.length > 0,
-        taxClassId: line.taxRates.length ? line.item.taxClassId : null,
-        taxCalculationType: line.inclusive
-          ? ('inclusive' as const)
-          : ('exclusive' as const),
-        subtotal: itemsWithTotal[index]!.subtotal,
-        totalDiscount: itemsWithTotal[index]!.totalDiscount,
-        totalTax: itemsWithTotal[index]!.totalTax,
-        total: itemsWithTotal[index]!.total,
-        createdAt: request.createdAt,
-        updatedAt: request.createdAt
-      }))
-    )
-    .returning({ id: salesOrderItemsTable.id })
-
-  const addOnRows = lines.flatMap((line, index) =>
-    line.addOns.map(addOn => ({
-      salesOrderItemId: itemRows[index]!.id,
-      addOnId: addOn.addOnId,
-      addOnName: addOn.name,
-      unitPrice: addOn.price,
-      createdAt: request.createdAt,
-      updatedAt: request.createdAt
-    }))
-  )
-  if (addOnRows.length) {
-    await tx.insert(salesOrderItemAddOnsTable).values(addOnRows)
-  }
-
-  const taxRows = itemsWithTotal.flatMap((line, index) =>
-    line.taxComponents.map(component => ({
-      ...component,
-      salesOrderItemId: itemRows[index]!.id,
-      createdAt: request.createdAt,
-      updatedAt: request.createdAt
-    }))
-  )
-  if (taxRows.length) {
-    await tx.insert(salesOrderItemTaxRatesTable).values(taxRows)
-  }
+  const order = await createOrder(tx, {
+    restaurantId: restaurant.id,
+    tableId: request.tableId,
+    sessionId: request.sessionId,
+    cartId: request.cartId,
+    guestSessionId: request.guestSessionId,
+    source: request.source,
+    status: request.status,
+    cancellation: cancelled
+      ? {
+          at: request.createdAt,
+          byUserId: context.actorUserId,
+          reason: random.pick(DEMO_CANCELLATION_REASONS)
+        }
+      : undefined,
+    customer: {
+      name: request.customerName,
+      email: request.customerEmail,
+      phone: request.customerPhone,
+      notes: request.customerNotes
+    },
+    pricing: restaurant,
+    lines,
+    createdAt: request.createdAt,
+    isDemo: true
+  })
 
   return {
     id: order.id,
@@ -886,32 +772,22 @@ async function insertOrder(
     customerPhone: request.customerPhone,
     customerTaxNumber: null,
     customerNotes: request.customerNotes,
-    total: overall.total,
+    total: order.total,
     createdAt: request.createdAt,
     guestSessionId: request.guestSessionId,
-    items: lines.map((line, index) => ({
-      id: itemRows[index]!.id,
-      menuItemId: line.item.id,
-      itemName: line.item.name,
-      categoryName: line.item.category?.name ?? null,
-      quantity: line.quantity,
-      unitPrice: line.unitPrice,
-      isTaxable: line.taxRates.length > 0,
-      taxClassId: line.taxRates.length ? line.item.taxClassId : null,
-      taxCalculationType: line.inclusive ? 'inclusive' : 'exclusive',
-      addOns: line.addOns.map(addOn => ({
-        addOnId: addOn.addOnId,
-        addOnName: addOn.name,
-        unitPrice: addOn.price
-      })),
+    items: order.items.map(item => ({
+      id: item.id,
+      menuItemId: item.menuItemId,
+      itemName: item.itemName,
+      categoryName: item.categoryName,
+      quantity: item.quantity,
+      unitPrice: item.unitPrice,
+      isTaxable: item.isTaxable,
+      taxClassId: item.taxClassId,
+      taxCalculationType: item.taxCalculationType,
+      addOns: item.addOns,
       discounts: [],
-      taxRates: line.taxRates.map(rate => ({
-        sortOrder: rate.priority,
-        name: rate.name,
-        rate: rate.rate,
-        exemptionType: 'none' as const,
-        exemptionValue: '0'
-      }))
+      taxRates: item.taxRates
     }))
   }
 }
@@ -967,12 +843,18 @@ async function billSession(
 async function settleInvoice(
   context: GenerationContext,
   input: {
-    invoice: { id: string; total: string; currencyCode: string }
+    invoice: {
+      id: string
+      status: 'issued' | 'voided'
+      total: string
+      amountPaid: string
+      currencyCode: string
+    }
     outcome: DemoInvoiceOutcome
     issuedAt: Date
   }
 ): Promise<{ payments: number; refunds: number }> {
-  const { tx, random, digits, actorUserId } = context
+  const { tx, random, digits, actorUserId, restaurant } = context
   const { invoice, outcome, issuedAt } = input
 
   const receivedAt = new Date(
@@ -985,135 +867,93 @@ async function settleInvoice(
   let payments = 0
   let refunds = 0
 
-  const recordPayment = async (
-    amount: string,
-    status: 'completed' | 'voided'
-  ) => {
-    const [row] = await tx
-      .insert(paymentsTable)
-      .values({
-        restaurantId: context.restaurant.id,
-        invoiceId: invoice.id,
-        status,
-        method: random.pick(DEMO_PAYMENT_METHODS),
-        paymentReference: `REF-${random.int(100_000, 999_999)}`,
-        currencyCode: invoice.currencyCode,
-        amount,
-        refundedAmount: moneyString(0, digits),
-        receivedAt,
-        recordedByUserId: actorUserId,
-        notes: random.chance(0.3) ? random.pick(DEMO_PAYMENT_NOTES) : null,
-        voidedAt: status === 'voided' ? receivedAt : null,
-        voidedByUserId: status === 'voided' ? actorUserId : null,
-        voidReason:
-          status === 'voided' ? random.pick(DEMO_PAYMENT_VOID_REASONS) : null,
-        isDemo: true,
-        createdAt: receivedAt,
-        updatedAt: receivedAt
-      })
-      .returning({ id: paymentsTable.id })
-
-    if (!row) {
-      throw new AppError(
-        AppErrorCode.INTERNAL,
-        'Sample data could not record a payment.'
-      )
-    }
+  /** Take money against the invoice. The writer refuses overpayment for us. */
+  const pay = async (amount: string) => {
+    const { payment } = await recordPayment(tx, {
+      restaurantId: restaurant.id,
+      invoice,
+      method: random.pick(DEMO_PAYMENT_METHODS),
+      amount,
+      paymentReference: `REF-${random.int(100_000, 999_999)}`,
+      notes: random.chance(0.3) ? random.pick(DEMO_PAYMENT_NOTES) : null,
+      receivedAt,
+      recordedByUserId: actorUserId,
+      isDemo: true,
+      createdAt: receivedAt
+    })
     payments++
-    return row.id
+    return payment
   }
 
-  const recordRefund = async (paymentId: string, amount: string) => {
+  /** Give part or all of it back. The writer sets the payment's new status. */
+  const refund = async (
+    payment: Awaited<ReturnType<typeof pay>>,
+    amount: string
+  ) => {
     const refundedAt = new Date(
       Math.min(
         receivedAt.getTime() + random.int(1, 48) * 60 * MINUTE_MS,
         context.now.getTime()
       )
     )
-    await tx.insert(paymentRefundsTable).values({
-      paymentId,
+    await refundPayment(tx, {
+      invoice,
+      payment,
       method: random.pick(DEMO_PAYMENT_METHODS),
-      paymentReference: `RFD-${random.int(100_000, 999_999)}`,
-      currencyCode: invoice.currencyCode,
       amount,
       reason: random.pick(DEMO_REFUND_REASONS),
+      paymentReference: `RFD-${random.int(100_000, 999_999)}`,
       refundedAt,
       recordedByUserId: actorUserId,
       isDemo: true,
-      createdAt: refundedAt,
-      updatedAt: refundedAt
+      createdAt: refundedAt
     })
     refunds++
   }
 
+  const share = (fraction: number) =>
+    roundMoney(total.mul(fraction), digits, restaurant.roundingMode)
+
   switch (outcome) {
     case 'paid': {
-      await recordPayment(moneyString(total, digits), 'completed')
+      await pay(moneyString(total, digits))
       break
     }
     case 'split_paid': {
-      const first = roundMoney(
-        total.div(2),
-        digits,
-        context.restaurant.roundingMode
-      )
-      await recordPayment(moneyString(first, digits), 'completed')
+      const first = share(0.5)
+      await pay(moneyString(first, digits))
       const second = total.sub(first)
-      if (moneyGt(second, 0, digits)) {
-        await recordPayment(moneyString(second, digits), 'completed')
-      }
+      if (moneyGt(second, 0, digits)) await pay(moneyString(second, digits))
       break
     }
     case 'partially_paid': {
-      const part = roundMoney(
-        total.mul(DEMO_PARTIAL_PAYMENT_SHARE),
-        digits,
-        context.restaurant.roundingMode
-      )
-      if (moneyGt(part, 0, digits)) {
-        await recordPayment(moneyString(part, digits), 'completed')
-      }
+      const part = share(DEMO_PARTIAL_PAYMENT_SHARE)
+      if (moneyGt(part, 0, digits)) await pay(moneyString(part, digits))
       break
     }
     case 'partially_refunded': {
-      const paymentId = await recordPayment(
-        moneyString(total, digits),
-        'completed'
-      )
-      const refunded = roundMoney(
-        total.mul(DEMO_PARTIAL_REFUND_SHARE),
-        digits,
-        context.restaurant.roundingMode
-      )
-      if (moneyGt(refunded, 0, digits)) {
-        await recordRefund(paymentId, moneyString(refunded, digits))
-        await tx
-          .update(paymentsTable)
-          .set({
-            refundedAmount: moneyString(refunded, digits),
-            status: 'partially_refunded'
-          })
-          .where(eq(paymentsTable.id, paymentId))
+      const payment = await pay(moneyString(total, digits))
+      const back = share(DEMO_PARTIAL_REFUND_SHARE)
+      if (moneyGt(back, 0, digits)) {
+        await refund(payment, moneyString(back, digits))
       }
       break
     }
     case 'refunded': {
-      const paymentId = await recordPayment(
-        moneyString(total, digits),
-        'completed'
-      )
-      await recordRefund(paymentId, moneyString(total, digits))
-      await tx
-        .update(paymentsTable)
-        .set({
-          refundedAmount: moneyString(total, digits),
-          status: 'refunded'
-        })
-        .where(eq(paymentsTable.id, paymentId))
+      const payment = await pay(moneyString(total, digits))
+      await refund(payment, moneyString(total, digits))
       break
     }
     case 'voided_payment': {
-      await recordPayment(moneyString(total, digits), 'voided')
+      // Recorded, then taken back the way a counter mistake is corrected.
+      const payment = await pay(moneyString(total, digits))
+      await voidPayment(tx, {
+        invoice,
+        payment,
+        voidReason: random.pick(DEMO_PAYMENT_VOID_REASONS),
+        voidedAt: receivedAt,
+        voidedByUserId: actorUserId
+      })
       break
     }
     case 'unpaid':
@@ -1121,51 +961,21 @@ async function settleInvoice(
       break
   }
 
-  const caches = await recomputeInvoicePaymentCaches(
-    tx,
-    invoice.id,
-    invoice.total,
-    invoice.currencyCode
-  )
-
-  await tx
-    .update(invoicesTable)
-    .set({
-      amountPaid: caches.amountPaid,
-      amountRefunded: caches.amountRefunded,
-      settlementStatus: caches.settlementStatus,
-      refundStatus: caches.refundStatus
-    })
-    .where(eq(invoicesTable.id, invoice.id))
-
   // A voided invoice releases its orders, which is how a restaurant corrects a
   // bill. Only the outcome without payments takes this branch, so the
   // "settle payments first" rule holds.
   if (outcome === 'voided_invoice') {
-    const voidedAt = new Date(
-      Math.min(issuedAt.getTime() + 60 * MINUTE_MS, context.now.getTime())
-    )
-    await tx
-      .update(invoicesTable)
-      .set({
-        status: 'voided',
-        voidedAt,
-        voidedByUserId: actorUserId,
-        voidReason: random.pick(DEMO_INVOICE_VOID_REASONS),
-        settlementStatus: 'unpaid',
-        updatedAt: voidedAt
-      })
-      .where(eq(invoicesTable.id, invoice.id))
-
-    await tx
-      .update(invoiceOrdersTable)
-      .set({ releasedAt: voidedAt })
-      .where(
-        and(
-          eq(invoiceOrdersTable.invoiceId, invoice.id),
-          isNull(invoiceOrdersTable.releasedAt)
-        )
-      )
+    await voidInvoice(tx, {
+      invoice,
+      // This outcome never records one, and the writer refuses to void an
+      // invoice that still holds money.
+      payments: [],
+      voidReason: random.pick(DEMO_INVOICE_VOID_REASONS),
+      voidedAt: new Date(
+        Math.min(issuedAt.getTime() + 60 * MINUTE_MS, context.now.getTime())
+      ),
+      voidedByUserId: actorUserId
+    })
   }
 
   return { payments, refunds }

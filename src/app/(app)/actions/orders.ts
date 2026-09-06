@@ -30,6 +30,7 @@ import {
   MAX_ORDER_ITEMS
 } from '~/lib/constants'
 import { AppError, AppErrorCode } from '~/lib/errors'
+import { orderHeaderTotals } from '~/lib/orders'
 import {
   assertCanOperateRestaurant,
   assertMember
@@ -484,16 +485,7 @@ export const updateOrderItemsAction = authActionClient
 
           const [header] = await tx
             .update(salesOrdersTable)
-            .set({
-              itemSubtotal: overall.item.subtotal,
-              itemTotalDiscount: overall.item.totalDiscount,
-              itemTotalTax: overall.item.totalTax,
-              subTotal: overall.item.subtotal,
-              totalDiscount: overall.item.totalDiscount,
-              totalTax: overall.item.totalTax,
-              total: overall.total,
-              updatedAt: new Date()
-            })
+            .set({ ...orderHeaderTotals(overall), updatedAt: new Date() })
             .where(
               and(
                 eq(salesOrdersTable.id, orderId),

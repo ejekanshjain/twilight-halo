@@ -21,7 +21,6 @@ import {
   invoiceOrdersTable,
   invoicesTable,
   invoiceTaxSummaryTable,
-  paymentRefundsTable,
   paymentsTable,
   restaurantsTable,
   restaurantTableSessionsTable,
@@ -30,7 +29,6 @@ import {
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { currencyDigits } from '~/lib/currency'
 import { AppError, AppErrorCode } from '~/lib/errors'
-import { formatCurrency } from '~/lib/format-currency'
 import {
   computeInvoiceTotals,
   createInvoiceFromOrders,
@@ -38,11 +36,12 @@ import {
   deriveBalanceDue,
   lockInvoice,
   lockInvoiceThenPayment,
-  recomputeInvoicePaymentCaches,
+  voidInvoice,
   type CustomerSnapshot,
   type OrderForInvoice
 } from '~/lib/invoices'
-import { money, moneyEq, moneyGt, moneyGte, moneyString } from '~/lib/money'
+import { money, moneyString } from '~/lib/money'
+import { recordPayment, refundPayment, voidPayment } from '~/lib/payments'
 import { assertInvoicingEnabled } from '~/lib/plan-limits'
 import {
   assertCanManageRestaurant,
@@ -51,11 +50,7 @@ import {
 } from '~/lib/restaurant-access'
 import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
-import {
-  assertAtCurrencyScale,
-  optionalStringValidation,
-  stringValidation
-} from '~/lib/validations'
+import { optionalStringValidation, stringValidation } from '~/lib/validations'
 import {
   closeSessionWithInvoiceSchema,
   createInvoiceFromOrdersSchema,
@@ -884,86 +879,23 @@ export const recordPaymentAction = authActionClient
           const invoice = await lockInvoice(tx, invoiceId, restaurantId)
           if (!invoice)
             throw new AppError(AppErrorCode.NOT_FOUND, 'Invoice not found.')
-          if (invoice.status !== 'issued') {
-            throw new AppError(
-              AppErrorCode.BAD_REQUEST,
-              'Payments can only be recorded on issued invoices.'
-            )
-          }
 
-          assertAtCurrencyScale(amount, invoice.currencyCode, 'Payment')
-          const digits = currencyDigits(invoice.currencyCode)
-
-          if (!moneyGt(amount, 0, digits)) {
-            throw new AppError(
-              AppErrorCode.BAD_REQUEST,
-              'Payment amount must be greater than zero.'
-            )
-          }
-
-          const balanceDue = deriveBalanceDue(invoice.total, invoice.amountPaid)
-          if (moneyGt(amount, balanceDue, digits)) {
-            throw new AppError(
-              AppErrorCode.BAD_REQUEST,
-              `Payment amount exceeds the balance due of ${formatCurrency(
-                invoice.currencyCode,
-                moneyString(balanceDue, digits)
-              )}. Overpayment is not allowed.`
-            )
-          }
-
-          const [payment] = await tx
-            .insert(paymentsTable)
-            .values({
-              restaurantId,
-              invoiceId,
-              status: 'completed',
-              method,
-              paymentReference: paymentReference || null,
-              currencyCode: invoice.currencyCode,
-              amount: moneyString(amount, digits),
-              refundedAmount: moneyString(0, digits),
-              receivedAt: receivedAt ?? new Date(),
-              recordedByUserId: user.id,
-              notes: notes || null
-            })
-            .returning({
-              id: paymentsTable.id,
-              paymentNumber: paymentsTable.paymentNumber,
-              amount: paymentsTable.amount
-            })
-
-          if (!payment)
-            throw new AppError(
-              AppErrorCode.INTERNAL,
-              'Failed to record payment.'
-            )
-
-          const caches = await recomputeInvoicePaymentCaches(
-            tx,
-            invoiceId,
-            invoice.total,
-            invoice.currencyCode
-          )
-
-          await tx
-            .update(invoicesTable)
-            .set({
-              amountPaid: caches.amountPaid,
-              amountRefunded: caches.amountRefunded,
-              settlementStatus: caches.settlementStatus,
-              refundStatus: caches.refundStatus
-            })
-            .where(eq(invoicesTable.id, invoiceId))
+          const { payment, caches, balanceDue } = await recordPayment(tx, {
+            restaurantId,
+            invoice,
+            method,
+            amount,
+            paymentReference,
+            notes,
+            receivedAt,
+            recordedByUserId: user.id
+          })
 
           return {
             payment,
             settlementStatus: caches.settlementStatus,
             amountPaid: caches.amountPaid,
-            balanceDue: moneyString(
-              deriveBalanceDue(invoice.total, caches.amountPaid),
-              digits
-            )
+            balanceDue
           }
         })
       }
@@ -1005,62 +937,13 @@ export const voidPaymentAction = authActionClient
           )
           if (!locked)
             throw new AppError(AppErrorCode.NOT_FOUND, 'Payment not found.')
-          const { invoice, payment } = locked
 
-          if (payment.status === 'voided') {
-            throw new AppError(
-              AppErrorCode.CONFLICT,
-              'This payment is already voided.'
-            )
-          }
-          if (
-            payment.status === 'partially_refunded' ||
-            payment.status === 'refunded' ||
-            moneyGt(
-              payment.refundedAmount,
-              0,
-              currencyDigits(invoice.currencyCode)
-            )
-          ) {
-            throw new AppError(
-              AppErrorCode.BAD_REQUEST,
-              'Payments with refunds cannot be voided. Use refunds for money that was actually received.'
-            )
-          }
-
-          if (invoice.status !== 'issued') {
-            throw new AppError(
-              AppErrorCode.BAD_REQUEST,
-              'Cannot void a payment on a voided invoice.'
-            )
-          }
-
-          await tx
-            .update(paymentsTable)
-            .set({
-              status: 'voided',
-              voidedAt: new Date(),
-              voidedByUserId: user.id,
-              voidReason
-            })
-            .where(eq(paymentsTable.id, paymentId))
-
-          const caches = await recomputeInvoicePaymentCaches(
-            tx,
-            invoice.id,
-            invoice.total,
-            invoice.currencyCode
-          )
-
-          await tx
-            .update(invoicesTable)
-            .set({
-              amountPaid: caches.amountPaid,
-              amountRefunded: caches.amountRefunded,
-              settlementStatus: caches.settlementStatus,
-              refundStatus: caches.refundStatus
-            })
-            .where(eq(invoicesTable.id, invoice.id))
+          await voidPayment(tx, {
+            invoice: locked.invoice,
+            payment: locked.payment,
+            voidReason,
+            voidedByUserId: user.id
+          })
 
           return { success: true as const }
         })
@@ -1095,89 +978,18 @@ export const refundPaymentAction = authActionClient
           )
           if (!locked)
             throw new AppError(AppErrorCode.NOT_FOUND, 'Payment not found.')
-          const { invoice, payment } = locked
 
-          if (payment.status === 'voided') {
-            throw new AppError(
-              AppErrorCode.BAD_REQUEST,
-              'Cannot refund a voided payment.'
-            )
-          }
-
-          assertAtCurrencyScale(amount, invoice.currencyCode, 'Refund')
-          const digits = currencyDigits(invoice.currencyCode)
-
-          if (!moneyGt(amount, 0, digits)) {
-            throw new AppError(
-              AppErrorCode.BAD_REQUEST,
-              'Refund amount must be greater than zero.'
-            )
-          }
-
-          const remaining = money(payment.amount).sub(payment.refundedAmount)
-          if (moneyGt(amount, remaining, digits)) {
-            throw new AppError(
-              AppErrorCode.BAD_REQUEST,
-              `Refund exceeds the remaining refundable amount of ${formatCurrency(
-                invoice.currencyCode,
-                moneyString(remaining, digits)
-              )}.`
-            )
-          }
-
-          if (invoice.status !== 'issued') {
-            throw new AppError(
-              AppErrorCode.BAD_REQUEST,
-              'Cannot refund a payment on a voided invoice.'
-            )
-          }
-
-          const newRefunded = money(payment.refundedAmount).add(money(amount))
-          const newRefundedStr = moneyString(newRefunded, digits)
-          const paymentStatus = moneyGte(newRefundedStr, payment.amount, digits)
-            ? ('refunded' as const)
-            : ('partially_refunded' as const)
-
-          await tx.insert(paymentRefundsTable).values({
-            paymentId,
+          const { paymentStatus, refundedAmount } = await refundPayment(tx, {
+            invoice: locked.invoice,
+            payment: locked.payment,
             method,
-            paymentReference: paymentReference || null,
-            currencyCode: payment.currencyCode,
-            amount: moneyString(amount, digits),
+            amount,
             reason,
+            paymentReference,
             recordedByUserId: user.id
           })
 
-          await tx
-            .update(paymentsTable)
-            .set({
-              refundedAmount: newRefundedStr,
-              status: paymentStatus
-            })
-            .where(eq(paymentsTable.id, paymentId))
-
-          const caches = await recomputeInvoicePaymentCaches(
-            tx,
-            invoice.id,
-            invoice.total,
-            invoice.currencyCode
-          )
-
-          await tx
-            .update(invoicesTable)
-            .set({
-              amountPaid: caches.amountPaid,
-              amountRefunded: caches.amountRefunded,
-              settlementStatus: caches.settlementStatus,
-              refundStatus: caches.refundStatus
-            })
-            .where(eq(invoicesTable.id, invoice.id))
-
-          return {
-            success: true as const,
-            paymentStatus,
-            refundedAmount: newRefundedStr
-          }
+          return { success: true as const, paymentStatus, refundedAmount }
         })
       }
     )
@@ -1199,12 +1011,6 @@ export const voidInvoiceAction = authActionClient
           const invoice = await lockInvoice(tx, invoiceId, restaurantId)
           if (!invoice)
             throw new AppError(AppErrorCode.NOT_FOUND, 'Invoice not found.')
-          if (invoice.status !== 'issued') {
-            throw new AppError(
-              AppErrorCode.CONFLICT,
-              'This invoice is already voided.'
-            )
-          }
 
           const payments = await tx
             .select()
@@ -1212,55 +1018,12 @@ export const voidInvoiceAction = authActionClient
             .where(eq(paymentsTable.invoiceId, invoiceId))
             .for('update')
 
-          for (const payment of payments) {
-            if (
-              payment.status === 'completed' ||
-              payment.status === 'partially_refunded'
-            ) {
-              throw new AppError(
-                AppErrorCode.BAD_REQUEST,
-                'Resolve all payments (void mistaken entries or fully refund received money) before voiding this invoice.'
-              )
-            }
-          }
-
-          if (
-            !moneyEq(
-              invoice.amountPaid,
-              0,
-              currencyDigits(invoice.currencyCode)
-            )
-          ) {
-            throw new AppError(
-              AppErrorCode.BAD_REQUEST,
-              'Invoice still has a net amount paid. Fully refund or void payments first.'
-            )
-          }
-
-          const now = new Date()
-
-          await tx
-            .update(invoicesTable)
-            .set({
-              status: 'voided',
-              voidedAt: now,
-              voidedByUserId: user.id,
-              voidReason,
-              amountPaid: moneyString(0, currencyDigits(invoice.currencyCode)),
-              settlementStatus: 'unpaid'
-              // preserve amountRefunded and refundStatus for audit
-            })
-            .where(eq(invoicesTable.id, invoiceId))
-
-          await tx
-            .update(invoiceOrdersTable)
-            .set({ releasedAt: now })
-            .where(
-              and(
-                eq(invoiceOrdersTable.invoiceId, invoiceId),
-                isNull(invoiceOrdersTable.releasedAt)
-              )
-            )
+          await voidInvoice(tx, {
+            invoice,
+            payments,
+            voidReason,
+            voidedByUserId: user.id
+          })
 
           return { success: true as const }
         })

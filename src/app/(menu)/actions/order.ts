@@ -1,7 +1,7 @@
 'use server'
 
 import { createId } from '@paralleldrive/cuid2'
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
+import { and, desc, eq, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import { db, DbTx } from '~/db'
 import {
@@ -10,14 +10,15 @@ import {
   restaurantsTable,
   restaurantTableSessionsTable,
   restaurantTablesTable,
-  salesOrderItemAddOnsTable,
-  salesOrderItemsTable,
-  salesOrderItemTaxRatesTable,
-  salesOrdersTable,
-  taxRatesTable
+  salesOrdersTable
 } from '~/db/schema'
-import { calculate, type CalcItem } from '~/lib/calculation'
 import { AppError, AppErrorCode } from '~/lib/errors'
+import {
+  createOrder,
+  loadTaxRatesByClass,
+  taxTreatmentFor,
+  type OrderLine
+} from '~/lib/orders'
 import { assertOrderQuota, getRestaurantPlanCached } from '~/lib/plan-limits'
 import { actionClient, withWideEvent } from '~/lib/safe-action'
 import { stringValidation } from '~/lib/validations'
@@ -189,55 +190,25 @@ export const createOrderAction = actionClient
           )
         )
 
-        const allTaxRates = taxClassIds.length
-          ? await db.query.taxRatesTable.findMany({
-              where: inArray(taxRatesTable.taxClassId, taxClassIds),
-              with: {
-                taxClass: true
-              }
-            })
-          : []
+        const taxRatesByClass = await loadTaxRatesByClass(db, taxClassIds)
 
-        const taxRatesByClassId = allTaxRates.reduce(
-          (acc, rate) => {
-            if (!acc[rate.taxClassId]) acc[rate.taxClassId] = []
-            acc[rate.taxClassId]!.push(rate)
-            return acc
-          },
-          {} as Record<string, typeof allTaxRates>
-        )
-
-        const calcItems: CalcItem[] = cartItems.map(item => {
-          const rates =
-            item.isTaxable && item.taxClassId
-              ? taxRatesByClassId[item.taxClassId] || []
-              : []
-
-          const isInclusive = rates[0]?.taxClass.includedInPrice ?? false
-
-          return {
-            id: item.itemId,
-            price: item.priceWithAddOns,
-            quantity: item.quantity,
-            discounts: [],
-            taxCalculationType: isInclusive ? 'inclusive' : 'exclusive',
-            taxRates: rates.map(r => ({
-              sortOrder: r.priority,
-              name: r.name,
-              rate: r.rate,
-              exemptionType: 'none' as const,
-              exemptionValue: '0'
-            }))
-          }
-        })
-
-        // Prices are validated at the currency scale by the engine, so a
-        // mis-scaled menu or add-on price fails here instead of persisting.
-        const { overall, itemsWithTotal } = calculate(calcItems, {
-          currencyCode: restaurant.currencyCode,
-          taxRounding: restaurant.taxRounding,
-          roundingMode: restaurant.roundingMode
-        })
+        const lines: OrderLine[] = cartItems.map(item => ({
+          menuItemId: item.itemId,
+          itemName: item.name,
+          categoryName: item.categoryName ?? null,
+          quantity: item.quantity,
+          // Prices are validated at the currency scale by the engine, so a
+          // mis-scaled menu or add-on price fails on write, not on read.
+          unitPrice: item.priceWithAddOns,
+          isTaxable: item.isTaxable,
+          taxClassId: item.taxClassId ?? null,
+          ...taxTreatmentFor(item, taxRatesByClass),
+          addOns: (item.addOns ?? []).map(addOn => ({
+            addOnId: addOn.addOnId,
+            addOnName: addOn.name,
+            unitPrice: addOn.price
+          }))
+        }))
 
         const result = await db.transaction(async tx => {
           const sessionId = await getOrCreateActiveTableSession(tx, {
@@ -249,38 +220,26 @@ export const createOrderAction = actionClient
             customerPhone
           })
 
-          const [order] = await tx
-            .insert(salesOrdersTable)
-            .values({
-              restaurantId,
-              tableId,
-              sessionId,
-              cartId,
-              guestSessionId,
-              source: 'qr',
-              customerName,
-              customerPhone,
-              customerEmail,
-              customerNotes,
+          const order = await createOrder(tx, {
+            restaurantId,
+            tableId,
+            sessionId,
+            cartId,
+            guestSessionId,
+            source: 'qr',
+            customer: {
+              name: customerName,
+              email: customerEmail,
+              phone: customerPhone,
+              notes: customerNotes
+            },
+            pricing: {
               currencyCode: restaurant.currencyCode,
               taxRounding: restaurant.taxRounding,
-              roundingMode: restaurant.roundingMode,
-              itemSubtotal: overall.item.subtotal,
-              itemTotalDiscount: overall.item.totalDiscount,
-              itemTotalTax: overall.item.totalTax,
-              subTotal: overall.item.subtotal,
-              totalDiscount: overall.item.totalDiscount,
-              totalTax: overall.item.totalTax,
-              total: overall.total
-            })
-            .returning({
-              id: salesOrdersTable.id,
-              orderNumber: salesOrdersTable.orderNumber
-            })
-
-          if (!order) {
-            throw new AppError(AppErrorCode.INTERNAL, 'Failed to create order.')
-          }
+              roundingMode: restaurant.roundingMode
+            },
+            lines
+          })
 
           const [attachedSession] = await tx
             .select({
@@ -295,59 +254,6 @@ export const createOrderAction = actionClient
               AppErrorCode.CONFLICT,
               'This table session has ended. Place the order again.'
             )
-          }
-
-          for (let i = 0; i < cartItems.length; i++) {
-            const cartItem = cartItems[i]
-            const calcItem = itemsWithTotal[i]
-
-            if (!calcItem || !cartItem) {
-              throw new AppError(
-                AppErrorCode.BAD_REQUEST,
-                'Calculation error: Mismatch between cart items and calculated items'
-              )
-            }
-
-            const [orderItem] = await tx
-              .insert(salesOrderItemsTable)
-              .values({
-                salesOrderId: order.id,
-                menuItemId: cartItem.itemId,
-                itemName: cartItem.name,
-                categoryName: cartItem.categoryName ?? null,
-                quantity: cartItem.quantity,
-                unitPrice: cartItem.priceWithAddOns,
-                isTaxable: cartItem.isTaxable,
-                taxClassId: cartItem.taxClassId,
-                taxCalculationType: calcItem.taxCalculationType,
-                subtotal: calcItem.subtotal,
-                totalDiscount: calcItem.totalDiscount,
-                totalTax: calcItem.totalTax,
-                total: calcItem.total
-              })
-              .returning({
-                id: salesOrderItemsTable.id
-              })
-
-            if (cartItem.addOns?.length) {
-              await tx.insert(salesOrderItemAddOnsTable).values(
-                cartItem.addOns.map(addOn => ({
-                  salesOrderItemId: orderItem!.id,
-                  addOnId: addOn.addOnId,
-                  addOnName: addOn.name,
-                  unitPrice: addOn.price
-                }))
-              )
-            }
-
-            if (calcItem.taxComponents.length) {
-              await tx.insert(salesOrderItemTaxRatesTable).values(
-                calcItem.taxComponents.map(component => ({
-                  ...component,
-                  salesOrderItemId: orderItem!.id
-                }))
-              )
-            }
           }
 
           await tx
