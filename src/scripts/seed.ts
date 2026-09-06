@@ -10,6 +10,7 @@
  * - Menu categories and menu items
  * - Item images
  * - Add-on groups and add-ons
+ * - A week of sample orders, invoices, payments, refunds, and live sessions
  *
  * All inserts are executed inside a single transaction for atomicity.
  * If any insert fails, every change in this run is rolled back.
@@ -32,6 +33,7 @@ import {
   taxRatesTable,
   usersTable
 } from '~/db/schema'
+import { generateDemoData } from '~/lib/demo-data/generate'
 
 /**
  * Main seeding entry point.
@@ -47,6 +49,7 @@ import {
  * 7. Menu items
  * 8. Menu item images
  * 9. Add-on groups and add-ons
+ * 10. Sample trading data, generated per restaurant
  */
 export async function seedDatabase(database: typeof db = db) {
   const today = new Date()
@@ -65,8 +68,9 @@ export async function seedDatabase(database: typeof db = db) {
 
     const user1Id = usersTable.id.defaultFn!()
     const user2Id = usersTable.id.defaultFn!()
+    const user3Id = usersTable.id.defaultFn!()
 
-    // Seed two superadmin and two regular users.
+    // Seed two superadmin and three regular users, one owner per restaurant.
     await tx.insert(usersTable).values([
       {
         id: superadmin1Id,
@@ -92,6 +96,12 @@ export async function seedDatabase(database: typeof db = db) {
         id: user2Id,
         name: 'Jane Smith',
         email: 'janesmith@example.com',
+        role: 'user'
+      },
+      {
+        id: user3Id,
+        name: 'Oliver Bennett',
+        email: 'oliverbennett@example.com',
         role: 'user'
       }
     ])
@@ -373,7 +383,7 @@ export async function seedDatabase(database: typeof db = db) {
         enablePayment: false,
         taxNumber: 'GB123456789',
         logoUrl: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd',
-        ownerId: user1Id
+        ownerId: user3Id
       }
     ])
 
@@ -431,7 +441,7 @@ export async function seedDatabase(database: typeof db = db) {
         userId: superadmin2Id,
         role: 'admin'
       },
-      { restaurantId: restaurant3Id, userId: user1Id, role: 'owner' },
+      { restaurantId: restaurant3Id, userId: user3Id, role: 'owner' },
       { restaurantId: restaurant3Id, userId: superadmin1Id, role: 'admin' },
       { restaurantId: restaurant3Id, userId: superadmin2Id, role: 'admin' }
     ])
@@ -440,45 +450,20 @@ export async function seedDatabase(database: typeof db = db) {
     // SECTION 3: Restaurant Tables
     // -------------------------------------------------------------------------
 
-    // Seed a small table layout for dine-in scenarios.
-    await tx.insert(restaurantTablesTable).values([
-      {
-        restaurantId: restaurant1Id,
-        name: 'Table 1',
-        slug: 'table-1',
-        capacity: 4
-      },
-      {
-        restaurantId: restaurant1Id,
-        name: 'Table 2',
-        slug: 'table-2',
-        capacity: 2
-      },
-      {
-        restaurantId: restaurant2Id,
-        name: 'Table 1',
-        slug: 'table-1',
-        capacity: 6
-      },
-      {
-        restaurantId: restaurant2Id,
-        name: 'Table 2',
-        slug: 'table-2',
-        capacity: 3
-      },
-      {
-        restaurantId: restaurant3Id,
-        name: 'Table 1',
-        slug: 'table-1',
-        capacity: 4
-      },
-      {
-        restaurantId: restaurant3Id,
-        name: 'Table 2',
-        slug: 'table-2',
-        capacity: 2
-      }
-    ])
+    // Seed a dining room per restaurant. Six tables give the sample data
+    // generator room to spread sittings and still leave tables free for the
+    // live sessions it opens on today's date.
+    const tableCapacities = [4, 2, 6, 4, 2, 8]
+    await tx.insert(restaurantTablesTable).values(
+      [restaurant1Id, restaurant2Id, restaurant3Id].flatMap(restaurantId =>
+        tableCapacities.map((capacity, index) => ({
+          restaurantId,
+          name: `Table ${index + 1}`,
+          slug: `table-${index + 1}`,
+          capacity
+        }))
+      )
+    )
 
     // -------------------------------------------------------------------------
     // SECTION 4: Tax Configuration
@@ -1483,6 +1468,21 @@ export async function seedDatabase(database: typeof db = db) {
         sortOrder: 2
       }
     ])
+
+    // -------------------------------------------------------------------------
+    // SECTION 10: Sample Trading Data
+    // -------------------------------------------------------------------------
+
+    // A week of orders, invoices, payments, refunds, reviews, and live table
+    // sessions per restaurant, so a freshly seeded database shows a working
+    // dashboard and populated reports on first login.
+    for (const [restaurantId, ownerId] of [
+      [restaurant1Id, user1Id],
+      [restaurant2Id, user2Id],
+      [restaurant3Id, user3Id]
+    ] as [string, string][]) {
+      await generateDemoData(tx, { restaurantId, actorUserId: ownerId })
+    }
   })
 }
 
