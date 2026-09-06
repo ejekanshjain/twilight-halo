@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import { SupportTicketsTable } from '~/components/support/support-tickets-table'
 import { getAuthSession } from '~/lib/auth'
 
@@ -15,8 +16,10 @@ export default async function AccountSupportPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl p-4 sm:p-6">
-      <SupportTicketsTable mode="account" basePath="/support" />
-    </div>
+    <NuqsAdapter>
+      <div className="mx-auto w-full max-w-5xl p-4 sm:p-6">
+        <SupportTicketsTable mode="account" basePath="/support" />
+      </div>
+    </NuqsAdapter>
   )
 }
