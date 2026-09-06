@@ -628,6 +628,7 @@ export const guestSessionsTable = pgTable('guest_sessions', {
   email: varchar('email'),
   phone: varchar('phone', { length: 20 }),
   name: varchar('name').notNull(),
+  isDemo: commonFieldDefs.isDemo,
   ...commonFieldDefs.dates
 })
 
@@ -652,6 +653,7 @@ export const restaurantTableSessionsTable = pgTable(
     customerPhone: varchar('customer_phone', { length: 20 }),
     startedAt: commonFieldDefs.date('started_at').notNull().defaultNow(),
     endedAt: commonFieldDefs.date('ended_at'),
+    isDemo: commonFieldDefs.isDemo,
     ...commonFieldDefs.dates
   },
   table => [
@@ -681,6 +683,7 @@ export const cartsTable = pgTable(
         onDelete: 'set null'
       }
     ),
+    isDemo: commonFieldDefs.isDemo,
     ...commonFieldDefs.dates
   },
   table => [
@@ -803,6 +806,7 @@ export const salesOrdersTable = pgTable(
     totalTax: commonFieldDefs.priceRequired('total_tax'),
     total: commonFieldDefs.priceRequired('total'),
 
+    isDemo: commonFieldDefs.isDemo,
     ...commonFieldDefs.dates
   },
   table => [
@@ -1045,6 +1049,7 @@ export const invoicesTable = pgTable(
     amountPaid: commonFieldDefs.priceRequired('amount_paid'),
     amountRefunded: commonFieldDefs.priceRequired('amount_refunded'),
 
+    isDemo: commonFieldDefs.isDemo,
     ...commonFieldDefs.dates
   },
   table => [
@@ -1297,6 +1302,7 @@ export const paymentsTable = pgTable(
       { onDelete: 'set null' }
     ),
     voidReason: text('void_reason'),
+    isDemo: commonFieldDefs.isDemo,
     ...commonFieldDefs.dates
   },
   table => [
@@ -1333,6 +1339,7 @@ export const paymentRefundsTable = pgTable(
       () => usersTable.id,
       { onDelete: 'set null' }
     ),
+    isDemo: commonFieldDefs.isDemo,
     ...commonFieldDefs.dates
   },
   table => [
@@ -1359,6 +1366,7 @@ export const orderReviewsTable = pgTable(
     ),
     rating: integer('rating').notNull(),
     comment: text('comment'),
+    isDemo: commonFieldDefs.isDemo,
     ...commonFieldDefs.dates
   },
   table => [

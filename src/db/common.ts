@@ -46,6 +46,14 @@ export const commonFieldDefs = {
   /** Boolean `is_active` flag, defaults to `true`. */
   isActive: boolean('is_active').notNull().default(true),
   /**
+   * Marks a row written by the demo data generator (`~/lib/demo-data`).
+   *
+   * It exists so "Delete sample data" can find its own rows and nothing else.
+   * No query that serves a customer or a report may filter on it: demo rows
+   * are ordinary rows everywhere else, which is the point of generating them.
+   */
+  isDemo: boolean('is_demo').notNull().default(false),
+  /**
    * Required money column, defaults to '0'.
    *
    * Scale 4 is the ISO 4217 maximum. The application rounds every value to
