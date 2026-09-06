@@ -1,83 +1,322 @@
-import Link from 'next/link'
+import type { Metadata } from 'next'
+import {
+  CART_COOKIE_MAX_AGE,
+  GUEST_SESSION_COOKIE_MAX_AGE
+} from '~/lib/constants'
 import { siteConfig } from '~/lib/siteConfig'
+import {
+  ContactEmailLink,
+  ContactLink,
+  LegalList,
+  LegalPage,
+  LegalSection
+} from '../legal'
+
+export const metadata: Metadata = {
+  title: 'Privacy Policy',
+  description: `How ${siteConfig.name} collects, uses, shares, and protects data from restaurants and their guests.`
+}
+
+const secondsPerDay = 60 * 60 * 24
+const guestCookieDays = GUEST_SESSION_COOKIE_MAX_AGE / secondsPerDay
+const cartCookieDays = CART_COOKIE_MAX_AGE / secondsPerDay
 
 export default function PrivacyPage() {
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-12 md:px-0">
-      <h1 className="mb-8 text-4xl font-bold">Privacy Policy</h1>
-      <div className="text-muted-foreground space-y-6 leading-relaxed">
-        <p className="text-foreground font-medium">
-          Last updated: {siteConfig.legal.lastUpdated}
-        </p>
+    <LegalPage title="Privacy Policy">
+      <p>
+        This policy explains what {siteConfig.name} collects, why, and what you
+        can do about it. It covers three groups of people:
+      </p>
+      <LegalList>
+        <li>
+          <strong>Restaurant users</strong>: owners, admins, and staff who sign
+          in to run a restaurant.
+        </li>
+        <li>
+          <strong>Guests</strong>: diners who scan a table QR code to browse a
+          menu, order, and rate their meal.
+        </li>
+        <li>
+          <strong>Visitors</strong>: anyone who reads this website or sends us a
+          message through the contact form.
+        </li>
+      </LegalList>
 
-        <h2 className="text-foreground mt-8 text-2xl font-semibold">
-          1. Information We Collect
-        </h2>
+      <LegalSection title="1. Information You Give Us">
         <p>
-          We collect information you provide directly to us when organizing your
-          restaurants, including your name, email address, payment information,
-          and restaurant details. We also collect information automatically when
-          you use our platform, such as your IP address and browsing behavior.
+          <strong>Account details.</strong> When you sign in, we store your name
+          and email address. When you sign in with Google or GitHub, that
+          provider sends us your name, email address, and profile picture. We
+          never store a password for you: you sign in with a link we email you
+          or with Google or GitHub. You can add a phone number to your profile.
         </p>
+        <p>
+          <strong>Restaurant details.</strong> To set up a restaurant you give
+          us its name, logo, address, business email and phone number, country,
+          currency, and timezone. Depending on the country you may add tax
+          identifiers such as a GSTIN, PAN, VAT number, or TRN. You also give us
+          your menu: categories, items, descriptions, prices, photos, add-ons,
+          and tax rates.
+        </p>
+        <p>
+          <strong>Team details.</strong> When you invite someone to your
+          restaurant, we store their email address and the role you chose, and
+          we email them an invitation link.
+        </p>
+        <p>
+          <strong>Orders, invoices, and payments.</strong> Every order stores
+          the items ordered, the table, the guest name and phone number, an
+          optional email address, and any special notes. Invoices add the
+          customer details you confirm, including an optional tax number. Every
+          payment or refund you record stores the method, the amount, an
+          optional reference such as a transaction ID, notes, and the team
+          member who recorded it.
+        </p>
+        <p>
+          <strong>Reviews and feedback.</strong> Guests can rate a completed
+          order from 1 to 5 stars and add a comment. Restaurant users can send
+          us a star rating and a message about the app.
+        </p>
+        <p>
+          <strong>Support and contact messages.</strong> Support tickets store
+          the subject, priority, and every message in the thread. The contact
+          form stores your name, email address, optional phone number, subject,
+          and message.
+        </p>
+        <p>
+          <strong>AI inputs.</strong> When you import a menu from photos, we
+          receive those photos. When you generate a menu theme, we receive the
+          description you type. Section 4 explains how we process them.
+        </p>
+      </LegalSection>
 
-        <h2 className="text-foreground mt-8 text-2xl font-semibold">
-          2. How We Use Your Information
-        </h2>
+      <LegalSection title="2. Information We Collect Automatically">
         <p>
-          We use the information we collect to provide, maintain, and improve
-          our services, process your transactions, manage your customers&apos;
-          orders, and send you technical notices and support messages.
+          <strong>Sign-in sessions.</strong> Each time a restaurant user signs
+          in, we record the IP address and browser used. This lets us detect
+          unusual sign-ins and expire old sessions.
         </p>
+        <p>
+          <strong>Request logs.</strong> We keep operational logs of requests to
+          the platform. A log entry records what was requested, which account
+          made the request, how long it took, and whether it succeeded. We use
+          these logs to diagnose problems and investigate abuse.
+        </p>
+        <p>
+          <strong>Cookies.</strong> We set the cookies the platform needs to
+          work and none for advertising or third-party analytics:
+        </p>
+        <LegalList>
+          <li>A sign-in cookie that keeps restaurant users signed in.</li>
+          <li>
+            A guest cookie that lets a guest see their own orders and ratings on
+            the menu. It is set when a guest places their first order and lasts
+            up to {guestCookieDays} days.
+          </li>
+          <li>
+            A cart cookie that keeps a guest&apos;s cart for one table. It lasts{' '}
+            {cartCookieDays} day.
+          </li>
+          <li>
+            Preference cookies and browser storage that remember your light or
+            dark mode and sidebar layout.
+          </li>
+        </LegalList>
+      </LegalSection>
 
-        <h2 className="text-foreground mt-8 text-2xl font-semibold">
-          3. Information Sharing
-        </h2>
-        <p>
-          We do not share your personal information with third parties except as
-          necessary to provide our services (e.g., payment processors like
-          Razorpay) or to comply with the law.
-        </p>
+      <LegalSection title="3. How We Use Information">
+        <p>We use the information above to:</p>
+        <LegalList>
+          <li>Sign you in and keep your account secure</li>
+          <li>
+            Show menus to guests and deliver their orders to the restaurant
+          </li>
+          <li>
+            Create invoices, record payments and refunds, and build the
+            dashboard and reports a restaurant sees
+          </li>
+          <li>Send the emails described in section 6</li>
+          <li>Answer support tickets, feedback, and contact form messages</li>
+          <li>Apply the limits of the plan a restaurant is on</li>
+          <li>Diagnose faults, prevent abuse, and improve the platform</li>
+          <li>Meet legal obligations</li>
+        </LegalList>
+        <p>We do not sell personal information and we do not show ads.</p>
+      </LegalSection>
 
-        <h2 className="text-foreground mt-8 text-2xl font-semibold">
-          4. Data Security
-        </h2>
+      <LegalSection title="4. AI Features">
         <p>
-          We apply technical and organizational measures suited to the risk of
-          processing your data and your diners&apos; data.
+          Two features use an AI model run by Google. Menu import sends the menu
+          photos you upload to the model and returns a list of items, prices,
+          and categories for you to review. Theme generation sends the
+          description you type and returns a color palette.
         </p>
+        <p>
+          We send only the photos or the description you submit for that
+          request. We do not send your account details, guest data, orders, or
+          invoices. Both features have a daily cap per account or restaurant,
+          and the app tells you when you reach it.
+        </p>
+      </LegalSection>
 
-        <h2 className="text-foreground mt-8 text-2xl font-semibold">
-          5. Your Rights
-        </h2>
+      <LegalSection title="5. Who Can See Your Information">
         <p>
-          Depending on your location, you may have rights to access, correct,
-          delete, or restrict the use of your personal data. You can exercise
-          these rights by contacting us.
+          <strong>Your restaurant&apos;s team.</strong> Owners and admins of a
+          restaurant see everything in it: menu, orders, invoices, payments,
+          guest details, reviews, and restaurant support tickets. Staff see
+          orders, tables, live sessions, and payments but not money totals on
+          the dashboard. When you leave a restaurant, the records of what you
+          did there stay with the restaurant.
         </p>
+        <p>
+          <strong>Guests.</strong> Anyone with a restaurant&apos;s menu link can
+          see its name, logo, menu, and menu photos. Guest names, phone numbers,
+          and ratings are shown only to the restaurant&apos;s team, never to
+          other guests.
+        </p>
+        <p>
+          <strong>Our support team.</strong> To answer a ticket, our team can
+          view a restaurant&apos;s plan, settings, and records, and can open
+          your account the way you see it. We do this only to resolve support
+          requests, enforce our terms, or investigate abuse.
+        </p>
+        <p>
+          <strong>Service providers.</strong> We use providers to host the
+          platform and its database, store uploaded files, deliver email, run
+          the AI features, and offer sign-in with Google and GitHub. Each
+          provider receives only what it needs for its task and may not use it
+          for anything else.
+        </p>
+        <p>
+          <strong>Legal reasons.</strong> We disclose information when the law
+          requires it, to protect the rights and safety of restaurants, guests,
+          or the public, or as part of a merger or sale of the business. We
+          notify you before your data becomes subject to a different privacy
+          policy.
+        </p>
+      </LegalSection>
 
-        <h2 className="text-foreground mt-8 text-2xl font-semibold">
-          6. Changes to this Policy
-        </h2>
+      <LegalSection title="6. Emails We Send">
+        <p>We email restaurant users to:</p>
+        <LegalList>
+          <li>Welcome you when your account is created</li>
+          <li>Deliver a sign-in link when you ask for one</li>
+          <li>Invite you to a restaurant on behalf of its owner or admin</li>
+          <li>Reply to contact form messages</li>
+          <li>Tell you about changes to your plan or these policies</li>
+        </LegalList>
         <p>
-          We may update this privacy policy. We will post any changes on this
-          page.
+          We do not send marketing email, and we do not email guests. A
+          guest&apos;s email address is kept only so the restaurant can put it
+          on an invoice.
         </p>
+      </LegalSection>
 
-        <h2 className="text-foreground mt-8 text-2xl font-semibold">
-          7. Contact Us
-        </h2>
+      <LegalSection title="7. Guests and Restaurants">
         <p>
-          If you have any questions or concerns about our Privacy Policy or our
-          data practices, please{' '}
-          <Link
-            href="/contact-us"
-            className="text-primary underline underline-offset-4"
-          >
-            contact us
-          </Link>
-          .
+          A restaurant decides what to do with the guest data it collects
+          through {siteConfig.name}, such as contacting a guest about an order.
+          We store and process that data on the restaurant&apos;s behalf and
+          under its instructions.
         </p>
-      </div>
-    </div>
+        <p>
+          If you are a guest and want your details corrected or removed, ask the
+          restaurant you ordered from. If you cannot reach the restaurant,{' '}
+          <ContactLink /> and we will pass on your request.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="8. How Long We Keep Information">
+        <LegalList>
+          <li>
+            <strong>Restaurant records</strong> stay as long as the restaurant
+            exists. When the owner deletes a restaurant, we delete its menu,
+            tables, orders, invoices, payments, reviews, uploaded files, and
+            settings.
+          </li>
+          <li>
+            <strong>Account details</strong> stay as long as your account
+            exists. To delete your account, transfer or delete the restaurants
+            you own and then <ContactLink />.
+          </li>
+          <li>
+            <strong>Invitations</strong> expire 7 days after they are sent.
+          </li>
+          <li>
+            <strong>Sign-in sessions</strong> expire on their own and end when
+            you sign out.
+          </li>
+          <li>
+            <strong>Uploaded photos and logos</strong> are deleted when you
+            replace them or delete the item or restaurant they belong to.
+          </li>
+          <li>
+            <strong>Support tickets, feedback, and contact messages</strong>{' '}
+            stay so we can follow up and keep a record of what we agreed.
+          </li>
+        </LegalList>
+        <p>
+          We keep information longer when the law requires it, for example tax
+          records, or when we need it to resolve a dispute.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="9. Security">
+        <p>
+          Every connection to {siteConfig.name} is encrypted. Access inside a
+          restaurant follows the role each team member has. Sign-in links expire
+          after one use and we store no passwords. Our team&apos;s access to
+          customer data is limited to what support and operations need.
+        </p>
+        <p>
+          Keep your email account secure. Anyone who can read your email can
+          request a sign-in link for your account. Remove team members from a
+          restaurant as soon as they leave.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="10. Where Your Information Is Stored">
+        <p>
+          We store and process information on servers run by our hosting
+          providers, which may be outside the country you or your restaurant are
+          in. By using {siteConfig.name} you agree to this transfer.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="11. Your Rights">
+        <p>
+          Depending on where you live, you may have the right to access,
+          correct, export, delete, or restrict the use of your personal data,
+          and to object to how we process it. You can update your name from your
+          profile page and every restaurant detail from its settings page. For
+          anything else, <ContactLink /> and we will respond within 30 days.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="12. Children">
+        <p>
+          {siteConfig.name} accounts are for people aged 18 or over who run or
+          work at a restaurant. We do not knowingly collect account data from
+          anyone under 18. Guest ordering collects only what the restaurant
+          needs to serve the table.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="13. Changes to This Policy">
+        <p>
+          We may update this policy as the platform changes. We post every
+          version on this page with its date. If a change reduces your rights,
+          we email restaurant owners before it takes effect.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="14. Contact Us">
+        <p>
+          If you have a question about this policy or our data practices,{' '}
+          <ContactLink />. You can also write to <ContactEmailLink />.
+        </p>
+      </LegalSection>
+    </LegalPage>
   )
 }

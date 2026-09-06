@@ -211,6 +211,6 @@ export const siteConfig = {
     }
   },
   legal: {
-    lastUpdated: 'March 20, 2026'
+    lastUpdated: 'September 6, 2026'
   }
 }
