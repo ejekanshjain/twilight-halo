@@ -90,8 +90,8 @@ export async function seedDatabase(database: typeof db = db) {
       },
       {
         id: user2Id,
-        name: 'Lala Kumar',
-        email: 'lalakumar@example.com',
+        name: 'Jane Smith',
+        email: 'janesmith@example.com',
         role: 'user'
       }
     ])
