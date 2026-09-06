@@ -7,7 +7,7 @@ import { siteConfig } from '~/lib/siteConfig'
 
 export default function DemoPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-white font-sans antialiased dark:bg-[#0A0A0A]">
+    <div className="flex min-h-[calc(100vh-var(--marketing-header-height))] flex-col bg-white font-sans antialiased dark:bg-[#0A0A0A]">
       {/* Top Bar / Navigation */}
       <header className="container mx-auto px-6 pt-8 md:px-12">
         <div className="flex flex-col gap-4">

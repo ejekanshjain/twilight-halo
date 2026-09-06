@@ -11,7 +11,7 @@ export function HeroSection() {
   const titleParts = siteConfig.hero.title.split(' ')
 
   return (
-    <section className="relative overflow-hidden bg-white pt-20 pb-10 lg:flex lg:h-[calc(100vh-3.5rem)] lg:min-h-162.5 lg:items-center lg:pt-0 dark:bg-[#0A0A0A]">
+    <section className="relative overflow-hidden bg-white pt-6 pb-10 lg:flex lg:h-[calc(100vh-var(--marketing-header-height))] lg:min-h-162.5 lg:items-center lg:pt-0 dark:bg-[#0A0A0A]">
       {/* Background glow for depth */}
       <div className="absolute top-[-10%] right-[-10%] -z-10 h-100 w-100 rounded-full bg-[#FF5A26]/5 blur-[100px]" />
 

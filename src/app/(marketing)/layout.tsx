@@ -10,7 +10,7 @@ export default async function Layout({
   return (
     <div className="flex min-h-screen flex-col">
       <MarketingHeader />
-      <main className="flex-1">{children}</main>
+      <main className="flex-1 pt-(--marketing-header-height)">{children}</main>
       <SiteFooter name={siteConfig.name} />
     </div>
   )

@@ -9,7 +9,7 @@ export function PricingHero() {
   const { hero } = siteConfig.pricing
 
   return (
-    <div className="relative overflow-hidden bg-white pt-24 pb-12 dark:bg-[#0A0A0A]">
+    <div className="relative overflow-hidden bg-white pt-6 pb-12 dark:bg-[#0A0A0A]">
       {/* Background Glows */}
       <div className="absolute top-0 right-0 -z-10 h-100 w-100 rounded-full bg-[#FF5A26]/5 blur-[120px]" />
       <div className="absolute bottom-0 left-0 -z-10 h-100 w-100 rounded-full bg-[#22C55E]/5 blur-[120px]" />

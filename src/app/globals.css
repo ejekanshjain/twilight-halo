@@ -143,6 +143,18 @@
   --info-foreground: oklch(0.205 0 0);
 }
 
+/* Height of the fixed marketing header, including its bottom border. Marketing
+   pages offset their content by it so the nav never covers the first line. */
+:root {
+  --marketing-header-height: calc(3.5rem + 1px);
+}
+
+@media (width >= 48rem) {
+  :root {
+    --marketing-header-height: calc(4.5rem + 1px);
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
