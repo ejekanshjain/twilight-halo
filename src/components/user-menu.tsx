@@ -22,12 +22,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '~/components/ui/dropdown-menu'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger
-} from '~/components/ui/tooltip'
 import { admin, signOut } from '~/lib/auth-client'
+import { cn } from '~/lib/cn'
 
 type UserMenuProps = {
   user: {
@@ -63,6 +59,7 @@ export function UserMenu({
     ? { href: '/app', label: 'Switch to App', Icon: LayoutGrid }
     : { href: '/admin', label: 'Switch to Admin', Icon: ShieldCheck }
 
+  const displayName = user.name ?? fallbackName
   const initials =
     user.name
       ?.split(' ')
@@ -74,92 +71,103 @@ export function UserMenu({
     setIsStopping(true)
     try {
       await admin.stopImpersonating()
+      // Back to the admin panel: the restored session may have no access to the
+      // restaurant page the impersonated user was looking at.
+      router.push('/admin')
       router.refresh()
     } catch {
       setIsStopping(false)
     }
   }
 
-  const trigger = (
-    <Button variant="ghost" className="relative size-8 rounded-full">
-      <Avatar
-        className={
-          isImpersonating
-            ? 'ring-warning ring-offset-background size-8 cursor-pointer ring-2 ring-offset-2'
-            : 'size-8 cursor-pointer'
-        }
-      >
-        <AvatarFallback className="text-foreground">{initials}</AvatarFallback>
-        {user.image ? <AvatarImage src={user.image} alt="User" /> : null}
-      </Avatar>
-      {isImpersonating ? (
-        <span className="bg-warning text-warning-foreground ring-background absolute -right-0.5 -bottom-0.5 flex size-3.5 items-center justify-center rounded-full ring-2">
-          <UserX className="size-2.5" aria-hidden="true" />
-          <span className="sr-only">Impersonating a user</span>
-        </span>
-      ) : null}
-    </Button>
-  )
-
   return (
     <div className={wrapperClassName}>
       <ThemeToggle />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          {isImpersonating ? (
-            <Tooltip>
-              <TooltipTrigger asChild>{trigger}</TooltipTrigger>
-              <TooltipContent side="bottom">
-                You are viewing the app as {user.name ?? fallbackName}
-              </TooltipContent>
-            </Tooltip>
-          ) : (
-            trigger
-          )}
+          <Button
+            variant="ghost"
+            className="relative size-8 rounded-full"
+            aria-label={
+              isImpersonating
+                ? `Account menu, impersonating ${displayName}`
+                : 'Account menu'
+            }
+          >
+            <Avatar
+              className={cn(
+                'size-8',
+                isImpersonating &&
+                  'ring-warning ring-offset-background ring-2 ring-offset-2'
+              )}
+            >
+              <AvatarFallback className="text-foreground">
+                {initials}
+              </AvatarFallback>
+              {user.image ? (
+                <AvatarImage src={user.image} alt={displayName} />
+              ) : null}
+            </Avatar>
+            {isImpersonating ? (
+              <span className="bg-warning text-warning-foreground ring-background absolute -right-0.5 -bottom-0.5 flex size-3.5 items-center justify-center rounded-full ring-2">
+                <UserX className="size-2.5" aria-hidden="true" />
+              </span>
+            ) : null}
+          </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent className="w-56" align="end" forceMount>
+        <DropdownMenuContent className="w-60" align="end" forceMount>
           <DropdownMenuLabel className="font-normal">
             <div className="flex flex-col space-y-1">
               <p className="text-foreground text-sm leading-none font-medium">
-                {user.name ?? fallbackName}
+                {displayName}
               </p>
               <p className="text-muted-foreground text-xs leading-none">
                 {user.email ?? ''}
               </p>
             </div>
           </DropdownMenuLabel>
-          <DropdownMenuSeparator />
+
           {isImpersonating ? (
             <>
-              <DropdownMenuLabel className="text-warning flex items-center gap-2 text-xs font-normal">
-                <UserX className="size-3.5" aria-hidden="true" />
-                Viewing as this user
-              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <div className="border-warning/40 bg-warning/10 mx-1 mb-1 flex items-start gap-2 rounded-md border px-2 py-1.5">
+                <UserX
+                  className="text-warning mt-0.5 size-3.5 shrink-0"
+                  aria-hidden="true"
+                />
+                <p className="text-foreground text-xs leading-snug">
+                  You are signed in as this user. Anything you do is recorded
+                  against their account.
+                </p>
+              </div>
               <DropdownMenuItem
+                variant="destructive"
                 disabled={isStopping}
                 onSelect={event => {
-                  // Keep the menu open while the session swaps back.
+                  // Hold the menu open while the session swaps back.
                   event.preventDefault()
                   void stopImpersonating()
                 }}
               >
-                <LogOut className="mr-2 size-4" />
+                <UserX className="mr-2 size-4" />
                 <span>{isStopping ? 'Stopping…' : 'Stop impersonating'}</span>
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
             </>
           ) : null}
+
           {isSuperAdmin ? (
             <>
+              <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
                 <Link href={switchTo.href}>
                   <switchTo.Icon className="mr-2 size-4" />
                   <span>{switchTo.label}</span>
                 </Link>
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
             </>
           ) : null}
+
+          <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
             <Link href="/profile">
               <UserCog className="mr-2 size-4" />
@@ -172,6 +180,7 @@ export function UserMenu({
               <span>Support</span>
             </Link>
           </DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem
             onClick={async () => {
               await signOut()
