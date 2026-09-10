@@ -1,29 +1,133 @@
 # Grubbitt
 
-Guests scan a QR code at their table, browse your menu, and order from their phone. Your team sees every order as it arrives, serves it, and bills it from one place.
+Grubbitt is a multi-tenant restaurant operations platform. Guests scan table QR codes to browse menus and place orders. Restaurant teams manage menus, service, invoices, payments, reports, and staff access from one dashboard.
 
-## What You Can Do
+This repository contains the customer menu, restaurant dashboard, platform admin panel, documentation, emails, and supporting services.
 
-Use Grubbitt to:
+## Technology
 
-- **Take orders from phones**: guests scan a table QR code and order without waiting
-- **Keep your menu current**: change prices, photos, and availability whenever you need
-- **Run service from one board**: see new orders, mark them ready, and complete them
-- **Bill every table**: turn completed orders into invoices and record payments
-- **Set tax once**: apply the right rates to every item and invoice
-- **Watch your numbers**: revenue, order volume, top items, and peak hours
-- **Work as a team**: invite staff and give each person the access they need
-- **Run more than one location**: each restaurant has its own menu, tables, and team
+The application uses:
 
-## How It Works
+- **Application**: Next.js, React, and TypeScript
+- **Interface**: Tailwind CSS, shadcn/ui, and TanStack Query
+- **Data**: PostgreSQL and Drizzle ORM
+- **Authentication**: Better Auth with system and restaurant roles
+- **Validation and actions**: Zod and next-safe-action
+- **Runtime and tests**: Bun and PGlite
+- **Storage and email**: Cloudflare R2 and Nodemailer
 
-From setup to your first order:
+## Architecture
 
-1. Create your restaurant and add your menu.
-2. Print a QR code for each table.
-3. Guests scan, order, and pay from their phones.
-4. Your team sees tickets as they arrive and bills the table when service is done.
+Next.js route groups separate each product surface:
 
-## Get Help
+| Directory | Route | Purpose |
+| --- | --- | --- |
+| `src/app/(marketing)` | `/` | Marketing, pricing, contact, and legal pages |
+| `src/app/(auth)` | `/login`, `/profile` | Authentication and account pages |
+| `src/app/(app)` | `/app/*` | Restaurant management dashboard |
+| `src/app/(admin)` | `/admin/*` | Platform administration |
+| `src/app/(menu)` | `/m/*` | Public QR menu and guest ordering |
+| `src/app/docs` | `/docs/*` | Product documentation |
 
-Email [hello@grubbitt.com](mailto:hello@grubbitt.com).
+Shared code has clear responsibilities:
+
+- `src/components`: shared interface components
+- `src/lib`: business rules, access checks, formatting, storage, and integrations
+- `src/db`: schema, relations, enums, and database connection
+- `src/emails`: React Email templates
+- `tests`: focused integration and unit tests
+
+Server actions sit beside their routes in `actions` directories. Each protected action validates input, enforces the correct role, and records one structured event. Page and layout files fetch data through actions instead of importing the database.
+
+## Local setup
+
+Install these prerequisites:
+
+- [Bun](https://bun.sh/)
+- [PostgreSQL](https://www.postgresql.org/) with an empty local database, such as [Postgres.app](https://postgresapp.com/) on macOS
+- OAuth credentials for GitHub and Google
+- SMTP credentials and a Google Generative AI API key
+
+Then prepare the application:
+
+```bash
+git clone https://github.com/ejekanshjain/twilight-halo.git
+cd twilight-halo
+bun install
+cp .env.example .env.local
+```
+
+Update `.env.local` with working credentials. Cloudflare R2 variables are optional. Without them, development uploads use data URLs.
+
+Apply the database schema and add starter data:
+
+```bash
+bun run db:push
+bun run db:seed
+```
+
+Start the development server:
+
+```bash
+bun run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). Use `bun run db:seed:demo` when you need one week of sample restaurant data.
+
+## Commands
+
+Use these commands during development:
+
+| Command | Purpose |
+| --- | --- |
+| `bun run dev` | Start the development server |
+| `bun test` | Run tests with in-memory PostgreSQL |
+| `bun run test:real` | Run tests against `DATABASE_URL` |
+| `bun run lint` | Run ESLint |
+| `bun run type-check` | Check TypeScript |
+| `bun run format` | Format source and test files |
+| `bun run build` | Create a production build |
+| `bun run db:push` | Apply the Drizzle schema |
+| `bun run db:studio` | Open Drizzle Studio |
+| `bun run db:seed` | Add starter data |
+| `bun run db:reset` | Reset and reseed the database |
+| `bun run email:dev` | Preview email templates |
+
+Before opening a pull request, run:
+
+```bash
+bun test
+bun run lint
+bun run type-check
+bun run build
+```
+
+Review the diff for secrets, unrelated changes, and customer-facing copy before requesting review.
+
+## Implement a change
+
+Follow this path for product changes:
+
+1. Find the matching route under `src/app` and read its nearby actions and components.
+2. Add or update a focused test before changing behavior.
+3. Put shared limits and repeated values in `src/lib/constants.ts` or the matching registry.
+4. Validate action input with Zod and select the narrowest action client in `src/lib/safe-action.ts`.
+5. Enforce restaurant access with helpers from `src/lib/restaurant-access.ts`.
+6. Throw `AppError` for expected failures and give customers a clear next step.
+7. Wrap new actions with `withWideEvent` and exclude secrets from event attributes.
+8. Update `src/app/docs` when restaurant teams can see the change.
+9. Format the files you touched, then run the relevant checks.
+
+Read [AGENTS.md](AGENTS.md) before making a substantial change. It documents authorization, quotas, money, time zones, file storage, testing, and project writing rules.
+
+## Important rules
+
+Keep these rules in mind while you work:
+
+- Never import `~/db`, `~/env`, or `drizzle-orm` into a client component
+- Never use JavaScript numbers for money; use decimal strings and `src/lib/money.ts`
+- Render and aggregate restaurant data in the restaurant’s time zone
+- Check plan limits before creating limited resources
+- Add an indexed foreign key and an explicit delete action for every relationship
+- Use `src/lib/toast-message.ts` for customer-facing toasts
+- Use vegetarian dishes in fixtures, placeholders, previews, and documentation
