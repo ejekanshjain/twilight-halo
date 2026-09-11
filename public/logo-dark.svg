@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Motion lines -->
+  <g fill="#FF5A26">
+    <rect x="79" y="592" width="30" height="30" rx="15"/>
+    <rect x="133" y="592" width="148" height="30" rx="15"/>
+    <rect x="167" y="516" width="134" height="30" rx="15"/>
+    <rect x="167" y="668" width="134" height="30" rx="15"/>
+  </g>
+
+  <!-- QR panel -->
+  <rect x="364" y="415" width="470" height="458" rx="83"
+        fill="none" stroke="#FAFAFA" stroke-width="34"/>
+
+  <!-- Finder rings -->
+  <g fill="none" stroke="#FAFAFA" stroke-width="26">
+    <rect x="448" y="497" width="106" height="106" rx="22"/>
+    <rect x="644" y="497" width="106" height="106" rx="22"/>
+    <rect x="448" y="685" width="106" height="106" rx="22"/>
+  </g>
+  <g fill="#FAFAFA">
+    <rect x="487" y="535" width="28" height="28" rx="9"/>
+    <rect x="683" y="535" width="28" height="28" rx="9"/>
+    <rect x="487" y="723" width="28" height="28" rx="9"/>
+  </g>
+
+  <!-- Data modules; the right column merges its top two cells -->
+  <g fill="#FF5A26">
+    <rect x="601" y="644" width="40" height="36" rx="10"/>
+    <rect x="663" y="644" width="40" height="36" rx="10"/>
+    <rect x="725" y="644" width="40" height="92" rx="10"/>
+    <rect x="601" y="700" width="40" height="36" rx="10"/>
+    <rect x="663" y="700" width="40" height="36" rx="10"/>
+    <rect x="601" y="756" width="40" height="36" rx="10"/>
+    <rect x="663" y="756" width="40" height="36" rx="10"/>
+    <rect x="725" y="756" width="40" height="36" rx="10"/>
+  </g>
+
+  <!-- Cloche, tilted as one rigid group. The highlight is a hole, so the page
+       shows through it instead of a baked-in white. -->
+  <g transform="rotate(18.8 655 418)" fill="#FF5A26">
+    <rect x="620" y="122" width="70" height="40" rx="20"/>
+    <rect x="631" y="152" width="48" height="40" rx="16"/>
+    <path fill-rule="evenodd" d="M415 386 A240 204 0 0 1 895 386 Z
+                                 M459 351 A200 170 0 0 1 580 228 L593 256 A165 140 0 0 0 494 357 Z"/>
+    <rect x="367" y="396" width="582" height="48" rx="24"/>
+  </g>
+</svg>

@@ -58,9 +58,9 @@ export function AiThemeGenerator({
   return (
     <section className="border-border bg-card overflow-hidden rounded-lg border shadow-sm">
       {/* Gradient header */}
-      <div className="border-border border-b bg-linear-to-r from-violet-500/10 via-purple-500/8 to-pink-500/10 p-5 lg:p-6">
+      <div className="border-border from-primary/10 via-primary/5 to-success/10 border-b bg-linear-to-r p-5 lg:p-6">
         <div className="flex gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-500/15 text-violet-600 dark:text-violet-400">
+          <div className="bg-primary/15 text-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
             <Sparkles className="h-4 w-4" />
           </div>
           <div>
@@ -144,7 +144,7 @@ export function AiThemeGenerator({
 
           {justGenerated && !isExecuting && (
             <span className="animate-in fade-in text-muted-foreground flex items-center gap-1.5 text-sm duration-300">
-              <span className="text-emerald-500">✓</span>
+              <span className="text-success">✓</span>
               Applied to the preview. Scroll down to review.
             </span>
           )}

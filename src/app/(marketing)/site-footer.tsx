@@ -1,0 +1,30 @@
+import Link from 'next/link'
+import { siteConfig } from '~/lib/siteConfig'
+
+export function SiteFooter({ name }: { name: string }) {
+  const { footer } = siteConfig.marketing
+
+  return (
+    <footer className="border-border border-t">
+      <div className="text-muted-foreground container flex flex-col items-center justify-between gap-4 py-6 text-sm sm:flex-row">
+        <p>
+          &copy; {new Date().getUTCFullYear()} {name}. {footer.copyright}
+        </p>
+        <nav aria-label={footer.legalNav} className="flex gap-4">
+          <Link
+            href="/terms"
+            className="hover:text-foreground focus-visible:ring-ring/50 rounded-sm focus-visible:ring-3 focus-visible:outline-none"
+          >
+            {footer.terms}
+          </Link>
+          <Link
+            href="/privacy"
+            className="hover:text-foreground focus-visible:ring-ring/50 rounded-sm focus-visible:ring-3 focus-visible:outline-none"
+          >
+            {footer.privacy}
+          </Link>
+        </nav>
+      </div>
+    </footer>
+  )
+}

@@ -124,7 +124,7 @@ const columns: DataTableColumnDef<Restaurant>[] = [
     header: 'Ordering',
     enableSorting: false,
     cell: ({ row }) => (
-      <Badge variant={row.original.enableOrdering ? 'default' : 'secondary'}>
+      <Badge variant={row.original.enableOrdering ? 'success' : 'secondary'}>
         {row.original.enableOrdering ? 'Enabled' : 'Disabled'}
       </Badge>
     )
@@ -134,7 +134,7 @@ const columns: DataTableColumnDef<Restaurant>[] = [
     header: 'Payment',
     enableSorting: false,
     cell: ({ row }) => (
-      <Badge variant={row.original.enablePayment ? 'default' : 'secondary'}>
+      <Badge variant={row.original.enablePayment ? 'success' : 'secondary'}>
         {row.original.enablePayment ? 'Enabled' : 'Disabled'}
       </Badge>
     )
@@ -145,7 +145,7 @@ const columns: DataTableColumnDef<Restaurant>[] = [
     enableSorting: false,
     cell: ({ row }) => (
       <div className="flex items-center gap-2">
-        <Badge variant={row.original.plan ? 'default' : 'secondary'}>
+        <Badge variant={row.original.plan ? 'secondary' : 'outline'}>
           {row.original.plan?.name ?? 'Unassigned'}
         </Badge>
         <AssignPlanDialog

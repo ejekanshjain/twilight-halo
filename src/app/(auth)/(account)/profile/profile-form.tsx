@@ -134,7 +134,7 @@ function ProfileFormInner({
               <p className="text-base font-medium">{user.name}</p>
               <div className="flex flex-wrap items-center gap-2">
                 {user.emailVerified ? (
-                  <Badge variant="secondary" className="gap-1">
+                  <Badge variant="success" className="gap-1">
                     <ShieldCheck className="size-3" />
                     Email verified
                   </Badge>

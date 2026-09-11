@@ -1,8 +1,8 @@
 'use client'
 
-import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { Logo } from '~/components/logo'
 import {
   Sidebar,
   SidebarContent,
@@ -37,22 +37,7 @@ export function DocsSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton asChild size="lg" tooltip="Documentation">
               <Link href={docsHref('/docs')} onClick={closeMobileSidebar}>
-                <div className="flex h-8 shrink-0 items-center">
-                  <Image
-                    src={siteConfig.logo}
-                    alt={siteConfig.name}
-                    width={144}
-                    height={42}
-                    className="h-8 w-auto object-contain dark:hidden"
-                  />
-                  <Image
-                    src={siteConfig.logoDark}
-                    alt={siteConfig.name}
-                    width={144}
-                    height={42}
-                    className="hidden h-8 w-auto object-contain dark:block"
-                  />
-                </div>
+                <Logo size={32} showName={false} />
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-medium">
                     {siteConfig.name}

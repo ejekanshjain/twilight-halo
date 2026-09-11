@@ -17,6 +17,7 @@
 
 import { Heading, Text } from 'react-email'
 import EmailLayout from '~/emails/components/email-layout'
+import { siteConfig } from '~/lib/siteConfig'
 
 /**
  * Props for the welcome email template
@@ -52,5 +53,5 @@ export default function WelcomeEmail({
 
 WelcomeEmail.PreviewProps = {
   userName: 'John Doe',
-  companyName: 'Example Site'
+  companyName: siteConfig.name
 } satisfies WelcomeEmailProps

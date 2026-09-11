@@ -9,7 +9,7 @@ import {
 export const contactFormSchema = z.object({
   name: stringValidation,
   email: emailValidation,
-  phone: phoneValidation.optional(),
+  phone: phoneValidation.or(z.literal('')).optional(),
   subject: stringValidation,
   message: z
     .string()

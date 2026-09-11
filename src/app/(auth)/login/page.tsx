@@ -13,9 +13,9 @@
  * @module app/(auth)/login/page
  */
 
-import { ShoppingBag } from 'lucide-react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import { Logo } from '~/components/logo'
 import {
   Card,
   CardContent,
@@ -57,10 +57,10 @@ export default async function LoginPage({
     <div className="flex min-h-screen items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1 text-center">
-          <div className="bg-primary/10 mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full">
-            <ShoppingBag className="text-primary size-6" />
-          </div>
-          <CardTitle className="text-2xl font-bold">Welcome back</CardTitle>
+          <Link href="/" className="mx-auto mb-4 inline-flex">
+            <Logo size={40} priority className="text-xl" />
+          </Link>
+          <CardTitle className="text-2xl font-bold">Welcome Back</CardTitle>
           <CardDescription className="text-muted-foreground text-sm">
             Sign in to your account to continue
           </CardDescription>

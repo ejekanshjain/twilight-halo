@@ -1,6 +1,6 @@
 import { getPublicPlans } from '~/lib/public-pricing'
 import { ContactCTA } from './contact-cta'
-import { FeaturesSection } from './features'
+import { DetailedFeatures } from './detailed-features'
 import { HeroSection } from './hero-section'
 import { HowItWorks } from './how-it-works'
 import { PricingSection } from './pricing'
@@ -12,11 +12,11 @@ export default async function HomePage() {
   return (
     <>
       <HeroSection />
-      <FeaturesSection />
+      <DetailedFeatures />
       <HowItWorks />
       <Testimonials />
 
-      <PricingSection plans={plans} />
+      <PricingSection plans={plans} showComparisonLink />
 
       <ContactCTA />
     </>

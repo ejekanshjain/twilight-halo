@@ -247,7 +247,7 @@ const columns: DataTableColumnDef<User>[] = [
     header: 'Status',
     enableSorting: false,
     cell: ({ row }) => (
-      <Badge variant={row.original.banned ? 'destructive' : 'default'}>
+      <Badge variant={row.original.banned ? 'destructive' : 'success'}>
         {row.original.banned ? 'Banned' : 'Active'}
       </Badge>
     )
@@ -257,7 +257,7 @@ const columns: DataTableColumnDef<User>[] = [
     header: 'Verified',
     enableSorting: false,
     cell: ({ row }) => (
-      <Badge variant={row.original.emailVerified ? 'default' : 'secondary'}>
+      <Badge variant={row.original.emailVerified ? 'success' : 'secondary'}>
         {row.original.emailVerified ? 'Verified' : 'Unverified'}
       </Badge>
     )

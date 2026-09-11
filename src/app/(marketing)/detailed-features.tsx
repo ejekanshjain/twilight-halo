@@ -1,329 +1,381 @@
 'use client'
 
-import { ArrowRight, CheckCircle2 } from 'lucide-react'
-import { motion } from 'motion/react'
+import { ArrowRight, CheckCircle2, Pause, Play } from 'lucide-react'
+import { motion, useReducedMotion, type Variants } from 'motion/react'
 import Image from 'next/image'
 import Link from 'next/link'
+import { useEffect, useRef, useState } from 'react'
+import { Logo } from '~/components/logo'
+import { cn } from '~/lib/cn'
 import { siteConfig } from '~/lib/siteConfig'
+import {
+  marketingDelay,
+  marketingDuration,
+  marketingEase,
+  marketingInView
+} from './motion'
+
+type FeatureItem = (typeof siteConfig.features.features)[number]
+
+/** Observer targets stay geometrically still; children inherit hidden/visible. */
+const previewContainerVariants: Variants = {
+  hidden: {},
+  visible: {
+    transition: {
+      delayChildren: marketingDelay.start,
+      staggerChildren: marketingDelay.stagger
+    }
+  }
+}
+
+const previewMediaVariants: Variants = {
+  hidden: { opacity: 0, scale: 0.95 },
+  visible: {
+    opacity: 1,
+    scale: 1,
+    transition: { duration: marketingDuration.base, ease: marketingEase }
+  }
+}
+
+const previewCopyVariants: Variants = {
+  hidden: { opacity: 0, x: 20 },
+  visible: {
+    opacity: 1,
+    x: 0,
+    transition: { duration: marketingDuration.base, ease: marketingEase }
+  }
+}
+
+const gridContainerVariants: Variants = {
+  hidden: {},
+  visible: {
+    transition: {
+      delayChildren: marketingDelay.start,
+      staggerChildren: marketingDelay.stagger
+    }
+  }
+}
+
+const columnVariants: Variants = {
+  hidden: {},
+  visible: {
+    transition: { staggerChildren: marketingDelay.stagger }
+  }
+}
+
+const cardVariants: Variants = {
+  hidden: { opacity: 0, y: 15 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: marketingDuration.base, ease: marketingEase }
+  }
+}
+
+const phoneCardVariants: Variants = {
+  hidden: { opacity: 0, y: 30 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: marketingDuration.slow, ease: marketingEase }
+  }
+}
+
+const successVariants: Variants = {
+  hidden: { scale: 0.8, opacity: 0 },
+  visible: {
+    scale: 1,
+    opacity: 1,
+    transition: { delay: 0.55, duration: 0.9, type: 'spring' }
+  }
+}
+
+const checkPathVariants: Variants = {
+  hidden: { pathLength: 0 },
+  visible: {
+    pathLength: 1,
+    transition: { duration: marketingDuration.base, delay: 0.85 }
+  }
+}
+
+function FeatureCard({
+  item,
+  iconClassName,
+  glow = false
+}: {
+  item: FeatureItem
+  iconClassName: string
+  glow?: boolean
+}) {
+  return (
+    <motion.article variants={cardVariants}>
+      <div className="group bg-muted/50 dark:bg-card/40 rounded-[2.5rem] p-8 transition-[translate,box-shadow] duration-500 hover:-translate-y-1 hover:shadow-xl">
+        <div
+          className={cn(
+            'bg-background dark:bg-muted relative mb-6 flex h-20 w-20 items-center justify-center rounded-full transition-transform duration-500',
+            iconClassName
+          )}
+        >
+          {glow ? (
+            <div
+              className="bg-success/5 absolute inset-0 rounded-full opacity-0 blur-2xl transition-opacity group-hover:opacity-100"
+              aria-hidden="true"
+            />
+          ) : null}
+          <Image
+            src={item.illustration}
+            alt=""
+            width={60}
+            height={60}
+            className={cn('object-contain p-2', glow && 'relative')}
+          />
+        </div>
+        <h3 className="text-foreground mb-3 text-[18px] font-bold tracking-tight">
+          {item.title}
+        </h3>
+        <p className="text-muted-foreground text-[13px] leading-relaxed font-medium">
+          {item.description}
+        </p>
+      </div>
+    </motion.article>
+  )
+}
 
 export function DetailedFeatures() {
   const { features } = siteConfig
-  const items = features.features || []
+  const copy = siteConfig.marketing.features
+  const items = features.features
+  const reduceMotion = useReducedMotion()
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const [playing, setPlaying] = useState(false)
+
+  useEffect(() => {
+    if (reduceMotion) videoRef.current?.pause()
+  }, [reduceMotion])
+
+  const toggleDemo = () => {
+    const video = videoRef.current
+    if (!video) return
+    if (video.paused) {
+      void video.play()
+      return
+    }
+    video.pause()
+  }
 
   return (
-    <section id="features" className="bg-white py-16 dark:bg-[#0A0A0A]">
+    <section
+      id="features"
+      className="bg-background scroll-mt-(--marketing-header-height) overflow-x-hidden py-16"
+    >
       <div className="container mx-auto max-w-6xl px-6 md:px-12">
-        <div className="mb-24">
-          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-5">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              whileInView={{ opacity: 1, scale: 1 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.8 }}
-              className="relative lg:col-span-3"
-            >
-              <div className="absolute -top-10 -right-10 -z-10 h-64 w-64 rounded-full bg-[#FF5A26]/10 blur-[100px]" />
-              <div className="absolute -bottom-10 -left-10 -z-10 h-64 w-64 rounded-full bg-[#22C55E]/10 blur-[100px]" />
+        <motion.div
+          className="mb-24 grid grid-cols-1 items-center gap-12 lg:grid-cols-5"
+          initial="hidden"
+          whileInView="visible"
+          viewport={marketingInView}
+          variants={previewContainerVariants}
+        >
+          <motion.div
+            id="product-demo"
+            variants={previewMediaVariants}
+            className="relative scroll-mt-(--marketing-header-height) lg:col-span-3"
+          >
+            <div
+              className="bg-primary/10 absolute -top-10 -right-10 -z-10 h-64 w-64 rounded-full blur-[100px]"
+              aria-hidden="true"
+            />
+            <div
+              className="bg-success/10 absolute -bottom-10 -left-10 -z-10 h-64 w-64 rounded-full blur-[100px]"
+              aria-hidden="true"
+            />
 
-              <div className="group relative overflow-hidden rounded-[2.5rem] border border-zinc-100 bg-black shadow-[0_50px_100px_-20px_rgba(0,0,0,0.4)] dark:border-white/5">
-                <video
-                  src={siteConfig.hero.demoVideo}
-                  autoPlay
-                  loop
-                  muted
-                  playsInline
-                  className="h-full w-full scale-[1.10] object-cover opacity-90 transition-opacity group-hover:opacity-100"
-                />
+            <div className="group border-border bg-foreground shadow-foreground/20 dark:border-border/50 relative overflow-hidden rounded-[2.5rem] border shadow-2xl">
+              <video
+                ref={videoRef}
+                src={siteConfig.hero.demoVideo}
+                autoPlay={reduceMotion !== true}
+                loop
+                muted
+                playsInline
+                preload="metadata"
+                aria-label={copy.demoLabel}
+                aria-describedby="product-demo-description"
+                onPlaying={() => setPlaying(true)}
+                onPause={() => setPlaying(false)}
+                className="h-full w-full scale-110 object-cover opacity-90 transition-opacity group-hover:opacity-100"
+              />
+              <button
+                type="button"
+                onClick={toggleDemo}
+                aria-label={playing ? copy.pauseDemo : copy.playDemo}
+                className="bg-background/80 text-foreground focus-visible:ring-ring/50 absolute right-4 bottom-4 z-10 flex h-10 w-10 items-center justify-center rounded-full focus-visible:ring-3 focus-visible:outline-none"
+              >
+                {playing ? (
+                  <Pause className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Play className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          </motion.div>
+
+          <motion.div variants={previewCopyVariants} className="lg:col-span-2">
+            <p className="text-muted-foreground mb-4 inline-flex items-center gap-2 text-[11px] font-black tracking-widest uppercase">
+              <span className="bg-border h-px w-8" aria-hidden="true" />
+              {copy.previewLabel}
+            </p>
+
+            <h2 className="text-foreground mb-6 text-[32px] leading-[1.1] font-bold tracking-tighter md:text-[48px]">
+              {copy.previewLead} <br />
+              <span className="text-primary">
+                {copy.previewTitle.accent}
+              </span>{' '}
+              {copy.previewTitle.rest}
+            </h2>
+
+            <p
+              id="product-demo-description"
+              className="text-muted-foreground mb-8 text-[15px] leading-relaxed font-medium text-pretty"
+            >
+              {copy.previewDescription}
+            </p>
+
+            <ul className="mb-10 space-y-4">
+              {copy.previewPoints.map(text => (
+                <li
+                  key={text}
+                  className="text-foreground dark:text-muted-foreground flex items-center gap-3 text-[14px] font-semibold"
+                >
+                  <CheckCircle2
+                    className="text-success h-4 w-4"
+                    aria-hidden="true"
+                  />
+                  {text}
+                </li>
+              ))}
+            </ul>
+
+            <Link
+              href="/m/ice-cream-parlor/table-1"
+              className="group text-primary focus-visible:ring-ring/50 inline-flex items-center gap-2 rounded-sm text-[12px] font-black tracking-widest uppercase transition-[gap] hover:gap-3 focus-visible:ring-3 focus-visible:outline-none"
+            >
+              {copy.previewCta}
+              <ArrowRight
+                className="h-4 w-4 transition-transform group-hover:translate-x-1"
+                aria-hidden="true"
+              />
+            </Link>
+          </motion.div>
+        </motion.div>
+
+        <motion.div
+          className="mb-16 grid grid-cols-1 gap-4 md:grid-cols-3"
+          initial="hidden"
+          whileInView="visible"
+          viewport={marketingInView}
+          variants={gridContainerVariants}
+        >
+          <motion.div className="flex flex-col gap-4" variants={columnVariants}>
+            {items[0] && (
+              <FeatureCard
+                item={items[0]}
+                iconClassName="group-hover:scale-110"
+                glow
+              />
+            )}
+            {items[1] && (
+              <FeatureCard
+                item={items[1]}
+                iconClassName="group-hover:rotate-6"
+              />
+            )}
+          </motion.div>
+
+          <motion.div className="flex flex-col gap-4" variants={columnVariants}>
+            <motion.div
+              variants={phoneCardVariants}
+              aria-hidden="true"
+              className="group bg-muted/50 dark:bg-card/40 relative flex aspect-4/5 items-start justify-center overflow-hidden rounded-[2.5rem]"
+            >
+              <div className="border-foreground bg-background dark:border-border dark:bg-card relative mt-12 flex aspect-9/18.5 w-4/5 flex-col overflow-hidden rounded-[2.5rem] border-6 shadow-2xl transition-[translate,scale] duration-700 group-hover:-translate-y-4 group-hover:scale-102">
+                <div className="flex h-8 w-full items-center justify-between px-8 pt-4">
+                  <div className="text-foreground text-[10px] font-bold">
+                    {copy.phoneTime}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <div className="bg-border h-1.5 w-1.5 rounded-full" />
+                    <div className="bg-border h-2 w-3.5 rounded-sm" />
+                  </div>
+                </div>
+
+                <div className="flex flex-1 flex-col items-center p-2 pt-8 text-center">
+                  <div className="mb-4 flex h-32 w-19/20 items-center justify-center transition-transform duration-700 group-hover:scale-103">
+                    <Logo size={96} showName={false} priority />
+                  </div>
+
+                  <motion.div
+                    variants={successVariants}
+                    className="relative mt-2"
+                  >
+                    <div className="bg-success/25 absolute inset-0 rounded-full blur-3xl" />
+                    <svg
+                      width="64"
+                      height="64"
+                      viewBox="0 0 48 48"
+                      fill="none"
+                      className="text-success relative"
+                    >
+                      <circle
+                        cx="24"
+                        cy="24"
+                        r="22"
+                        stroke="currentColor"
+                        strokeWidth="2.5"
+                        className="opacity-10"
+                      />
+                      <motion.path
+                        variants={checkPathVariants}
+                        d="M14 24L21 31L34 18"
+                        stroke="currentColor"
+                        strokeWidth="4"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </motion.div>
+                </div>
               </div>
+
+              <div className="bg-primary/5 absolute top-0 right-0 -z-10 h-64 w-64 rounded-full blur-[100px]" />
+              <div className="bg-success/5 absolute bottom-0 left-0 -z-10 h-64 w-64 rounded-full blur-[100px]" />
             </motion.div>
 
-            <div className="lg:col-span-2">
-              <motion.div
-                initial={{ opacity: 0, x: 20 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.8, delay: 0.2 }}
-              >
-                <div className="mb-4 inline-flex items-center gap-2 text-[11px] font-black tracking-widest text-[#71717A] uppercase">
-                  <div className="h-px w-8 bg-zinc-200 dark:bg-zinc-800" />
-                  Product Preview
-                </div>
+            {items[2] && (
+              <FeatureCard
+                item={items[2]}
+                iconClassName="group-hover:scale-110"
+                glow
+              />
+            )}
+          </motion.div>
 
-                <h2 className="mb-6 text-[32px] leading-[1.1] font-bold tracking-tighter text-[#0A0A0A] md:text-[48px] dark:text-white">
-                  See the <br />
-                  <span className="text-[#FF5A26]">Guest</span> Ordering Flow
-                </h2>
-
-                <p className="mb-8 text-[15px] leading-relaxed font-medium text-[#71717A] dark:text-[#A1A1AA]">
-                  {siteConfig.features.previewDescription}
-                </p>
-
-                <ul className="mb-10 space-y-4">
-                  {[
-                    'No apps or downloads required',
-                    'Real-time kitchen synchronization',
-                    'Digital payments'
-                  ].map((text, i) => (
-                    <li
-                      key={i}
-                      className="flex items-center gap-3 text-[14px] font-semibold text-[#0A0A0A] dark:text-zinc-300"
-                    >
-                      <CheckCircle2 className="h-4 w-4 text-[#22C55E]" />
-                      {text}
-                    </li>
-                  ))}
-                </ul>
-
-                <Link
-                  href="/m/ice-cream-parlor/table-1"
-                  className="group inline-flex items-center gap-2 text-[12px] font-black tracking-widest text-[#FF5A26] uppercase transition-all hover:gap-3"
-                >
-                  Try menu ordering experience
-                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                </Link>
-              </motion.div>
-            </div>
-          </div>
-        </div>
-
-        <div className="mb-16">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <div className="flex flex-col gap-4">
-              {items[0] && (
-                <motion.div
-                  initial={{ opacity: 0, y: 15 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  className="group rounded-[2.5rem] bg-[#F7F8F7] p-8 transition-all duration-500 hover:-translate-y-1 hover:shadow-xl dark:bg-zinc-900/40"
-                >
-                  <div className="relative mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-white transition-transform duration-500 group-hover:scale-110 dark:bg-zinc-800">
-                    <div className="absolute inset-0 rounded-full bg-[#22C55E]/5 opacity-0 blur-2xl transition-opacity group-hover:opacity-100" />
-                    <Image
-                      src={items[0].illustration}
-                      alt={items[0].title}
-                      width={60}
-                      height={60}
-                      className="relative object-contain p-2"
-                    />
-                  </div>
-                  <h3 className="mb-3 text-[18px] font-bold tracking-tight text-[#0A0A0A] dark:text-white">
-                    {items[0].title}
-                  </h3>
-                  <p className="mb-6 text-[13px] leading-relaxed font-medium text-[#71717A] dark:text-[#A1A1AA]">
-                    {items[0].description}
-                  </p>
-                  <span className="inline-flex items-center gap-1 text-[10px] font-black tracking-widest text-[#FF5A26] uppercase">
-                    See multi-location management
-                  </span>
-                </motion.div>
-              )}
-
-              {/* Feature 2 */}
-              {items[1] && (
-                <motion.div
-                  initial={{ opacity: 0, y: 15 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: 0.1 }}
-                  className="group rounded-[2.5rem] bg-[#F9F9F9] p-8 transition-all duration-500 hover:-translate-y-1 hover:shadow-xl dark:bg-zinc-900/40"
-                >
-                  <div className="relative mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-white transition-transform duration-500 group-hover:rotate-6 dark:bg-zinc-800">
-                    <Image
-                      src={items[1].illustration}
-                      alt={items[1].title}
-                      width={60}
-                      height={60}
-                      className="object-contain p-2"
-                    />
-                  </div>
-                  <h3 className="mb-3 text-[18px] font-bold tracking-tight text-[#0A0A0A] dark:text-white">
-                    {items[1].title}
-                  </h3>
-                  <p className="mb-6 text-[13px] leading-relaxed font-medium text-[#71717A] dark:text-[#A1A1AA]">
-                    {items[1].description}
-                  </p>
-                  <span className="inline-flex items-center gap-1 text-[10px] font-black tracking-widest text-[#FF5A26] uppercase">
-                    See QR code ordering
-                  </span>
-                </motion.div>
-              )}
-            </div>
-
-            <div className="flex flex-col gap-4">
-              <motion.div
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
-                className="group relative flex aspect-4/5 items-start justify-center overflow-hidden rounded-[2.5rem] bg-[#FAFAFA] dark:bg-zinc-900/40"
-              >
-                <div className="relative mt-12 flex aspect-9/18.5 w-[80%] flex-col overflow-hidden rounded-[2.5rem] border-[6px] border-[#0A0A0A] bg-white shadow-2xl transition-all duration-700 group-hover:-translate-y-4 group-hover:scale-[1.02] dark:border-white/10 dark:bg-[#0A0A0A]">
-                  {/* Status Bar */}
-                  <div className="flex h-8 w-full items-center justify-between px-8 pt-4">
-                    <div className="text-[10px] font-bold text-black dark:text-white">
-                      9:41
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <div className="h-1.5 w-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800" />
-                      <div className="h-2 w-3.5 rounded-sm bg-zinc-200 dark:bg-zinc-800" />
-                    </div>
-                  </div>
-
-                  <div className="flex flex-1 flex-col items-center p-2 pt-8 text-center">
-                    <div className="relative mb-4 h-32 w-[95%] transition-transform duration-700 group-hover:scale-[1.03]">
-                      <Image
-                        src={siteConfig.logo}
-                        alt="Grubbitt Logo"
-                        fill
-                        sizes="(min-width: 1024px) 290px, 85vw"
-                        className="object-contain dark:hidden"
-                        priority
-                      />
-                      <Image
-                        src={siteConfig.logoDark}
-                        alt="Grubbitt Logo Dark"
-                        fill
-                        sizes="(min-width: 1024px) 290px, 85vw"
-                        className="hidden object-contain dark:block"
-                        priority
-                      />
-                    </div>
-
-                    {/* Stylish Green Success Tick */}
-                    <motion.div
-                      initial={{ scale: 0.8, opacity: 0 }}
-                      whileInView={{ scale: 1, opacity: 1 }}
-                      transition={{ delay: 0.4, type: 'spring' }}
-                      className="relative mt-2"
-                    >
-                      <div className="absolute inset-0 rounded-full bg-[#22C55E]/25 blur-3xl" />
-                      <svg
-                        width="64"
-                        height="64"
-                        viewBox="0 0 48 48"
-                        fill="none"
-                        xmlns="http://www.w3.org/2000/svg"
-                        className="relative text-[#22C55E]"
-                      >
-                        <circle
-                          cx="24"
-                          cy="24"
-                          r="22"
-                          stroke="currentColor"
-                          strokeWidth="2.5"
-                          className="opacity-10"
-                        />
-                        <motion.path
-                          initial={{ pathLength: 0 }}
-                          whileInView={{ pathLength: 1 }}
-                          transition={{ duration: 0.8, delay: 0.6 }}
-                          d="M14 24L21 31L34 18"
-                          stroke="currentColor"
-                          strokeWidth="4"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                    </motion.div>
-                  </div>
-                </div>
-
-                <div className="absolute top-0 right-0 -z-10 h-64 w-64 rounded-full bg-[#FF5A26]/5 blur-[100px]" />
-                <div className="absolute bottom-0 left-0 -z-10 h-64 w-64 rounded-full bg-[#22C55E]/5 blur-[100px]" />
-              </motion.div>
-
-              {items[2] && (
-                <motion.div
-                  initial={{ opacity: 0, y: 15 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  className="group rounded-[2.5rem] bg-[#F8F9FE] p-8 transition-all duration-500 hover:-translate-y-1 hover:shadow-xl dark:bg-zinc-900/40"
-                >
-                  <div className="relative mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-white transition-transform duration-500 group-hover:scale-110 dark:bg-zinc-800">
-                    <div className="absolute inset-0 rounded-full bg-[#22C55E]/5 opacity-0 blur-2xl transition-opacity group-hover:opacity-100" />
-                    <Image
-                      src={items[2].illustration}
-                      alt={items[2].title}
-                      width={60}
-                      height={60}
-                      className="relative object-contain p-2"
-                    />
-                  </div>
-                  <h3 className="mb-3 text-[18px] font-bold tracking-tight text-[#0A0A0A] dark:text-white">
-                    {items[2].title}
-                  </h3>
-                  <p className="mb-6 text-[13px] leading-relaxed font-medium text-[#71717A] dark:text-[#A1A1AA]">
-                    {items[2].description}
-                  </p>
-                  <span className="inline-flex items-center gap-1 text-[10px] font-black tracking-widest text-[#FF5A26] uppercase">
-                    See live order tracking
-                  </span>
-                </motion.div>
-              )}
-            </div>
-
-            <div className="flex flex-col gap-4">
-              {items[3] && (
-                <motion.div
-                  initial={{ opacity: 0, y: 15 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  className="group rounded-[2.5rem] bg-[#F2FBF8] p-8 transition-all duration-500 hover:-translate-y-1 hover:shadow-xl dark:bg-zinc-900/40"
-                >
-                  <div className="relative mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-white transition-transform duration-500 group-hover:-rotate-6 dark:bg-zinc-800">
-                    <Image
-                      src={items[3].illustration}
-                      alt={items[3].title}
-                      width={60}
-                      height={60}
-                      className="object-contain p-2"
-                    />
-                  </div>
-                  <h3 className="mb-3 text-[18px] font-bold tracking-tight text-[#0A0A0A] dark:text-white">
-                    {items[3].title}
-                  </h3>
-                  <p className="mb-6 text-[13px] leading-relaxed font-medium text-[#71717A] dark:text-[#A1A1AA]">
-                    {items[3].description}
-                  </p>
-                  <span className="inline-flex items-center gap-1 text-[10px] font-black tracking-widest text-[#FF5A26] uppercase">
-                    See tax configuration
-                  </span>
-                </motion.div>
-              )}
-
-              {/* Feature 6 */}
-              {items[4] && (
-                <motion.div
-                  initial={{ opacity: 0, y: 15 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: 0.1 }}
-                  className="group rounded-[2.5rem] bg-[#F9F9F9] p-8 transition-all duration-500 hover:-translate-y-1 hover:shadow-xl dark:bg-zinc-900/40"
-                >
-                  <div className="relative mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-white transition-transform duration-500 group-hover:scale-110 dark:bg-zinc-800">
-                    <div className="absolute inset-0 rounded-full bg-[#22C55E]/5 opacity-0 blur-2xl transition-opacity group-hover:opacity-100" />
-                    <Image
-                      src={items[4].illustration}
-                      alt={items[4].title}
-                      width={60}
-                      height={60}
-                      className="relative object-contain p-2"
-                    />
-                  </div>
-                  <h3 className="mb-3 text-[18px] font-bold tracking-tight text-[#0A0A0A] dark:text-white">
-                    {items[4].title}
-                  </h3>
-                  <p className="mb-6 text-[13px] leading-relaxed font-medium text-[#71717A] dark:text-[#A1A1AA]">
-                    {items[4].description}
-                  </p>
-                  <span className="inline-flex items-center gap-1 text-[10px] font-black tracking-widest text-[#FF5A26] uppercase">
-                    See automated billing
-                  </span>
-                </motion.div>
-              )}
-            </div>
-          </div>
-        </div>
+          <motion.div className="flex flex-col gap-4" variants={columnVariants}>
+            {items[3] && (
+              <FeatureCard
+                item={items[3]}
+                iconClassName="group-hover:-rotate-6"
+              />
+            )}
+            {items[4] && (
+              <FeatureCard
+                item={items[4]}
+                iconClassName="group-hover:scale-110"
+                glow
+              />
+            )}
+          </motion.div>
+        </motion.div>
       </div>
     </section>
   )

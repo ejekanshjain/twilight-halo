@@ -5,7 +5,6 @@ import { AdminHeader } from '~/app/(admin)/admin/_components/admin-header'
 import { AdminSidebar } from '~/app/(admin)/admin/_components/admin-sidebar'
 import { SidebarInset, SidebarProvider } from '~/components/ui/sidebar'
 import { getAuthSession } from '~/lib/auth'
-import { siteConfig } from '~/lib/siteConfig'
 
 export default async function Layout({
   children
@@ -29,10 +28,7 @@ export default async function Layout({
   return (
     <NuqsAdapter>
       <SidebarProvider defaultOpen={defaultOpen}>
-        <AdminSidebar
-          companyName={siteConfig.name}
-          isSuperAdmin={authSession.isSuperAdmin}
-        />
+        <AdminSidebar isSuperAdmin={authSession.isSuperAdmin} />
         <SidebarInset>
           <AdminHeader
             user={{

@@ -1,9 +1,9 @@
 import { ArrowLeft } from 'lucide-react'
 import { headers } from 'next/headers'
-import Image from 'next/image'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
+import { Logo } from '~/components/logo'
 import { SiteFooter } from '~/components/site-footer'
 import { Button } from '~/components/ui/button'
 import { UserMenu } from '~/components/user-menu'
@@ -31,22 +31,7 @@ export default async function AccountLayout({
       <div className="flex min-h-screen flex-col">
         <header className="bg-background sticky top-0 z-50 flex h-14 shrink-0 items-center gap-2 border-b px-4">
           <Link href="/" className="flex shrink-0 items-center">
-            <Image
-              src={siteConfig.logo}
-              alt={siteConfig.name}
-              width={240}
-              height={72}
-              className="h-10 w-auto object-contain dark:hidden"
-              priority
-            />
-            <Image
-              src={siteConfig.logoDark}
-              alt={siteConfig.name}
-              width={240}
-              height={72}
-              className="hidden h-10 w-auto object-contain dark:block"
-              priority
-            />
+            <Logo size={32} priority className="text-lg" />
           </Link>
 
           <div className="flex flex-1 items-center justify-end gap-2">

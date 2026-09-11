@@ -1,6 +1,7 @@
 import { Button, Heading, Text } from 'react-email'
 import EmailLayout from '~/emails/components/email-layout'
 import { roleArticle } from '~/lib/rbac'
+import { siteConfig } from '~/lib/siteConfig'
 
 export interface InvitationEmailProps {
   inviteUrl: string
@@ -38,7 +39,7 @@ export default function InvitationEmail({
 
       <Button
         href={inviteUrl}
-        className="mb-4 rounded-lg bg-black px-6 py-3 text-center text-base font-semibold text-white no-underline"
+        className="bg-brand mb-4 rounded-lg px-6 py-3 text-center text-base font-semibold text-white no-underline"
       >
         Accept Invitation
       </Button>
@@ -47,7 +48,7 @@ export default function InvitationEmail({
         Or copy and paste this link into your browser:
       </Text>
 
-      <Text className="mb-4 text-sm break-all text-blue-600">{inviteUrl}</Text>
+      <Text className="text-brand mb-4 text-sm break-all">{inviteUrl}</Text>
 
       <Text className="text-sm text-gray-500">
         This invitation will expire in 7 days. If you weren&apos;t expecting
@@ -62,5 +63,5 @@ InvitationEmail.PreviewProps = {
   restaurantName: 'The Hungry Halo',
   inviterName: 'Alex Chen',
   role: 'staff',
-  companyName: 'Example Site'
+  companyName: siteConfig.name
 } satisfies InvitationEmailProps

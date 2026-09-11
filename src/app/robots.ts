@@ -9,9 +9,12 @@
  * - **Production Environment:** Allows crawling with specific disallow rules for private pages
  *
  * **Disallowed Routes:**
- * - API endpoints (/api/)
- * - Admin panel (/admin/)
- * - Menu pages (/m/)
+ * - API endpoints (/api)
+ * - Admin panel (/admin)
+ * - Restaurant app (/app)
+ * - Invitations (/invite)
+ * - Menu pages (/m)
+ * - Account pages (/profile and /support)
  *
  * @module app/robots
  */
@@ -54,9 +57,12 @@ export default function robots(): MetadataRoute.Robots {
         // Disallow private/authenticated routes and API endpoints
         disallow: [
           '/api/', // API endpoints
-          '/admin/', // Admin panel
-          '/app/', // Restaurant App
-          '/m/' // Menu pages
+          '/admin', // Admin panel
+          '/app', // Restaurant app
+          '/invite', // Invitations
+          '/m', // Menu pages
+          '/profile', // Account profile
+          '/support' // Account support
         ]
       }
     ],

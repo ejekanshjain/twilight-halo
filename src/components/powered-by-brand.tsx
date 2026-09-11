@@ -8,8 +8,8 @@
  * @module components/powered-by-brand
  */
 
-import Image from 'next/image'
 import Link from 'next/link'
+import { Logo } from '~/components/logo'
 import { siteConfig } from '~/lib/siteConfig'
 
 /**
@@ -25,17 +25,7 @@ export const PoweredByBrand = () => {
       className="text-muted-foreground hover:text-foreground group inline-flex items-center gap-2 text-lg transition-colors"
     >
       <span className="text-muted-foreground">Powered by</span>
-      {siteConfig.logo ? (
-        <Image
-          src={siteConfig.logo}
-          alt={siteConfig.name}
-          width={144}
-          height={42}
-          className="h-10 w-auto object-contain transition-opacity group-hover:opacity-80"
-        />
-      ) : (
-        <span className="font-medium">{siteConfig.name}</span>
-      )}
+      <Logo size={28} className="transition-opacity group-hover:opacity-80" />
     </Link>
   )
 }

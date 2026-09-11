@@ -1,10 +1,17 @@
 'use client'
 
 import { Layout, QrCode, Rocket, Sparkles, Zap } from 'lucide-react'
-import { motion } from 'motion/react'
+import { motion, useInView } from 'motion/react'
 import Image from 'next/image'
+import { useRef } from 'react'
 import { cn } from '~/lib/cn'
 import { siteConfig } from '~/lib/siteConfig'
+import {
+  marketingDelay,
+  marketingDuration,
+  marketingInView,
+  marketingReveal
+} from './motion'
 import { SectionHeader } from './section-header'
 
 const stepIcons = {
@@ -16,81 +23,90 @@ const stepIcons = {
 
 export function HowItWorks() {
   const { howItWorks } = siteConfig
+  const copy = siteConfig.marketing.howItWorks
+  const stepsRef = useRef<HTMLElement>(null)
+  const teamsRef = useRef<HTMLElement>(null)
+  const stepsInView = useInView(stepsRef, marketingInView)
+  const teamsInView = useInView(teamsRef, marketingInView)
 
   return (
     <div
       id="how-it-works"
-      className="flex flex-col bg-white font-sans antialiased dark:bg-[#0A0A0A]"
+      className="bg-background scroll-mt-(--marketing-header-height) overflow-x-hidden"
     >
-      {/* 1. STEPS SECTION */}
-      <section className="relative overflow-hidden py-16 lg:py-20">
-        {/* Subtle Brand Energy Background */}
-        <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" />
-
+      <section ref={stepsRef} className="relative py-16 lg:py-20">
         <div className="container mx-auto max-w-6xl px-6 md:px-12">
           <SectionHeader
             title={[
-              { text: 'From', type: 'accent' },
-              { text: 'Zero', type: 'highlight' },
-              { text: 'to' },
-              { text: 'Live', type: 'muted-italic', br: true },
-              { text: 'in Minutes' }
+              { text: copy.title.from, type: 'accent' },
+              { text: copy.title.zero, type: 'highlight' },
+              { text: copy.title.to },
+              { text: copy.title.live, type: 'muted-italic', br: true },
+              { text: copy.title.duration }
             ]}
             description={howItWorks.description}
             accentColor="orange"
           />
 
-          <div className="relative mt-8">
-            <div className="grid gap-12 md:grid-cols-4 md:gap-4">
-              {howItWorks.steps.map((item, i) => {
-                const Icon =
-                  stepIcons[item.icon as keyof typeof stepIcons] || Layout
-                const isDown = i % 2 !== 0
+          <ol className="relative mt-8 grid gap-12 md:grid-cols-4 md:gap-4">
+            {howItWorks.steps.map((item, i) => {
+              const Icon =
+                stepIcons[item.icon as keyof typeof stepIcons] || Layout
+              const isDown = i % 2 !== 0
 
-                return (
+              return (
+                <li
+                  key={item.title}
+                  className={cn(
+                    'group relative flex flex-col items-center text-center',
+                    isDown && 'md:mt-16'
+                  )}
+                >
                   <motion.div
-                    key={i}
                     initial={{ opacity: 0, y: 20 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    transition={{
-                      delay: i * 0.1,
-                      duration: 0.8,
-                      ease: [0.16, 1, 0.3, 1]
-                    }}
-                    className={`group relative flex flex-col items-center text-center ${isDown ? 'md:mt-16' : ''}`}
+                    animate={
+                      stepsInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }
+                    }
+                    transition={marketingReveal(i * marketingDelay.stagger)}
+                    className="relative flex flex-col items-center"
                   >
-                    {/* Background Subtle Number */}
-                    <span className="pointer-events-none absolute -top-10 left-1/2 -z-10 -translate-x-1/2 text-[120px] font-black text-[#FF5A26]/3 transition-all duration-700 select-none group-hover:-translate-y-4 group-hover:text-[#FF5A26]/8">
+                    <span
+                      className="text-primary/3 group-hover:text-primary/8 pointer-events-none absolute -top-10 left-1/2 -translate-x-1/2 text-[120px] font-black transition-[translate,color] duration-700 select-none group-hover:-translate-y-4"
+                      aria-hidden="true"
+                    >
                       0{i + 1}
                     </span>
 
-                    <div className="relative mb-6">
-                      <div className="relative flex h-16 w-16 items-center justify-center rounded-full border border-zinc-100 bg-white transition-all duration-500 group-hover:scale-105 group-hover:border-[#FF5A26] dark:border-zinc-800 dark:bg-zinc-900">
-                        {/* Interactive Inner Ring */}
-                        <div className="absolute inset-[-4px] rounded-full border border-[#FF5A26]/0 transition-all duration-500 group-hover:inset-[-8px] group-hover:border-[#FF5A26]/20 group-hover:opacity-0" />
-                        <Icon className="h-7 w-7 text-[#FF5A26] transition-transform duration-500 group-hover:rotate-12" />
+                    <div className="relative z-10 mb-6">
+                      <div className="border-border bg-background group-hover:border-primary dark:bg-card relative flex h-16 w-16 items-center justify-center rounded-full border transition-[background-color,border-color,scale] duration-500 group-hover:scale-105">
+                        <div
+                          className="border-primary/0 group-hover:border-primary/20 absolute -inset-1 rounded-full border transition-[border-color,inset,opacity] duration-500 group-hover:-inset-2 group-hover:opacity-0"
+                          aria-hidden="true"
+                        />
+                        <Icon
+                          className="text-primary h-7 w-7 transition-transform duration-500 group-hover:rotate-12"
+                          aria-hidden="true"
+                        />
                       </div>
                     </div>
 
-                    {/* Minimalist Text - Hospitality Consistent Style */}
-                    <div className="max-w-[170px] space-y-2">
-                      <h3 className="text-[18px] font-bold tracking-tight text-[#0A0A0A] dark:text-white">
+                    <div className="relative z-10 max-w-42.5 space-y-2">
+                      <h3 className="text-foreground text-[18px] font-bold tracking-tight">
                         {item.title}
                       </h3>
-                      <p className="text-[13px] leading-relaxed font-medium text-[#71717A] dark:text-[#A1A1AA]">
+                      <p className="text-muted-foreground text-[13px] leading-relaxed font-medium">
                         {item.description}
                       </p>
                     </div>
 
-                    {/* Unique Segmented Connectors (Desktop Only) */}
                     {i < howItWorks.steps.length - 1 && (
                       <div
                         className={cn(
                           'pointer-events-none absolute z-10 hidden w-40 md:block',
                           isDown ? '-top-8 h-40' : 'top-4 h-28',
-                          'right-[-45%] translate-x-0'
+                          '-right-9/20 translate-x-0'
                         )}
+                        aria-hidden="true"
                       >
                         <svg
                           width="100%"
@@ -117,13 +133,16 @@ export function HowItWorks() {
                                   x2="1"
                                   y2="0"
                                 >
-                                  <stop offset="0%" stopColor="#FF5A26" />
-                                  <stop offset="100%" stopColor="#FF9D00" />
+                                  <stop offset="0%" stopColor="currentColor" />
+                                  <stop
+                                    offset="100%"
+                                    stopColor="currentColor"
+                                  />
                                 </linearGradient>
                               </defs>
                               <path
                                 d="M110,90 L102,86 L105,93 Z"
-                                fill="#FF5A26"
+                                fill="currentColor"
                                 transform="rotate(10, 110, 90)"
                               />
                             </g>
@@ -132,7 +151,7 @@ export function HowItWorks() {
                             <g>
                               <path
                                 d="M0,90 C20,90 40,50 20,30 C0,10 30,15 60,15 C90,15 100,0 110,5"
-                                stroke="#FF5A26"
+                                stroke="currentColor"
                                 strokeWidth="1.5"
                                 strokeDasharray="4 6"
                                 strokeLinecap="round"
@@ -140,7 +159,7 @@ export function HowItWorks() {
                               />
                               <path
                                 d="M110,5 L102,1 L105,9 Z"
-                                fill="#FF5A26"
+                                fill="currentColor"
                                 transform="rotate(-15, 110, 5)"
                               />
                             </g>
@@ -149,7 +168,7 @@ export function HowItWorks() {
                             <g>
                               <path
                                 d="M0,20 C30,20 40,80 20,80 C0,80 10,40 60,60 C110,80 100,60 110,85"
-                                stroke="#FF5A26"
+                                stroke="currentColor"
                                 strokeWidth="1.5"
                                 strokeDasharray="4 6"
                                 strokeLinecap="round"
@@ -157,7 +176,7 @@ export function HowItWorks() {
                               />
                               <path
                                 d="M110,85 L102,81 L105,88 Z"
-                                fill="#FF5A26"
+                                fill="currentColor"
                                 transform="rotate(5, 110, 85)"
                               />
                             </g>
@@ -166,75 +185,87 @@ export function HowItWorks() {
                       </div>
                     )}
                   </motion.div>
-                )
-              })}
-            </div>
-          </div>
+                </li>
+              )
+            })}
+          </ol>
         </div>
       </section>
 
-      {/* 2. REFINED TEAMS SECTION - Split Showcase */}
-      <section className="overflow-hidden border-t border-zinc-50 py-12 lg:py-16 dark:border-zinc-900/50">
+      <section
+        ref={teamsRef}
+        className="border-border/50 overflow-hidden border-t py-12 lg:py-16"
+      >
         <div className="container mx-auto max-w-6xl px-6 md:px-12">
           <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[1fr_1.1fr]">
-            {/* Left Side: Content & Vertical Cards */}
             <div className="flex flex-col">
               <SectionHeader
                 title={[
-                  { text: 'Built for', br: true },
-                  { text: 'Hospitality', type: 'accent' },
-                  { text: 'Teams', type: 'muted' }
+                  { text: copy.teamsTitle.lead, br: true },
+                  { text: copy.teamsTitle.accent, type: 'accent' },
+                  { text: copy.teamsTitle.suffix, type: 'muted' }
                 ]}
                 alignment="left"
                 accentColor="green"
                 className="mb-8"
               />
 
-              <div className="space-y-3">
+              <ol className="space-y-3">
                 {siteConfig.teams.cards.map((card, i) => (
-                  <motion.div
-                    key={i}
+                  <motion.li
+                    key={card.title}
                     initial={{ opacity: 0, y: 15 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ delay: i * 0.1 }}
-                    className="group relative flex items-start gap-6 rounded-[2rem] p-4 transition-all duration-500"
+                    animate={
+                      teamsInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 15 }
+                    }
+                    transition={marketingReveal(i * marketingDelay.stagger)}
+                    className="relative flex items-start gap-6 rounded-[2rem] p-4"
                   >
-                    <div className="relative flex shrink-0 flex-col items-center pt-1">
-                      <span className="text-[20px] leading-none font-black text-[#22C55E] transition-transform duration-500 group-hover:scale-110 group-hover:-rotate-6">
+                    <div
+                      className="relative flex shrink-0 flex-col items-center pt-1"
+                      aria-hidden="true"
+                    >
+                      <span className="text-success text-[20px] leading-none font-black">
                         {i + 1}
                       </span>
-                      <div className="mt-1.5 h-0.5 w-4 rounded-full bg-linear-to-r from-[#22C55E] to-transparent transition-all duration-700 group-hover:w-full" />
+                      <div className="from-success mt-1.5 h-0.5 w-4 rounded-full bg-linear-to-r to-transparent" />
                     </div>
                     <div>
-                      <h3 className="mb-0.5 text-[16px] font-bold tracking-tight text-[#0A0A0A] dark:text-white">
+                      <h3 className="text-foreground mb-0.5 text-[16px] font-bold tracking-tight">
                         {card.title}
                       </h3>
-                      <p className="text-[13px] leading-relaxed font-medium text-[#71717A] dark:text-[#A1A1AA]">
+                      <p className="text-muted-foreground text-[13px] leading-relaxed font-medium">
                         {card.description}
                       </p>
                     </div>
-                  </motion.div>
+                  </motion.li>
                 ))}
-              </div>
+              </ol>
             </div>
 
-            {/* Right Side: Large 3D Showcase Image - Compact */}
             <motion.div
               initial={{ opacity: 0, scale: 0.9, rotate: 1 }}
-              whileInView={{ opacity: 1, scale: 1, rotate: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
+              animate={
+                teamsInView
+                  ? { opacity: 1, scale: 1, rotate: 0 }
+                  : { opacity: 0, scale: 0.9, rotate: 1 }
+              }
+              transition={marketingReveal(0, marketingDuration.slow)}
               className="relative flex justify-center lg:justify-end"
             >
-              {/* Soft Background Glows */}
-              <div className="absolute inset-0 -z-10 scale-100 rounded-full bg-[#FF5A26]/5 blur-[80px]" />
-              <div className="absolute inset-0 -z-10 translate-y-10 scale-90 rounded-full bg-[#22C55E]/5 blur-[60px]" />
+              <div
+                className="bg-primary/5 absolute inset-0 -z-10 scale-100 rounded-full blur-[80px]"
+                aria-hidden="true"
+              />
+              <div
+                className="bg-success/5 absolute inset-0 -z-10 translate-y-10 scale-90 rounded-full blur-[60px]"
+                aria-hidden="true"
+              />
 
-              <div className="relative aspect-square w-full max-w-[450px] overflow-hidden rounded-[2.5rem]">
+              <div className="relative aspect-square w-full max-w-112.5 overflow-hidden rounded-[2.5rem]">
                 <Image
                   src="/hospitality-section.png"
-                  alt="Digital Kitchen Workflow"
+                  alt={copy.illustrationAlt}
                   width={600}
                   height={600}
                   className="h-full w-full object-contain"

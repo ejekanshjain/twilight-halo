@@ -25,22 +25,17 @@ export function formatSupportLabel(value: string | null) {
 }
 
 export function SupportStatusBadge({ status }: { status: string }) {
-  const variantMap: Record<
-    string,
-    'default' | 'secondary' | 'destructive' | 'outline'
-  > = {
-    open: 'default',
-    in_progress: 'secondary',
-    waiting_customer: 'outline',
-    resolved: 'secondary',
-    closed: 'outline'
-  }
+  const variantMap = {
+    open: 'info',
+    in_progress: 'info',
+    waiting_customer: 'warning',
+    resolved: 'success',
+    closed: 'secondary'
+  } as const
 
-  return (
-    <Badge variant={variantMap[status] || 'default'}>
-      {formatSupportLabel(status)}
-    </Badge>
-  )
+  const variant = variantMap[status as keyof typeof variantMap] ?? 'secondary'
+
+  return <Badge variant={variant}>{formatSupportLabel(status)}</Badge>
 }
 
 export function SupportPriorityBadge({
@@ -50,19 +45,14 @@ export function SupportPriorityBadge({
 }) {
   if (!priority) return <span className="text-muted-foreground">-</span>
 
-  const variantMap: Record<
-    string,
-    'default' | 'secondary' | 'destructive' | 'outline'
-  > = {
+  const variantMap = {
     low: 'outline',
     medium: 'secondary',
-    high: 'default',
+    high: 'warning',
     urgent: 'destructive'
-  }
+  } as const
 
-  return (
-    <Badge variant={variantMap[priority] || 'default'}>
-      {formatSupportLabel(priority)}
-    </Badge>
-  )
+  const variant = variantMap[priority as keyof typeof variantMap] ?? 'secondary'
+
+  return <Badge variant={variant}>{formatSupportLabel(priority)}</Badge>
 }

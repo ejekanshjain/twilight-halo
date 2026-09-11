@@ -1,8 +1,9 @@
 'use client'
 
-import { Check, Shield, Star, X, Zap } from 'lucide-react'
-import { motion } from 'motion/react'
+import { ArrowRight, Check, Shield, Star, X, Zap } from 'lucide-react'
+import { motion, useInView } from 'motion/react'
 import Link from 'next/link'
+import { useRef } from 'react'
 import { Button } from '~/components/ui/button'
 import { usePricingSelector } from '~/hooks/use-pricing-selector'
 import { cn } from '~/lib/cn'
@@ -11,9 +12,18 @@ import { formatCurrency } from '~/lib/format-currency'
 import { money } from '~/lib/money'
 import { getFeatureLabel, type PublicPlan } from '~/lib/public-pricing-client'
 import { siteConfig } from '~/lib/siteConfig'
+import { marketingDelay, marketingInView, marketingReveal } from './motion'
 import { SectionHeader } from './section-header'
 
-export function PricingSection({ plans }: { plans: PublicPlan[] }) {
+const planIcons = [Zap, Star, Shield]
+
+export function PricingSection({
+  plans,
+  showComparisonLink = false
+}: {
+  plans: PublicPlan[]
+  showComparisonLink?: boolean
+}) {
   const {
     cycle,
     setCycle,
@@ -24,38 +34,46 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
     getPlanPrice
   } = usePricingSelector(plans)
   const { section } = siteConfig.pricing
+  const copy = siteConfig.marketing.pricing
   const showCurrencySelector = availableCurrencies.length > 1
+  const pricingRef = useRef<HTMLElement>(null)
+  const isPricingInView = useInView(pricingRef, marketingInView)
 
   return (
     <section
-      className="relative overflow-hidden bg-white py-12 dark:bg-[#0A0A0A]"
+      ref={pricingRef}
+      className="bg-background relative scroll-mt-(--marketing-header-height) overflow-hidden py-12"
       id="pricing"
     >
-      {/* Ambient background glows */}
-      <div className="absolute top-1/4 -left-20 -z-10 h-75 w-75 rounded-full bg-[#FF5A26]/5 blur-[80px]" />
-      <div className="absolute -right-20 bottom-1/4 -z-10 h-75 w-75 rounded-full bg-[#22C55E]/5 blur-[80px]" />
+      <div
+        className="bg-primary/5 absolute top-1/4 -left-20 -z-10 h-75 w-75 rounded-full blur-[80px]"
+        aria-hidden="true"
+      />
+      <div
+        className="bg-success/5 absolute -right-20 bottom-1/4 -z-10 h-75 w-75 rounded-full blur-[80px]"
+        aria-hidden="true"
+      />
 
       <div className="relative z-10 container mx-auto px-6 md:px-12">
-        {/* Section Header */}
         <SectionHeader
-          title={section.title as any}
+          title={section.title}
           description={section.description}
           accentColor="green"
           className="mb-2"
         />
-        {/* Billing cycle selector */}
         {availableCycles.length > 1 && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ delay: 0.1, duration: 0.5 }}
+            animate={
+              isPricingInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }
+            }
+            transition={marketingReveal()}
             className="mb-12 flex justify-center"
           >
             <div
               role="group"
-              aria-label="Billing cycle"
-              className="relative flex items-center rounded-xl border border-zinc-200 bg-[#FAFAFA] p-1 dark:border-zinc-800 dark:bg-zinc-900"
+              aria-label={copy.billingCycleLabel}
+              className="border-border bg-muted/50 dark:bg-card flex items-center rounded-xl border p-1"
             >
               {availableCycles.includes('monthly') && (
                 <button
@@ -63,10 +81,10 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
                   onClick={() => setCycle('monthly')}
                   aria-pressed={cycle === 'monthly'}
                   className={cn(
-                    'relative z-10 rounded-lg px-5 py-1.5 text-[11px] font-bold transition-all',
+                    'hover:text-foreground focus-visible:ring-ring/50 rounded-lg px-5 py-1.5 text-[11px] font-bold transition-[background-color,box-shadow,color] focus-visible:ring-3 focus-visible:outline-none',
                     cycle === 'monthly'
-                      ? 'bg-white text-[#0A0A0A] shadow-sm dark:bg-zinc-800 dark:text-white'
-                      : 'text-[#71717A]'
+                      ? 'bg-background text-foreground dark:bg-muted shadow-sm'
+                      : 'text-muted-foreground'
                   )}
                 >
                   {section.billing.monthly}
@@ -78,14 +96,14 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
                   onClick={() => setCycle('annual')}
                   aria-pressed={cycle === 'annual'}
                   className={cn(
-                    'relative z-10 rounded-lg px-5 py-1.5 text-[11px] font-bold transition-all',
+                    'hover:text-foreground focus-visible:ring-ring/50 rounded-lg px-5 py-1.5 text-[11px] font-bold transition-[background-color,box-shadow,color] focus-visible:ring-3 focus-visible:outline-none',
                     cycle === 'annual'
-                      ? 'bg-white text-[#0A0A0A] shadow-sm dark:bg-zinc-800 dark:text-white'
-                      : 'text-[#71717A]'
+                      ? 'bg-background text-foreground dark:bg-muted shadow-sm'
+                      : 'text-muted-foreground'
                   )}
                 >
                   {section.billing.annual}{' '}
-                  <span className="ml-1 text-[9px] text-[#22C55E]">
+                  <span className="text-success ml-1 text-[9px]">
                     {section.billing.discount}
                   </span>
                 </button>
@@ -94,160 +112,186 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
           </motion.div>
         )}
 
-        {/* Pricing Cards Grid */}
         <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:gap-8">
           {plans.map((plan, index) => {
             const price = getPlanPrice(plan)
             const isPopular = plan.popular
+            const PlanIcon = planIcons[index]
 
             return (
-              <motion.div
+              <div
                 key={plan.id}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{
-                  delay: index * 0.1,
-                  duration: 0.5,
-                  ease: [0.16, 1, 0.3, 1]
-                }}
-                className={cn(
-                  'relative flex flex-col rounded-[2rem] border p-5 transition-all duration-500',
-                  isPopular
-                    ? 'z-20 scale-105 border-[#22C55E]/30 bg-white shadow-[0_20px_40px_-10px_rgba(34,197,94,0.1)] dark:bg-zinc-900/50'
-                    : 'border-zinc-100 bg-white hover:border-zinc-200 hover:shadow-lg dark:border-zinc-800 dark:bg-[#0A0A0A] dark:hover:border-zinc-700'
-                )}
+                className={cn(isPopular && 'relative z-20 md:scale-105')}
               >
-                {isPopular && (
-                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#22C55E] px-3 py-0.5 text-[8px] font-black tracking-widest text-white uppercase shadow-lg shadow-[#22C55E]/30">
-                    Most Popular
-                  </div>
-                )}
-
-                <div className="mb-4">
-                  <div className="mb-1 flex items-center gap-2">
-                    {index === 0 && (
-                      <Zap className="h-3.5 w-3.5 text-[#FF5A26]" />
-                    )}
-                    {index === 1 && (
-                      <Star className="h-3.5 w-3.5 text-[#22C55E]" />
-                    )}
-                    {index === 2 && (
-                      <Shield className="h-3.5 w-3.5 text-[#FF5A26]" />
-                    )}
-                    <h3 className="text-lg font-bold tracking-tight text-[#0A0A0A] dark:text-white">
-                      {plan.name}
-                    </h3>
-                  </div>
-                  {plan.description && (
-                    <p className="text-[12px] leading-relaxed font-medium text-[#71717A] dark:text-[#A1A1AA]">
-                      {plan.description}
-                    </p>
-                  )}
-                </div>
-
-                <div className="mb-4">
-                  <div className="flex items-baseline gap-1">
-                    {price && !money(price.displayAmount).isZero() ? (
-                      <>
-                        <span className="text-[32px] font-bold tracking-tighter text-[#0A0A0A] dark:text-white">
-                          {formatCurrency(
-                            price.currencyCode,
-                            price.displayAmount
-                          )}
-                        </span>
-                        <span className="text-[13px] font-bold text-[#71717A]">
-                          /{cycle === 'monthly' ? 'mo' : 'yr'}
-                        </span>
-                      </>
-                    ) : (
-                      <span className="text-[32px] font-bold tracking-tighter text-[#0A0A0A] dark:text-white">
-                        Custom
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <Button
-                  asChild
+                <motion.article
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={
+                    isPricingInView
+                      ? { opacity: 1, y: 0 }
+                      : { opacity: 0, y: 20 }
+                  }
+                  transition={marketingReveal(index * marketingDelay.stagger)}
                   className={cn(
-                    'mb-6 h-9 w-full rounded-full text-[12px] font-bold transition-all hover:-translate-y-0.5',
+                    'relative flex flex-col rounded-[2rem] border p-5',
                     isPopular
-                      ? 'bg-[#22C55E] text-white shadow-lg shadow-[#22C55E]/20 hover:bg-[#22C55E]/90'
-                      : 'border border-zinc-200 bg-zinc-50 text-[#0A0A0A] hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-white dark:hover:bg-zinc-800'
+                      ? 'border-success/30 bg-background shadow-success/10 dark:bg-card/50 shadow-2xl'
+                      : 'border-border bg-background dark:bg-card transition-[border-color,box-shadow] duration-500 hover:shadow-lg'
                   )}
                 >
-                  <Link href="/login">Get started</Link>
-                </Button>
+                  {isPopular && (
+                    <p className="bg-success text-success-foreground shadow-success/30 absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-0.5 text-[8px] font-black tracking-widest uppercase shadow-lg">
+                      {copy.popular}
+                    </p>
+                  )}
 
-                <div className="flex-1 space-y-3">
-                  <p className="text-[9px] font-black tracking-widest text-[#0A0A0A] uppercase opacity-40 dark:text-white">
-                    Includes
-                  </p>
-                  <ul className="space-y-1.5">
-                    {features.map(f => {
-                      const hasFeature = plan.features[f.key] ?? false
-                      let displayValue = hasFeature?.toString()
-                      // -1 is the unlimited sentinel used by plan limits.
-                      const isCheck =
-                        hasFeature === true ||
-                        (typeof hasFeature === 'number' && hasFeature !== 0)
+                  <div className="mb-4">
+                    <div className="mb-1 flex items-center gap-2">
+                      {PlanIcon && (
+                        <PlanIcon
+                          className={cn(
+                            'h-3.5 w-3.5',
+                            index === 1 ? 'text-success' : 'text-primary'
+                          )}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <h3 className="text-foreground text-lg font-bold tracking-tight">
+                        {plan.name}
+                      </h3>
+                    </div>
+                    {plan.description && (
+                      <p className="text-muted-foreground text-[12px] leading-relaxed font-medium">
+                        {plan.description}
+                      </p>
+                    )}
+                  </div>
 
-                      if (typeof hasFeature === 'number') {
-                        if (hasFeature === -1) displayValue = 'Unlimited'
-                        else displayValue = `${hasFeature}`
-                      }
-
-                      return (
-                        <li key={f.key} className="flex items-start gap-2.5">
-                          <div
-                            className={cn(
-                              'mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full transition-colors',
-                              isCheck
-                                ? 'bg-[#22C55E]/10 text-[#22C55E]'
-                                : 'bg-zinc-100 text-zinc-400 opacity-50 dark:bg-zinc-800'
+                  <div className="mb-4">
+                    <p className="flex items-baseline gap-1">
+                      {price && !money(price.displayAmount).isZero() ? (
+                        <>
+                          <span className="text-foreground text-[32px] font-bold tracking-tighter tabular-nums">
+                            {formatCurrency(
+                              price.currencyCode,
+                              price.displayAmount
                             )}
-                          >
-                            {isCheck ? (
-                              <Check className="h-2 w-2 stroke-3" />
-                            ) : (
-                              <X className="h-2 w-2" />
-                            )}
-                          </div>
-                          <div className="flex flex-col">
+                          </span>
+                          <span className="text-muted-foreground text-[13px] font-bold">
+                            /
+                            {cycle === 'monthly'
+                              ? copy.monthlySuffix
+                              : copy.annualSuffix}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-foreground text-[32px] font-bold tracking-tighter">
+                          {copy.customPrice}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+
+                  <Button
+                    asChild
+                    className={cn(
+                      'mb-6 h-9 w-full rounded-full text-[12px] font-bold transition-[background-color,border-color,box-shadow,translate] hover:-translate-y-0.5',
+                      isPopular
+                        ? 'bg-success text-success-foreground shadow-success/20 hover:bg-success/90 shadow-lg'
+                        : 'border-border bg-muted/50 text-foreground hover:bg-muted dark:bg-card dark:hover:bg-muted border'
+                    )}
+                  >
+                    <Link href="/login">{copy.getStarted}</Link>
+                  </Button>
+
+                  <div className="flex-1 space-y-3">
+                    <p className="text-foreground text-[9px] font-black tracking-widest uppercase opacity-40">
+                      {copy.includes}
+                    </p>
+                    <ul className="space-y-1.5">
+                      {features.map(f => {
+                        const hasFeature = plan.features[f.key] ?? false
+                        let displayValue = hasFeature?.toString()
+                        // -1 is the unlimited sentinel used by plan limits.
+                        const isCheck =
+                          hasFeature === true ||
+                          (typeof hasFeature === 'number' && hasFeature !== 0)
+
+                        if (typeof hasFeature === 'number') {
+                          if (hasFeature === -1) displayValue = copy.unlimited
+                          else displayValue = `${hasFeature}`
+                        }
+
+                        return (
+                          <li key={f.key} className="flex items-start gap-2.5">
                             <span
                               className={cn(
-                                'text-[12px] font-medium transition-colors',
+                                'mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full',
                                 isCheck
-                                  ? 'text-[#0A0A0A] dark:text-white'
-                                  : 'text-[#71717A] line-through opacity-50'
+                                  ? 'bg-success/10 text-success'
+                                  : 'bg-muted text-muted-foreground opacity-50'
                               )}
                             >
-                              {getFeatureLabel(f.key)}
-                            </span>
-                            {typeof hasFeature === 'number' &&
-                              hasFeature !== 0 && (
-                                <span className="text-[9px] font-bold text-[#22C55E]">
-                                  {displayValue} included
-                                </span>
+                              {isCheck ? (
+                                <Check
+                                  className="h-2 w-2 stroke-3"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <X className="h-2 w-2" aria-hidden="true" />
                               )}
-                          </div>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </div>
-              </motion.div>
+                              <span className="sr-only">
+                                {isCheck
+                                  ? copy.comparison.included
+                                  : copy.comparison.notIncluded}
+                              </span>
+                            </span>
+                            <span className="flex flex-col">
+                              <span
+                                className={cn(
+                                  'text-[12px] font-medium',
+                                  isCheck
+                                    ? 'text-foreground'
+                                    : 'text-muted-foreground line-through opacity-50'
+                                )}
+                              >
+                                {getFeatureLabel(f.key)}
+                              </span>
+                              {typeof hasFeature === 'number' &&
+                                hasFeature !== 0 && (
+                                  <span className="text-success text-[9px] font-bold">
+                                    {displayValue} {copy.includedSuffix}
+                                  </span>
+                                )}
+                            </span>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </div>
+                </motion.article>
+              </div>
             )
           })}
         </div>
+
+        {showComparisonLink && (
+          <div className="mt-10 flex justify-center">
+            <Link
+              href="/pricing#plan-comparison"
+              className="text-primary group focus-visible:ring-ring/50 inline-flex items-center gap-2 rounded-sm text-sm font-bold transition-[gap] hover:gap-3 focus-visible:ring-3 focus-visible:outline-none"
+            >
+              {copy.comparisonCta}
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+        )}
 
         {showCurrencySelector && (
           <div className="mt-10 flex justify-end">
             <div
               role="group"
-              aria-label="Currency"
-              className="relative flex items-center rounded-xl border border-zinc-200 bg-[#FAFAFA] p-1 dark:border-zinc-800 dark:bg-zinc-900"
+              aria-label={copy.currencyLabel}
+              className="border-border bg-muted/50 dark:bg-card flex items-center rounded-xl border p-1"
             >
               {availableCurrencies.map(code => (
                 <button
@@ -256,13 +300,13 @@ export function PricingSection({ plans }: { plans: PublicPlan[] }) {
                   onClick={() => setCurrency(code)}
                   aria-pressed={currency === code}
                   className={cn(
-                    'relative z-10 rounded-lg px-4 py-1.5 text-[11px] font-bold transition-all',
+                    'hover:text-foreground focus-visible:ring-ring/50 rounded-lg px-4 py-1.5 text-[11px] font-bold transition-[background-color,box-shadow,color] focus-visible:ring-3 focus-visible:outline-none',
                     currency === code
-                      ? 'bg-white text-[#0A0A0A] shadow-sm dark:bg-zinc-800 dark:text-white'
-                      : 'text-[#71717A]'
+                      ? 'bg-background text-foreground dark:bg-muted shadow-sm'
+                      : 'text-muted-foreground'
                   )}
                 >
-                  {code}
+                  <span translate="no">{code}</span>
                 </button>
               ))}
             </div>

@@ -16,16 +16,24 @@
 
 import {
   Body,
+  Column,
   Container,
   Head,
-  Hr,
   Html,
+  Img,
   pixelBasedPreset,
   Preview,
+  Row,
   Section,
   Tailwind,
   Text
 } from 'react-email'
+import { siteConfig } from '~/lib/siteConfig'
+
+/** Brand orange. Email clients strip CSS variables, so it is a literal here. */
+const BRAND = '#D83F01'
+
+const LOGO = `${process.env.BETTER_AUTH_URL || 'http://localhost:3000'}${siteConfig.logoEmail}`
 
 /**
  * Email Layout Props
@@ -59,24 +67,48 @@ export default function EmailLayout({
       <Preview>{previewText}</Preview>
       <Tailwind
         config={{
-          presets: [pixelBasedPreset]
+          presets: [pixelBasedPreset],
+          theme: { extend: { colors: { brand: BRAND } } }
         }}
       >
         <Body className="bg-gray-100 font-sans">
           <Container className="mx-auto my-8 max-w-xl rounded-lg bg-white shadow-sm">
-            {/* Header */}
-            <Section className="rounded-t-lg bg-black px-8 py-6">
-              <Text className="m-0 text-center text-2xl font-bold text-white">
-                {companyName}
-              </Text>
+            {/* Header: brand rule, then the lockup left-aligned with the body */}
+            <Section
+              className="rounded-t-lg bg-white px-8 py-5"
+              style={{
+                borderTop: `4px solid ${BRAND}`,
+                borderBottom: '1px solid #E5E7EB'
+              }}
+            >
+              <Row>
+                <Column style={{ width: '34px', verticalAlign: 'middle' }}>
+                  <Img
+                    src={LOGO}
+                    alt=""
+                    width="34"
+                    height="34"
+                    className="block"
+                  />
+                </Column>
+                <Column
+                  style={{ verticalAlign: 'middle', paddingLeft: '10px' }}
+                >
+                  <Text className="m-0 text-lg font-bold tracking-tight text-gray-900">
+                    {companyName}
+                  </Text>
+                </Column>
+              </Row>
             </Section>
 
             {/* Content */}
             <Section className="px-8 py-6">{children}</Section>
 
             {/* Footer */}
-            <Section className="rounded-b-lg bg-gray-50 px-8 py-6">
-              <Hr className="my-4 border-gray-200" />
+            <Section
+              className="rounded-b-lg bg-gray-50 px-8 py-6"
+              style={{ borderTop: '1px solid #E5E7EB' }}
+            >
               <Text className="m-0 text-center text-sm text-gray-500">
                 &copy; {new Date().getUTCFullYear()} {companyName}. All rights
                 reserved.

@@ -11,7 +11,7 @@ export function LegalPage({
   children: ReactNode
 }) {
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-12 md:px-0">
+    <article className="container mx-auto max-w-4xl px-4 py-12 md:px-0">
       <h1 className="mb-8 text-4xl font-bold">{title}</h1>
       <div className="text-muted-foreground space-y-6 leading-relaxed">
         <p className="text-foreground font-medium">
@@ -19,7 +19,7 @@ export function LegalPage({
         </p>
         {children}
       </div>
-    </div>
+    </article>
   )
 }
 
@@ -44,7 +44,8 @@ export function LegalList({ children }: { children: ReactNode }) {
   return <ul className="list-disc space-y-2 pl-6">{children}</ul>
 }
 
-const linkClassName = 'text-primary underline underline-offset-4'
+const linkClassName =
+  'text-primary focus-visible:ring-ring/50 rounded-sm underline underline-offset-4 focus-visible:ring-3 focus-visible:outline-none'
 
 /** Inline link styled for legal page body copy. */
 export function LegalLink({

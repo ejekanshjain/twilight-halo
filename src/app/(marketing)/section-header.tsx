@@ -1,10 +1,11 @@
 'use client'
 
-import { motion } from 'motion/react'
-import { ReactNode } from 'react'
+import { motion, useInView } from 'motion/react'
+import { Fragment, type ReactNode, useRef } from 'react'
 import { cn } from '~/lib/cn'
+import { marketingInView, marketingReveal } from './motion'
 
-export type TitlePart = {
+type TitlePart = {
   text: string
   type?: 'default' | 'highlight' | 'accent' | 'muted' | 'muted-italic'
   br?: boolean
@@ -19,6 +20,7 @@ interface SectionHeaderProps {
   accentColor?: 'orange' | 'green'
   className?: string
   titleClassName?: string
+  headingLevel?: 1 | 2
 }
 
 export function SectionHeader({
@@ -29,94 +31,91 @@ export function SectionHeader({
   alignment = 'center',
   accentColor = 'green',
   className,
-  titleClassName
+  titleClassName,
+  headingLevel = 2
 }: SectionHeaderProps) {
+  const headerRef = useRef<HTMLElement>(null)
+  const isInView = useInView(headerRef, marketingInView)
   const isCenter = alignment === 'center'
+  const Heading = headingLevel === 1 ? 'h1' : 'h2'
 
   const accentClasses = {
     orange: {
-      text: 'text-[#FF5A26]',
+      text: 'text-primary',
       gradient:
-        'bg-linear-to-r from-[#FF5A26] to-[#FF9D00] bg-clip-text text-transparent',
-      glow: 'bg-[#FF5A26]/10',
-      line: 'from-[#FF5A26] to-transparent'
+        'bg-linear-to-r from-primary to-primary/60 bg-clip-text text-transparent',
+      line: 'from-primary to-transparent'
     },
     green: {
-      text: 'text-[#22C55E]',
+      text: 'text-success',
       gradient:
-        'bg-linear-to-r from-[#22C55E] to-[#4ADE80] bg-clip-text text-transparent',
-      glow: 'bg-[#22C55E]/10',
-      line: 'from-[#22C55E] to-transparent'
+        'bg-linear-to-r from-success to-success/60 bg-clip-text text-transparent',
+      line: 'from-success to-transparent'
     }
   }[accentColor]
 
   const renderTitle = () => {
     if (typeof title === 'string') {
+      if (!highlight) return title
+
       return title.split(' ').map((word, i) => {
         const cleanWord = word.replace(/[.,]/g, '')
         const isHighlighted =
-          highlight && cleanWord.toLowerCase() === highlight.toLowerCase()
+          cleanWord.toLowerCase() === highlight.toLowerCase()
 
-        if (isHighlighted) {
-          return (
-            <span key={i} className={accentClasses.gradient}>
-              {word}{' '}
-            </span>
-          )
+        if (!isHighlighted) {
+          return <Fragment key={i}>{word} </Fragment>
         }
-        return <span key={i}>{word} </span>
+
+        return (
+          <span key={i} className={accentClasses.gradient}>
+            {word}{' '}
+          </span>
+        )
       })
     }
 
     return title.map((part, i) => {
       const { text, type = 'default', br } = part
 
-      let element: ReactNode = null
+      let element: ReactNode
 
       switch (type) {
         case 'highlight':
-          element = (
-            <span key={i} className={accentClasses.gradient}>
-              {text}
-            </span>
-          )
+          element = <span className={accentClasses.gradient}>{text}</span>
           break
         case 'accent':
-          element = (
-            <span key={i} className={accentClasses.text}>
-              {text}
-            </span>
-          )
+          element = <span className={accentClasses.text}>{text}</span>
           break
         case 'muted':
           element = (
-            <span key={i} className="font-light text-[#A1A1AA]">
-              {text}
-            </span>
+            <span className="text-muted-foreground font-light">{text}</span>
           )
           break
         case 'muted-italic':
           element = (
-            <span key={i} className="font-light text-[#A1A1AA] italic">
+            <span className="text-muted-foreground font-light italic">
               {text}
             </span>
           )
           break
         default:
-          element = <span key={i}>{text}</span>
+          element = text
       }
 
       return (
-        <span key={i}>
+        <Fragment key={i}>
           {element}
-          {br ? <br className="hidden md:block" /> : ' '}
-        </span>
+          {i < title.length - 1 && ' '}
+          {br ? <br className="hidden md:block" /> : null}
+        </Fragment>
       )
     })
   }
 
   return (
-    <div
+    <header
+      ref={headerRef}
       className={cn(
         'relative mb-10 flex flex-col',
         isCenter ? 'items-center text-center' : 'items-start text-left',
@@ -125,9 +124,8 @@ export function SectionHeader({
     >
       <motion.div
         initial={{ opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+        animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
+        transition={marketingReveal()}
         className="w-full"
       >
         {badge && (
@@ -141,30 +139,35 @@ export function SectionHeader({
           </span>
         )}
 
-        <h2
+        <Heading
           className={cn(
-            'text-[2.2rem] leading-[1.1] font-bold tracking-tighter text-[#0A0A0A] md:text-[3.2rem] dark:text-white',
+            'text-foreground text-[2.2rem] leading-[1.1] font-bold tracking-tighter text-balance md:text-[3.2rem]',
             titleClassName
           )}
         >
           {renderTitle()}
-        </h2>
+        </Heading>
 
-        {/* Dynamic Line */}
         <div
           className={cn(
             'mt-5 h-1 w-20 rounded-full bg-linear-to-r',
-            isCenter ? 'mx-auto' : '',
+            isCenter && 'mx-auto',
             accentClasses.line
           )}
+          aria-hidden="true"
         />
 
         {description && (
-          <p className="mx-auto mt-6 max-w-2xl text-[14px] leading-relaxed font-medium tracking-tight text-[#71717A] dark:text-[#A1A1AA]">
+          <p
+            className={cn(
+              'text-muted-foreground mt-6 max-w-2xl text-[14px] leading-relaxed font-medium tracking-tight text-pretty',
+              isCenter && 'mx-auto'
+            )}
+          >
             {description}
           </p>
         )}
       </motion.div>
-    </div>
+    </header>
   )
 }

@@ -23,6 +23,7 @@ import { DateRangePicker } from '~/components/dashboard/date-range-picker'
 import { formatNumber } from '~/components/dashboard/format'
 import { StatCard } from '~/components/dashboard/stat-card'
 import { useDashboardRange } from '~/components/dashboard/use-dashboard-range'
+import { SupportStatusBadge } from '~/components/support/support-ticket-shared'
 import { Badge } from '~/components/ui/badge'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 
@@ -248,7 +249,10 @@ export function AdminDashboard() {
                 rows={(lists?.recentPlanAssignments ?? []).map(assignment => [
                   assignment.restaurantName,
                   assignment.planName,
-                  <Badge key={assignment.id} variant="secondary">
+                  <Badge
+                    key={assignment.id}
+                    variant={assignment.isActive ? 'success' : 'secondary'}
+                  >
                     {assignment.isActive ? 'Active' : 'Ended'}
                   </Badge>
                 ])}
@@ -272,9 +276,7 @@ export function AdminDashboard() {
                     #{t.ticketNumber}
                   </Link>,
                   t.subject,
-                  <Badge key={`${t.id}-s`} variant="secondary">
-                    {prettyLabel(t.status)}
-                  </Badge>
+                  <SupportStatusBadge key={`${t.id}-s`} status={t.status} />
                 ])}
               />
             </ChartCard>

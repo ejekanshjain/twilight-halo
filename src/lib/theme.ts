@@ -26,45 +26,47 @@ export type RestaurantTheme = {
   radius?: number
 }
 
-/** Hex approximations of the default oklch values in globals.css */
+/** Menu defaults, mirroring the light tokens in globals.css. */
 export const LIGHT_DEFAULTS: Record<ThemeColorKey, string> = {
   background: '#ffffff',
-  foreground: '#212121',
+  foreground: '#0a0a0a',
   card: '#ffffff',
-  'card-foreground': '#212121',
+  'card-foreground': '#0a0a0a',
   popover: '#ffffff',
-  'popover-foreground': '#212121',
-  primary: '#2e2e2e',
-  'primary-foreground': '#fafafa',
-  secondary: '#f7f7f7',
-  'secondary-foreground': '#2e2e2e',
-  muted: '#f7f7f7',
-  'muted-foreground': '#808080',
-  accent: '#f7f7f7',
-  'accent-foreground': '#2e2e2e',
-  border: '#eaeaea',
-  input: '#eaeaea',
-  ring: '#b5b5b5'
+  'popover-foreground': '#0a0a0a',
+  primary: '#d83f01',
+  'primary-foreground': '#ffffff',
+  secondary: '#f5f5f5',
+  'secondary-foreground': '#171717',
+  muted: '#f5f5f5',
+  'muted-foreground': '#707070',
+  accent: '#f5f5f5',
+  'accent-foreground': '#171717',
+  border: '#e5e5e5',
+  input: '#e5e5e5',
+  ring: '#d83f01'
 }
 
+/** Mirrors the dark tokens. `border` and `input` carry alpha there, flattened
+    here over the card color. */
 export const DARK_DEFAULTS: Record<ThemeColorKey, string> = {
-  background: '#212121',
+  background: '#0a0a0a',
   foreground: '#fafafa',
-  card: '#2e2e2e',
+  card: '#171717',
   'card-foreground': '#fafafa',
-  popover: '#2e2e2e',
+  popover: '#171717',
   'popover-foreground': '#fafafa',
-  primary: '#eaeaea',
-  'primary-foreground': '#2e2e2e',
-  secondary: '#3d3d3d',
+  primary: '#fe5b28',
+  'primary-foreground': '#0a0a0a',
+  secondary: '#262626',
   'secondary-foreground': '#fafafa',
-  muted: '#3d3d3d',
-  'muted-foreground': '#b5b5b5',
-  accent: '#3d3d3d',
+  muted: '#262626',
+  'muted-foreground': '#a1a1a1',
+  accent: '#262626',
   'accent-foreground': '#fafafa',
   border: '#2e2e2e',
-  input: '#363636',
-  ring: '#808080'
+  input: '#3a3a3a',
+  ring: '#fe5b28'
 }
 
 export const DEFAULT_RADIUS = 0.625

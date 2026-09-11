@@ -22,6 +22,7 @@
 
 import { Button, Heading, Text } from 'react-email'
 import EmailLayout from '~/emails/components/email-layout'
+import { siteConfig } from '~/lib/siteConfig'
 
 /**
  * Props for the magic link email template
@@ -52,7 +53,7 @@ export default function MagicLinkEmail({
 
       <Button
         href={magicLink}
-        className="mb-4 rounded-lg bg-black px-6 py-3 text-center text-base font-semibold text-white no-underline"
+        className="bg-brand mb-4 rounded-lg px-6 py-3 text-center text-base font-semibold text-white no-underline"
       >
         Sign In
       </Button>
@@ -61,7 +62,7 @@ export default function MagicLinkEmail({
         Or copy and paste this link into your browser:
       </Text>
 
-      <Text className="mb-4 text-sm break-all text-blue-600">{magicLink}</Text>
+      <Text className="text-brand mb-4 text-sm break-all">{magicLink}</Text>
 
       <Text className="text-sm text-gray-500">
         If you didn&apos;t request this email, you can safely ignore it.
@@ -72,5 +73,5 @@ export default function MagicLinkEmail({
 
 MagicLinkEmail.PreviewProps = {
   magicLink: 'https://example.com/magic-link?token=your_magic_link_token_here',
-  companyName: 'Example Site'
+  companyName: siteConfig.name
 } satisfies MagicLinkEmailProps

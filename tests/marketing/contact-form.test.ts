@@ -38,6 +38,27 @@ describe('marketing contact form', () => {
     leadIds.push(rows[0]!.id)
   })
 
+  test('accepts a message with the phone number left blank', async () => {
+    const email = `contact-nophone-${Date.now()}@example.com`
+    const result = await asAnonymous(() =>
+      submitContactForm({
+        name: 'Prospect Owner',
+        email,
+        phone: '',
+        subject: 'Demo request',
+        message: 'Please send pricing for a single cafe.'
+      })
+    )
+    expectData(result)
+    expect(result.data).toBe(true)
+
+    const rows = await db.query.contactLeadsTable.findMany({
+      where: eq(contactLeadsTable.email, email)
+    })
+    expect(rows.length).toBe(1)
+    leadIds.push(rows[0]!.id)
+  })
+
   test('rejects short messages via validation', async () => {
     const result = await asAnonymous(() =>
       submitContactForm({

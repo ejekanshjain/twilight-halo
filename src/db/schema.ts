@@ -91,7 +91,6 @@ export const accountsTable = pgTable(
   'accounts',
   {
     id: commonFieldDefs.id('account'),
-    issuer: text('issuer').notNull(),
     accountId: text('account_id').notNull(),
     providerId: text('provider_id').notNull(),
     userId: text('user_id')
@@ -106,13 +105,7 @@ export const accountsTable = pgTable(
     password: text('password'),
     ...commonFieldDefs.dates
   },
-  table => [
-    uniqueIndex('accounts_issuer_accountId_unique_idx').on(
-      table.issuer,
-      table.accountId
-    ),
-    index().on(table.userId)
-  ]
+  table => [index().on(table.userId)]
 )
 
 export const verificationsTable = pgTable(

@@ -70,7 +70,7 @@ type InvitationRow = {
 const roleColor = (role: string) => {
   switch (role) {
     case 'owner':
-      return 'bg-primary/15 text-primary'
+      return 'bg-info/15 text-info'
     case 'admin':
       return 'bg-warning/15 text-warning'
     case 'staff':

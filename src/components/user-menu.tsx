@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  House,
   LayoutGrid,
   LogOut,
   ShieldCheck,
@@ -17,6 +18,7 @@ import { Button } from '~/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -140,56 +142,70 @@ export function UserMenu({
                   against their account.
                 </p>
               </div>
-              <DropdownMenuItem
-                variant="destructive"
-                disabled={isStopping}
-                onSelect={event => {
-                  // Hold the menu open while the session swaps back.
-                  event.preventDefault()
-                  void stopImpersonating()
-                }}
-              >
-                <UserX className="mr-2 size-4" />
-                <span>{isStopping ? 'Stopping…' : 'Stop impersonating'}</span>
-              </DropdownMenuItem>
+              <DropdownMenuGroup>
+                <DropdownMenuItem
+                  variant="destructive"
+                  disabled={isStopping}
+                  onSelect={event => {
+                    // Hold the menu open while the session swaps back.
+                    event.preventDefault()
+                    void stopImpersonating()
+                  }}
+                >
+                  <UserX className="mr-2 size-4" />
+                  <span>{isStopping ? 'Stopping…' : 'Stop impersonating'}</span>
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
             </>
           ) : null}
 
           {isSuperAdmin ? (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuItem asChild>
-                <Link href={switchTo.href}>
-                  <switchTo.Icon className="mr-2 size-4" />
-                  <span>{switchTo.label}</span>
-                </Link>
-              </DropdownMenuItem>
+              <DropdownMenuGroup>
+                <DropdownMenuItem asChild>
+                  <Link href={switchTo.href}>
+                    <switchTo.Icon className="mr-2 size-4" />
+                    <span>{switchTo.label}</span>
+                  </Link>
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
             </>
           ) : null}
 
           <DropdownMenuSeparator />
-          <DropdownMenuItem asChild>
-            <Link href="/profile">
-              <UserCog className="mr-2 size-4" />
-              <span>Profile</span>
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link href="/support">
-              <Ticket className="mr-2 size-4" />
-              <span>Support</span>
-            </Link>
-          </DropdownMenuItem>
+          <DropdownMenuGroup>
+            <DropdownMenuItem asChild>
+              <Link href="/">
+                <House className="mr-2 size-4" />
+                <span>Home</span>
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="/profile">
+                <UserCog className="mr-2 size-4" />
+                <span>Profile</span>
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="/support">
+                <Ticket className="mr-2 size-4" />
+                <span>Support</span>
+              </Link>
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
           <DropdownMenuSeparator />
-          <DropdownMenuItem
-            onClick={async () => {
-              await signOut()
-              router.push('/login')
-            }}
-          >
-            <LogOut className="mr-2 size-4" />
-            <span>Log out</span>
-          </DropdownMenuItem>
+          <DropdownMenuGroup>
+            <DropdownMenuItem
+              onClick={async () => {
+                await signOut()
+                router.push('/login')
+              }}
+            >
+              <LogOut className="mr-2 size-4" />
+              <span>Log out</span>
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

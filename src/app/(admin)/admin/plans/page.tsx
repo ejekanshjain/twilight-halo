@@ -65,7 +65,7 @@ const columns: DataTableColumnDef<Plan>[] = [
     header: 'Status',
     enableSorting: false,
     cell: ({ row }) => (
-      <Badge variant={row.original.isActive ? 'default' : 'secondary'}>
+      <Badge variant={row.original.isActive ? 'success' : 'secondary'}>
         {row.original.isActive ? 'Active' : 'Inactive'}
       </Badge>
     )
