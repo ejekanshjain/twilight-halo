@@ -250,3 +250,21 @@ export const MAX_PAYMENT_FUTURE_DAYS = 30
  */
 export const MAX_DASHBOARD_RANGE_DAYS = 366
 export const MAX_DASHBOARD_RANGE_MS = MAX_DASHBOARD_RANGE_DAYS * 86_400_000
+
+// ============================================
+// TABLE QR CODES
+// ============================================
+
+/** Rendered size of a table QR in the dashboard dialog, in pixels. */
+export const QR_CODE_SIZE = 200
+
+/** Downloaded table QR PNG size, in pixels. */
+export const QR_CODE_DOWNLOAD_SIZE = 1000
+
+/**
+ * Center-logo size as a fraction of the QR.
+ * Level H recovers about 30% of modules; 25% of width is about 6% of area.
+ */
+export const QR_CODE_LOGO_RATIO = 0.25
+
+export const QR_CODE_LOGO_SIZE = Math.round(QR_CODE_SIZE * QR_CODE_LOGO_RATIO)

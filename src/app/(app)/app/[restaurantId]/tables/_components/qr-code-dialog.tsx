@@ -13,7 +13,37 @@ import {
   DialogTrigger
 } from '~/components/ui/dialog'
 import { Input } from '~/components/ui/input'
-import { toastSuccessMessage } from '~/lib/toast-message'
+import { QR_CODE_DOWNLOAD_SIZE, QR_CODE_SIZE } from '~/lib/constants'
+import { qrCodeImageSettings, qrSvgWithEmbeddedImages } from '~/lib/qr-code'
+import { toastErrorMessage, toastSuccessMessage } from '~/lib/toast-message'
+
+const QR_DOWNLOAD_FAILED = 'The QR code could not be downloaded. Try again.'
+const QR_PRINT_FAILED = 'The QR code could not be printed. Try again.'
+
+function pngDataUrlFromSvg(svgData: string, size: number) {
+  return new Promise<string>((resolve, reject) => {
+    const canvas = document.createElement('canvas')
+    const ctx = canvas.getContext('2d')
+    if (!ctx) {
+      reject(new Error(QR_DOWNLOAD_FAILED))
+      return
+    }
+
+    const img = new Image()
+    img.onload = () => {
+      try {
+        canvas.width = size
+        canvas.height = size
+        ctx.drawImage(img, 0, 0, size, size)
+        resolve(canvas.toDataURL('image/png'))
+      } catch (error) {
+        reject(error)
+      }
+    }
+    img.onerror = () => reject(new Error(QR_DOWNLOAD_FAILED))
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgData)}`
+  })
+}
 
 const PRINT_STYLES = `
   body {
@@ -52,35 +82,37 @@ export function QRCodeDialog({
     setTimeout(() => setCopied(false), 2000)
   }
 
-  const downloadQRCode = () => {
+  const downloadQRCode = async () => {
     const svg = qrRef.current
     if (!svg) return
 
-    const svgData = new XMLSerializer().serializeToString(svg)
-    const canvas = document.createElement('canvas')
-    const ctx = canvas.getContext('2d')
-    const img = new Image()
-
-    img.onload = () => {
-      canvas.width = 1000
-      canvas.height = 1000
-      ctx?.drawImage(img, 0, 0, 1000, 1000)
-      const pngFile = canvas.toDataURL('image/png')
+    try {
+      const branded = await qrSvgWithEmbeddedImages(svg)
+      const svgData = new XMLSerializer().serializeToString(branded)
+      const pngFile = await pngDataUrlFromSvg(svgData, QR_CODE_DOWNLOAD_SIZE)
       const downloadLink = document.createElement('a')
       downloadLink.download = `${restaurant.slug}-${table.slug}-qr.png`
       downloadLink.href = pngFile
       downloadLink.click()
+    } catch {
+      toastErrorMessage(QR_DOWNLOAD_FAILED)
     }
-
-    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgData)}`
   }
 
   // The print document is built with DOM APIs and textContent. Restaurant and
   // table names are staff-editable, so interpolating them into HTML would run
   // their markup in the dashboard origin.
-  const printQRCode = () => {
+  const printQRCode = async () => {
     const svg = qrRef.current
     if (!svg) return
+
+    let branded: SVGSVGElement
+    try {
+      branded = await qrSvgWithEmbeddedImages(svg)
+    } catch {
+      toastErrorMessage(QR_PRINT_FAILED)
+      return
+    }
 
     const iframe = document.createElement('iframe')
     iframe.style.display = 'none'
@@ -91,6 +123,7 @@ export function QRCodeDialog({
 
     if (!iframeWindow || !iframeDoc) {
       document.body.removeChild(iframe)
+      toastErrorMessage(QR_PRINT_FAILED)
       return
     }
 
@@ -112,7 +145,7 @@ export function QRCodeDialog({
     const qrWrapper = iframeDoc.createElement('div')
     qrWrapper.className = 'qr-wrapper'
     // Import the rendered node itself rather than re-parsing serialized markup.
-    qrWrapper.appendChild(iframeDoc.importNode(svg, true))
+    qrWrapper.appendChild(iframeDoc.importNode(branded, true))
 
     const hint = iframeDoc.createElement('p')
     hint.textContent = 'Scan to view Menu & Order'
@@ -150,9 +183,10 @@ export function QRCodeDialog({
             <QRCodeSVG
               ref={qrRef}
               value={menuUrl}
-              size={200}
+              size={QR_CODE_SIZE}
               level="H"
               includeMargin={false}
+              imageSettings={qrCodeImageSettings}
             />
           </div>
 
