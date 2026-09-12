@@ -270,7 +270,7 @@ export function DetailedFeatures() {
             </ul>
 
             <Link
-              href="/m/ice-cream-parlor/table-1"
+              href="/m/the-green-fork/table-1"
               className="group text-primary focus-visible:ring-ring/50 inline-flex items-center gap-2 rounded-sm text-[12px] font-black tracking-widest uppercase transition-[gap] hover:gap-3 focus-visible:ring-3 focus-visible:outline-none"
             >
               {copy.previewCta}
