@@ -1478,6 +1478,17 @@ export const contactLeadsTable = pgTable(
   table => [index().on(table.createdAt)]
 )
 
+/**
+ * Singleton marker that records a successful `seedDatabase` run.
+ * Existence of {@link SEED_RUN_MARKER_ID} means the seed script should no-op.
+ */
+export const SEED_RUN_MARKER_ID = 'seed_run_default'
+
+export const seedRunsTable = pgTable('seed_runs', {
+  id: varchar('id').primaryKey(),
+  ...commonFieldDefs.dates
+})
+
 export const fileUploadsTable = pgTable(
   'file_uploads',
   {

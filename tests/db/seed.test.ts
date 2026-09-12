@@ -4,6 +4,7 @@ import { pushSchema } from 'drizzle-kit/api'
 import { drizzle } from 'drizzle-orm/pglite'
 import * as relations from '~/db/relations'
 import * as schema from '~/db/schema'
+import { isStoredImageValue } from '~/lib/image-url'
 import { seedDatabase } from '~/scripts/seed'
 import { setupDatabase } from '~/scripts/setup-db'
 
@@ -36,9 +37,11 @@ describe('seed script', () => {
 
     // Sample data on: it writes orders, invoices, payments, and refunds, so
     // this run exercises far more of the schema than the base seed alone.
-    await seedDatabase(db as unknown as Parameters<typeof seedDatabase>[0], {
-      demoData: true
-    })
+    const first = await seedDatabase(
+      db as unknown as Parameters<typeof seedDatabase>[0],
+      { demoData: true }
+    )
+    expect(first.skipped).toBe(false)
 
     const counts = await Promise.all(
       [
@@ -49,10 +52,52 @@ describe('seed script', () => {
         schema.subscriptionsTable,
         schema.salesOrdersTable,
         schema.invoicesTable,
-        schema.paymentsTable
+        schema.paymentsTable,
+        schema.seedRunsTable
       ].map(async table => (await db.select().from(table)).length)
     )
     for (const count of counts) expect(count).toBeGreaterThan(0)
+
+    const seedRuns = await db.select().from(schema.seedRunsTable)
+    expect(seedRuns).toHaveLength(1)
+    expect(seedRuns[0]!.id).toBe(schema.SEED_RUN_MARKER_ID)
+
+    // Seeded images must be omitted or stored as upload/data values, never as
+    // bare https URLs that fail image validation on later edits.
+    const logos = await db
+      .select({ logoUrl: schema.restaurantsTable.logoUrl })
+      .from(schema.restaurantsTable)
+    for (const row of logos) {
+      if (row.logoUrl == null) continue
+      expect(isStoredImageValue(row.logoUrl)).toBe(true)
+    }
+
+    const categoryImages = await db
+      .select({ imageUrl: schema.menuCategoriesTable.imageUrl })
+      .from(schema.menuCategoriesTable)
+    for (const row of categoryImages) {
+      if (row.imageUrl == null) continue
+      expect(isStoredImageValue(row.imageUrl)).toBe(true)
+    }
+
+    const itemImages = await db
+      .select({ url: schema.menuItemImagesTable.url })
+      .from(schema.menuItemImagesTable)
+    for (const row of itemImages) {
+      expect(isStoredImageValue(row.url)).toBe(true)
+    }
+
+    const userCountAfterFirst = (await db.select().from(schema.usersTable))
+      .length
+    const second = await seedDatabase(
+      db as unknown as Parameters<typeof seedDatabase>[0],
+      { demoData: true }
+    )
+    expect(second.skipped).toBe(true)
+    expect((await db.select().from(schema.usersTable)).length).toBe(
+      userCountAfterFirst
+    )
+    expect((await db.select().from(schema.seedRunsTable)).length).toBe(1)
 
     if (process.exitCode === 99) {
       process.exitCode =

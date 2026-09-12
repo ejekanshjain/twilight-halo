@@ -2,8 +2,8 @@
  * Image field formats stored on restaurants, categories, and menu items.
  *
  * Client-safe: no env, DB, or server-only imports. Zod schemas and
- * `resolveImageUrl` share these predicates so next/image never receives a
- * hostname outside `remotePatterns`.
+ * `resolveImageUrl` share these predicates so only R2 keys and data image
+ * URLs reach the renderer.
  */
 import {
   R2_UPLOAD_EXTENSION_BY_MIME_TYPE,

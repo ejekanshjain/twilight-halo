@@ -22,15 +22,7 @@ const nextConfig: NextConfig = {
               hostname: new URL(env.R2_PUBLIC_URL).hostname
             }
           ]
-        : []),
-      {
-        // test
-        hostname: 'images.unsplash.com'
-      },
-      {
-        // test
-        hostname: 'plus.unsplash.com'
-      }
+        : [])
     ]
   },
   experimental: {

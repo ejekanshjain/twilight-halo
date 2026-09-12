@@ -65,11 +65,9 @@ describe('isR2Key and resolveImageUrl', () => {
     expect(isR2Key('javascript:alert(1)')).toBe(false)
   })
 
-  test('resolveImageUrl drops scripts and non-image data URLs', () => {
+  test('resolveImageUrl drops https, scripts, and non-image data URLs', () => {
     expect(resolveImageUrl(DATA_URL)).toBe(DATA_URL)
-    expect(resolveImageUrl('https://images.unsplash.com/photo-1')).toBe(
-      'https://images.unsplash.com/photo-1'
-    )
+    expect(resolveImageUrl('https://images.unsplash.com/photo-1')).toBeNull()
     expect(resolveImageUrl('javascript:alert(1)')).toBeNull()
     expect(resolveImageUrl('data:text/html;base64,PHNjcmlwdD4=')).toBeNull()
     expect(resolveImageUrl('http://evil.example/x.jpg')).toBeNull()

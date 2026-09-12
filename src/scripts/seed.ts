@@ -8,12 +8,16 @@
  * - Restaurant dining tables
  * - Tax classes and tax rates (Sales Tax + GST)
  * - Menu categories and menu items
- * - Item images
+ * - Item images (fetched from Unsplash at runtime and stored as data URLs)
  * - Add-on groups and add-ons
  * - A week of sample orders, invoices, payments, refunds, and live sessions,
  *   only when asked for with `--demo`
  *
- * All inserts are executed inside a single transaction for atomicity.
+ * Remote seed images are downloaded before the transaction starts. Failed
+ * downloads are skipped so the seed never persists bare https URLs.
+ * A successful run inserts a row into `seed_runs`; later runs no-op when that
+ * marker exists. Reset the database to seed again.
+ * All inserts then run inside a single transaction for atomicity.
  * If any insert fails, every change in this run is rolled back.
  */
 
@@ -29,11 +33,18 @@ import {
   restaurantsTable,
   restaurantTablesTable,
   restaurantUsersTable,
+  SEED_RUN_MARKER_ID,
+  seedRunsTable,
   subscriptionsTable,
   taxClassesTable,
   taxRatesTable,
   usersTable
 } from '~/db/schema'
+import {
+  MAX_FILE_SIZE_BYTES,
+  R2_UPLOAD_EXTENSION_BY_MIME_TYPE,
+  type R2UploadMimeType
+} from '~/lib/constants'
 import { generateDemoData } from '~/lib/demo-data/generate'
 
 export type SeedOptions = {
@@ -44,8 +55,164 @@ export type SeedOptions = {
   demoData?: boolean
 }
 
+const ALLOWED_SEED_IMAGE_MIME_TYPES = new Set<string>(
+  Object.keys(R2_UPLOAD_EXTENSION_BY_MIME_TYPE)
+)
+
+/** Caps Unsplash downloads so seeded data URLs stay under the upload size limit. */
+function withSeedImageParams(url: string): string {
+  const parsed = new URL(url)
+  if (
+    parsed.hostname !== 'images.unsplash.com' &&
+    parsed.hostname !== 'plus.unsplash.com'
+  ) {
+    return url
+  }
+  if (!parsed.searchParams.has('w')) parsed.searchParams.set('w', '640')
+  if (!parsed.searchParams.has('q')) parsed.searchParams.set('q', '70')
+  if (!parsed.searchParams.has('fm')) parsed.searchParams.set('fm', 'jpg')
+  return parsed.toString()
+}
+
+function normalizeSeedImageMime(
+  header: string | null
+): R2UploadMimeType | null {
+  if (!header) return null
+  const mime = header.split(';')[0]!.trim().toLowerCase()
+  if (mime === 'image/jpg') return 'image/jpeg'
+  if (ALLOWED_SEED_IMAGE_MIME_TYPES.has(mime)) return mime as R2UploadMimeType
+  return null
+}
+
+/**
+ * Downloads a remote seed image and returns a data URL that passes image
+ * validation. Returns null when the download fails, the MIME type is
+ * unsupported, or the body exceeds {@link MAX_FILE_SIZE_BYTES}.
+ */
+async function fetchImageAsDataUrl(
+  url: string
+): Promise<{ dataUrl: string; bytes: number } | null> {
+  try {
+    const response = await fetch(withSeedImageParams(url))
+    if (!response.ok) return null
+
+    const mime = normalizeSeedImageMime(response.headers.get('content-type'))
+    if (!mime) return null
+
+    const buffer = Buffer.from(await response.arrayBuffer())
+    if (buffer.byteLength === 0 || buffer.byteLength > MAX_FILE_SIZE_BYTES) {
+      return null
+    }
+
+    return {
+      dataUrl: `data:${mime};base64,${buffer.toString('base64')}`,
+      bytes: buffer.byteLength
+    }
+  } catch {
+    return null
+  }
+}
+
+function formatSeedImageBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+/** Resolves each unique URL to a data URL. Failed downloads are omitted. */
+async function resolveSeedImageUrls(
+  urls: readonly string[]
+): Promise<Map<string, string>> {
+  const unique = [...new Set(urls)]
+  const settled = await Promise.all(
+    unique.map(async url => {
+      const result = await fetchImageAsDataUrl(url)
+      return result ? ([url, result.dataUrl, result.bytes] as const) : null
+    })
+  )
+
+  const images = new Map<string, string>()
+  let totalBytes = 0
+  for (const entry of settled) {
+    if (!entry) continue
+    images.set(entry[0], entry[1])
+    totalBytes += entry[2]
+  }
+
+  console.info(
+    `Seed images: downloaded ${formatSeedImageBytes(totalBytes)} across ${images.size} of ${unique.length} URLs`
+  )
+
+  return images
+}
+
+/** Unsplash source URLs. Resolved to data URLs before inserts. */
+const SEED_IMAGE_URLS = [
+  // Restaurant logos
+  'https://images.unsplash.com/photo-1513104890138-7c749659a591',
+  'https://images.unsplash.com/photo-1501443762994-82bd5dace89a',
+  'https://images.unsplash.com/photo-1512621776951-a57141f2eefd',
+  // Category images
+  'https://images.unsplash.com/photo-1541529086526-db283c563270',
+  'https://images.unsplash.com/photo-1574071318508-1cdbab80d002',
+  'https://images.unsplash.com/photo-1546793665-c74683f339c1',
+  'https://images.unsplash.com/photo-1563379926898-05f4575a45d8',
+  'https://images.unsplash.com/photo-1551024601-bec78aea704b',
+  'https://images.unsplash.com/photo-1576107232684-1279f390859f',
+  'https://images.unsplash.com/photo-1544145945-f90425340c7e',
+  'https://images.unsplash.com/photo-1497034825429-c343d7c6a68f',
+  'https://images.unsplash.com/photo-1523677011781-c91d1bbe2f9e',
+  'https://images.unsplash.com/photo-1514849302-984523450cf4',
+  'https://images.unsplash.com/photo-1553787499-6f9133860278',
+  'https://images.unsplash.com/photo-1606491956689-2ea866880c84',
+  'https://images.unsplash.com/photo-1504754524776-8f4f37790ca0',
+  'https://images.unsplash.com/photo-1476718406336-bb5a9690ee2a',
+  'https://images.unsplash.com/photo-1493770348161-369560ae357d',
+  'https://images.unsplash.com/photo-1488477181946-6428a0291777',
+  // Menu item images
+  'https://images.unsplash.com/photo-1619535860434-ba1d8fa12536',
+  'https://images.unsplash.com/photo-1572695157366-5e585ab2b69f',
+  'https://images.unsplash.com/photo-1531749668029-2db88e4276c7',
+  'https://images.unsplash.com/photo-1598023696416-0193a0bcd302',
+  'https://images.unsplash.com/photo-1692737580547-b45bb4a02356',
+  'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38',
+  'https://images.unsplash.com/photo-1550304943-4f24f54ddde9',
+  'https://images.unsplash.com/photo-1540420773420-3366772f4999',
+  'https://images.unsplash.com/photo-1555949258-eb67b1ef0ceb',
+  'https://images.unsplash.com/photo-1626844131082-256783844137',
+  'https://images.unsplash.com/photo-1571877227200-a0d98ea607e9',
+  'https://images.unsplash.com/photo-1617305855058-336d24456869',
+  'https://images.unsplash.com/photo-1573080496219-bb080dd4f877',
+  'https://images.unsplash.com/photo-1639024471283-03518883512d',
+  'https://images.unsplash.com/photo-1554866585-cd94860890b7',
+  'https://images.unsplash.com/photo-1621263764928-df1444c5e859',
+  'https://images.unsplash.com/photo-1580915411954-282cb1b0d780',
+  'https://images.unsplash.com/photo-1570197788417-0e82375c9371',
+  'https://images.unsplash.com/photo-1623065422902-30a2d299bbe4',
+  'https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5',
+  'https://images.unsplash.com/photo-1624353365286-3f8d62daad51',
+  'https://images.unsplash.com/photo-1629385701021-fcd568a743e8',
+  'https://images.unsplash.com/photo-1579954115545-a95591f28bfc',
+  'https://images.unsplash.com/photo-1572490122747-3968b75cc699',
+  'https://images.unsplash.com/photo-1601050690597-df0568f70950',
+  'https://images.unsplash.com/photo-1562376552-0d160a2f238d',
+  'https://images.unsplash.com/photo-1568051243851-f9b136146e97',
+  'https://images.unsplash.com/photo-1547592166-23ac45744acd',
+  'https://images.unsplash.com/photo-1518013431117-eb1465fa5752',
+  'https://images.unsplash.com/photo-1528735602780-2552fd46c7af',
+  'https://images.unsplash.com/photo-1587248720327-8eb72564be1e',
+  'https://images.unsplash.com/photo-1547496502-affa22d38842',
+  'https://images.unsplash.com/photo-1510629954389-c1e0da47d414',
+  'https://images.unsplash.com/photo-1551024506-0bccd828d307',
+  'https://images.unsplash.com/photo-1621743478914-cc8a86d7e7b5'
+] as const
+
 /**
  * Main seeding entry point.
+ *
+ * Returns `{ skipped: true }` when `seed_runs` already has the marker row.
  *
  * Insert order is intentional to satisfy foreign key dependencies:
  *
@@ -59,16 +226,30 @@ export type SeedOptions = {
  * 8. Menu item images
  * 9. Add-on groups and add-ons
  * 10. Sample trading data, generated per restaurant when `demoData` is on
+ * 11. Seed-run marker
  */
 export async function seedDatabase(
   database: typeof db = db,
   options: SeedOptions = {}
-) {
+): Promise<{ skipped: boolean }> {
   const { demoData = false } = options
+
+  const [existingSeedRun] = await database
+    .select({ id: seedRunsTable.id })
+    .from(seedRunsTable)
+    .limit(1)
+  if (existingSeedRun) {
+    return { skipped: true }
+  }
 
   const today = new Date()
   const oneYearLater = new Date(today)
   oneYearLater.setUTCFullYear(oneYearLater.getUTCFullYear() + 1)
+
+  // Download remote images outside the transaction so a slow Unsplash response
+  // does not hold database locks. Lookups use the original URL as the key.
+  const seedImages = await resolveSeedImageUrls(SEED_IMAGE_URLS)
+  const seedImage = (url: string) => seedImages.get(url)
 
   // Wrap the entire seeding flow in one transaction (all-or-nothing behavior).
   await database.transaction(async tx => {
@@ -351,7 +532,10 @@ export async function seedDatabase(
         roundingMode: 'half_up',
         enableOrdering: true,
         enablePayment: false,
-        logoUrl: 'https://images.unsplash.com/photo-1513104890138-7c749659a591',
+        logoUrl:
+          seedImage(
+            'https://images.unsplash.com/photo-1513104890138-7c749659a591'
+          ) ?? null,
         ownerId: user1Id
       },
       {
@@ -374,7 +558,10 @@ export async function seedDatabase(
         enablePayment: false,
         gstin: '27ABCDE1234F1Z5',
         pan: 'ABCDE1234F',
-        logoUrl: 'https://images.unsplash.com/photo-1501443762994-82bd5dace89a',
+        logoUrl:
+          seedImage(
+            'https://images.unsplash.com/photo-1501443762994-82bd5dace89a'
+          ) ?? null,
         ownerId: user2Id
       },
       {
@@ -396,7 +583,10 @@ export async function seedDatabase(
         enableOrdering: true,
         enablePayment: false,
         taxNumber: 'GB123456789',
-        logoUrl: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd',
+        logoUrl:
+          seedImage(
+            'https://images.unsplash.com/photo-1512621776951-a57141f2eefd'
+          ) ?? null,
         ownerId: user3Id
       }
     ])
@@ -572,49 +762,70 @@ export async function seedDatabase(
         name: 'Appetizers',
         restaurantId: restaurant1Id,
         sortOrder: 0,
-        imageUrl: 'https://images.unsplash.com/photo-1541529086526-db283c563270'
+        imageUrl:
+          seedImage(
+            'https://images.unsplash.com/photo-1541529086526-db283c563270'
+          ) ?? null
       },
       {
         id: menuCategory2Id,
         name: 'Main Courses',
         restaurantId: restaurant1Id,
         sortOrder: 1,
-        imageUrl: 'https://images.unsplash.com/photo-1574071318508-1cdbab80d002'
+        imageUrl:
+          seedImage(
+            'https://images.unsplash.com/photo-1574071318508-1cdbab80d002'
+          ) ?? null
       },
       {
         id: menuCategory3Id,
         name: 'Salads',
         restaurantId: restaurant1Id,
         sortOrder: 2,
-        imageUrl: 'https://images.unsplash.com/photo-1546793665-c74683f339c1'
+        imageUrl:
+          seedImage(
+            'https://images.unsplash.com/photo-1546793665-c74683f339c1'
+          ) ?? null
       },
       {
         id: menuCategory4Id,
         name: 'Pasta',
         restaurantId: restaurant1Id,
         sortOrder: 3,
-        imageUrl: 'https://images.unsplash.com/photo-1563379926898-05f4575a45d8'
+        imageUrl:
+          seedImage(
+            'https://images.unsplash.com/photo-1563379926898-05f4575a45d8'
+          ) ?? null
       },
       {
         id: menuCategory5Id,
         name: 'Desserts',
         restaurantId: restaurant1Id,
         sortOrder: 4,
-        imageUrl: 'https://images.unsplash.com/photo-1551024601-bec78aea704b'
+        imageUrl:
+          seedImage(
+            'https://images.unsplash.com/photo-1551024601-bec78aea704b'
+          ) ?? null
       },
       {
         id: menuCategory6Id,
         name: 'Sides',
         restaurantId: restaurant1Id,
         sortOrder: 5,
-        imageUrl: 'https://images.unsplash.com/photo-1576107232684-1279f390859f'
+        imageUrl:
+          seedImage(
+            'https://images.unsplash.com/photo-1576107232684-1279f390859f'
+          ) ?? null
       },
       {
         id: menuCategory7Id,
         name: 'Drinks',
         restaurantId: restaurant1Id,
         sortOrder: 6,
-        imageUrl: 'https://images.unsplash.com/photo-1544145945-f90425340c7e'
+        imageUrl:
+          seedImage(
+            'https://images.unsplash.com/photo-1544145945-f90425340c7e'
+          ) ?? null
       },
       // Restaurant 2 categories
       {
@@ -622,42 +833,60 @@ export async function seedDatabase(
         name: 'Desserts',
         restaurantId: restaurant2Id,
         sortOrder: 0,
-        imageUrl: 'https://images.unsplash.com/photo-1497034825429-c343d7c6a68f'
+        imageUrl:
+          seedImage(
+            'https://images.unsplash.com/photo-1497034825429-c343d7c6a68f'
+          ) ?? null
       },
       {
         id: menuCategory9Id,
         name: 'Beverages',
         restaurantId: restaurant2Id,
         sortOrder: 1,
-        imageUrl: 'https://images.unsplash.com/photo-1523677011781-c91d1bbe2f9e'
+        imageUrl:
+          seedImage(
+            'https://images.unsplash.com/photo-1523677011781-c91d1bbe2f9e'
+          ) ?? null
       },
       {
         id: menuCategory10Id,
         name: 'Sundaes',
         restaurantId: restaurant2Id,
         sortOrder: 2,
-        imageUrl: 'https://images.unsplash.com/photo-1514849302-984523450cf4'
+        imageUrl:
+          seedImage(
+            'https://images.unsplash.com/photo-1514849302-984523450cf4'
+          ) ?? null
       },
       {
         id: menuCategory11Id,
         name: 'Shakes',
         restaurantId: restaurant2Id,
         sortOrder: 3,
-        imageUrl: 'https://images.unsplash.com/photo-1553787499-6f9133860278'
+        imageUrl:
+          seedImage(
+            'https://images.unsplash.com/photo-1553787499-6f9133860278'
+          ) ?? null
       },
       {
         id: menuCategory12Id,
         name: 'Snacks',
         restaurantId: restaurant2Id,
         sortOrder: 4,
-        imageUrl: 'https://images.unsplash.com/photo-1606491956689-2ea866880c84'
+        imageUrl:
+          seedImage(
+            'https://images.unsplash.com/photo-1606491956689-2ea866880c84'
+          ) ?? null
       },
       {
         id: menuCategory13Id,
         name: 'Waffles',
         restaurantId: restaurant2Id,
         sortOrder: 5,
-        imageUrl: 'https://images.unsplash.com/photo-1504754524776-8f4f37790ca0'
+        imageUrl:
+          seedImage(
+            'https://images.unsplash.com/photo-1504754524776-8f4f37790ca0'
+          ) ?? null
       },
       // Restaurant 3 categories
       {
@@ -665,21 +894,30 @@ export async function seedDatabase(
         name: 'Starters',
         restaurantId: restaurant3Id,
         sortOrder: 0,
-        imageUrl: 'https://images.unsplash.com/photo-1476718406336-bb5a9690ee2a'
+        imageUrl:
+          seedImage(
+            'https://images.unsplash.com/photo-1476718406336-bb5a9690ee2a'
+          ) ?? null
       },
       {
         id: menuCategory15Id,
         name: 'Mains',
         restaurantId: restaurant3Id,
         sortOrder: 1,
-        imageUrl: 'https://images.unsplash.com/photo-1493770348161-369560ae357d'
+        imageUrl:
+          seedImage(
+            'https://images.unsplash.com/photo-1493770348161-369560ae357d'
+          ) ?? null
       },
       {
         id: menuCategory16Id,
         name: 'Puddings',
         restaurantId: restaurant3Id,
         sortOrder: 2,
-        imageUrl: 'https://images.unsplash.com/photo-1488477181946-6428a0291777'
+        imageUrl:
+          seedImage(
+            'https://images.unsplash.com/photo-1488477181946-6428a0291777'
+          ) ?? null
       }
     ])
 
@@ -1196,184 +1434,226 @@ export async function seedDatabase(
     // SECTION 7: Menu Item Images
     // -------------------------------------------------------------------------
 
-    // Attach one display image per menu item.
-    await tx.insert(menuItemImagesTable).values([
+    // Attach one display image per menu item. Skip rows whose download failed.
+    const menuItemImages = [
       {
         menuItemId: menuItem1Id,
-        url: 'https://images.unsplash.com/photo-1619535860434-ba1d8fa12536',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1619535860434-ba1d8fa12536',
         altText: 'Garlic Bread'
       },
       {
         menuItemId: menuItem2Id,
-        url: 'https://images.unsplash.com/photo-1572695157366-5e585ab2b69f',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1572695157366-5e585ab2b69f',
         altText: 'Bruschetta'
       },
       {
         menuItemId: menuItem3Id,
-        url: 'https://images.unsplash.com/photo-1531749668029-2db88e4276c7',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1531749668029-2db88e4276c7',
         altText: 'Mozzarella Sticks'
       },
       {
         menuItemId: menuItem4Id,
-        url: 'https://images.unsplash.com/photo-1598023696416-0193a0bcd302',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1598023696416-0193a0bcd302',
         altText: 'Margherita Pizza'
       },
       {
         menuItemId: menuItem5Id,
-        url: 'https://images.unsplash.com/photo-1692737580547-b45bb4a02356',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1692737580547-b45bb4a02356',
         altText: 'Pepperoni Pizza'
       },
       {
         menuItemId: menuItem6Id,
-        url: 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38',
         altText: 'BBQ Chicken Pizza'
       },
       {
         menuItemId: menuItem7Id,
-        url: 'https://images.unsplash.com/photo-1550304943-4f24f54ddde9',
+        sourceUrl: 'https://images.unsplash.com/photo-1550304943-4f24f54ddde9',
         altText: 'Caesar Salad'
       },
       {
         menuItemId: menuItem8Id,
-        url: 'https://images.unsplash.com/photo-1540420773420-3366772f4999',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1540420773420-3366772f4999',
         altText: 'Greek Salad'
       },
       {
         menuItemId: menuItem9Id,
-        url: 'https://images.unsplash.com/photo-1555949258-eb67b1ef0ceb',
+        sourceUrl: 'https://images.unsplash.com/photo-1555949258-eb67b1ef0ceb',
         altText: 'Penne Alfredo'
       },
       {
         menuItemId: menuItem10Id,
-        url: 'https://images.unsplash.com/photo-1626844131082-256783844137',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1626844131082-256783844137',
         altText: 'Spaghetti Arrabbiata'
       },
       {
         menuItemId: menuItem11Id,
-        url: 'https://images.unsplash.com/photo-1571877227200-a0d98ea607e9',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1571877227200-a0d98ea607e9',
         altText: 'Tiramisu'
       },
       {
         menuItemId: menuItem12Id,
-        url: 'https://images.unsplash.com/photo-1617305855058-336d24456869',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1617305855058-336d24456869',
         altText: 'Chocolate Lava Cake'
       },
       {
         menuItemId: menuItem13Id,
-        url: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1573080496219-bb080dd4f877',
         altText: 'French Fries'
       },
       {
         menuItemId: menuItem14Id,
-        url: 'https://images.unsplash.com/photo-1639024471283-03518883512d',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1639024471283-03518883512d',
         altText: 'Onion Rings'
       },
       {
         menuItemId: menuItem15Id,
-        url: 'https://images.unsplash.com/photo-1554866585-cd94860890b7',
+        sourceUrl: 'https://images.unsplash.com/photo-1554866585-cd94860890b7',
         altText: 'Cola'
       },
       {
         menuItemId: menuItem16Id,
-        url: 'https://images.unsplash.com/photo-1621263764928-df1444c5e859',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1621263764928-df1444c5e859',
         altText: 'Lemonade'
       },
       {
         menuItemId: menuItem17Id,
-        url: 'https://images.unsplash.com/photo-1580915411954-282cb1b0d780',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1580915411954-282cb1b0d780',
         altText: 'Chocolate Ice Cream'
       },
       {
         menuItemId: menuItem18Id,
-        url: 'https://images.unsplash.com/photo-1570197788417-0e82375c9371',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1570197788417-0e82375c9371',
         altText: 'Vanilla Ice Cream'
       },
       {
         menuItemId: menuItem19Id,
-        url: 'https://images.unsplash.com/photo-1623065422902-30a2d299bbe4',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1623065422902-30a2d299bbe4',
         altText: 'Mango Lassi'
       },
       {
         menuItemId: menuItem20Id,
-        url: 'https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5',
         altText: 'Cold Coffee'
       },
       {
         menuItemId: menuItem21Id,
-        url: 'https://images.unsplash.com/photo-1624353365286-3f8d62daad51',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1624353365286-3f8d62daad51',
         altText: 'Brownie Sundae'
       },
       {
         menuItemId: menuItem22Id,
-        url: 'https://images.unsplash.com/photo-1629385701021-fcd568a743e8',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1629385701021-fcd568a743e8',
         altText: 'Fruit Sundae'
       },
       {
         menuItemId: menuItem23Id,
-        url: 'https://images.unsplash.com/photo-1579954115545-a95591f28bfc',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1579954115545-a95591f28bfc',
         altText: 'Strawberry Milkshake'
       },
       {
         menuItemId: menuItem24Id,
-        url: 'https://images.unsplash.com/photo-1572490122747-3968b75cc699',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1572490122747-3968b75cc699',
         altText: 'Chocolate Milkshake'
       },
       {
         menuItemId: menuItem25Id,
-        url: 'https://images.unsplash.com/photo-1601050690597-df0568f70950',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1601050690597-df0568f70950',
         altText: 'Samosa'
       },
       {
         menuItemId: menuItem26Id,
-        url: 'https://images.unsplash.com/photo-1562376552-0d160a2f238d',
+        sourceUrl: 'https://images.unsplash.com/photo-1562376552-0d160a2f238d',
         altText: 'Chocolate Waffle'
       },
       {
         menuItemId: menuItem27Id,
-        url: 'https://images.unsplash.com/photo-1568051243851-f9b136146e97',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1568051243851-f9b136146e97',
         altText: 'Strawberry Waffle'
       },
       {
         menuItemId: menuItem28Id,
-        url: 'https://images.unsplash.com/photo-1547592166-23ac45744acd',
+        sourceUrl: 'https://images.unsplash.com/photo-1547592166-23ac45744acd',
         altText: 'Soup of the Day'
       },
       {
         menuItemId: menuItem29Id,
-        url: 'https://images.unsplash.com/photo-1518013431117-eb1465fa5752',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1518013431117-eb1465fa5752',
         altText: 'Halloumi Fries'
       },
       {
         menuItemId: menuItem30Id,
-        url: 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1528735602780-2552fd46c7af',
         altText: 'Welsh Rarebit'
       },
       {
         menuItemId: menuItem31Id,
-        url: 'https://images.unsplash.com/photo-1587248720327-8eb72564be1e',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1587248720327-8eb72564be1e',
         altText: 'Cheese and Onion Pie'
       },
       {
         menuItemId: menuItem32Id,
-        url: 'https://images.unsplash.com/photo-1547496502-affa22d38842',
+        sourceUrl: 'https://images.unsplash.com/photo-1547496502-affa22d38842',
         altText: 'Nut Roast'
       },
       {
         menuItemId: menuItem33Id,
-        url: 'https://images.unsplash.com/photo-1510629954389-c1e0da47d414',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1510629954389-c1e0da47d414',
         altText: 'Cauliflower Cheese Bake'
       },
       {
         menuItemId: menuItem34Id,
-        url: 'https://images.unsplash.com/photo-1551024506-0bccd828d307',
+        sourceUrl: 'https://images.unsplash.com/photo-1551024506-0bccd828d307',
         altText: 'Sticky Toffee Pudding'
       },
       {
         menuItemId: menuItem35Id,
-        url: 'https://images.unsplash.com/photo-1621743478914-cc8a86d7e7b5',
+        sourceUrl:
+          'https://images.unsplash.com/photo-1621743478914-cc8a86d7e7b5',
         altText: 'Apple Crumble'
       }
-    ])
+    ]
+      .map(row => {
+        const url = seedImage(row.sourceUrl)
+        return url
+          ? { menuItemId: row.menuItemId, url, altText: row.altText }
+          : null
+      })
+      .filter(
+        (row): row is { menuItemId: string; url: string; altText: string } =>
+          row !== null
+      )
+
+    if (menuItemImages.length > 0) {
+      await tx.insert(menuItemImagesTable).values(menuItemImages)
+    }
 
     // -------------------------------------------------------------------------
     // SECTION 8: Add-on Groups and Add-ons
@@ -1500,13 +1780,26 @@ export async function seedDatabase(
         await generateDemoData(tx, { restaurantId, actorUserId: ownerId })
       }
     }
+
+    // Marker last so a failed seed never blocks a retry.
+    await tx.insert(seedRunsTable).values({ id: SEED_RUN_MARKER_ID })
   })
+
+  return { skipped: false }
 }
 
 // Execute the seeding function and exit the process on completion.
 // Pass --demo to add a week of sample trading data (`bun run db:seed:demo`).
 if (import.meta.main) {
-  seedDatabase(db, { demoData: process.argv.includes('--demo') }).then(() =>
-    process.exit()
-  )
+  seedDatabase(db, { demoData: process.argv.includes('--demo') })
+    .then(result => {
+      if (result.skipped) {
+        console.info('Database already seeded; skipping.')
+      }
+      process.exit()
+    })
+    .catch(err => {
+      console.error('Error running seed:', err)
+      process.exit(1)
+    })
 }

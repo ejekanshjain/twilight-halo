@@ -320,8 +320,7 @@ export function assertPersistableImageValue(
  * Image fields (`logoUrl`, `imageUrl`, etc.) hold one of:
  * - R2 object key (prod) → prepends `R2_PUBLIC_URL`
  * - `data:image/*;base64,...` (dev, no R2 credentials) → returned as-is
- * - `https://` absolute URL (legacy seed) → returned as-is
- * - anything else, including `javascript:` and non-image `data:` → `null`
+ * - anything else, including `https://`, `javascript:`, and non-image `data:` → `null`
  */
 export function resolveImageUrl(
   value: string | null | undefined
@@ -332,7 +331,6 @@ export function resolveImageUrl(
     return `${env.R2_PUBLIC_URL}/${value}`
   }
   if (isDataImageUrl(value)) return value
-  if (value.startsWith('https://')) return value
   return null
 }
 
