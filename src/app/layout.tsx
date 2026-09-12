@@ -22,7 +22,6 @@
 import type { Metadata, Viewport } from 'next'
 import { Loader } from '~/components/loader'
 import { ReactQueryProvider } from '~/components/react-query-provider'
-import { ScreenSize } from '~/components/screen-size'
 import { ThemeProvider } from '~/components/theme-provider'
 import { Toaster } from '~/components/ui/sonner'
 import { TooltipProvider } from '~/components/ui/tooltip'
@@ -89,7 +88,7 @@ export default function RootLayout({
             <TooltipProvider>
               <Loader />
               {children}
-              {env.APP_ENV === 'development' ? <ScreenSize /> : null}
+              {/* {env.APP_ENV === 'development' ? <ScreenSize /> : null} */}
               <Toaster />
             </TooltipProvider>
           </ThemeProvider>

@@ -17,7 +17,6 @@
 'use client'
 
 import { ThemeProvider as NextThemesProvider, useTheme } from 'next-themes'
-import { usePathname } from 'next/navigation'
 import { FC, useEffect } from 'react'
 
 /**
@@ -95,7 +94,6 @@ function ThemeHotkey() {
  * Theme Provider Component
  *
  * Wraps application with Next Themes provider and mounts theme hotkey.
- * Applies forced light theme for customer menu pages.
  *
  * @param {Object} props - Component props
  * @param {React.ReactNode} props.children - Child components to wrap
@@ -104,20 +102,14 @@ function ThemeHotkey() {
 export const ThemeProvider: FC<{
   children: React.ReactNode
 }> = ({ children }) => {
-  const pathname = usePathname()
-
-  /** Check if current route is a customer menu page that requires light theme */
-  const isMenuPath = pathname.startsWith('/m/')
-
   return (
     <NextThemesProvider
       attribute="class"
       defaultTheme="light"
       enableSystem
       disableTransitionOnChange
-      forcedTheme={isMenuPath ? 'light' : undefined}
     >
-      {!isMenuPath ? <ThemeHotkey /> : null}
+      <ThemeHotkey />
       {children}
     </NextThemesProvider>
   )

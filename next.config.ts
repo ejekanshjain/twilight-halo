@@ -7,6 +7,7 @@ import { env } from '~/env'
 const nextConfig: NextConfig = {
   pageExtensions: ['js', 'jsx', 'md', 'mdx', 'ts', 'tsx'],
   reactCompiler: true,
+  devIndicators: false,
   images: {
     qualities: [75, 100],
     remotePatterns: [
