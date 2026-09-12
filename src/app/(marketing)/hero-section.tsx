@@ -6,7 +6,6 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { siteConfig } from '~/lib/siteConfig'
 import { marketingDelay, marketingDuration, marketingReveal } from './motion'
-import { PhoneNotch } from './phone-notch'
 
 export function HeroSection() {
   const { hero } = siteConfig.marketing
@@ -169,18 +168,6 @@ export function HeroSection() {
                   className="hidden object-cover object-top dark:block"
                   priority
                 />
-                <div
-                  className="bg-foreground/30 absolute bottom-1.5 left-1/2 z-30 h-1 w-24 -translate-x-1/2 rounded-full"
-                  aria-hidden="true"
-                />
-              </div>
-
-              <div aria-hidden="true">
-                <PhoneNotch />
-                <div className="bg-muted-foreground absolute top-22.5 -left-0.75 h-7.5 w-0.5 rounded-l-sm" />
-                <div className="bg-muted-foreground absolute top-35 -left-0.75 h-13.75 w-0.5 rounded-l-sm" />
-                <div className="bg-muted-foreground absolute top-51.25 -left-0.75 h-13.75 w-0.5 rounded-l-sm" />
-                <div className="bg-muted-foreground absolute top-40 -right-0.75 h-20 w-0.5 rounded-r-sm" />
               </div>
             </motion.div>
           </div>
