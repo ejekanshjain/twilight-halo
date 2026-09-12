@@ -8,7 +8,7 @@ import {
   updateRestaurantSettingsAction
 } from '~/app/(app)/actions/restaurants'
 import { db } from '~/db'
-import { restaurantsTable, taxClassesTable } from '~/db/schema'
+import { menuItemsTable, restaurantsTable, taxClassesTable } from '~/db/schema'
 import {
   asUser,
   expectData,
@@ -109,7 +109,7 @@ describe('countries', () => {
     )
   })
 
-  test('India gets its GST class and required ids; the UK gets no class and an optional VAT number', async () => {
+  test('India gets its GST class and required ids; the UK gets VAT 20% inclusive and an optional VAT number', async () => {
     const owner = (await fx.workspace({ plan: 'pro' })).owner
 
     const missingIds = await asUser(owner, () =>
@@ -149,7 +149,15 @@ describe('countries', () => {
         postalCode: 'sw1a 1aa',
         taxNumber: 'gb123456789',
         // Indian ids are not collected for the UK and are dropped.
-        gstin: '27AABCU9603R1ZM'
+        gstin: '27AABCU9603R1ZM',
+        menuItems: [
+          {
+            name: 'Garden Salad',
+            type: 'veg',
+            category: { name: 'Starters' },
+            price: '6.50'
+          }
+        ]
       })
     )
     expectData(uk)
@@ -158,9 +166,28 @@ describe('countries', () => {
     expect(uk.data.taxNumber).toBe('GB123456789')
     expect(uk.data.gstin).toBeNull()
     const ukClasses = await db.query.taxClassesTable.findMany({
-      where: eq(taxClassesTable.restaurantId, uk.data.id)
+      where: eq(taxClassesTable.restaurantId, uk.data.id),
+      with: { rates: true }
     })
-    expect(ukClasses).toHaveLength(0)
+    expect(ukClasses).toHaveLength(2)
+    const vat20 = ukClasses.find(c => c.name === 'VAT 20%')
+    const zeroRate = ukClasses.find(c => c.name === 'Zero rate')
+    expect(vat20?.isDefault).toBe(true)
+    expect(vat20?.includedInPrice).toBe(true)
+    expect(vat20?.rates).toHaveLength(1)
+    expect(vat20?.rates[0]?.name).toBe('VAT')
+    expect(vat20?.rates[0]?.rate).toMatch(/^20(\.0+)?$/)
+    expect(zeroRate?.isDefault).toBe(false)
+    expect(zeroRate?.includedInPrice).toBe(true)
+    expect(zeroRate?.rates).toHaveLength(1)
+    expect(zeroRate?.rates[0]?.name).toBe('VAT')
+    expect(zeroRate?.rates[0]?.rate).toMatch(/^0(\.0+)?$/)
+    const ukMenu = await db.query.menuItemsTable.findMany({
+      where: eq(menuItemsTable.restaurantId, uk.data.id)
+    })
+    expect(ukMenu).toHaveLength(1)
+    expect(ukMenu[0]?.isTaxable).toBe(true)
+    expect(ukMenu[0]?.taxClassId).toBe(vat20?.id)
 
     const badVat = await asUser(owner, () =>
       createRestaurantAction({

@@ -24,6 +24,7 @@ import { getRestaurantPlanCached, planRequired } from '~/lib/plan-limits'
 import { assertCanManageRestaurant } from '~/lib/restaurant-access'
 import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { setupIndiaTaxConfig } from '~/lib/setup-india-tax-config'
+import { setupUkTaxConfig } from '~/lib/setup-uk-tax-config'
 import {
   assertOwnedR2Key,
   assertPersistableImageValue,
@@ -114,6 +115,9 @@ export const createRestaurantAction = authActionClient
         if (inserted.country === 'IN') {
           const { GST5Id } = await setupIndiaTaxConfig(tx, restaurantId)
           taxClassId = GST5Id as string
+        } else if (inserted.country === 'GB') {
+          const { VAT20Id } = await setupUkTaxConfig(tx, restaurantId)
+          taxClassId = VAT20Id as string
         }
 
         await tx.insert(restaurantUsersTable).values({
