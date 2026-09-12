@@ -27,7 +27,7 @@ export const siteConfig = {
       primary: 'Get started for free',
       secondary: 'Watch demo'
     },
-    demoVideo: '/grubbit-demo.mp4'
+    demoVideo: '/demo.mp4'
   },
   features: {
     features: [
