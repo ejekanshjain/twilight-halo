@@ -264,11 +264,18 @@ export function HowItWorks() {
 
               <div className="relative aspect-square w-full max-w-112.5 overflow-hidden rounded-[2.5rem]">
                 <Image
-                  src="/hospitality-section.png"
+                  src="/hospitality-section-light.png"
                   alt={copy.illustrationAlt}
                   width={600}
                   height={600}
-                  className="h-full w-full object-contain"
+                  className="h-full w-full object-contain dark:hidden"
+                />
+                <Image
+                  src="/hospitality-section-dark.png"
+                  alt={copy.illustrationAlt}
+                  width={600}
+                  height={600}
+                  className="hidden h-full w-full object-contain dark:block"
                 />
               </div>
             </motion.div>

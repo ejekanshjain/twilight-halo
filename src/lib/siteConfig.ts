@@ -21,7 +21,8 @@ export const siteConfig = {
     title: 'Turn Tables Faster with QR Ordering',
     heroPlatter: '/hero-platter.png',
     heroPlatterDark: '/hero-platter-dark.png',
-    heroScreen: '/hero-screen.png',
+    heroScreen: '/hero-screen-light.png',
+    heroScreenDark: '/hero-screen-dark.png',
     cta: {
       primary: 'Get started for free',
       secondary: 'Watch demo'
@@ -32,37 +33,30 @@ export const siteConfig = {
     features: [
       {
         title: 'Multi-Location Management',
-        description:
-          'Manage branches and restaurant brands from one dashboard.',
-        illustration: '/feat-multi-2d.png'
+        description: 'Manage branches and restaurant brands from one dashboard.'
       },
       {
         title: 'QR Code Ordering',
         description:
-          'Diners scan table-specific QR codes to browse your menu and place orders from their phones.',
-        illustration: '/feat-qr-2d.png'
+          'Diners scan table-specific QR codes to browse your menu and place orders from their phones.'
       },
       {
         title: 'Live Order Tracking',
         description:
-          'Order status updates keep the kitchen and front of house in sync.',
-        illustration: '/feat-track-2d.png'
+          'Order status updates keep the kitchen and front of house in sync.'
       },
       {
         title: 'Global Tax Configuration',
-        description: 'Configure regional sales tax rules for each restaurant.',
-        illustration: '/feat-tax-2d.png'
+        description: 'Configure regional sales tax rules for each restaurant.'
       },
       {
         title: 'Automated Billing',
         description:
-          'Generate invoices and email digital receipts to your customers.',
-        illustration: '/feat-bill-2d.png'
+          'Generate invoices and email digital receipts to your customers.'
       },
       {
         title: 'Custom Brand Themes',
-        description: 'Set the colors of your digital menu to match your brand.',
-        illustration: '/feat-theme-2d.png'
+        description: 'Set the colors of your digital menu to match your brand.'
       }
     ]
   },

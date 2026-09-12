@@ -330,9 +330,9 @@ export function ContactForm() {
         className="relative aspect-square w-full max-w-[min(1000px,85vh)]"
         style={{
           maskImage:
-            'radial-gradient(circle at center, black 30%, transparent 75%)',
+            'radial-gradient(circle at center, black 40%, transparent 90%)',
           WebkitMaskImage:
-            'radial-gradient(circle at center, black 30%, transparent 75%)'
+            'radial-gradient(circle at center, black 40%, transparent 90%)'
         }}
       >
         <Image

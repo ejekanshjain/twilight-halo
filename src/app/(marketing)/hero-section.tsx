@@ -6,6 +6,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { siteConfig } from '~/lib/siteConfig'
 import { marketingDelay, marketingDuration, marketingReveal } from './motion'
+import { PhoneNotch } from './phone-notch'
 
 export function HeroSection() {
   const { hero } = siteConfig.marketing
@@ -149,7 +150,7 @@ export function HeroSection() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={marketingReveal(marketingDelay.stagger)}
-              className="border-border bg-foreground shadow-foreground/20 relative z-10 h-120 w-58.75 shrink-0 rounded-[3.2rem] border-2 p-2 shadow-2xl md:h-135 md:w-66.25 md:p-2.5 lg:ml-0"
+              className="border-border bg-card shadow-foreground/20 relative z-10 h-120 w-58.75 shrink-0 rounded-[3.2rem] border-2 p-2 shadow-2xl md:h-135 md:w-66.25 md:p-2.5 lg:ml-0"
             >
               <div className="bg-background relative h-full w-full overflow-hidden rounded-[2.4rem] md:rounded-[2.2rem]">
                 <Image
@@ -157,7 +158,15 @@ export function HeroSection() {
                   alt={hero.screenAlt}
                   fill
                   sizes="(min-width: 768px) 265px, 235px"
-                  className="object-cover object-top"
+                  className="object-cover object-top dark:hidden"
+                  priority
+                />
+                <Image
+                  src={siteConfig.hero.heroScreenDark}
+                  alt={hero.screenAlt}
+                  fill
+                  sizes="(min-width: 768px) 265px, 235px"
+                  className="hidden object-cover object-top dark:block"
                   priority
                 />
                 <div
@@ -167,13 +176,11 @@ export function HeroSection() {
               </div>
 
               <div aria-hidden="true">
-                <div className="bg-foreground absolute top-3 left-1/2 z-20 flex h-5 w-20 -translate-x-1/2 items-center justify-center rounded-full md:h-6 md:w-24">
-                  <div className="bg-background/10 mr-2 ml-auto h-1.5 w-1.5 rounded-full" />
-                </div>
-                <div className="bg-foreground absolute top-22.5 -left-0.75 h-7.5 w-0.5 rounded-l-sm" />
-                <div className="bg-foreground absolute top-35 -left-0.75 h-13.75 w-0.5 rounded-l-sm" />
-                <div className="bg-foreground absolute top-51.25 -left-0.75 h-13.75 w-0.5 rounded-l-sm" />
-                <div className="bg-foreground absolute top-40 -right-0.75 h-20 w-0.5 rounded-r-sm" />
+                <PhoneNotch />
+                <div className="bg-muted-foreground absolute top-22.5 -left-0.75 h-7.5 w-0.5 rounded-l-sm" />
+                <div className="bg-muted-foreground absolute top-35 -left-0.75 h-13.75 w-0.5 rounded-l-sm" />
+                <div className="bg-muted-foreground absolute top-51.25 -left-0.75 h-13.75 w-0.5 rounded-l-sm" />
+                <div className="bg-muted-foreground absolute top-40 -right-0.75 h-20 w-0.5 rounded-r-sm" />
               </div>
             </motion.div>
           </div>
