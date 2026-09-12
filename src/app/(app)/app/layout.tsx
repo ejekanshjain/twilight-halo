@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
@@ -5,9 +6,21 @@ import { ErrorDisplay } from '~/components/error'
 import { SidebarInset, SidebarProvider } from '~/components/ui/sidebar'
 import { getAuthSession } from '~/lib/auth'
 import { sanitizeCallbackUrl } from '~/lib/callback-url'
+import { privatePageRobots } from '~/lib/seo'
+import { siteConfig } from '~/lib/siteConfig'
 import { getRestaurantsCached } from '../actions/restaurants'
 import { AppHeader } from './_components/app-header'
 import { AppSidebar } from './_components/app-sidebar'
+import { RegisterServiceWorker } from './_components/register-sw'
+
+export const metadata: Metadata = {
+  robots: privatePageRobots,
+  appleWebApp: {
+    capable: true,
+    title: siteConfig.name,
+    statusBarStyle: 'default'
+  }
+}
 
 export default async function AppLayout({
   children
@@ -41,6 +54,7 @@ export default async function AppLayout({
 
   return (
     <NuqsAdapter>
+      <RegisterServiceWorker />
       <SidebarProvider defaultOpen={defaultOpen}>
         <AppSidebar restaurants={restaurants.data} />
         <SidebarInset>

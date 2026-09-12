@@ -1,4 +1,5 @@
 import { ArrowLeft } from 'lucide-react'
+import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
@@ -9,7 +10,12 @@ import { Button } from '~/components/ui/button'
 import { UserMenu } from '~/components/user-menu'
 import { getAuthSession } from '~/lib/auth'
 import { sanitizeCallbackUrl } from '~/lib/callback-url'
+import { privatePageRobots } from '~/lib/seo'
 import { siteConfig } from '~/lib/siteConfig'
+
+export const metadata: Metadata = {
+  robots: privatePageRobots
+}
 
 export default async function AccountLayout({
   children

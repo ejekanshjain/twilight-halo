@@ -1,0 +1,14 @@
+import type { Metadata } from 'next'
+import { privatePageRobots } from '~/lib/seo'
+
+export const metadata: Metadata = {
+  robots: privatePageRobots
+}
+
+export default function InviteLayout({
+  children
+}: {
+  children: React.ReactNode
+}) {
+  return children
+}

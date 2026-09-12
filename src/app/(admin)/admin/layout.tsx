@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { cookies } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
@@ -5,6 +6,11 @@ import { AdminHeader } from '~/app/(admin)/admin/_components/admin-header'
 import { AdminSidebar } from '~/app/(admin)/admin/_components/admin-sidebar'
 import { SidebarInset, SidebarProvider } from '~/components/ui/sidebar'
 import { getAuthSession } from '~/lib/auth'
+import { privatePageRobots } from '~/lib/seo'
+
+export const metadata: Metadata = {
+  robots: privatePageRobots
+}
 
 export default async function Layout({
   children

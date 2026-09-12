@@ -19,7 +19,7 @@
  * @module app/layout
  */
 
-import { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { Loader } from '~/components/loader'
 import { ReactQueryProvider } from '~/components/react-query-provider'
 import { ScreenSize } from '~/components/screen-size'
@@ -28,26 +28,38 @@ import { Toaster } from '~/components/ui/sonner'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import { env } from '~/env'
 import { siteConfig } from '~/lib/siteConfig'
+import { DARK_DEFAULTS, LIGHT_DEFAULTS } from '~/lib/theme'
 import { geistMono, geistSans } from './fonts'
 import './globals.css'
 
 export const metadata: Metadata = {
+  metadataBase: new URL(env.BETTER_AUTH_URL),
   title: {
     default: siteConfig.name,
     template: `%s | ${siteConfig.name}`
   },
   description: siteConfig.description,
-  icons: {
-    icon: [
-      { url: siteConfig.logo, href: siteConfig.logo },
-      {
-        url: siteConfig.logoDark,
-        href: siteConfig.logoDark,
-        media: '(prefers-color-scheme: dark)'
-      }
-    ],
-    apple: [{ url: siteConfig.logo, href: siteConfig.logo }]
+  applicationName: siteConfig.name,
+  openGraph: {
+    type: 'website',
+    locale: 'en_US',
+    siteName: siteConfig.name,
+    description: siteConfig.description
+  },
+  twitter: {
+    card: 'summary_large_image',
+    description: siteConfig.description
   }
+}
+
+export const viewport: Viewport = {
+  themeColor: [
+    {
+      media: '(prefers-color-scheme: light)',
+      color: LIGHT_DEFAULTS.background
+    },
+    { media: '(prefers-color-scheme: dark)', color: DARK_DEFAULTS.background }
+  ]
 }
 
 /**
