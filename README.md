@@ -20,14 +20,14 @@ The application uses:
 
 Next.js route groups separate each product surface:
 
-| Directory | Route | Purpose |
-| --- | --- | --- |
-| `src/app/(marketing)` | `/` | Marketing, pricing, contact, and legal pages |
-| `src/app/(auth)` | `/login`, `/profile` | Authentication and account pages |
-| `src/app/(app)` | `/app/*` | Restaurant management dashboard |
-| `src/app/(admin)` | `/admin/*` | Platform administration |
-| `src/app/(menu)` | `/m/*` | Public QR menu and guest ordering |
-| `src/app/docs` | `/docs/*` | Product documentation |
+| Directory             | Route                | Purpose                                      |
+| --------------------- | -------------------- | -------------------------------------------- |
+| `src/app/(marketing)` | `/`                  | Marketing, pricing, contact, and legal pages |
+| `src/app/(auth)`      | `/login`, `/profile` | Authentication and account pages             |
+| `src/app/(app)`       | `/app/*`             | Restaurant management dashboard              |
+| `src/app/(admin)`     | `/admin/*`           | Platform administration                      |
+| `src/app/(menu)`      | `/m/*`               | Public QR menu and guest ordering            |
+| `src/app/docs`        | `/docs/*`            | Product documentation                        |
 
 Shared code has clear responsibilities:
 
@@ -78,20 +78,20 @@ Open [http://localhost:3000](http://localhost:3000). Use `bun run db:seed:demo` 
 
 Use these commands during development:
 
-| Command | Purpose |
-| --- | --- |
-| `bun run dev` | Start the development server |
-| `bun test` | Run tests with in-memory PostgreSQL |
-| `bun run test:real` | Run tests against `DATABASE_URL` |
-| `bun run lint` | Run ESLint |
-| `bun run type-check` | Check TypeScript |
-| `bun run format` | Format source and test files |
-| `bun run build` | Create a production build |
-| `bun run db:push` | Apply the Drizzle schema |
-| `bun run db:studio` | Open Drizzle Studio |
-| `bun run db:seed` | Add starter data |
-| `bun run db:reset` | Reset and reseed the database |
-| `bun run email:dev` | Preview email templates |
+| Command              | Purpose                             |
+| -------------------- | ----------------------------------- |
+| `bun run dev`        | Start the development server        |
+| `bun test`           | Run tests with in-memory PostgreSQL |
+| `bun run test:real`  | Run tests against `DATABASE_URL`    |
+| `bun run lint`       | Run ESLint                          |
+| `bun run type-check` | Check TypeScript                    |
+| `bun run format`     | Format source and test files        |
+| `bun run build`      | Create a production build           |
+| `bun run db:push`    | Apply the Drizzle schema            |
+| `bun run db:studio`  | Open Drizzle Studio                 |
+| `bun run db:seed`    | Add starter data                    |
+| `bun run db:reset`   | Reset and reseed the database       |
+| `bun run email:dev`  | Preview email templates             |
 
 Before opening a pull request, run:
 
