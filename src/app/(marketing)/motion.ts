@@ -7,8 +7,8 @@ export const marketingEase = [0.16, 1, 0.3, 1] as const
 
 export const marketingInView = {
   once: true,
-  amount: 0.28,
-  margin: '0px 0px -12% 0px'
+  amount: 0.08,
+  margin: '0px 0px -10% 0px'
 } as const
 
 export const marketingDuration = {

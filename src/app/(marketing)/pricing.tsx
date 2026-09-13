@@ -36,12 +36,11 @@ export function PricingSection({
   const { section } = siteConfig.pricing
   const copy = siteConfig.marketing.pricing
   const showCurrencySelector = availableCurrencies.length > 1
-  const pricingRef = useRef<HTMLElement>(null)
-  const isPricingInView = useInView(pricingRef, marketingInView)
+  const pricingInViewRef = useRef<HTMLDivElement>(null)
+  const isPricingInView = useInView(pricingInViewRef, marketingInView)
 
   return (
     <section
-      ref={pricingRef}
       className="bg-background relative scroll-mt-(--marketing-header-height) overflow-hidden py-12"
       id="pricing"
     >
@@ -55,6 +54,11 @@ export function PricingSection({
       />
 
       <div className="relative z-10 container mx-auto px-6 md:px-12">
+        <div
+          ref={pricingInViewRef}
+          className="h-px w-full"
+          aria-hidden="true"
+        />
         <SectionHeader
           title={section.title}
           description={section.description}
