@@ -283,7 +283,6 @@ export const siteConfig = {
       heroDarkAlt: 'Grubbitt pricing overview in dark mode',
       comparison: {
         title: 'Compare Plans and Features',
-        description: 'Compare every plan side by side. Prices appear above.',
         featureColumn: 'Features',
         popular: 'Popular',
         included: 'Included',

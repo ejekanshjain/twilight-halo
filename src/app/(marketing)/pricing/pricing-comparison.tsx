@@ -69,9 +69,6 @@ export function PricingComparison({ plans }: { plans: PublicPlan[] }) {
         >
           {copy.title}
         </h2>
-        <p className="text-muted-foreground mx-auto mt-4 max-w-3xl text-lg text-pretty">
-          {copy.description}
-        </p>
       </div>
 
       <div
