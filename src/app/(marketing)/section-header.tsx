@@ -15,7 +15,6 @@ interface SectionHeaderProps {
   title: string | TitlePart[]
   highlight?: string
   description?: string
-  badge?: string
   alignment?: 'left' | 'center'
   accentColor?: 'orange' | 'green'
   className?: string
@@ -27,7 +26,6 @@ export function SectionHeader({
   title,
   highlight,
   description,
-  badge,
   alignment = 'center',
   accentColor = 'green',
   className,
@@ -128,17 +126,6 @@ export function SectionHeader({
         transition={marketingReveal()}
         className="w-full"
       >
-        {badge && (
-          <span
-            className={cn(
-              'mb-4 inline-block text-[10px] font-black tracking-[0.2em] uppercase',
-              accentClasses.text
-            )}
-          >
-            {badge}
-          </span>
-        )}
-
         <Heading
           className={cn(
             'text-foreground text-[2.2rem] leading-[1.1] font-bold tracking-tighter text-balance md:text-[3.2rem]',

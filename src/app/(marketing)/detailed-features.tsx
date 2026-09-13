@@ -234,11 +234,6 @@ export function DetailedFeatures() {
           </motion.div>
 
           <motion.div variants={previewCopyVariants} className="lg:col-span-2">
-            <p className="text-muted-foreground mb-4 inline-flex items-center gap-2 text-[11px] font-black tracking-widest uppercase">
-              <span className="bg-border h-px w-8" aria-hidden="true" />
-              {copy.previewLabel}
-            </p>
-
             <h2 className="text-foreground mb-6 text-[32px] leading-[1.1] font-bold tracking-tighter md:text-[48px]">
               {copy.previewLead} <br />
               <span className="text-primary">

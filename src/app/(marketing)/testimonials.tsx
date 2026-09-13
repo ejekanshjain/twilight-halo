@@ -36,10 +36,6 @@ export function Testimonials() {
             transition={marketingReveal()}
             className="flex flex-col items-start text-left"
           >
-            <p className="bg-primary/10 text-primary mb-4 inline-flex items-center gap-2 rounded-full px-3 py-1 text-[10px] font-black tracking-widest uppercase">
-              <Star className="h-3 w-3 fill-current" aria-hidden="true" />
-              {copy.badge}
-            </p>
             <h2 className="text-foreground mb-6 text-[2.2rem] leading-[1.1] font-bold tracking-tighter text-balance md:text-[3rem]">
               {testimonials.title} <br />
               <span className="text-primary">

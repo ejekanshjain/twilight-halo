@@ -228,7 +228,6 @@ export const siteConfig = {
       screenAlt: 'Vegetarian menu on a phone'
     },
     features: {
-      previewLabel: 'Product Preview',
       previewLead: 'See the',
       previewTitle: {
         accent: 'Guest',
@@ -263,7 +262,6 @@ export const siteConfig = {
       illustrationAlt: 'Restaurant team using the kitchen workflow'
     },
     testimonials: {
-      badge: 'Trusted by Restaurant Teams',
       starRating: '5 out of 5 stars'
     },
     pricing: {
