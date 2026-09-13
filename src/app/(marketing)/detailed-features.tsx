@@ -192,7 +192,7 @@ export function DetailedFeatures() {
           <motion.div
             id="product-demo"
             variants={previewMediaVariants}
-            className="relative scroll-mt-(--marketing-header-height) lg:col-span-3"
+            className="relative order-2 scroll-mt-(--marketing-header-height) lg:order-1 lg:col-span-3"
           >
             <div
               className="bg-primary/10 absolute -top-10 -right-10 -z-10 h-64 w-64 rounded-full blur-[100px]"
@@ -233,7 +233,10 @@ export function DetailedFeatures() {
             </div>
           </motion.div>
 
-          <motion.div variants={previewCopyVariants} className="lg:col-span-2">
+          <motion.div
+            variants={previewCopyVariants}
+            className="order-1 lg:order-2 lg:col-span-2"
+          >
             <h2 className="text-foreground mb-6 text-[32px] leading-[1.1] font-bold tracking-tighter md:text-[48px]">
               {copy.previewLead} <br />
               <span className="text-primary">
