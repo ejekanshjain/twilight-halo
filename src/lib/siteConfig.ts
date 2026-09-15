@@ -202,7 +202,22 @@ export const siteConfig = {
     features: {
       title: 'Everything You Need to Run Service',
       highlight: 'Service',
-      phoneTime: '9:41'
+      phone: {
+        time: '9:41',
+        restaurantName: 'The Green Fork',
+        statusTitle: 'Order Confirmed',
+        statusDescription: "We'll bring it to your table.",
+        orderLabel: 'Order',
+        orderNumber: '#1042',
+        tableLabel: 'Table',
+        tableName: '12',
+        items: [
+          { name: 'Margherita Pizza', detail: '1 × Large', price: '£18.00' },
+          { name: 'Garden Salad', detail: '1 × Regular', price: '£9.00' }
+        ],
+        totalLabel: 'Total',
+        total: '£27.00'
+      }
     },
     demo: {
       demoLabel: 'Guest ordering walkthrough',

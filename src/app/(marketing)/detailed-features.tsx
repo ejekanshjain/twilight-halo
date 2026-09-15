@@ -9,7 +9,6 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import { motion, type Variants } from 'motion/react'
-import { Logo } from '~/components/logo'
 import { cn } from '~/lib/cn'
 import { siteConfig } from '~/lib/siteConfig'
 import {
@@ -171,9 +170,9 @@ export function DetailedFeatures() {
             >
               <div className="border-foreground bg-background dark:border-border dark:bg-card relative mt-12 flex aspect-9/18.5 w-4/5 flex-col overflow-hidden rounded-[2.5rem] border-6 shadow-2xl transition-[translate,scale] duration-700 group-hover:-translate-y-4 group-hover:scale-102">
                 <PhoneNotch />
-                <div className="flex h-8 w-full items-center justify-between px-8 pt-4">
+                <div className="flex h-8 w-full items-center justify-between px-6 pt-4">
                   <div className="text-foreground text-[10px] font-bold">
-                    {copy.phoneTime}
+                    {copy.phone.time}
                   </div>
                   <div className="flex items-center gap-1.5">
                     <div className="bg-border h-1.5 w-1.5 rounded-full" />
@@ -181,19 +180,19 @@ export function DetailedFeatures() {
                   </div>
                 </div>
 
-                <div className="flex flex-1 flex-col items-center p-2 pt-8 text-center">
-                  <div className="mb-4 flex h-32 w-19/20 items-center justify-center transition-transform duration-700 group-hover:scale-103">
-                    <Logo size={96} showName={false} priority />
-                  </div>
+                <div className="flex flex-1 flex-col px-3.5 pt-3 pb-4">
+                  <p className="text-muted-foreground text-center text-[10px] font-semibold tracking-wide uppercase">
+                    {copy.phone.restaurantName}
+                  </p>
 
                   <motion.div
                     variants={successVariants}
-                    className="relative mt-2"
+                    className="relative mx-auto mt-3"
                   >
-                    <div className="bg-success/25 absolute inset-0 rounded-full blur-3xl" />
+                    <div className="bg-success/25 absolute inset-0 rounded-full blur-2xl" />
                     <svg
-                      width="64"
-                      height="64"
+                      width="48"
+                      height="48"
                       viewBox="0 0 48 48"
                       fill="none"
                       className="text-success relative"
@@ -216,6 +215,56 @@ export function DetailedFeatures() {
                       />
                     </svg>
                   </motion.div>
+
+                  <div className="mt-2 text-center">
+                    <p className="text-foreground text-[15px] font-bold tracking-tight">
+                      {copy.phone.statusTitle}
+                    </p>
+                    <p className="text-muted-foreground mt-0.5 text-[11px] font-medium">
+                      {copy.phone.statusDescription}
+                    </p>
+                  </div>
+
+                  <div className="bg-muted/70 dark:bg-muted/40 mt-4 flex flex-1 flex-col rounded-2xl px-3 py-3">
+                    <div className="text-muted-foreground flex items-center justify-between text-[10px] font-semibold tracking-wide uppercase">
+                      <span>
+                        {copy.phone.orderLabel} {copy.phone.orderNumber}
+                      </span>
+                      <span>
+                        {copy.phone.tableLabel} {copy.phone.tableName}
+                      </span>
+                    </div>
+
+                    <ul className="mt-3 flex flex-col gap-2.5">
+                      {copy.phone.items.map(item => (
+                        <li
+                          key={item.name}
+                          className="flex items-start justify-between gap-2"
+                        >
+                          <div className="min-w-0 text-left">
+                            <p className="text-foreground truncate text-[11px] font-semibold">
+                              {item.name}
+                            </p>
+                            <p className="text-muted-foreground text-[10px] font-medium">
+                              {item.detail}
+                            </p>
+                          </div>
+                          <p className="text-foreground shrink-0 text-[11px] font-semibold">
+                            {item.price}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <div className="border-border/70 mt-auto flex items-center justify-between border-t pt-2.5">
+                      <span className="text-muted-foreground text-[11px] font-semibold">
+                        {copy.phone.totalLabel}
+                      </span>
+                      <span className="text-foreground text-[12px] font-bold">
+                        {copy.phone.total}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
