@@ -4,6 +4,7 @@ import { DetailedFeatures } from './detailed-features'
 import { HeroSection } from './hero-section'
 import { HowItWorks } from './how-it-works'
 import { PricingSection } from './pricing'
+import { ProductDemo } from './product-demo'
 import { Testimonials } from './testimonials'
 
 export default async function HomePage() {
@@ -12,6 +13,7 @@ export default async function HomePage() {
   return (
     <>
       <HeroSection />
+      <ProductDemo />
       <DetailedFeatures />
       <HowItWorks />
       <Testimonials />

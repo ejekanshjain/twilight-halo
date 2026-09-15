@@ -211,7 +211,7 @@ export function HowItWorks() {
               />
 
               <ol className="space-y-3">
-                {siteConfig.teams.cards.map((card, i) => (
+                {siteConfig.teams.map((card, i) => (
                   <motion.li
                     key={card.title}
                     initial={{ opacity: 0, y: 15 }}

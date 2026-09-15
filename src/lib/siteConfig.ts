@@ -29,37 +29,31 @@ export const siteConfig = {
     },
     demoVideo: '/demo.mp4'
   },
-  features: {
-    features: [
-      {
-        title: 'Multi-Location Management',
-        description: 'Manage branches and restaurant brands from one dashboard.'
-      },
-      {
-        title: 'QR Code Ordering',
-        description:
-          'Diners scan table-specific QR codes to browse your menu and place orders from their phones.'
-      },
-      {
-        title: 'Live Order Tracking',
-        description:
-          'Order status updates keep the kitchen and front of house in sync.'
-      },
-      {
-        title: 'Global Tax Configuration',
-        description: 'Configure regional sales tax rules for each restaurant.'
-      },
-      {
-        title: 'Automated Billing',
-        description:
-          'Generate invoices and email digital receipts to your customers.'
-      },
-      {
-        title: 'Custom Brand Themes',
-        description: 'Set the colors of your digital menu to match your brand.'
-      }
-    ]
-  },
+  features: [
+    {
+      title: 'Multi-Location Management',
+      description: 'Manage branches and restaurant brands from one dashboard.'
+    },
+    {
+      title: 'QR Code Ordering',
+      description:
+        'Diners scan table-specific QR codes to browse your menu and place orders from their phones.'
+    },
+    {
+      title: 'Live Order Tracking',
+      description:
+        'Order status updates keep the kitchen and front of house in sync.'
+    },
+    {
+      title: 'Global Tax Configuration',
+      description: 'Configure regional sales tax rules for each restaurant.'
+    },
+    {
+      title: 'Automated Billing',
+      description:
+        'Generate invoices and email digital receipts to your customers.'
+    }
+  ],
   howItWorks: {
     description:
       'Set up your restaurant, generate codes, and take orders without new hardware.',
@@ -90,45 +84,23 @@ export const siteConfig = {
       }
     ]
   },
-  teams: {
-    description:
-      'Manage a cafe or growing chain from one place while keeping each location consistent.',
-    cards: [
-      {
-        role: 'Owners & Operators',
-        title: 'Clarity Across Every Outlet',
-        description:
-          'Compare performance, top dishes, and order volume across every location.',
-        bullets: [
-          'Consolidated menu and tax settings',
-          'Role-based access for your team',
-          'Works across dine-in, takeaway, and delivery'
-        ]
-      },
-      {
-        role: 'Managers & Staff',
-        title: 'Less Manual Work, Smoother Shifts',
-        description:
-          'Route orders to the kitchen in real time to reduce errors, queues, and repeated updates.',
-        bullets: [
-          'Table-specific QR codes for direct orders',
-          'Clear view of open and completed tickets',
-          'Automatic bill split and payment tracking'
-        ]
-      },
-      {
-        role: 'Cloud Kitchens & Chains',
-        title: 'Scale Without Losing Control',
-        description:
-          'Set menus, prices, and tax rules across brands. Keep local specials for each location.',
-        bullets: [
-          'Central control, local flexibility',
-          'Billing for multiple currencies and regions',
-          'API-first foundation for future integrations'
-        ]
-      }
-    ]
-  },
+  teams: [
+    {
+      title: 'Clarity Across Every Outlet',
+      description:
+        'Compare performance, top dishes, and order volume across every location.'
+    },
+    {
+      title: 'Less Manual Work, Smoother Shifts',
+      description:
+        'Route orders to the kitchen in real time to reduce errors, queues, and repeated updates.'
+    },
+    {
+      title: 'Scale Without Losing Control',
+      description:
+        'Set menus, prices, and tax rules across brands. Keep local specials for each location.'
+    }
+  ],
   testimonials: {
     title: 'What Restaurant',
     highlight: 'Partners',
@@ -228,6 +200,14 @@ export const siteConfig = {
       screenAlt: 'Vegetarian menu on a phone'
     },
     features: {
+      title: 'Everything You Need to Run Service',
+      highlight: 'Service',
+      phoneTime: '9:41'
+    },
+    demo: {
+      demoLabel: 'Guest ordering walkthrough',
+      pauseDemo: 'Pause demo',
+      playDemo: 'Play demo',
       previewLead: 'See the',
       previewTitle: {
         accent: 'Guest',
@@ -240,11 +220,7 @@ export const siteConfig = {
         'Live kitchen updates',
         'Digital payments'
       ],
-      previewCta: 'Try the menu ordering experience',
-      demoLabel: 'Guest ordering walkthrough',
-      pauseDemo: 'Pause demo',
-      playDemo: 'Play demo',
-      phoneTime: '9:41'
+      previewCta: 'Try the menu ordering experience'
     },
     howItWorks: {
       title: {
