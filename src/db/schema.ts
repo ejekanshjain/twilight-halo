@@ -29,6 +29,7 @@ import {
 } from './common'
 import {
   billingCycleEnum,
+  chargeTypeEnum,
   discountApplyEnum,
   discountTypeEnum,
   invoiceRefundStatusEnum,
@@ -486,6 +487,56 @@ export const taxRatesTable = pgTable(
   ]
 )
 
+/**
+ * Charges a restaurant adds to an order on top of its items, such as a service
+ * charge or a packaging fee.
+ *
+ * `apply` reuses `discountApplyEnum`: a percentage is taken either on the items
+ * before tax or on the items after tax, which is exactly what its two values
+ * already mean. A charge with no `taxClassId` carries no tax.
+ *
+ * Rows here are the live registry. An order snapshots the ones it applies into
+ * `sales_order_charges`, so editing or deleting a charge never moves money on
+ * an order that was already placed.
+ */
+export const restaurantChargesTable = pgTable(
+  'restaurant_charges',
+  {
+    id: commonFieldDefs.id('restaurant_charge'),
+    restaurantId: varchar('restaurant_id')
+      .notNull()
+      .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
+    name: varchar('name').notNull(),
+    description: text('description'),
+    type: chargeTypeEnum('type').notNull(),
+    /** A percentage such as `'10'`, or a flat amount at the currency scale. */
+    value: commonFieldDefs.priceRequired('value'),
+    apply: discountApplyEnum('apply').notNull().default('before_tax'),
+    taxClassId: varchar('tax_class_id').references(() => taxClassesTable.id, {
+      onDelete: 'restrict'
+    }),
+    /** Applied to every guest order placed from the QR menu. */
+    autoApplyQr: boolean('auto_apply_qr').notNull().default(false),
+    /** Preselected when staff place an order from a live session. */
+    autoApplyStaff: boolean('auto_apply_staff').notNull().default(false),
+    isActive: commonFieldDefs.isActive,
+    sortOrder: integer('sort_order').notNull().default(0),
+    ...commonFieldDefs.dates
+  },
+  table => [
+    index().on(table.restaurantId),
+    index().on(table.taxClassId),
+    // Names are unique regardless of case, so the database settles two
+    // concurrent saves of "Service" and "service" that both passed the
+    // action's own check.
+    uniqueIndex('restaurant_charges_restaurant_name_idx').on(
+      table.restaurantId,
+      sql`lower(${table.name})`
+    ),
+    nonNegativeCheck('restaurant_charges_value_non_negative', [table.value])
+  ]
+)
+
 export const menuCategoriesTable = pgTable(
   'menu_categories',
   {
@@ -794,6 +845,10 @@ export const salesOrdersTable = pgTable(
     itemTotalDiscount: commonFieldDefs.priceRequired('item_total_discount'),
     itemTotalTax: commonFieldDefs.priceRequired('item_total_tax'),
 
+    /** Order-level charges: net of their own tax, and the tax on them. */
+    chargeSubtotal: commonFieldDefs.priceRequired('charge_subtotal'),
+    chargeTotalTax: commonFieldDefs.priceRequired('charge_total_tax'),
+
     subTotal: commonFieldDefs.priceRequired('sub_total'),
     totalDiscount: commonFieldDefs.priceRequired('total_discount'),
     totalTax: commonFieldDefs.priceRequired('total_tax'),
@@ -817,6 +872,8 @@ export const salesOrdersTable = pgTable(
       table.itemSubtotal,
       table.itemTotalDiscount,
       table.itemTotalTax,
+      table.chargeSubtotal,
+      table.chargeTotalTax,
       table.subTotal,
       table.totalDiscount,
       table.totalTax,
@@ -947,6 +1004,94 @@ export const salesOrderItemTaxRatesTable = pgTable(
   ]
 )
 
+/**
+ * One charge as an order applied it: the registry values it was built from and
+ * the money it worked out to.
+ *
+ * Every field the calculation needs is copied here, so an order recomputes to
+ * the same figures after the registry row changes or goes away. `chargeId` is
+ * the link back for reporting only, and goes null when the registry row is
+ * deleted.
+ */
+export const salesOrderChargesTable = pgTable(
+  'sales_order_charges',
+  {
+    id: commonFieldDefs.id('sales_order_charge'),
+    salesOrderId: varchar('sales_order_id')
+      .notNull()
+      .references(() => salesOrdersTable.id, { onDelete: 'cascade' }),
+    chargeId: varchar('charge_id').references(() => restaurantChargesTable.id, {
+      onDelete: 'set null'
+    }),
+    sortOrder: integer('sort_order').notNull(),
+
+    name: varchar('name').notNull(),
+    type: chargeTypeEnum('type').notNull(),
+    value: commonFieldDefs.priceRequired('value'),
+    apply: discountApplyEnum('apply').notNull(),
+
+    isTaxable: boolean('is_taxable').notNull().default(false),
+    taxClassId: varchar('tax_class_id').references(() => taxClassesTable.id, {
+      onDelete: 'restrict'
+    }),
+    taxCalculationType: taxCalculationTypeEnum(
+      'tax_calculation_type'
+    ).notNull(),
+
+    /** What the charge came to, tax included when its class is inclusive. */
+    amount: commonFieldDefs.priceRequired('amount'),
+    subtotal: commonFieldDefs.priceRequired('subtotal'),
+    totalTax: commonFieldDefs.priceRequired('total_tax'),
+    total: commonFieldDefs.priceRequired('total'),
+
+    ...commonFieldDefs.dates
+  },
+  table => [
+    index().on(table.salesOrderId),
+    index().on(table.chargeId),
+    index().on(table.taxClassId),
+    taxClassMatchesTaxableCheck(
+      'sales_order_charges_taxable_has_tax_class',
+      table
+    ),
+    nonNegativeCheck('sales_order_charges_amounts_non_negative', [
+      table.value,
+      table.amount,
+      table.subtotal,
+      table.totalTax,
+      table.total
+    ])
+  ]
+)
+
+export const salesOrderChargeTaxRatesTable = pgTable(
+  'sales_order_charge_tax_rates',
+  {
+    id: commonFieldDefs.id('sales_order_charge_tax_rate'),
+    salesOrderChargeId: varchar('sales_order_charge_id')
+      .notNull()
+      .references(() => salesOrderChargesTable.id, { onDelete: 'cascade' }),
+    sortOrder: integer('sort_order').notNull(),
+    name: varchar('name').notNull(),
+    rate: decimal('rate', { precision: 10, scale: 4 }).notNull(),
+    exemptionType: taxExemptionTypeEnum('exemption_type').notNull(),
+    exemptionValue: commonFieldDefs.priceRequired('exemption_value'),
+    /** Taxable base and tax amount for this rate on this charge, at scale. */
+    taxable: commonFieldDefs.priceRequired('taxable'),
+    amount: commonFieldDefs.priceRequired('amount'),
+    ...commonFieldDefs.dates
+  },
+  table => [
+    index().on(table.salesOrderChargeId),
+    nonNegativeCheck('sales_order_charge_tax_rates_amounts_non_negative', [
+      table.rate,
+      table.exemptionValue,
+      table.taxable,
+      table.amount
+    ])
+  ]
+)
+
 export const invoiceCounterTable = pgTable(
   'invoice_counter',
   {
@@ -1035,6 +1180,10 @@ export const invoicesTable = pgTable(
     itemTotalDiscount: commonFieldDefs.priceRequired('item_total_discount'),
     itemTotalTax: commonFieldDefs.priceRequired('item_total_tax'),
 
+    /** Order-level charges: net of their own tax, and the tax on them. */
+    chargeSubtotal: commonFieldDefs.priceRequired('charge_subtotal'),
+    chargeTotalTax: commonFieldDefs.priceRequired('charge_total_tax'),
+
     subTotal: commonFieldDefs.priceRequired('sub_total'),
     totalDiscount: commonFieldDefs.priceRequired('total_discount'),
     totalTax: commonFieldDefs.priceRequired('total_tax'),
@@ -1064,6 +1213,8 @@ export const invoicesTable = pgTable(
       table.itemSubtotal,
       table.itemTotalDiscount,
       table.itemTotalTax,
+      table.chargeSubtotal,
+      table.chargeTotalTax,
       table.subTotal,
       table.totalDiscount,
       table.totalTax,
@@ -1213,6 +1364,98 @@ export const invoiceItemTaxRatesTable = pgTable(
   table => [
     index().on(table.invoiceItemId),
     nonNegativeCheck('invoice_item_tax_rates_amounts_non_negative', [
+      table.rate,
+      table.exemptionValue,
+      table.taxable,
+      table.amount
+    ])
+  ]
+)
+
+/**
+ * An order's charge as the invoice prints it.
+ *
+ * Carries `salesOrderId` as well as the charge it came from, so the invoice
+ * page can group charges under the order that raised them without walking back
+ * through the snapshot.
+ */
+export const invoiceChargesTable = pgTable(
+  'invoice_charges',
+  {
+    id: commonFieldDefs.id('invoice_charge'),
+    invoiceId: varchar('invoice_id')
+      .notNull()
+      .references(() => invoicesTable.id, { onDelete: 'cascade' }),
+    salesOrderChargeId: varchar('sales_order_charge_id').references(
+      () => salesOrderChargesTable.id,
+      { onDelete: 'set null' }
+    ),
+    salesOrderId: varchar('sales_order_id').references(
+      () => salesOrdersTable.id,
+      { onDelete: 'set null' }
+    ),
+    chargeId: varchar('charge_id').references(() => restaurantChargesTable.id, {
+      onDelete: 'set null'
+    }),
+    sortOrder: integer('sort_order').notNull(),
+
+    name: varchar('name').notNull(),
+    type: chargeTypeEnum('type').notNull(),
+    value: commonFieldDefs.priceRequired('value'),
+    apply: discountApplyEnum('apply').notNull(),
+
+    isTaxable: boolean('is_taxable').notNull().default(false),
+    taxClassId: varchar('tax_class_id').references(() => taxClassesTable.id, {
+      onDelete: 'restrict'
+    }),
+    taxCalculationType: taxCalculationTypeEnum(
+      'tax_calculation_type'
+    ).notNull(),
+
+    amount: commonFieldDefs.priceRequired('amount'),
+    subtotal: commonFieldDefs.priceRequired('subtotal'),
+    totalTax: commonFieldDefs.priceRequired('total_tax'),
+    total: commonFieldDefs.priceRequired('total'),
+
+    ...commonFieldDefs.dates
+  },
+  table => [
+    index().on(table.invoiceId),
+    index().on(table.salesOrderChargeId),
+    index().on(table.salesOrderId),
+    index().on(table.chargeId),
+    index().on(table.taxClassId),
+    taxClassMatchesTaxableCheck('invoice_charges_taxable_has_tax_class', table),
+    nonNegativeCheck('invoice_charges_amounts_non_negative', [
+      table.value,
+      table.amount,
+      table.subtotal,
+      table.totalTax,
+      table.total
+    ])
+  ]
+)
+
+export const invoiceChargeTaxRatesTable = pgTable(
+  'invoice_charge_tax_rates',
+  {
+    id: commonFieldDefs.id('invoice_charge_tax_rate'),
+    invoiceChargeId: varchar('invoice_charge_id')
+      .notNull()
+      .references(() => invoiceChargesTable.id, { onDelete: 'cascade' }),
+    sortOrder: integer('sort_order').notNull(),
+    name: varchar('name').notNull(),
+    rate: decimal('rate', { precision: 10, scale: 4 }).notNull(),
+    exemptionType: taxExemptionTypeEnum('exemption_type').notNull(),
+    exemptionValue: commonFieldDefs.priceRequired('exemption_value'),
+    /** Taxable base and tax amount for this rate on this charge, at scale. */
+    taxable: commonFieldDefs.priceRequired('taxable'),
+    amount: commonFieldDefs.priceRequired('amount'),
+    ...commonFieldDefs.dates
+  },
+  table => [
+    index().on(table.invoiceChargeId),
+    nonNegativeCheck('invoice_charge_tax_rates_amounts_non_negative', [
       table.rate,
       table.exemptionValue,
       table.taxable,

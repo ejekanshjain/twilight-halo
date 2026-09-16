@@ -40,13 +40,30 @@ export function isAppError(error: unknown): error is AppError {
   return error instanceof AppError
 }
 
+/**
+ * The Postgres SQLSTATE of a failed query. Drizzle wraps driver errors and
+ * keeps the original on `cause`, so read both.
+ */
+function postgresCode(error: unknown, depth = 0): unknown {
+  // Drizzle adds one layer; the cap stops an error whose cause points back at
+  // itself from looping forever.
+  if (depth > 5 || typeof error !== 'object' || error === null) return undefined
+  if ('code' in error && typeof error.code === 'string') return error.code
+  return 'cause' in error ? postgresCode(error.cause, depth + 1) : undefined
+}
+
 export function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    (error as { code: unknown }).code === '23505'
-  )
+  return postgresCode(error) === '23505'
+}
+
+/**
+ * True when a delete or update is refused because another row still points at
+ * the row: a foreign key violation, or a `restrict` violation for keys declared
+ * `onDelete: 'restrict'`.
+ */
+export function isForeignKeyViolation(error: unknown): boolean {
+  const code = postgresCode(error)
+  return code === '23503' || code === '23001'
 }
 
 export function rethrowUniqueViolation(error: unknown, message: string): never {

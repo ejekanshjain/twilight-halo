@@ -38,14 +38,22 @@ import {
   lockInvoiceThenPayment,
   orderedInvoiceItems,
   voidInvoice,
+  withOrderedInvoiceCharges,
   withOrderedInvoiceItemRows,
   type CustomerSnapshot,
   type OrderForInvoice
 } from '~/lib/invoices'
 import { money, moneyString } from '~/lib/money'
-import { orderedOrderItems, withOrderedOrderItemRows } from '~/lib/orders'
+import {
+  orderedOrderItems,
+  withOrderedOrderCharges,
+  withOrderedOrderItemRows
+} from '~/lib/orders'
 import { recordPayment, refundPayment, voidPayment } from '~/lib/payments'
-import { assertInvoicingEnabled } from '~/lib/plan-limits'
+import {
+  assertInvoicingEnabled,
+  getRestaurantPlanCached
+} from '~/lib/plan-limits'
 import {
   assertCanManageRestaurant,
   assertCanOperateRestaurant,
@@ -138,6 +146,7 @@ async function loadOrdersForInvoice(
         with: withOrderedOrderItemRows,
         orderBy: orderedOrderItems
       },
+      charges: withOrderedOrderCharges,
       invoiceOrders: {
         where: isNull(invoiceOrdersTable.releasedAt),
         columns: { id: true, invoiceId: true }
@@ -292,6 +301,7 @@ export const getInvoiceByIdAction = authActionClient
               with: withOrderedInvoiceItemRows,
               orderBy: orderedInvoiceItems
             },
+            charges: withOrderedInvoiceCharges,
             taxSummary: {
               orderBy: asc(invoiceTaxSummaryTable.sortOrder)
             },
@@ -473,7 +483,8 @@ export const previewSessionCloseAction = authActionClient
             items: {
               with: withOrderedOrderItemRows,
               orderBy: orderedOrderItems
-            }
+            },
+            charges: withOrderedOrderCharges
           },
           orderBy: asc(salesOrdersTable.createdAt)
         })) as OrderForInvoice[]
@@ -483,10 +494,11 @@ export const previewSessionCloseAction = authActionClient
         // The estimate is the invoice computation itself, so what the staff
         // member sees before closing is what the invoice will say.
         const restaurant = await loadRestaurantSnapshot(restaurantId)
-        const estimatedTotal =
+        const zero = moneyString(0, currencyDigits(restaurant.currencyCode))
+        const estimate =
           billableOrders.length > 0
-            ? computeInvoiceTotals(billableOrders, restaurant).overall.total
-            : moneyString(0, currencyDigits(restaurant.currencyCode))
+            ? computeInvoiceTotals(billableOrders, restaurant).overall
+            : null
 
         return {
           sessionId: session.id,
@@ -508,7 +520,8 @@ export const previewSessionCloseAction = authActionClient
             billableOrders.length > 0
               ? defaultCustomerFromOrders(billableOrders)
               : null,
-          estimatedTotal,
+          estimatedTotal: estimate?.total ?? zero,
+          estimatedChargeSubtotal: estimate?.charge.subtotal ?? zero,
           currencyCode: restaurant.currencyCode
         }
       }
@@ -542,8 +555,9 @@ export const previewInvoiceFromOrdersAction = authActionClient
 
         return {
           currencyCode: restaurant.currencyCode,
-          subTotal: overall.item.subtotal,
-          totalTax: overall.item.totalTax,
+          subTotal: overall.subtotal,
+          chargeSubtotal: overall.charge.subtotal,
+          totalTax: overall.totalTax,
           total: overall.total
         }
       }
@@ -668,13 +682,13 @@ export const closeTableSessionWithInvoiceAction = authActionClient
 
         const restaurant = await loadRestaurantSnapshot(restaurantId)
 
-        let planAllowsInvoicing = false
-        try {
-          await assertInvoicingEnabled(restaurantId)
-          planAllowsInvoicing = true
-        } catch {
-          planAllowsInvoicing = false
-        }
+        // Closing a table is not an invoicing action, so a plan without
+        // invoicing closes the session and skips the bill. Read the flag
+        // rather than catching the assertion: a failure to load the plan must
+        // surface, not be read as "this plan has no invoicing" and leave the
+        // orders silently unbilled.
+        const plan = await getRestaurantPlanCached(restaurantId)
+        const planAllowsInvoicing = plan?.enableInvoicing ?? false
 
         return db.transaction(async tx => {
           const [session] = await tx
@@ -751,6 +765,7 @@ export const closeTableSessionWithInvoiceAction = authActionClient
                     with: withOrderedOrderItemRows,
                     orderBy: orderedOrderItems
                   },
+                  charges: withOrderedOrderCharges,
                   invoiceOrders: {
                     where: isNull(invoiceOrdersTable.releasedAt),
                     columns: { id: true }

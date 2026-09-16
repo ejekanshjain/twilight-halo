@@ -918,7 +918,7 @@ describe('orders security (IDOR, auth, scoping)', () => {
     )
   })
 
-  test('updateOrderItems ignores foreign line item ids from another order', async () => {
+  test('updateOrderItems refuses line ids that are not on the order', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
     const ops = await fx.ops(ws.restaurant, { menuPrice: '50.00' })
     const target = await fx.seedOrder(ws.restaurant, {
@@ -958,54 +958,53 @@ describe('orders security (IDOR, auth, scoping)', () => {
     const targetItemId = targetDetail.data.items[0]!.id
     const foreignItemId = otherDetail.data.items[0]!.id
 
-    // Foreign id alone must not mutate either order (skipped, not an error).
-    expectData(
-      await asUser(ws.staff, () =>
-        updateOrderItemsAction({
-          orderId: target.id,
-          restaurantId: ws.restaurant.id,
-          items: [{ id: foreignItemId, quantity: 9 }]
+    // A line of another order, and a line of nothing at all. Both name a row
+    // this order does not own, so the whole edit is refused rather than
+    // partly applied under a reported success.
+    for (const id of [foreignItemId, 'sales_order_item_nope']) {
+      expectServerError(
+        await asUser(ws.staff, () =>
+          updateOrderItemsAction({
+            orderId: target.id,
+            restaurantId: ws.restaurant.id,
+            items: [{ id, quantity: 9 }]
+          })
+        ),
+        'not on this order'
+      )
+      expectServerError(
+        await asUser(ws.staff, () =>
+          updateOrderItemsAction({
+            orderId: target.id,
+            restaurantId: ws.restaurant.id,
+            items: [
+              { id: targetItemId, quantity: 2 },
+              { id, quantity: 0 }
+            ]
+          })
+        ),
+        'not on this order'
+      )
+    }
+
+    // Neither order moved: not the one that was addressed, not the one whose
+    // line id was borrowed.
+    for (const [order, itemId] of [
+      [target, targetItemId],
+      [other, foreignItemId]
+    ] as const) {
+      const after = await asUser(ws.staff, () =>
+        getOrderByIdAction({
+          orderId: order.id,
+          restaurantId: ws.restaurant.id
         })
       )
-    )
-
-    // Mix valid + foreign: only the target line updates.
-    expectData(
-      await asUser(ws.staff, () =>
-        updateOrderItemsAction({
-          orderId: target.id,
-          restaurantId: ws.restaurant.id,
-          items: [
-            { id: targetItemId, quantity: 2 },
-            { id: foreignItemId, quantity: 0 }
-          ]
-        })
-      )
-    )
-
-    const targetAfter = await asUser(ws.staff, () =>
-      getOrderByIdAction({
-        orderId: target.id,
-        restaurantId: ws.restaurant.id
-      })
-    )
-    expectData(targetAfter)
-    expect(targetAfter.data.items).toHaveLength(1)
-    expect(targetAfter.data.items[0]!.id).toBe(targetItemId)
-    expect(targetAfter.data.items[0]!.quantity).toBe(2)
-    expect(Number(targetAfter.data.total)).toBe(100)
-
-    const otherAfter = await asUser(ws.staff, () =>
-      getOrderByIdAction({
-        orderId: other.id,
-        restaurantId: ws.restaurant.id
-      })
-    )
-    expectData(otherAfter)
-    expect(otherAfter.data.items).toHaveLength(1)
-    expect(otherAfter.data.items[0]!.id).toBe(foreignItemId)
-    expect(otherAfter.data.items[0]!.quantity).toBe(1)
-    expect(Number(otherAfter.data.total)).toBe(50)
+      expectData(after)
+      expect(after.data.items).toHaveLength(1)
+      expect(after.data.items[0]!.id).toBe(itemId)
+      expect(after.data.items[0]!.quantity).toBe(1)
+      expect(Number(after.data.total)).toBe(50)
+    }
   })
 })
 

@@ -1,6 +1,7 @@
 'use client'
 
 import { useQueryClient } from '@tanstack/react-query'
+import type Decimal from 'decimal.js'
 import {
   ArrowLeft,
   Ban,
@@ -42,6 +43,7 @@ import {
 import { Separator } from '~/components/ui/separator'
 import { Textarea } from '~/components/ui/textarea'
 import { PAYMENT_METHOD_LABELS, type PaymentMethod } from '~/lib/billing-domain'
+import { chargeLabel } from '~/lib/charges-domain'
 import { getCountry, isCountryCode } from '~/lib/country'
 import { moneyInputStep } from '~/lib/currency'
 import { formatCurrency } from '~/lib/format-currency'
@@ -184,6 +186,43 @@ export function InvoiceDetailClient({
   }
 
   const currency = invoice.currencyCode
+
+  // One row per charge as the guest knows it. An invoice for several orders
+  // carries a row per order, so the same charge is added up here; a charge
+  // whose value changed between orders stays on its own row.
+  const chargeRows = Array.from(
+    invoice.charges
+      .reduce((rows, charge) => {
+        const key = `${charge.name}|${charge.type}|${money(charge.value).toString()}`
+        const row = rows.get(key)
+        rows.set(key, {
+          key,
+          label: chargeLabel(charge),
+          subtotal: (row ? row.subtotal : money(0)).add(charge.subtotal)
+        })
+        return rows
+      }, new Map<string, { key: string; label: string; subtotal: Decimal }>())
+      .values()
+  )
+  // Each row is rounded on its own, while the header rounds tax once for the
+  // whole invoice. Settle the difference on the largest row, so the rows add
+  // up to the charges the invoice totals without pushing a small one below
+  // zero.
+  const largestChargeRow = chargeRows.reduce<
+    (typeof chargeRows)[number] | null
+  >(
+    (largest, row) =>
+      !largest || row.subtotal.gt(largest.subtotal) ? row : largest,
+    null
+  )
+  if (largestChargeRow) {
+    largestChargeRow.subtotal = largestChargeRow.subtotal.add(
+      money(invoice.chargeSubtotal).sub(
+        chargeRows.reduce((acc, row) => acc.add(row.subtotal), money(0))
+      )
+    )
+  }
+
   const taxNumberLabel =
     (isCountryCode(invoice.restaurantCountry)
       ? getCountry(invoice.restaurantCountry).taxIds.find(
@@ -305,8 +344,16 @@ export function InvoiceDetailClient({
             <div className="space-y-1 text-sm">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Subtotal</span>
-                <span>{formatCurrency(currency, invoice.subTotal)}</span>
+                <span>{formatCurrency(currency, invoice.itemSubtotal)}</span>
               </div>
+              {chargeRows.map(row => (
+                <div key={row.key} className="flex justify-between">
+                  <span className="text-muted-foreground">{row.label}</span>
+                  <span>
+                    {formatCurrency(currency, row.subtotal.toString())}
+                  </span>
+                </div>
+              ))}
               {money(invoice.totalDiscount).gt(0) && (
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Discount</span>

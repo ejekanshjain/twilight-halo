@@ -9,8 +9,10 @@ import {
   guestSessionsTable,
   invoicesTable,
   paymentsTable,
+  restaurantChargesTable,
   restaurantTableSessionsTable,
   restaurantTablesTable,
+  salesOrderChargesTable,
   salesOrderItemAddOnsTable,
   salesOrderItemsTable,
   salesOrdersTable
@@ -211,6 +213,79 @@ describe('demo data', () => {
         deriveSettlementStatus(invoice.total, moneyString(paid, digits), digits)
       )
     }
+  })
+
+  test('orders carry the restaurant charges for their source, and delete takes them too', async () => {
+    setSystemTime(new Date('2026-03-18T09:30:00Z'))
+
+    const ws = await fx.workspace({ plan: 'pro' })
+    await fx.ops(ws.restaurant, { menuPrice: '250.00' })
+    await addTables(ws.restaurant.id, 5)
+    await db.insert(restaurantChargesTable).values([
+      {
+        restaurantId: ws.restaurant.id,
+        name: 'Service charge',
+        type: 'percentage',
+        value: '10',
+        autoApplyQr: true,
+        autoApplyStaff: true
+      },
+      {
+        restaurantId: ws.restaurant.id,
+        name: 'Hand-added fee',
+        type: 'flat',
+        value: '30.00'
+      }
+    ])
+
+    expectData(
+      await asUser(ws.owner, () =>
+        generateDemoDataAction({ restaurantId: ws.restaurant.id })
+      )
+    )
+
+    const orders = await demoOrders(ws.restaurant.id)
+    const charges = await db
+      .select()
+      .from(salesOrderChargesTable)
+      .where(
+        inArray(
+          salesOrderChargesTable.salesOrderId,
+          orders.map(order => order.id)
+        )
+      )
+    expect(new Set(charges.map(charge => charge.name))).toEqual(
+      new Set(['Service charge'])
+    )
+
+    for (const order of orders) {
+      const digits = currencyDigits(order.currencyCode)
+      expect(moneyString(order.subTotal, digits)).toBe(
+        moneyString(money(order.itemSubtotal).add(order.chargeSubtotal), digits)
+      )
+      // Guests cannot take a charge off, so every QR order carries it.
+      if (order.source === 'qr') {
+        expect(charges.some(charge => charge.salesOrderId === order.id)).toBe(
+          true
+        )
+      }
+    }
+
+    expectData(
+      await asUser(ws.owner, () =>
+        deleteDemoDataAction({ restaurantId: ws.restaurant.id })
+      )
+    )
+    const left = await db
+      .select({ id: salesOrderChargesTable.id })
+      .from(salesOrderChargesTable)
+      .where(
+        inArray(
+          salesOrderChargesTable.salesOrderId,
+          orders.map(order => order.id)
+        )
+      )
+    expect(left).toEqual([])
   })
 
   test('orders add-ons only for items that offer them', async () => {

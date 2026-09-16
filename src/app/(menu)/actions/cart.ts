@@ -19,9 +19,11 @@ import {
 } from '~/lib/constants'
 import { currencyDigits } from '~/lib/currency'
 import { AppError, AppErrorCode } from '~/lib/errors'
+import { money, moneyString, sumMoney } from '~/lib/money'
+import { calculateOrder } from '~/lib/orders'
 import { actionClient, withWideEvent } from '~/lib/safe-action'
 import { stringValidation } from '~/lib/validations'
-import { getCartItemsHelper, handleCartSession } from './lib'
+import { buildCartOrder, getCartItemsHelper, handleCartSession } from './lib'
 
 export const getCartItems = actionClient
   .inputSchema(
@@ -41,6 +43,86 @@ export const getCartItems = actionClient
         if (!cartSessionId) return null
 
         return await getCartItemsHelper(cartSessionId, restaurantId)
+      }
+    )
+  )
+
+/**
+ * What the guest's cart comes to if they order now: items, the charges the
+ * restaurant adds to guest orders, tax, and total.
+ *
+ * Runs the same pricing checkout does. Returns null when there is nothing to
+ * price, and leaves out items that cannot be ordered, as checkout refuses them.
+ */
+export const getCartTotalsAction = actionClient
+  .inputSchema(
+    z.object({
+      restaurantId: stringValidation,
+      tableId: stringValidation
+    })
+  )
+  .action(
+    withWideEvent(
+      'getCartTotalsAction',
+      async ({ parsedInput: { restaurantId, tableId } }) => {
+        // Only the cart this browser owns for this table, the same scoping
+        // every cart action uses.
+        const cartId = await handleCartSession({ restaurantId, tableId })
+        if (!cartId) return null
+
+        const [restaurant, cartItems] = await Promise.all([
+          db.query.restaurantsTable.findFirst({
+            where: eq(restaurantsTable.id, restaurantId),
+            columns: {
+              currencyCode: true,
+              taxRounding: true,
+              roundingMode: true
+            }
+          }),
+          getCartItemsHelper(cartId, restaurantId)
+        ])
+        const usable = cartItems.filter(
+          item => !item.error && item.quantity > 0
+        )
+        if (!restaurant || !usable.length) return null
+
+        const { lines, charges } = await buildCartOrder(restaurantId, usable)
+        const { overall, chargesWithTotal } = calculateOrder(
+          lines,
+          restaurant,
+          charges
+        )
+        const digits = currencyDigits(restaurant.currencyCode)
+
+        // Guests read prices as the menu shows them, tax included where the
+        // menu includes it. So items and charges are shown at their sticker
+        // amounts, and tax is only the part added on top of them.
+        const items = lines.reduce(
+          (acc, line) => acc.add(money(line.unitPrice).mul(line.quantity)),
+          money(0)
+        )
+        const chargeAmounts = chargesWithTotal.map(charge => ({
+          name: charge.charge.name,
+          type: charge.charge.type,
+          value: charge.charge.value,
+          amount: charge.amount
+        }))
+        const tax = money(overall.total)
+          .sub(items)
+          .sub(
+            sumMoney(
+              chargeAmounts.map(charge => charge.amount),
+              digits
+            )
+          )
+
+        return {
+          currencyCode: restaurant.currencyCode,
+          items: moneyString(items, digits),
+          charges: chargeAmounts,
+          tax: moneyString(tax, digits),
+          total: overall.total
+        }
       }
     )
   )

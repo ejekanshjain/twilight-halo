@@ -228,6 +228,14 @@ export function CreateInvoiceDialog({
                 {selected.size} order{selected.size === 1 ? '' : 's'} ·{' '}
                 {preview ? 'total' : 'est.'}{' '}
                 {formatCurrency(currencyCode, preview?.total ?? estimatedTotal)}
+                {preview && money(preview.chargeSubtotal).gt(0) && (
+                  <>
+                    {' '}
+                    including{' '}
+                    {formatCurrency(currencyCode, preview.chargeSubtotal)} of
+                    charges
+                  </>
+                )}
               </p>
             )}
           </div>

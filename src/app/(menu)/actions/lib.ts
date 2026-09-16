@@ -15,6 +15,7 @@ import {
   restaurantsTable
 } from '~/db/schema'
 import { resolveAddOnSelection } from '~/lib/add-ons'
+import { loadOrderCharges } from '~/lib/charges'
 import {
   CART_COOKIE_MAX_AGE,
   CART_SESSION_COOKIE_NAME,
@@ -23,6 +24,11 @@ import {
 } from '~/lib/constants'
 import { currencyDigits } from '~/lib/currency'
 import { isAtScale, money, moneyString } from '~/lib/money'
+import {
+  loadTaxRatesByClass,
+  taxTreatmentFor,
+  type OrderLine
+} from '~/lib/orders'
 import { resolveImageUrl } from '~/lib/storage'
 
 export async function handleGuestSession(create: true): Promise<string>
@@ -351,4 +357,53 @@ export const getCartItemsHelper = async (
   }
 
   return cartItems
+}
+
+/**
+ * The order lines and charges a cart turns into.
+ *
+ * Checkout writes exactly this, and the cart preview prices exactly this, so
+ * the total a guest sees before ordering is the total the order carries. Pass
+ * only usable cart items: an unavailable one carries a zero quantity, which
+ * the engine refuses.
+ */
+export async function buildCartOrder(
+  restaurantId: string,
+  cartItems: readonly CartItem[]
+): Promise<{
+  lines: OrderLine[]
+  charges: Awaited<ReturnType<typeof loadOrderCharges>>
+}> {
+  const taxClassIds = [
+    ...new Set(
+      cartItems.flatMap(item =>
+        item.isTaxable && item.taxClassId ? [item.taxClassId] : []
+      )
+    )
+  ]
+
+  const [taxRatesByClass, charges] = await Promise.all([
+    loadTaxRatesByClass(db, taxClassIds),
+    loadOrderCharges(db, restaurantId, { source: 'qr' })
+  ])
+
+  const lines = cartItems.map(item => ({
+    menuItemId: item.itemId,
+    itemName: item.name,
+    categoryName: item.categoryName ?? null,
+    quantity: item.quantity,
+    // Prices are validated at the currency scale by the engine, so a
+    // mis-scaled menu or add-on price fails on write, not on read.
+    unitPrice: item.priceWithAddOns,
+    isTaxable: item.isTaxable,
+    taxClassId: item.taxClassId ?? null,
+    ...taxTreatmentFor(item, taxRatesByClass),
+    addOns: (item.addOns ?? []).map(addOn => ({
+      addOnId: addOn.addOnId,
+      addOnName: addOn.name,
+      unitPrice: addOn.price
+    }))
+  }))
+
+  return { lines, charges }
 }

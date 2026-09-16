@@ -1,6 +1,7 @@
 import z from 'zod'
 import {
   MAX_ADDRESS_LINE_LENGTH,
+  MAX_CHARGE_PERCENT,
   MAX_CHECKOUT_NOTES_LENGTH,
   MAX_CITY_LENGTH,
   MAX_COMMENT_LENGTH,
@@ -33,7 +34,7 @@ import { COUNTRY_CODES } from '~/lib/country'
 import { getCurrency } from '~/lib/currency'
 import { AppError, AppErrorCode } from '~/lib/errors'
 import { isStoredImageValue } from '~/lib/image-url'
-import { isAtScale } from '~/lib/money'
+import { isAtScale, money } from '~/lib/money'
 
 /** ISO 3166-1 alpha-2 code from the country registry. */
 export const countryCodeValidation = z.enum(COUNTRY_CODES)
@@ -446,6 +447,25 @@ export const moneyStringValidation = z
   .refine(
     value => Number(value) <= MAX_MONEY_AMOUNT,
     `Must be at most ${MAX_MONEY_AMOUNT.toLocaleString('en-US')}`
+  )
+
+/**
+ * A charge percentage as decimal text, such as `12.5`. Text rather than a
+ * number so the value reaches the engine without a trip through binary floats.
+ */
+const CHARGE_PERCENT_PATTERN = /^\d{1,3}(\.\d{1,4})?$/
+
+export const chargePercentValidation = z
+  .string()
+  .trim()
+  .regex(CHARGE_PERCENT_PATTERN, 'Enter a percentage such as 10 or 12.5')
+  // Zod runs this even when the pattern failed, and `money` throws on text it
+  // cannot parse, so the ceiling only applies to text that matched.
+  .refine(
+    value =>
+      !CHARGE_PERCENT_PATTERN.test(value) ||
+      money(value).lte(MAX_CHARGE_PERCENT),
+    `Percentage cannot exceed ${MAX_CHARGE_PERCENT}%`
   )
 
 /** Money text that must be above zero (payments, refunds). */

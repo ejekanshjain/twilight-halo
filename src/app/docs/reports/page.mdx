@@ -32,18 +32,19 @@ The report and the range are saved in the page address. Bookmark a report or sha
 
 Sales come from **completed orders**, by the time the order was placed. Orders that are still pending, preparing, or ready are not counted until they complete. Cancelled orders are counted but carry no money.
 
-| Figure           | What it means                                           |
-| ---------------- | ------------------------------------------------------- |
-| Net sales        | What guests owed after discounts, including tax         |
-| Completed orders | How many orders completed in the range                  |
-| Avg order value  | Net sales divided by completed orders                   |
-| Discounts        | Total discounts applied                                 |
-| Cancelled orders | How many orders were cancelled                          |
-| Gross sales      | Item prices before discounts and tax, in the table only |
+| Figure           | What it means                                                     |
+| ---------------- | ----------------------------------------------------------------- |
+| Net sales        | What guests owed after discounts, including charges and tax       |
+| Completed orders | How many orders completed in the range                            |
+| Avg order value  | Net sales divided by completed orders                             |
+| Discounts        | Total discounts applied                                           |
+| Charges          | Service charges and fees on top of the items, before tax          |
+| Cancelled orders | How many orders were cancelled                                    |
+| Gross sales      | Item prices before discounts, charges, and tax, in the table only |
 
 **Net sales** and **Completed orders** show the change compared with the period just before your range.
 
-The table has one row per day, or one row per week when the range is longer than a month. Each row shows gross sales, discounts, tax, and net sales, with totals at the bottom.
+The table has one row per day, or one row per week when the range is longer than a month. Each row shows gross sales, discounts, charges, tax, and net sales, with totals at the bottom. See [Service Charges](/docs/charges).
 
 ## Items
 
@@ -58,8 +59,8 @@ Taxes come from **issued invoices**, by invoice date, so the figures match the b
 | Figure            | What it means                                                 |
 | ----------------- | ------------------------------------------------------------- |
 | Tax collected     | Total tax on issued invoices                                  |
-| Taxable sales     | Sales of taxable items, net of tax                            |
-| Non-taxable sales | Sales of items with no tax                                    |
+| Taxable sales     | Sales of taxable items and charges, net of tax                |
+| Non-taxable sales | Sales of items and charges with no tax                        |
 | Invoices issued   | How many invoices were issued, with the total amount invoiced |
 
 Taxable sales, non-taxable sales, and tax collected add up to the amount invoiced.

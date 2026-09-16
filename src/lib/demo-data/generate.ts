@@ -19,6 +19,7 @@ import {
   type salesOrderStatusEnum
 } from '~/db/schema'
 import { resolveAddOnSelection, type AddOnGroup } from '~/lib/add-ons'
+import { loadOrderCharges } from '~/lib/charges'
 import { currencyDigits } from '~/lib/currency'
 import { AppError, AppErrorCode } from '~/lib/errors'
 import {
@@ -32,6 +33,7 @@ import {
   createOrder,
   loadTaxRatesByClass,
   taxTreatmentFor,
+  type OrderCharge,
   type OrderLine,
   type TaxClassRates
 } from '~/lib/orders'
@@ -42,6 +44,7 @@ import {
   DEMO_ADD_ON_SHARE,
   DEMO_CANCELLATION_REASONS,
   DEMO_CANCELLED_SHARE,
+  DEMO_CHARGE_WAIVE_SHARE,
   DEMO_CUSTOMER_NOTES,
   DEMO_DAYS,
   DEMO_FIRST_SERVICE_HOUR,
@@ -122,6 +125,8 @@ type GenerationContext = {
   digits: number
   menuItems: DemoMenuItem[]
   taxRatesByClass: Map<string, TaxClassRates>
+  /** The restaurant's own charges each order source starts with. */
+  charges: Record<'qr' | 'staff', OrderCharge[]>
   restaurant: {
     id: string
     currencyCode: string
@@ -257,7 +262,12 @@ export async function generateDemoData(
     )
   )
 
+  // One after another: these share the caller's transaction connection.
   const taxRatesByClass = await loadTaxRatesByClass(tx, taxClassIds)
+  const qrCharges = await loadOrderCharges(tx, restaurantId, { source: 'qr' })
+  const staffCharges = await loadOrderCharges(tx, restaurantId, {
+    source: 'staff'
+  })
 
   // Invoicing is a plan feature. Without it a run stops at orders, which is
   // what the restaurant itself would see.
@@ -291,6 +301,7 @@ export async function generateDemoData(
     digits: currencyDigits(restaurant.currencyCode),
     menuItems: menuRows,
     taxRatesByClass,
+    charges: { qr: qrCharges, staff: staffCharges },
     restaurant: {
       id: restaurant.id,
       currencyCode: restaurant.currencyCode,
@@ -739,6 +750,17 @@ async function insertOrder(
   )
   if (!lines.length) return null
 
+  // Guests cannot remove a charge; staff sometimes take one off.
+  let charges = context.charges[request.source]
+  if (
+    request.source === 'staff' &&
+    charges.length &&
+    random.chance(DEMO_CHARGE_WAIVE_SHARE)
+  ) {
+    const waived = random.pick(charges)
+    charges = charges.filter(charge => charge !== waived)
+  }
+
   const cancelled = request.status === 'cancelled'
   const order = await createOrder(tx, {
     restaurantId: restaurant.id,
@@ -763,6 +785,7 @@ async function insertOrder(
     },
     pricing: restaurant,
     lines,
+    charges,
     createdAt: request.createdAt,
     isDemo: true
   })
@@ -794,7 +817,8 @@ async function insertOrder(
       addOns: item.addOns,
       discounts: [],
       taxRates: item.taxRates
-    }))
+    })),
+    charges: order.charges
   }
 }
 

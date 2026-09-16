@@ -1,7 +1,7 @@
 'use server'
 
 import { createId } from '@paralleldrive/cuid2'
-import { and, desc, eq, isNull } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import { db, DbTx } from '~/db'
 import {
@@ -10,19 +10,17 @@ import {
   restaurantsTable,
   restaurantTableSessionsTable,
   restaurantTablesTable,
+  salesOrderChargesTable,
   salesOrdersTable
 } from '~/db/schema'
 import { AppError, AppErrorCode } from '~/lib/errors'
-import {
-  createOrder,
-  loadTaxRatesByClass,
-  taxTreatmentFor,
-  type OrderLine
-} from '~/lib/orders'
+import { createOrder } from '~/lib/orders'
+import { recordWideEvent } from '~/lib/otel'
 import { assertOrderQuota, getRestaurantPlanCached } from '~/lib/plan-limits'
 import { actionClient, withWideEvent } from '~/lib/safe-action'
 import { stringValidation } from '~/lib/validations'
 import {
+  buildCartOrder,
   getCartItemsHelper,
   handleCartSession,
   handleGuestSession
@@ -182,33 +180,9 @@ export const createOrderAction = actionClient
 
         await assertOrderQuota(restaurantId)
 
-        const taxClassIds = Array.from(
-          new Set(
-            cartItems
-              .filter(i => i.isTaxable && i.taxClassId)
-              .map(i => i.taxClassId as string)
-          )
-        )
-
-        const taxRatesByClass = await loadTaxRatesByClass(db, taxClassIds)
-
-        const lines: OrderLine[] = cartItems.map(item => ({
-          menuItemId: item.itemId,
-          itemName: item.name,
-          categoryName: item.categoryName ?? null,
-          quantity: item.quantity,
-          // Prices are validated at the currency scale by the engine, so a
-          // mis-scaled menu or add-on price fails on write, not on read.
-          unitPrice: item.priceWithAddOns,
-          isTaxable: item.isTaxable,
-          taxClassId: item.taxClassId ?? null,
-          ...taxTreatmentFor(item, taxRatesByClass),
-          addOns: (item.addOns ?? []).map(addOn => ({
-            addOnId: addOn.addOnId,
-            addOnName: addOn.name,
-            unitPrice: addOn.price
-          }))
-        }))
+        // Loaded before the transaction: PGlite has one connection, and the
+        // outer client deadlocks inside it.
+        const { lines, charges } = await buildCartOrder(restaurantId, cartItems)
 
         const result = await db.transaction(async tx => {
           const sessionId = await getOrCreateActiveTableSession(tx, {
@@ -238,7 +212,8 @@ export const createOrderAction = actionClient
               taxRounding: restaurant.taxRounding,
               roundingMode: restaurant.roundingMode
             },
-            lines
+            lines,
+            charges
           })
 
           const [attachedSession] = await tx
@@ -260,6 +235,10 @@ export const createOrderAction = actionClient
             .delete(cartItemsTable)
             .where(eq(cartItemsTable.cartId, cartId))
 
+          recordWideEvent({
+            'order.charge_count': charges.length,
+            'order.charge_subtotal': order.chargeSubtotal
+          })
           return { id: order.id, orderNumber: order.orderNumber }
         })
 
@@ -313,6 +292,13 @@ export const getRecentGuestOrdersAction = actionClient
                 itemName: true,
                 quantity: true
               }
+            },
+            charges: {
+              columns: { name: true, type: true, value: true, amount: true },
+              orderBy: [
+                asc(salesOrderChargesTable.sortOrder),
+                asc(salesOrderChargesTable.id)
+              ]
             },
             review: {
               columns: {

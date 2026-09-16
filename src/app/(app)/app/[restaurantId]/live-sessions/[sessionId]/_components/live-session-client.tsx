@@ -32,6 +32,7 @@ import { Label } from '~/components/ui/label'
 import { Textarea } from '~/components/ui/textarea'
 import { formatCurrency } from '~/lib/format-currency'
 import { formatTime } from '~/lib/format-date'
+import { money } from '~/lib/money'
 import {
   useSafeActionMutation,
   useSafeActionQuery
@@ -353,6 +354,18 @@ export function LiveSessionClient({
                           closePreview?.currencyCode || currencyCode,
                           closePreview?.estimatedTotal ?? 0
                         )}
+                        {closePreview &&
+                          money(closePreview.estimatedChargeSubtotal).gt(0) && (
+                            <>
+                              {' '}
+                              including{' '}
+                              {formatCurrency(
+                                closePreview.currencyCode,
+                                closePreview.estimatedChargeSubtotal
+                              )}{' '}
+                              of charges
+                            </>
+                          )}
                       </p>
                       <ul className="text-muted-foreground mt-2 space-y-0.5 text-xs">
                         {closePreview?.billableOrders.map(o => (

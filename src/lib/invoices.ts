@@ -4,6 +4,8 @@ import type Decimal from 'decimal.js'
 import { and, asc, eq, isNull, ne } from 'drizzle-orm'
 import type { DbTx } from '~/db'
 import {
+  invoiceChargesTable,
+  invoiceChargeTaxRatesTable,
   invoiceItemAddOnsTable,
   invoiceItemDiscountsTable,
   invoiceItemsTable,
@@ -17,7 +19,12 @@ import {
   type roundingModeEnum,
   type taxRoundingEnum
 } from '~/db/schema'
-import { calculate, type CalcItem } from '~/lib/calculation'
+import {
+  calculate,
+  type CalcCharge,
+  type CalcItem,
+  type CalcTaxRate
+} from '~/lib/calculation'
 import { currencyDigits } from '~/lib/currency'
 import {
   money,
@@ -28,6 +35,7 @@ import {
   moneyString
 } from '~/lib/money'
 import { AppError, AppErrorCode } from './errors'
+import { orderHeaderTotals } from './orders'
 
 export type SettlementStatus =
   (typeof invoiceSettlementStatusEnum.enumValues)[number]
@@ -313,13 +321,21 @@ export type OrderForInvoice = {
       value: string
       apply: 'before_tax' | 'after_tax'
     }>
-    taxRates: Array<{
-      sortOrder: number
-      name: string
-      rate: string
-      exemptionType: 'none' | 'percentage' | 'amount'
-      exemptionValue: string
-    }>
+    taxRates: CalcTaxRate[]
+  }>
+  /** The order's charge rows, as the order priced them. */
+  charges: Array<{
+    id: string
+    chargeId: string | null
+    name: string
+    type: 'percentage' | 'flat'
+    value: string
+    apply: 'before_tax' | 'after_tax'
+    isTaxable: boolean
+    taxClassId: string | null
+    taxCalculationType: 'inclusive' | 'exclusive'
+    amount: string
+    taxRates: CalcTaxRate[]
   }>
 }
 
@@ -327,6 +343,20 @@ type InvoiceCalcItem = CalcItem & {
   order: OrderForInvoice
   source: OrderForInvoice['items'][number]
 }
+
+type InvoiceCalcCharge = CalcCharge & {
+  order: OrderForInvoice
+  source: OrderForInvoice['charges'][number]
+}
+
+/** Pick the rate fields by name, so row ids never reach the engine or a write. */
+const rateFields = (rate: CalcTaxRate): CalcTaxRate => ({
+  sortOrder: rate.sortOrder,
+  name: rate.name,
+  rate: rate.rate,
+  exemptionType: rate.exemptionType,
+  exemptionValue: rate.exemptionValue
+})
 
 /**
  * Totals for an invoice, recomputed from the order line snapshots with the
@@ -354,23 +384,39 @@ export function computeInvoiceTotals(
         apply: discount.apply
       })),
       taxCalculationType: item.taxCalculationType,
-      taxRates: item.taxRates.map(rate => ({
-        sortOrder: rate.sortOrder,
-        name: rate.name,
-        rate: rate.rate,
-        exemptionType: rate.exemptionType,
-        exemptionValue: rate.exemptionValue
-      })),
+      taxRates: item.taxRates.map(rateFields),
       order,
       source: item
     }))
   )
 
-  return calculate(items, {
-    currencyCode: restaurant.currencyCode,
-    taxRounding: restaurant.taxRounding,
-    roundingMode: restaurant.roundingMode
-  })
+  // Each order's charge is carried at the amount that order worked out. A
+  // percentage is not taken again on the combined items: an invoice for three
+  // orders charges what the three orders charged. Only the tax on it is
+  // recomputed, so under `invoice` it gets the document's single rounding.
+  const charges: InvoiceCalcCharge[] = orders.flatMap(order =>
+    order.charges.map(charge => ({
+      id: charge.id,
+      name: charge.name,
+      type: 'flat' as const,
+      value: charge.amount,
+      apply: charge.apply,
+      taxCalculationType: charge.taxCalculationType,
+      taxRates: charge.taxRates.map(rateFields),
+      order,
+      source: charge
+    }))
+  )
+
+  return calculate(
+    items,
+    {
+      currencyCode: restaurant.currencyCode,
+      taxRounding: restaurant.taxRounding,
+      roundingMode: restaurant.roundingMode
+    },
+    charges
+  )
 }
 
 /**
@@ -433,7 +479,10 @@ export async function createInvoiceFromOrders(
   }
 
   const digits = currencyDigits(currencyCode)
-  const { overall, itemsWithTotal } = computeInvoiceTotals(orders, restaurant)
+  const { overall, itemsWithTotal, chargesWithTotal } = computeInvoiceTotals(
+    orders,
+    restaurant
+  )
   const settlementStatus = deriveSettlementStatus(overall.total, 0, digits)
 
   const [invoice] = await tx
@@ -471,13 +520,7 @@ export async function createInvoiceFromOrders(
       currencyCode,
       taxRounding: restaurant.taxRounding,
       roundingMode: restaurant.roundingMode,
-      itemSubtotal: overall.item.subtotal,
-      itemTotalDiscount: overall.item.totalDiscount,
-      itemTotalTax: overall.item.totalTax,
-      subTotal: overall.item.subtotal,
-      totalDiscount: overall.item.totalDiscount,
-      totalTax: overall.item.totalTax,
-      total: overall.total,
+      ...orderHeaderTotals(overall),
       amountPaid: moneyString(0, digits),
       amountRefunded: moneyString(0, digits)
     })
@@ -506,66 +549,111 @@ export async function createInvoiceFromOrders(
     )
   }
 
-  for (const line of itemsWithTotal) {
-    const item = line.source
-    const [invoiceItem] = await tx
-      .insert(invoiceItemsTable)
-      .values({
-        salesOrderItemId: item.id,
+  // Line ids are minted here rather than read back one `RETURNING` at a time,
+  // so each table takes a single statement. A bill of sixty lines would
+  // otherwise make hundreds of round trips while holding the order locks.
+  const items = itemsWithTotal.map(line => ({
+    id: invoiceItemsTable.id.defaultFn!() as string,
+    line,
+    source: line.source
+  }))
+
+  if (items.length) {
+    await tx.insert(invoiceItemsTable).values(
+      items.map(({ id, line, source }) => ({
+        id,
+        salesOrderItemId: source.id,
         invoiceId: invoice.id,
-        menuItemId: item.menuItemId,
-        itemName: item.itemName,
-        categoryName: item.categoryName,
-        quantity: item.quantity,
-        unitPrice: item.unitPrice,
-        isTaxable: item.isTaxable,
-        taxClassId: item.taxClassId,
-        taxCalculationType: item.taxCalculationType,
+        menuItemId: source.menuItemId,
+        itemName: source.itemName,
+        categoryName: source.categoryName,
+        quantity: source.quantity,
+        unitPrice: source.unitPrice,
+        isTaxable: source.isTaxable,
+        taxClassId: source.taxClassId,
+        taxCalculationType: source.taxCalculationType,
         subtotal: line.subtotal,
         totalDiscount: line.totalDiscount,
         totalTax: line.totalTax,
         total: line.total
-      })
-      .returning({ id: invoiceItemsTable.id })
+      }))
+    )
+  }
 
-    if (!invoiceItem)
-      throw new AppError(
-        AppErrorCode.INTERNAL,
-        'Failed to create invoice item.'
-      )
+  const addOnRows = items.flatMap(({ id, source }) =>
+    source.addOns.map(addOn => ({
+      invoiceItemId: id,
+      addOnId: addOn.addOnId,
+      addOnName: addOn.addOnName,
+      unitPrice: addOn.unitPrice
+    }))
+  )
+  if (addOnRows.length) {
+    await tx.insert(invoiceItemAddOnsTable).values(addOnRows)
+  }
 
-    if (item.addOns.length) {
-      await tx.insert(invoiceItemAddOnsTable).values(
-        item.addOns.map(addOn => ({
-          invoiceItemId: invoiceItem.id,
-          addOnId: addOn.addOnId,
-          addOnName: addOn.addOnName,
-          unitPrice: addOn.unitPrice
-        }))
-      )
-    }
+  const discountRows = items.flatMap(({ id, source }) =>
+    source.discounts.map(d => ({
+      invoiceItemId: id,
+      sortOrder: d.sortOrder,
+      name: d.name,
+      type: d.type,
+      value: d.value,
+      apply: d.apply
+    }))
+  )
+  if (discountRows.length) {
+    await tx.insert(invoiceItemDiscountsTable).values(discountRows)
+  }
 
-    if (item.discounts.length) {
-      await tx.insert(invoiceItemDiscountsTable).values(
-        item.discounts.map(d => ({
-          invoiceItemId: invoiceItem.id,
-          sortOrder: d.sortOrder,
-          name: d.name,
-          type: d.type,
-          value: d.value,
-          apply: d.apply
-        }))
-      )
-    }
+  const taxRows = items.flatMap(({ id, line }) =>
+    line.taxComponents.map(component => ({
+      invoiceItemId: id,
+      ...component
+    }))
+  )
+  if (taxRows.length) {
+    await tx.insert(invoiceItemTaxRatesTable).values(taxRows)
+  }
 
-    if (line.taxComponents.length) {
-      await tx.insert(invoiceItemTaxRatesTable).values(
-        line.taxComponents.map(component => ({
-          invoiceItemId: invoiceItem.id,
-          ...component
-        }))
-      )
-    }
+  const charges = chargesWithTotal.map((line, sortOrder) => ({
+    id: invoiceChargesTable.id.defaultFn!() as string,
+    line,
+    sortOrder
+  }))
+  if (charges.length) {
+    await tx.insert(invoiceChargesTable).values(
+      charges.map(({ id, line, sortOrder }) => ({
+        id,
+        invoiceId: invoice.id,
+        salesOrderChargeId: line.source.id,
+        salesOrderId: line.order.id,
+        chargeId: line.source.chargeId,
+        sortOrder,
+        name: line.source.name,
+        // The registry values the order applied, for display. The money
+        // columns below are what the invoice carries.
+        type: line.source.type,
+        value: line.source.value,
+        apply: line.source.apply,
+        isTaxable: line.source.isTaxable,
+        taxClassId: line.source.taxClassId,
+        taxCalculationType: line.source.taxCalculationType,
+        amount: line.amount,
+        subtotal: line.subtotal,
+        totalTax: line.totalTax,
+        total: line.total
+      }))
+    )
+  }
+  const chargeTaxRows = charges.flatMap(({ id, line }) =>
+    line.taxComponents.map(component => ({
+      invoiceChargeId: id,
+      ...component
+    }))
+  )
+  if (chargeTaxRows.length) {
+    await tx.insert(invoiceChargeTaxRatesTable).values(chargeTaxRows)
   }
 
   return invoice
@@ -684,4 +772,12 @@ export const withOrderedInvoiceItemRows = {
   },
   discounts: { orderBy: [asc(invoiceItemDiscountsTable.sortOrder)] },
   taxRates: { orderBy: [asc(invoiceItemTaxRatesTable.sortOrder)] }
+}
+
+/** Read ordering for an invoice's charges and their tax rows. */
+export const withOrderedInvoiceCharges = {
+  orderBy: [asc(invoiceChargesTable.sortOrder), asc(invoiceChargesTable.id)],
+  with: {
+    taxRates: { orderBy: [asc(invoiceChargeTaxRatesTable.sortOrder)] }
+  }
 }

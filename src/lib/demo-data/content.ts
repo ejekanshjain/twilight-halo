@@ -30,6 +30,12 @@ export const DEMO_LIVE_SESSIONS = 3
 /** Share of orders placed from the QR menu rather than by staff. */
 export const DEMO_QR_SHARE = 0.65
 
+/**
+ * Share of staff orders where staff took one of the restaurant's default
+ * charges off, as they would for a guest who declined a service charge.
+ */
+export const DEMO_CHARGE_WAIVE_SHARE = 0.15
+
 /** Share of orders on a closed session that ended up cancelled. */
 export const DEMO_CANCELLED_SHARE = 0.12
 

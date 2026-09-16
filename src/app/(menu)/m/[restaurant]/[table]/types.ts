@@ -1,3 +1,4 @@
+import type { ChargeType } from '~/lib/charges-domain'
 import type { MenuItemType } from '~/lib/menu-item-type'
 import type { RestaurantTheme } from '~/lib/theme'
 
@@ -11,6 +12,14 @@ export type MenuData = {
     enablePayment: boolean
     theme?: RestaurantTheme | null
     logoUrl?: string | null
+    /** Charges every guest order carries, shown before the guest orders. */
+    charges: {
+      name: string
+      type: ChargeType
+      value: string
+      /** Taxed on top of its own amount, rather than tax included. */
+      plusTax: boolean
+    }[]
   }
   table: {
     id: string

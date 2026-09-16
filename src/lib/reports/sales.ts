@@ -20,6 +20,7 @@ export type SalesRow = {
   orders: number
   gross: string
   discounts: string
+  charges: string
   tax: string
   net: string
 }
@@ -30,6 +31,7 @@ export type SalesReport = {
     cancelledOrders: number
     gross: string
     discounts: string
+    charges: string
     tax: string
     net: string
     averageOrderValue: string
@@ -45,8 +47,9 @@ export type SalesReport = {
 /**
  * Sales from completed orders, by the order's creation instant.
  *
- * Gross is the item subtotal before discounts and tax, net is what the guest
- * owed. Cancelled orders are counted but carry no money, and in-flight orders
+ * Gross is the item subtotal before discounts and tax, charges are the service
+ * charges and fees on top of it, net of their own tax, and net is what the
+ * guest owed. Cancelled orders are counted but carry no money, and in-flight orders
  * are left out until they complete, matching the dashboard's revenue figure.
  */
 export async function salesReport(ctx: ReportContext): Promise<SalesReport> {
@@ -74,8 +77,9 @@ export async function salesReport(ctx: ReportContext): Promise<SalesReport> {
       db
         .select({
           orders: count(),
-          gross: sumOf(salesOrdersTable.subTotal),
+          gross: sumOf(salesOrdersTable.itemSubtotal),
           discounts: sumOf(salesOrdersTable.totalDiscount),
+          charges: sumOf(salesOrdersTable.chargeSubtotal),
           tax: sumOf(salesOrdersTable.totalTax),
           net: sumOf(salesOrdersTable.total)
         })
@@ -100,8 +104,9 @@ export async function salesReport(ctx: ReportContext): Promise<SalesReport> {
         .select({
           bucket,
           orders: count(),
-          gross: sumOf(salesOrdersTable.subTotal),
+          gross: sumOf(salesOrdersTable.itemSubtotal),
           discounts: sumOf(salesOrdersTable.totalDiscount),
+          charges: sumOf(salesOrdersTable.chargeSubtotal),
           tax: sumOf(salesOrdersTable.totalTax),
           net: sumOf(salesOrdersTable.total)
         })
@@ -130,6 +135,7 @@ export async function salesReport(ctx: ReportContext): Promise<SalesReport> {
       cancelledOrders: cancelled?.orders ?? 0,
       gross: amount(totals?.gross, digits),
       discounts: amount(totals?.discounts, digits),
+      charges: amount(totals?.charges, digits),
       tax: amount(totals?.tax, digits),
       net,
       averageOrderValue: averageAmount(totals?.net, orders, digits)
@@ -145,10 +151,18 @@ export async function salesReport(ctx: ReportContext): Promise<SalesReport> {
         orders: row.orders,
         gross: amount(row.gross, digits),
         discounts: amount(row.discounts, digits),
+        charges: amount(row.charges, digits),
         tax: amount(row.tax, digits),
         net: amount(row.net, digits)
       })),
-      { orders: 0, gross: zero, discounts: zero, tax: zero, net: zero }
+      {
+        orders: 0,
+        gross: zero,
+        discounts: zero,
+        charges: zero,
+        tax: zero,
+        net: zero
+      }
     ),
     bySource: sourceRows.map(row => ({
       source: row.source,

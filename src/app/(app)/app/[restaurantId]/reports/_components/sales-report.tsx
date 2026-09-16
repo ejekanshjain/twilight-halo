@@ -2,6 +2,7 @@
 
 import {
   BanknoteIcon,
+  HandCoinsIcon,
   PercentIcon,
   ReceiptIcon,
   ShoppingBagIcon,
@@ -67,6 +68,13 @@ export function SalesReport() {
       footer: money(totals?.discounts ?? '0')
     },
     {
+      header: 'Charges',
+      align: 'right',
+      cell: row => money(row.charges),
+      csv: row => row.charges,
+      footer: money(totals?.charges ?? '0')
+    },
+    {
       header: 'Tax',
       align: 'right',
       cell: row => money(row.tax),
@@ -84,7 +92,7 @@ export function SalesReport() {
 
   return (
     <ReportFrame {...report} onRetry={() => void report.refetch()}>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <StatCard
           label="Net sales"
           value={money(totals?.net ?? '0')}
@@ -111,6 +119,13 @@ export function SalesReport() {
           label="Discounts"
           value={money(totals?.discounts ?? '0')}
           icon={PercentIcon}
+          loading={loading}
+        />
+        <StatCard
+          label="Charges"
+          value={money(totals?.charges ?? '0')}
+          hint="service charges and fees"
+          icon={HandCoinsIcon}
           loading={loading}
         />
         <StatCard
@@ -159,7 +174,7 @@ export function SalesReport() {
 
       <ChartCard
         title="Sales by period"
-        description="Gross sales, discounts, tax, and net sales for each period"
+        description="Gross sales, discounts, charges, tax, and net sales for each period"
         contentClassName="px-0 sm:px-0"
         action={
           <ExportCsvButton

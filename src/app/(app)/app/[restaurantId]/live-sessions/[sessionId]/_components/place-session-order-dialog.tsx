@@ -11,10 +11,12 @@ import {
   Trash2
 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
+import { getOrderableChargesAction } from '~/app/(app)/actions/charges'
 import {
   createSessionOrderAction,
   getOrderableMenuItemsAction
 } from '~/app/(app)/actions/live-sessions'
+import { ChargePicker } from '~/app/(app)/app/[restaurantId]/orders/_components/charge-picker'
 import { useRestaurantContext } from '~/app/(app)/app/_components/restaurant-context'
 import { AddOnDialog, AddOnDialogItem } from '~/components/add-on-dialog'
 import { Button } from '~/components/ui/button'
@@ -99,6 +101,9 @@ export function PlaceSessionOrderDialog({
   const [customerNotes, setCustomerNotes] = useState('')
   const [lines, setLines] = useState<OrderLine[]>([])
   const [customizeItem, setCustomizeItem] = useState<OrderableItem | null>(null)
+  // Null until staff touch the list, so it shows the charges a staff order
+  // starts with without an effect to seed them.
+  const [pickedChargeIds, setPickedChargeIds] = useState<string[] | null>(null)
 
   const lineIdRef = useRef(0)
   const nextLineId = () => `line-${lineIdRef.current++}`
@@ -109,6 +114,18 @@ export function PlaceSessionOrderDialog({
     { restaurantId },
     { enabled: open, staleTime: 60_000 }
   )
+
+  const { data: charges } = useSafeActionQuery(
+    `orderable-charges-${restaurantId}`,
+    getOrderableChargesAction,
+    { restaurantId },
+    { enabled: open, staleTime: 60_000 }
+  )
+  const chargeIds =
+    pickedChargeIds ??
+    (charges ?? [])
+      .filter(charge => charge.autoApplyStaff)
+      .map(charge => charge.id)
 
   const filteredItems = useMemo(() => {
     const needle = search.trim().toLowerCase()
@@ -135,6 +152,7 @@ export function PlaceSessionOrderDialog({
     setCustomerNotes('')
     setLines([])
     setCustomizeItem(null)
+    setPickedChargeIds(null)
   }
 
   const { mutate: createOrder, isPending } = useSafeActionMutation(
@@ -483,9 +501,17 @@ export function PlaceSessionOrderDialog({
                   <span>{formatCurrency(currencyCode, total)}</span>
                 </div>
                 <p className="text-muted-foreground mt-1 text-xs">
-                  Taxes are calculated when the order is placed.
+                  Taxes and charges are calculated when the order is placed.
                 </p>
               </div>
+
+              <ChargePicker
+                options={charges ?? []}
+                selected={chargeIds}
+                onChange={setPickedChargeIds}
+                currencyCode={currencyCode}
+                disabled={isPending}
+              />
 
               <Field>
                 <FieldLabel>Guest name</FieldLabel>
@@ -526,7 +552,11 @@ export function PlaceSessionOrderDialog({
             <Button
               variant="outline"
               disabled={isPending}
-              onClick={() => onOpenChange(false)}
+              onClick={() => {
+                // Same as closing with Escape: a cancelled draft starts over.
+                reset()
+                onOpenChange(false)
+              }}
             >
               Cancel
             </Button>
@@ -545,7 +575,9 @@ export function PlaceSessionOrderDialog({
                     addOnIds: line.addOns.length
                       ? line.addOns.map(addOn => addOn.addOnId)
                       : null
-                  }))
+                  })),
+                  // Until the list loads, leave it to the server's defaults.
+                  chargeIds: charges ? chargeIds : undefined
                 })
               }
             >

@@ -12,7 +12,9 @@ import {
   salesOrdersTable
 } from '~/db/schema'
 import { resolveAddOnSelection } from '~/lib/add-ons'
+import { loadOrderCharges } from '~/lib/charges'
 import {
+  MAX_CHARGES_PER_RESTAURANT,
   MAX_LINE_ITEM_ADD_ONS,
   MAX_ORDER_ITEM_QUANTITY,
   MAX_ORDER_ITEMS
@@ -26,6 +28,7 @@ import {
   taxTreatmentFor,
   type OrderLine
 } from '~/lib/orders'
+import { recordWideEvent } from '~/lib/otel'
 import { assertOrderQuota } from '~/lib/plan-limits'
 import {
   assertCanOperateRestaurant,
@@ -274,7 +277,15 @@ export const createSessionOrderAction = authActionClient
           })
         )
         .min(1)
-        .max(MAX_ORDER_ITEMS)
+        .max(MAX_ORDER_ITEMS),
+      /**
+       * Registry charges to apply. Leave it out for the charges a staff order
+       * starts with; send an empty list for none.
+       */
+      chargeIds: z
+        .array(stringValidation)
+        .max(MAX_CHARGES_PER_RESTAURANT)
+        .optional()
     })
   )
   .action(
@@ -380,7 +391,16 @@ export const createSessionOrderAction = authActionClient
           )
         )
 
-        const taxRatesByClass = await loadTaxRatesByClass(db, taxClassIds)
+        const [taxRatesByClass, charges] = await Promise.all([
+          loadTaxRatesByClass(db, taxClassIds),
+          loadOrderCharges(
+            db,
+            restaurantId,
+            parsedInput.chargeIds
+              ? { chargeIds: parsedInput.chargeIds }
+              : { source: 'staff' }
+          )
+        ])
 
         // Each input entry is its own order line: the same menu item with a
         // different add-on selection is stored separately. The combined item +
@@ -460,9 +480,14 @@ export const createSessionOrderAction = authActionClient
               taxRounding: session.restaurant.taxRounding,
               roundingMode: session.restaurant.roundingMode
             },
-            lines
+            lines,
+            charges
           })
 
+          recordWideEvent({
+            'order.charge_count': charges.length,
+            'order.charge_subtotal': order.chargeSubtotal
+          })
           return { id: order.id, orderNumber: order.orderNumber }
         })
       }

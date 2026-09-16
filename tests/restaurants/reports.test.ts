@@ -23,6 +23,7 @@ import {
   menuItemsTable,
   paymentRefundsTable,
   paymentsTable,
+  restaurantChargesTable,
   restaurantsTable,
   restaurantTableSessionsTable,
   salesOrdersTable
@@ -477,6 +478,120 @@ describe('taxes report', () => {
     })
     expect(result.data.rows).toEqual([
       { name: 'GST', rate: 5, invoices: 1, taxable: '28.57', tax: '1.43' }
+    ])
+  })
+})
+
+describe('charges in reports', () => {
+  /** A completed staff order carrying the given registry charges. */
+  async function orderWithCharges(
+    ws: Workspace,
+    sessionId: string,
+    menuItemId: string,
+    chargeIds: string[]
+  ) {
+    const order = await asUser(ws.staff, () =>
+      createSessionOrderAction({
+        restaurantId: ws.restaurant.id,
+        sessionId,
+        items: [{ menuItemId, quantity: 1 }],
+        chargeIds
+      })
+    )
+    expectData(order)
+    await db
+      .update(salesOrdersTable)
+      .set({ status: 'completed', createdAt: LATE_MAR_1 })
+      .where(eq(salesOrdersTable.id, order.data.id))
+    return order.data
+  }
+
+  async function addCharges(ws: Workspace, taxClassId: string | null) {
+    const [service, packaging] = await db
+      .insert(restaurantChargesTable)
+      .values([
+        {
+          restaurantId: ws.restaurant.id,
+          name: 'Service charge',
+          type: 'percentage',
+          value: '10',
+          taxClassId,
+          sortOrder: 0
+        },
+        {
+          restaurantId: ws.restaurant.id,
+          name: 'Packaging fee',
+          type: 'flat',
+          value: '20.00',
+          sortOrder: 1
+        }
+      ])
+      .returning({ id: restaurantChargesTable.id })
+    return [service!.id, packaging!.id]
+  }
+
+  test('sales keep gross to the items and show charges in their own column', async () => {
+    const ws = await fx.workspace()
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+    const chargeIds = await addCharges(ws, null)
+    await orderWithCharges(ws, ops.session.id, ops.menuItem.id, chargeIds)
+
+    const result = await asUser(ws.owner, () =>
+      getSalesReport(localRange(ws, '2026-03-01', '2026-03-02'))
+    )
+    expectData(result)
+    const { totals, rows } = result.data
+    expect([totals.gross, totals.charges, totals.tax, totals.net]).toEqual([
+      '100.00',
+      '30.00',
+      '0.00',
+      '130.00'
+    ])
+    expect(rows).toEqual([
+      {
+        bucket: '2026-03-01',
+        orders: 1,
+        gross: '100.00',
+        discounts: '0.00',
+        charges: '30.00',
+        tax: '0.00',
+        net: '130.00'
+      }
+    ])
+  })
+
+  test('taxable and non-taxable sales split charges by whether they are taxed', async () => {
+    setSystemTime(new Date('2026-03-01T10:00:00.000Z'))
+    const ws = await fx.workspace({ plan: 'pro' })
+    const menu = await taxedMenu(ws, [{ name: 'GST', rate: 5 }])
+    const item = await db.query.menuItemsTable.findFirst({
+      where: eq(menuItemsTable.id, menu.menuItem.id),
+      columns: { taxClassId: true }
+    })
+    const chargeIds = await addCharges(ws, item!.taxClassId)
+    const order = await orderWithCharges(
+      ws,
+      menu.session.id,
+      menu.menuItem.id,
+      chargeIds
+    )
+    await invoiceFor(ws, [order.id], LATE_MAR_1)
+
+    const result = await asUser(ws.owner, () =>
+      getTaxesReport(localRange(ws, '2026-03-01', '2026-03-02'))
+    )
+    expectData(result)
+    // Item 100.00 + 5.00 tax, service charge 10.00 + 0.50 tax, and an untaxed
+    // packaging fee of 20.00.
+    expect(result.data.totals).toEqual({
+      invoices: 1,
+      invoiced: '135.50',
+      taxableSales: '110.00',
+      nonTaxableSales: '20.00',
+      tax: '5.50'
+    })
+    expect(result.data.rows).toEqual([
+      { name: 'GST', rate: 5, invoices: 1, taxable: '110.00', tax: '5.50' }
     ])
   })
 })

@@ -32,6 +32,7 @@ export const docsNavigation = [
     title: 'Billing',
     items: [
       { title: 'Tax Classes', href: '/docs/tax-classes' },
+      { title: 'Service Charges', href: '/docs/charges' },
       { title: 'Invoices', href: '/docs/invoices' },
       { title: 'Payments and Refunds', href: '/docs/payments' }
     ]

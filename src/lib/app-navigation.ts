@@ -6,6 +6,7 @@ import {
   Home,
   ListTree,
   Palette,
+  Receipt,
   Settings,
   ShoppingBag,
   Star,
@@ -118,6 +119,11 @@ export function getAppNavigation(
           title: 'Tax Classes',
           url: `/app/${restaurantId}/tax-classes`,
           icon: BadgePercent
+        },
+        {
+          title: 'Charges',
+          url: `/app/${restaurantId}/charges`,
+          icon: Receipt
         },
         {
           title: 'Members',

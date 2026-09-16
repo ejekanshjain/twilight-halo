@@ -26,6 +26,7 @@ import { useWebHaptics } from 'web-haptics/react'
 import {
   addToCart,
   getCartItems,
+  getCartTotalsAction,
   removeCartItem,
   updateCartItemQuantity
 } from '~/app/(menu)/actions/cart'
@@ -79,6 +80,7 @@ import {
   SheetTitle
 } from '~/components/ui/sheet'
 import { Textarea } from '~/components/ui/textarea'
+import { chargeLabel, chargeNotice } from '~/lib/charges-domain'
 import { cn } from '~/lib/cn'
 import { MAX_ORDER_ITEM_QUANTITY } from '~/lib/constants'
 import { formatCurrency } from '~/lib/format-currency'
@@ -120,6 +122,12 @@ type RecentGuestOrder = {
   createdAt: Date | string
   total: string
   items: { itemName: string; quantity: number }[]
+  charges: {
+    name: string
+    type: 'percentage' | 'flat'
+    value: string
+    amount: string
+  }[]
   review: { rating: number; comment: string | null } | null
 }
 
@@ -174,6 +182,11 @@ type Haptics = {
 }
 
 const CART_QUERY_KEY = 'menu-cart-items'
+const CART_TOTALS_QUERY_KEY = 'menu-cart-totals'
+
+type CartPreview = NonNullable<
+  Awaited<ReturnType<typeof getCartTotalsAction>>
+>['data']
 const RECENT_ORDERS_QUERY_KEY = 'menu-recent-guest-orders'
 
 const VEG_TYPES = new Set<MenuItem['type']>(['veg', 'vegan'])
@@ -541,6 +554,34 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
 
   const [cartOpen, setCartOpen] = useState(false)
   const [checkoutOpen, setCheckoutOpen] = useState(false)
+
+  const notice = chargeNotice(
+    data.restaurant.charges,
+    data.restaurant.currencyCode
+  )
+  // Priced on the server by the same code checkout runs, so the total shown is
+  // the total the order is placed at. The key carries the cart's lines, so any
+  // change to the cart asks again; optimistic lines wait for the real ones.
+  const cartSignature = typedCartItems
+    .filter(item => !item.error && item.quantity > 0)
+    .map(item => `${item.id}:${item.quantity}`)
+    .join(',')
+  const { data: cartPreview } = useSafeActionQuery(
+    `${CART_TOTALS_QUERY_KEY}:${cartSignature}`,
+    getCartTotalsAction,
+    cartInput,
+    {
+      enabled:
+        enableCart &&
+        (cartOpen || checkoutOpen) &&
+        cartSignature !== '' &&
+        !cartSignature.includes('optimistic-'),
+      // A charge or price can change while the cart is open, so opening the
+      // cart or checkout always asks again rather than reusing an old total.
+      staleTime: 0,
+      refetchOnWindowFocus: false
+    }
+  )
   const [successOrder, setSuccessOrder] = useState<{
     id: string
     orderNumber: string
@@ -1211,6 +1252,8 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         tableName={data.table.name}
         haptics={haptics}
         items={typedCartItems}
+        preview={cartPreview ?? null}
+        notice={notice}
         busy={addPending || updatePending || removePending || cartPending}
         onIncrement={cartItem => {
           if (cartItem.id.startsWith('optimistic-')) return
@@ -1245,6 +1288,9 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         restaurantId={data.restaurant.id}
         tableId={data.table.id}
         haptics={haptics}
+        currencyCode={data.restaurant.currencyCode}
+        preview={cartPreview ?? null}
+        notice={notice}
         onSuccess={order => {
           setCheckoutOpen(false)
           setSuccessOrder(order)
@@ -1637,6 +1683,17 @@ function OrdersScreen({
                         <span className="min-w-0 flex-1 truncate">
                           {item.itemName}
                         </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+
+                {order.charges.length > 0 ? (
+                  <ul className="text-muted-foreground mt-3 space-y-1 border-t pt-3 text-sm">
+                    {order.charges.map((charge, index) => (
+                      <li key={index} className="flex justify-between gap-2">
+                        <span>{chargeLabel(charge)}</span>
+                        <span>{money(currencyCode, charge.amount)}</span>
                       </li>
                     ))}
                   </ul>
@@ -2143,6 +2200,8 @@ function CartSheet({
   tableName,
   haptics,
   items,
+  preview,
+  notice,
   busy,
   onIncrement,
   onDecrement,
@@ -2155,6 +2214,8 @@ function CartSheet({
   tableName: string
   haptics: Haptics
   items: CartItem[]
+  preview: CartPreview
+  notice: string | null
   busy: boolean
   onIncrement: (item: CartItem) => void
   onDecrement: (item: CartItem) => void
@@ -2289,10 +2350,12 @@ function CartSheet({
         </div>
 
         <SheetFooter>
-          <div className="flex items-center justify-between text-sm">
-            <div className="text-muted-foreground">Subtotal</div>
-            <div className="font-medium">{money(currencyCode, subtotal)}</div>
-          </div>
+          <CartSummary
+            currencyCode={currencyCode}
+            subtotal={subtotal}
+            preview={preview}
+            notice={notice}
+          />
           <Button
             type="button"
             className="w-full"
@@ -2310,6 +2373,59 @@ function CartSheet({
   )
 }
 
+/**
+ * The money lines under a cart: the subtotal, then the charges, tax, and total
+ * once the server has priced the cart. Until then the charge notice tells the
+ * guest what will be added.
+ */
+function CartSummary({
+  currencyCode,
+  subtotal,
+  preview,
+  notice
+}: {
+  currencyCode: string
+  /** Browser sum of the lines, shown while the server figures load. */
+  subtotal: string
+  preview: CartPreview
+  notice: string | null
+}) {
+  const hasTax = preview && toDecimal(preview.tax).gt(0)
+  return (
+    <div className="space-y-1 text-sm">
+      <div className="flex items-center justify-between">
+        <div className="text-muted-foreground">Subtotal</div>
+        <div className="font-medium">
+          {money(currencyCode, preview?.items ?? subtotal)}
+        </div>
+      </div>
+      {preview?.charges.map(charge => (
+        <div
+          key={charge.name}
+          className="text-muted-foreground flex items-center justify-between"
+        >
+          <div>{chargeLabel(charge)}</div>
+          <div>{money(currencyCode, charge.amount)}</div>
+        </div>
+      ))}
+      {hasTax && (
+        <div className="text-muted-foreground flex items-center justify-between">
+          <div>Tax</div>
+          <div>{money(currencyCode, preview.tax)}</div>
+        </div>
+      )}
+      {preview ? (
+        <div className="flex items-center justify-between font-semibold">
+          <div>Total</div>
+          <div>{money(currencyCode, preview.total)}</div>
+        </div>
+      ) : (
+        notice && <p className="text-muted-foreground text-xs">{notice}</p>
+      )}
+    </div>
+  )
+}
+
 const CheckoutDialog: FC<{
   guestInfo: MenuData['guestInfo']
   open: boolean
@@ -2317,6 +2433,9 @@ const CheckoutDialog: FC<{
   restaurantId: string
   tableId: string
   haptics: Haptics
+  currencyCode: string
+  preview: CartPreview
+  notice: string | null
   onSuccess: (order: { id: string; orderNumber: string }) => void
 }> = ({
   guestInfo,
@@ -2325,6 +2444,9 @@ const CheckoutDialog: FC<{
   restaurantId,
   tableId,
   haptics,
+  currencyCode,
+  preview,
+  notice,
   onSuccess
 }) => {
   const {
@@ -2365,6 +2487,10 @@ const CheckoutDialog: FC<{
             after your meal.
           </DialogDescription>
         </DialogHeader>
+
+        {notice && (
+          <p className="bg-muted/50 rounded-lg px-3 py-2 text-sm">{notice}</p>
+        )}
 
         <form
           onSubmit={handleSubmit(val => {
@@ -2424,7 +2550,11 @@ const CheckoutDialog: FC<{
 
           <DialogFooter className="pt-2">
             <Button type="submit" className="w-full" disabled={isPending}>
-              {isPending ? 'Placing Order…' : 'Confirm Order'}
+              {isPending
+                ? 'Placing Order…'
+                : preview
+                  ? `Confirm Order · ${money(currencyCode, preview.total)}`
+                  : 'Confirm Order'}
             </Button>
           </DialogFooter>
         </form>

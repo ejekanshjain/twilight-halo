@@ -74,7 +74,15 @@ export default async function MenuPage({
       enableOrdering: plan.enableOrdering && restaurant.data.enableOrdering,
       enablePayment: plan.enablePayments && restaurant.data.enablePayment,
       theme: restaurantTheme,
-      logoUrl: restaurant.data.logoUrl ?? null
+      logoUrl: restaurant.data.logoUrl ?? null,
+      charges: restaurant.data.charges.map(
+        ({ name, type, value, taxClass }) => ({
+          name,
+          type,
+          value,
+          plusTax: !!taxClass && !taxClass.includedInPrice
+        })
+      )
     },
     table: {
       id: table.data.id,

@@ -5,14 +5,17 @@ import { z } from 'zod'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
 import {
+  invoiceChargesTable,
   invoiceItemsTable,
   menuItemsTable,
+  restaurantChargesTable,
+  salesOrderChargesTable,
   salesOrderItemsTable,
   taxClassesTable,
   taxRatesTable
 } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
-import { AppError, AppErrorCode } from '~/lib/errors'
+import { AppError, AppErrorCode, isForeignKeyViolation } from '~/lib/errors'
 import { money } from '~/lib/money'
 import {
   assertCanManageRestaurant,
@@ -22,6 +25,15 @@ import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
 import { optionalStringValidation, stringValidation } from '~/lib/validations'
 import { upsertTaxClassSchema } from './tax-classes.validation'
+
+/** Every table whose rows name a tax class, and so block deleting it. */
+type TaxClassReference =
+  | typeof menuItemsTable
+  | typeof restaurantChargesTable
+  | typeof salesOrderItemsTable
+  | typeof invoiceItemsTable
+  | typeof salesOrderChargesTable
+  | typeof invoiceChargesTable
 
 export const upsertTaxClassAction = authActionClient
   .inputSchema(upsertTaxClassSchema)
@@ -134,55 +146,81 @@ export const deleteTaxClassAction = authActionClient
           )
         }
 
-        const [menuItems, orderItems, invoiceItems] = await Promise.all([
+        const countWhere = (table: TaxClassReference) =>
           db
             .select({ count: count() })
-            .from(menuItemsTable)
-            .where(eq(menuItemsTable.taxClassId, id)),
-          db
-            .select({ count: count() })
-            .from(salesOrderItemsTable)
-            .where(eq(salesOrderItemsTable.taxClassId, id)),
-          db
-            .select({ count: count() })
-            .from(invoiceItemsTable)
-            .where(eq(invoiceItemsTable.taxClassId, id))
+            .from(table)
+            .where(eq(table.taxClassId, id))
+            .then(rows => rows[0]?.count ?? 0)
+
+        const [
+          menuItems,
+          charges,
+          orderItems,
+          invoiceItems,
+          orderCharges,
+          invoiceCharges
+        ] = await Promise.all([
+          countWhere(menuItemsTable),
+          countWhere(restaurantChargesTable),
+          countWhere(salesOrderItemsTable),
+          countWhere(invoiceItemsTable),
+          countWhere(salesOrderChargesTable),
+          countWhere(invoiceChargesTable)
         ])
 
-        if (menuItems[0]?.count) {
+        if (menuItems) {
           throw new AppError(
             AppErrorCode.BAD_REQUEST,
-            `${menuItems[0].count} menu ${menuItems[0].count === 1 ? 'item uses' : 'items use'} this tax class. Move them to another class, or set this one to inactive to stop offering it.`
+            `${menuItems} menu ${menuItems === 1 ? 'item uses' : 'items use'} this tax class. Move them to another class, or set this one to inactive to stop offering it.`
           )
         }
 
-        if ((orderItems[0]?.count ?? 0) + (invoiceItems[0]?.count ?? 0) > 0) {
+        if (charges) {
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            `${charges} ${charges === 1 ? 'charge uses' : 'charges use'} this tax class. Move them to another class, or set this one to inactive.`
+          )
+        }
+
+        if (orderItems + invoiceItems + orderCharges + invoiceCharges > 0) {
           throw new AppError(
             AppErrorCode.BAD_REQUEST,
             'Orders or invoices were taxed with this class, so it cannot be deleted. Set it to inactive instead.'
           )
         }
 
-        return await db.transaction(async tx => {
-          const [deleted] = await tx
-            .delete(taxClassesTable)
-            .where(
-              and(
-                eq(taxClassesTable.id, id),
-                eq(taxClassesTable.restaurantId, restaurantId)
+        return await db
+          .transaction(async tx => {
+            const [deleted] = await tx
+              .delete(taxClassesTable)
+              .where(
+                and(
+                  eq(taxClassesTable.id, id),
+                  eq(taxClassesTable.restaurantId, restaurantId)
+                )
               )
-            )
-            .returning()
+              .returning()
 
-          if (!deleted) {
-            throw new AppError(
-              AppErrorCode.NOT_FOUND,
-              'Tax class not found or failed to delete.'
-            )
-          }
+            if (!deleted) {
+              throw new AppError(
+                AppErrorCode.NOT_FOUND,
+                'Tax class not found or failed to delete.'
+              )
+            }
 
-          return deleted
-        })
+            return deleted
+          })
+          .catch(error => {
+            // Something began using the class after the counts above ran.
+            if (isForeignKeyViolation(error)) {
+              throw new AppError(
+                AppErrorCode.BAD_REQUEST,
+                'Something started using this tax class while you were deleting it. Set it to inactive instead.'
+              )
+            }
+            throw error
+          })
       }
     )
   )
@@ -255,7 +293,8 @@ export const getTaxClassOptionsAction = authActionClient
             id: taxClassesTable.id,
             name: taxClassesTable.name,
             isDefault: taxClassesTable.isDefault,
-            isActive: taxClassesTable.isActive
+            isActive: taxClassesTable.isActive,
+            includedInPrice: taxClassesTable.includedInPrice
           })
           .from(taxClassesTable)
           .where(eq(taxClassesTable.restaurantId, restaurantId))

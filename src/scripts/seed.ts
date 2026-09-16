@@ -30,6 +30,7 @@ import {
   menuItemsTable,
   planPricesTable,
   plansTable,
+  restaurantChargesTable,
   restaurantsTable,
   restaurantTablesTable,
   restaurantUsersTable,
@@ -731,6 +732,34 @@ export async function seedDatabase(
         name: 'VAT',
         rate: '20',
         priority: 0
+      }
+    ])
+
+    /**
+     * Seed one charge where a restaurant would add one to every order:
+     * - US restaurant: a flat packaging fee, untaxed
+     * - UK restaurant: a 12.5% service charge on the VAT-inclusive bill
+     * The Indian restaurant has none, so the sample data also shows a
+     * restaurant without charges.
+     */
+    await tx.insert(restaurantChargesTable).values([
+      {
+        restaurantId: restaurant1Id,
+        name: 'Packaging fee',
+        type: 'flat',
+        value: '1.50',
+        autoApplyQr: true,
+        autoApplyStaff: true
+      },
+      {
+        restaurantId: restaurant3Id,
+        name: 'Service charge',
+        type: 'percentage',
+        value: '12.5',
+        apply: 'after_tax',
+        taxClassId: VAT20Id,
+        autoApplyQr: true,
+        autoApplyStaff: true
       }
     ])
 

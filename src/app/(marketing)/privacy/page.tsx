@@ -57,7 +57,7 @@ export default function PrivacyPage() {
           currency, and timezone. Depending on the country you may add tax
           identifiers such as a GSTIN, PAN, VAT number, or TRN. You also give us
           your menu: categories, items, descriptions, prices, photos, add-ons,
-          and tax rates.
+          tax rates, and the service charges and fees you add to orders.
         </p>
         <p>
           <strong>Team details.</strong> When you invite someone to your
@@ -66,12 +66,12 @@ export default function PrivacyPage() {
         </p>
         <p>
           <strong>Orders, invoices, and payments.</strong> Every order stores
-          the items ordered, the table, the guest name and phone number, an
-          optional email address, and any special notes. Invoices add the
-          customer details you confirm, including an optional tax number. Every
-          payment or refund you record stores the method, the amount, an
-          optional reference such as a transaction ID, notes, and the team
-          member who recorded it.
+          the items ordered, any charges added to it, the table, the guest name
+          and phone number, an optional email address, and any special notes.
+          Invoices add the customer details you confirm, including an optional
+          tax number. Every payment or refund you record stores the method, the
+          amount, an optional reference such as a transaction ID, notes, and the
+          team member who recorded it.
         </p>
         <p>
           <strong>Reviews and feedback.</strong> Guests can rate a completed

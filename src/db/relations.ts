@@ -21,6 +21,8 @@ import {
   cartsTable,
   feedbacksTable,
   guestSessionsTable,
+  invoiceChargeTaxRatesTable,
+  invoiceChargesTable,
   invoiceItemAddOnsTable,
   invoiceItemDiscountsTable,
   invoiceItemTaxRatesTable,
@@ -38,12 +40,15 @@ import {
   paymentsTable,
   planPricesTable,
   plansTable,
+  restaurantChargesTable,
   restaurantInvitationsTable,
   restaurantTableSessionsTable,
   restaurantTablesTable,
   restaurantThemeGenerationCountsTable,
   restaurantUsersTable,
   restaurantsTable,
+  salesOrderChargeTaxRatesTable,
+  salesOrderChargesTable,
   salesOrderItemAddOnsTable,
   salesOrderItemDiscountsTable,
   salesOrderItemTaxRatesTable,
@@ -134,6 +139,7 @@ export const restaurantsRelations = relations(
     invitations: many(restaurantInvitationsTable),
     tables: many(restaurantTablesTable),
     taxClasses: many(taxClassesTable),
+    charges: many(restaurantChargesTable),
     menuCategories: many(menuCategoriesTable),
     menuItems: many(menuItemsTable),
     tableSessions: many(restaurantTableSessionsTable),
@@ -223,7 +229,26 @@ export const taxClassesRelations = relations(
     rates: many(taxRatesTable),
     menuItems: many(menuItemsTable),
     salesOrderItems: many(salesOrderItemsTable),
-    invoiceItems: many(invoiceItemsTable)
+    invoiceItems: many(invoiceItemsTable),
+    charges: many(restaurantChargesTable),
+    salesOrderCharges: many(salesOrderChargesTable),
+    invoiceCharges: many(invoiceChargesTable)
+  })
+)
+
+export const restaurantChargesRelations = relations(
+  restaurantChargesTable,
+  ({ one, many }) => ({
+    restaurant: one(restaurantsTable, {
+      fields: [restaurantChargesTable.restaurantId],
+      references: [restaurantsTable.id]
+    }),
+    taxClass: one(taxClassesTable, {
+      fields: [restaurantChargesTable.taxClassId],
+      references: [taxClassesTable.id]
+    }),
+    salesOrderCharges: many(salesOrderChargesTable),
+    invoiceCharges: many(invoiceChargesTable)
   })
 )
 
@@ -396,6 +421,7 @@ export const salesOrdersRelations = relations(
       relationName: 'salesOrderCancelledBy'
     }),
     items: many(salesOrderItemsTable),
+    charges: many(salesOrderChargesTable),
     invoiceOrders: many(invoiceOrdersTable),
     review: one(orderReviewsTable)
   })
@@ -496,9 +522,77 @@ export const invoicesRelations = relations(invoicesTable, ({ one, many }) => ({
   }),
   orders: many(invoiceOrdersTable),
   items: many(invoiceItemsTable),
+  charges: many(invoiceChargesTable),
   taxSummary: many(invoiceTaxSummaryTable),
   payments: many(paymentsTable)
 }))
+
+export const salesOrderChargesRelations = relations(
+  salesOrderChargesTable,
+  ({ one, many }) => ({
+    salesOrder: one(salesOrdersTable, {
+      fields: [salesOrderChargesTable.salesOrderId],
+      references: [salesOrdersTable.id]
+    }),
+    charge: one(restaurantChargesTable, {
+      fields: [salesOrderChargesTable.chargeId],
+      references: [restaurantChargesTable.id]
+    }),
+    taxClass: one(taxClassesTable, {
+      fields: [salesOrderChargesTable.taxClassId],
+      references: [taxClassesTable.id]
+    }),
+    taxRates: many(salesOrderChargeTaxRatesTable),
+    invoiceCharges: many(invoiceChargesTable)
+  })
+)
+
+export const salesOrderChargeTaxRatesRelations = relations(
+  salesOrderChargeTaxRatesTable,
+  ({ one }) => ({
+    salesOrderCharge: one(salesOrderChargesTable, {
+      fields: [salesOrderChargeTaxRatesTable.salesOrderChargeId],
+      references: [salesOrderChargesTable.id]
+    })
+  })
+)
+
+export const invoiceChargesRelations = relations(
+  invoiceChargesTable,
+  ({ one, many }) => ({
+    invoice: one(invoicesTable, {
+      fields: [invoiceChargesTable.invoiceId],
+      references: [invoicesTable.id]
+    }),
+    salesOrderCharge: one(salesOrderChargesTable, {
+      fields: [invoiceChargesTable.salesOrderChargeId],
+      references: [salesOrderChargesTable.id]
+    }),
+    salesOrder: one(salesOrdersTable, {
+      fields: [invoiceChargesTable.salesOrderId],
+      references: [salesOrdersTable.id]
+    }),
+    charge: one(restaurantChargesTable, {
+      fields: [invoiceChargesTable.chargeId],
+      references: [restaurantChargesTable.id]
+    }),
+    taxClass: one(taxClassesTable, {
+      fields: [invoiceChargesTable.taxClassId],
+      references: [taxClassesTable.id]
+    }),
+    taxRates: many(invoiceChargeTaxRatesTable)
+  })
+)
+
+export const invoiceChargeTaxRatesRelations = relations(
+  invoiceChargeTaxRatesTable,
+  ({ one }) => ({
+    invoiceCharge: one(invoiceChargesTable, {
+      fields: [invoiceChargeTaxRatesTable.invoiceChargeId],
+      references: [invoiceChargesTable.id]
+    })
+  })
+)
 
 export const invoiceTaxSummaryRelations = relations(
   invoiceTaxSummaryTable,

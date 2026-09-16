@@ -13,18 +13,19 @@ import {
 } from 'drizzle-orm'
 import { z } from 'zod'
 import { SortOrderEnum } from '~/components/data-table/enum'
-import { db } from '~/db'
+import { db, type DbTx } from '~/db'
 import {
   invoiceOrdersTable,
+  salesOrderChargesTable,
   salesOrderItemsTable,
-  salesOrderItemTaxRatesTable,
   salesOrderSourceEnum,
   salesOrdersTable,
   salesOrderStatusEnum
 } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
-import { calculate, type CalcItem } from '~/lib/calculation'
+import { loadOrderCharges } from '~/lib/charges'
 import {
+  MAX_CHARGES_PER_RESTAURANT,
   MAX_FILTER_VALUES,
   MAX_ORDER_ITEM_QUANTITY,
   MAX_ORDER_ITEMS
@@ -32,8 +33,10 @@ import {
 import { AppError, AppErrorCode } from '~/lib/errors'
 import {
   orderedOrderItems,
-  orderHeaderTotals,
-  withOrderedOrderItemRows
+  recalculateOrder,
+  withOrderedOrderCharges,
+  withOrderedOrderItemRows,
+  type StoredOrderCharge
 } from '~/lib/orders'
 import {
   assertCanOperateRestaurant,
@@ -72,6 +75,36 @@ async function assertNotActivelyInvoiced(
       `${label} is on an active invoice and cannot be changed. Void the invoice first to correct it.`
     )
   }
+}
+
+/**
+ * The charges an order keeps after staff pick them.
+ *
+ * Each id is either a registry charge or one of the order's own charge rows,
+ * whose registry entry may since have been deleted. A charge the order already
+ * carries keeps its snapshot, even if the registry has since changed or turned
+ * it off; only a charge new to the order is read from the registry, and must be
+ * active. Kept charges stay in their order, and new ones follow.
+ */
+async function resolveOrderCharges(
+  tx: DbTx,
+  restaurantId: string,
+  existing: readonly StoredOrderCharge[],
+  chargeIds: readonly string[]
+): Promise<StoredOrderCharge[]> {
+  const wanted = new Set(chargeIds)
+  const kept = existing.filter(
+    charge =>
+      wanted.has(charge.id!) ||
+      (charge.chargeId !== null && wanted.has(charge.chargeId))
+  )
+  const keptIds = new Set(
+    kept.flatMap(charge => [charge.id!, charge.chargeId ?? ''])
+  )
+  const added = await loadOrderCharges(tx, restaurantId, {
+    chargeIds: [...wanted].filter(id => !keptIds.has(id))
+  })
+  return [...kept, ...added]
 }
 
 /**
@@ -158,7 +191,8 @@ export const getOrdersAction = authActionClient
             items: {
               with: withOrderedOrderItemRows,
               orderBy: orderedOrderItems
-            }
+            },
+            charges: withOrderedOrderCharges
           },
           limit,
           offset: (page - 1) * limit,
@@ -288,6 +322,7 @@ export const getOrderByIdAction = authActionClient
               with: withOrderedOrderItemRows,
               orderBy: orderedOrderItems
             },
+            charges: withOrderedOrderCharges,
             invoiceOrders: {
               columns: {
                 id: true,
@@ -341,14 +376,23 @@ export const updateOrderItemsAction = authActionClient
           })
         )
         .min(1)
-        .max(MAX_ORDER_ITEMS)
+        .max(MAX_ORDER_ITEMS),
+      /**
+       * The charges the order keeps, by registry id, or by the order's own
+       * charge row id for one whose registry entry was deleted. Leave it out
+       * to keep the charges as they are.
+       */
+      chargeIds: z
+        .array(stringValidation)
+        .max(MAX_CHARGES_PER_RESTAURANT)
+        .optional()
     })
   )
   .action(
     withWideEvent(
       'updateOrderItemsAction',
       async ({
-        parsedInput: { orderId, restaurantId, items },
+        parsedInput: { orderId, restaurantId, items, chargeIds },
         ctx: { user }
       }) => {
         await assertCanOperateRestaurant(restaurantId, user.id)
@@ -404,6 +448,18 @@ export const updateOrderItemsAction = authActionClient
             with: { taxRates: true, discounts: true }
           })
 
+          // An id that names no line of this order means the caller is working
+          // from a stale copy. Only this order's rows are ever written, so
+          // skipping it would be safe but would report a success that did not
+          // happen.
+          const orderItemIds = new Set(orderItems.map(item => item.id))
+          if ([...updateMap.keys()].some(id => !orderItemIds.has(id))) {
+            throw new AppError(
+              AppErrorCode.NOT_FOUND,
+              'One or more items are not on this order. Refresh and try again.'
+            )
+          }
+
           const wouldHaveNoItems = orderItems.every(item => {
             const newQty = updateMap.get(item.id)
             return newQty !== undefined && newQty === 0
@@ -416,88 +472,55 @@ export const updateOrderItemsAction = authActionClient
             )
           }
 
-          // Delete removed lines first, then recompute every remaining line
-          // through the engine with the order's own rounding policy. Summing
-          // stored line values is only exact under the `line` policy, so the
-          // header always comes from a fresh calculation.
-          for (const [itemId, newQty] of updateMap) {
-            if (newQty === 0 && orderItems.some(item => item.id === itemId)) {
-              await tx
-                .delete(salesOrderItemsTable)
-                .where(eq(salesOrderItemsTable.id, itemId))
-            }
+          // Delete removed lines first, then reprice what remains through the
+          // engine with the order's own rounding policy. Summing stored line
+          // values is only exact under the `line` policy, so the header always
+          // comes from a fresh calculation.
+          const removedIds = orderItems
+            .filter(item => updateMap.get(item.id) === 0)
+            .map(item => item.id)
+          if (removedIds.length) {
+            await tx
+              .delete(salesOrderItemsTable)
+              .where(inArray(salesOrderItemsTable.id, removedIds))
           }
 
-          const remaining = orderItems
+          const lines = orderItems
             .filter(item => updateMap.get(item.id) !== 0)
             .map(item => ({
               ...item,
               quantity: updateMap.get(item.id) ?? item.quantity
             }))
 
-          const calcItems: (CalcItem & { rowId: string })[] = remaining.map(
-            item => ({
-              rowId: item.id,
-              id: item.id,
-              price: item.unitPrice,
-              quantity: item.quantity,
-              discounts: item.discounts,
-              taxCalculationType: item.taxCalculationType,
-              taxRates: item.taxRates
+          const existingCharges =
+            await tx.query.salesOrderChargesTable.findMany({
+              where: eq(salesOrderChargesTable.salesOrderId, orderId),
+              ...withOrderedOrderCharges
             })
-          )
 
-          const { overall, itemsWithTotal } = calculate(calcItems, {
-            currencyCode: locked.currencyCode,
-            taxRounding: locked.taxRounding,
-            roundingMode: locked.roundingMode
-          })
-
-          for (const calc of itemsWithTotal) {
-            await tx
-              .update(salesOrderItemsTable)
-              .set({
-                quantity: calc.quantity,
-                subtotal: calc.subtotal,
-                totalDiscount: calc.totalDiscount,
-                totalTax: calc.totalTax,
-                total: calc.total,
-                updatedAt: new Date()
-              })
-              .where(eq(salesOrderItemsTable.id, calc.rowId))
-
-            await tx
-              .delete(salesOrderItemTaxRatesTable)
-              .where(
-                eq(salesOrderItemTaxRatesTable.salesOrderItemId, calc.rowId)
-              )
-            if (calc.taxComponents.length) {
-              await tx.insert(salesOrderItemTaxRatesTable).values(
-                calc.taxComponents.map(component => ({
-                  ...component,
-                  salesOrderItemId: calc.rowId
-                }))
-              )
+          await recalculateOrder(
+            tx,
+            {
+              id: orderId,
+              status: locked.status,
+              pricing: {
+                currencyCode: locked.currencyCode,
+                taxRounding: locked.taxRounding,
+                roundingMode: locked.roundingMode
+              }
+            },
+            {
+              lines,
+              charges: chargeIds
+                ? await resolveOrderCharges(
+                    tx,
+                    restaurantId,
+                    existingCharges,
+                    chargeIds
+                  )
+                : existingCharges
             }
-          }
-
-          const [header] = await tx
-            .update(salesOrdersTable)
-            .set({ ...orderHeaderTotals(overall), updatedAt: new Date() })
-            .where(
-              and(
-                eq(salesOrdersTable.id, orderId),
-                eq(salesOrdersTable.status, locked.status)
-              )
-            )
-            .returning({ id: salesOrdersTable.id })
-
-          if (!header) {
-            throw new AppError(
-              AppErrorCode.BAD_REQUEST,
-              "This order's status changed. Refresh and try again."
-            )
-          }
+          )
         })
 
         return { success: true }

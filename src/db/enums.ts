@@ -65,6 +65,12 @@ export const taxExemptionTypeEnum = pgEnum('tax_exemption_type_enum', [
   'amount'
 ])
 
+/**
+ * How an order-level charge is priced: a percentage of the items, or a fixed
+ * amount. What a percentage is taken on reuses `discountApplyEnum`.
+ */
+export const chargeTypeEnum = pgEnum('charge_type_enum', ['percentage', 'flat'])
+
 /** Where tax rounding happens: per line, or once per rate per invoice. */
 export const taxRoundingEnum = pgEnum('tax_rounding_enum', ['line', 'invoice'])
 

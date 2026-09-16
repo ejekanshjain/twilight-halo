@@ -207,7 +207,7 @@ export function TaxClassesContent() {
         <UpsertTaxClassDialog restaurantId={restaurantId}>
           <Button size="sm">
             <Plus className="mr-2 h-4 w-4" />
-            Add tax class
+            Add Tax Class
           </Button>
         </UpsertTaxClassDialog>
       </PageHeading>

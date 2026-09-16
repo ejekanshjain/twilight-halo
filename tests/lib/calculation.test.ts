@@ -2,12 +2,14 @@ import { describe, expect, test } from 'bun:test'
 import Decimal from 'decimal.js'
 import {
   calculate,
+  type CalcCharge,
   type CalcDiscount,
   type CalcItem,
   type CalcOptions,
   type CalcTaxRate
 } from '~/lib/calculation'
 import { AppError } from '~/lib/errors'
+import { money } from '~/lib/money'
 
 const usd: CalcOptions = {
   currencyCode: 'USD',
@@ -445,6 +447,47 @@ describe('tax components', () => {
   })
 })
 
+describe('after-tax discounts are capped at the header', () => {
+  const invoiceUsd: CalcOptions = { ...usd, taxRounding: 'invoice' }
+  const comped = () =>
+    Array.from({ length: 3 }, (_, index) =>
+      line('8.95', 1, [rate('VAT', '10')], {
+        id: `l${index}`,
+        discounts: [discount('Comp', 'percentage', '100', 'after_tax')]
+      })
+    )
+
+  test('a full comp under the invoice policy settles at zero, never below', () => {
+    // Each line rounds 0.895 up to 0.90 and clears 9.85. The header rounds
+    // 2.685 once to 2.69, so the three line discounts exceed what it owes.
+    const r = calculate(comped(), invoiceUsd)
+    expect(r.overall.item.subtotal).toBe('26.85')
+    expect(r.overall.item.totalTax).toBe('2.69')
+    expect(r.overall.total).toBe('0.00')
+    // 29.55 was cleared line by line; 29.54 is what the header actually owed.
+    expect(r.overall.item.totalDiscount).toBe('29.54')
+    expect(r.itemsWithTotal.map(i => i.total)).toEqual(['0.00', '0.00', '0.00'])
+  })
+
+  test('the line policy needs no cap and reports the full discount', () => {
+    const r = calculate(comped(), usd)
+    expect(r.overall.item.totalTax).toBe('2.70')
+    expect(r.overall.total).toBe('0.00')
+    expect(r.overall.item.totalDiscount).toBe('29.55')
+  })
+
+  test('a comp alongside an inclusive line leaves that line untouched', () => {
+    const r = calculate(
+      [...comped(), inclusive('12.00', 1, [rate('VAT', '20')])],
+      invoiceUsd
+    )
+    // The inclusive line keeps its sticker price: the exclusive comp is
+    // capped against the exclusive side alone.
+    expect(r.overall.total).toBe('12.00')
+    expect(r.overall.item.totalDiscount).toBe('29.54')
+  })
+})
+
 describe('invoice policy: one rounding per rate per document', () => {
   const invoiceUsd: CalcOptions = { ...usd, taxRounding: 'invoice' }
   const threeLines = () => [
@@ -657,6 +700,431 @@ function mulberry32(seed: number) {
   }
 }
 
+describe('order charges', () => {
+  const charge = (
+    value: string,
+    extra: Partial<CalcCharge> = {}
+  ): CalcCharge => ({
+    id: 'c1',
+    name: 'Service charge',
+    type: 'percentage',
+    value,
+    apply: 'before_tax',
+    taxCalculationType: 'exclusive',
+    taxRates: [],
+    ...extra
+  })
+
+  test('India: 10% before tax, taxed with the same GST class', () => {
+    const r = calculate([line('150.00', 2, gst())], inr, [
+      charge('10', { taxRates: gst() })
+    ])
+    expect(r.overall.item.subtotal).toBe('300.00')
+    expect(r.overall.item.totalTax).toBe('15.00')
+    expect(r.overall.charge.subtotal).toBe('30.00')
+    expect(r.overall.charge.totalTax).toBe('1.50')
+    expect(r.overall.subtotal).toBe('330.00')
+    expect(r.overall.totalTax).toBe('16.50')
+    expect(r.overall.total).toBe('346.50')
+
+    const [applied] = r.chargesWithTotal
+    expect(applied!.amount).toBe('30.00')
+    expect(applied!.subtotal).toBe('30.00')
+    expect(applied!.totalTax).toBe('1.50')
+    expect(applied!.total).toBe('31.50')
+
+    // One printed row per rate, items and charge together.
+    expect(r.overall.taxBreakdown).toEqual([
+      { name: 'CGST', rate: '2.5', taxable: '330.00', amount: '8.25' },
+      { name: 'SGST', rate: '2.5', taxable: '330.00', amount: '8.25' }
+    ])
+  })
+
+  test('United Kingdom: 12.5% after tax on an inclusive bill', () => {
+    const gbp: CalcOptions = { ...usd, taxRounding: 'invoice' }
+    const r = calculate([inclusive('24.00', 1, [rate('VAT', '20')])], gbp, [
+      charge('12.5', {
+        apply: 'after_tax',
+        taxCalculationType: 'inclusive',
+        taxRates: [rate('VAT', '20')]
+      })
+    ])
+    expect(r.overall.item.subtotal).toBe('20.00')
+    expect(r.overall.item.totalTax).toBe('4.00')
+    // The guest pays 24.00 plus 3.00, which is what the menu promised.
+    expect(r.chargesWithTotal[0]!.amount).toBe('3.00')
+    expect(r.overall.charge.subtotal).toBe('2.50')
+    expect(r.overall.charge.totalTax).toBe('0.50')
+    expect(r.overall.subtotal).toBe('22.50')
+    expect(r.overall.totalTax).toBe('4.50')
+    expect(r.overall.total).toBe('27.00')
+  })
+
+  test('United States: a flat untaxed fee', () => {
+    const r = calculate([line('9.99', 3, [rate('Sales', '8.25')])], usd, [
+      charge('1.50', { type: 'flat', name: 'Packaging fee' })
+    ])
+    expect(r.overall.item.subtotal).toBe('29.97')
+    expect(r.overall.item.totalTax).toBe('2.47')
+    expect(r.overall.charge.subtotal).toBe('1.50')
+    expect(r.overall.charge.totalTax).toBe('0.00')
+    expect(r.overall.subtotal).toBe('31.47')
+    expect(r.overall.total).toBe('33.94')
+    expect(r.chargesWithTotal[0]!.taxComponents).toEqual([])
+  })
+
+  test('Japan: zero decimals, rounded down, one rounding per rate', () => {
+    const jp: CalcOptions = {
+      ...jpy,
+      taxRounding: 'invoice',
+      roundingMode: 'down'
+    }
+    const r = calculate([line('1234', 2, [rate('CT', '10')])], jp, [
+      charge('10', { taxRates: [rate('CT', '10')] })
+    ])
+    expect(r.overall.item.subtotal).toBe('2468')
+    expect(r.overall.item.totalTax).toBe('246')
+    // 10% of 2468 is 246.8, taken down to 246.
+    expect(r.chargesWithTotal[0]!.amount).toBe('246')
+    // Items and charge share the 10% rate, so it is rounded once: 10% of
+    // 2714 is 271.4, down to 271. Rounding each side alone would print 270.
+    expect(r.overall.taxBreakdown).toEqual([
+      { name: 'CT', rate: '10', taxable: '2714', amount: '271' }
+    ])
+    expect(r.overall.charge.totalTax).toBe('25')
+    expect(r.overall.subtotal).toBe('2714')
+    expect(r.overall.totalTax).toBe('271')
+    expect(r.overall.total).toBe('2985')
+  })
+
+  test('Kuwait keeps three decimals on the charge', () => {
+    const r = calculate([line('3.333', 1)], kwd, [charge('10')])
+    expect(r.chargesWithTotal[0]!.amount).toBe('0.333')
+    expect(r.overall.total).toBe('3.666')
+  })
+
+  test('the rounding mode reaches the charge', () => {
+    const at = (roundingMode: CalcOptions['roundingMode']) =>
+      calculate([line('0.05', 1)], { ...usd, roundingMode }, [charge('10')])
+        .chargesWithTotal[0]!.amount
+    expect(at('half_up')).toBe('0.01')
+    expect(at('down')).toBe('0.00')
+    expect(at('up')).toBe('0.01')
+  })
+
+  test('before tax ignores an after-tax item discount; after tax includes it', () => {
+    const items = () => [
+      line('100.00', 1, [rate('VAT', '10')], {
+        discounts: [
+          discount('Before', 'flat', '20', 'before_tax'),
+          discount('After', 'flat', '10', 'after_tax', 1)
+        ]
+      })
+    ]
+    // Items: 100 less 20 leaves 80 taxable, 8 tax, 88 due, less 10 is 78.
+    const before = calculate(items(), usd, [charge('10')])
+    expect(before.overall.item.subtotal).toBe('80.00')
+    expect(before.chargesWithTotal[0]!.amount).toBe('8.00')
+    expect(before.overall.total).toBe('86.00')
+
+    const after = calculate(items(), usd, [
+      charge('10', { apply: 'after_tax' })
+    ])
+    expect(after.chargesWithTotal[0]!.amount).toBe('7.80')
+    expect(after.overall.total).toBe('85.80')
+  })
+
+  test('an inclusive charge keeps its amount and splits the tax inside it', () => {
+    const r = calculate([line('10.00', 1)], inr, [
+      charge('100.00', {
+        type: 'flat',
+        taxCalculationType: 'inclusive',
+        taxRates: [rate('GST', '18')]
+      })
+    ])
+    const [applied] = r.chargesWithTotal
+    expect(applied!.amount).toBe('100.00')
+    expect(applied!.subtotal).toBe('84.75')
+    expect(applied!.totalTax).toBe('15.25')
+    expect(applied!.total).toBe('100.00')
+    expect(r.overall.total).toBe('110.00')
+    // The breakdown's taxable base is the charge's net, not its gross.
+    expect(r.overall.taxBreakdown).toEqual([
+      { name: 'GST', rate: '18', taxable: '84.75', amount: '15.25' }
+    ])
+  })
+
+  test('charge tax and item tax at one rate share a single rounding under invoice', () => {
+    const invoiceUsd: CalcOptions = { ...usd, taxRounding: 'invoice' }
+    const r = calculate([line('8.95', 1, [rate('VAT', '10')])], invoiceUsd, [
+      charge('50', { taxRates: [rate('VAT', '10')] })
+    ])
+    // Items raw 0.895, charge 4.48 raw 0.448. One rounding of 1.343 gives
+    // 1.34, where rounding each side alone would give 0.90 + 0.45 = 1.35.
+    expect(r.chargesWithTotal[0]!.amount).toBe('4.48')
+    expect(r.overall.item.totalTax).toBe('0.90')
+    expect(r.overall.charge.totalTax).toBe('0.44')
+    expect(r.overall.taxBreakdown).toEqual([
+      { name: 'VAT', rate: '10', taxable: '13.43', amount: '1.34' }
+    ])
+    expect(r.overall.totalTax).toBe('1.34')
+    expect(r.overall.total).toBe('14.77')
+  })
+
+  test('an inclusive charge split over two rates never taxes past its own amount', () => {
+    for (const roundingMode of ['up', 'half_up', 'down'] as const) {
+      const r = calculate([line('0.10', 1)], { ...usd, roundingMode }, [
+        charge('10', {
+          taxCalculationType: 'inclusive',
+          taxRates: gst()
+        })
+      ])
+      const [applied] = r.chargesWithTotal
+      expect(applied!.amount).toBe('0.01')
+      // Rounding CGST and SGST up would take 0.02 out of 0.01.
+      expect(money(applied!.subtotal).isNegative()).toBe(false)
+      expect(money(applied!.totalTax).lte(applied!.amount)).toBe(true)
+      expect(money(r.overall.charge.subtotal).isNegative()).toBe(false)
+    }
+    // The same guard holds for an inclusive item line.
+    const item = calculate([inclusive('0.01', 1, gst())], {
+      ...usd,
+      roundingMode: 'up'
+    })
+    expect(item.overall.item.subtotal).toBe('0.01')
+    expect(item.overall.item.totalTax).toBe('0.00')
+  })
+
+  test('several charges at one rate are rounded once under invoice, per line under line', () => {
+    const fees = () => [
+      charge('8.95', { id: 'a', type: 'flat', taxRates: [rate('VAT', '10')] }),
+      charge('8.95', {
+        id: 'b',
+        name: 'Packaging fee',
+        type: 'flat',
+        taxRates: [rate('VAT', '10')]
+      })
+    ]
+    // 0.895 twice: each rounds to 0.90, the exact sum 1.79 rounds to 1.79.
+    const perLine = calculate([line('1.00', 1)], usd, fees())
+    expect(perLine.overall.charge.totalTax).toBe('1.80')
+    expect(perLine.overall.total).toBe('20.70')
+
+    const once = calculate(
+      [line('1.00', 1)],
+      { ...usd, taxRounding: 'invoice' },
+      fees()
+    )
+    expect(once.overall.charge.totalTax).toBe('1.79')
+    expect(once.overall.total).toBe('20.69')
+  })
+
+  test('tiny inclusive amounts over several rates never go negative under invoice rounding', () => {
+    const upInvoice: CalcOptions = {
+      ...usd,
+      taxRounding: 'invoice',
+      roundingMode: 'up'
+    }
+    // A 0.01 charge with 9% + 9% inside it, next to a normal item.
+    const tiny = calculate([line('10.00', 1)], upInvoice, [
+      charge('0.01', {
+        type: 'flat',
+        taxCalculationType: 'inclusive',
+        taxRates: [rate('CGST', '9'), rate('SGST', '9', { sortOrder: 1 })]
+      })
+    ])
+    expect(tiny.overall.charge.subtotal).toBe('0.01')
+    expect(tiny.overall.charge.totalTax).toBe('0.00')
+    expect(tiny.overall.total).toBe('10.01')
+
+    // A 1 yen inclusive item at three rates.
+    const yen = calculate(
+      [
+        inclusive('1', 1, [
+          rate('A', '5'),
+          rate('B', '5', { sortOrder: 1 }),
+          rate('C', '5', { sortOrder: 2 })
+        ])
+      ],
+      { ...jpy, taxRounding: 'invoice', roundingMode: 'up' }
+    )
+    expect(yen.overall.item.subtotal).toBe('1')
+    expect(yen.overall.total).toBe('1')
+
+    // A tiny inclusive line beside a large one sharing none of its rates.
+    const mixed = calculate(
+      [
+        inclusive('0.01', 1, [
+          rate('CGST', '9'),
+          rate('SGST', '9', { sortOrder: 1 })
+        ]),
+        inclusive('100.00', 1, [rate('VAT', '20')])
+      ],
+      upInvoice
+    )
+    for (const row of mixed.overall.taxBreakdown) {
+      expect(money(row.taxable).isNegative()).toBe(false)
+    }
+    expect(mixed.overall.total).toBe('100.01')
+  })
+
+  test('fuzz: tiny inclusive lines and charges keep every figure non-negative', () => {
+    const random = mulberry32(20260916)
+    const pick = <T>(list: readonly T[]) =>
+      list[Math.floor(random() * list.length)]!
+    for (let round = 0; round < 3000; round++) {
+      const [currencyCode, digits] = pick([
+        ['USD', 2],
+        ['JPY', 0]
+      ] as const)
+      const unit = new Decimal(1).div(new Decimal(10).pow(digits))
+      const tinyPrice = () =>
+        unit.mul(Math.floor(random() * 3) + 1).toFixed(digits)
+      const rates = () =>
+        Array.from({ length: Math.floor(random() * 3) + 1 }, (_, index) =>
+          rate(`R${index}`, pick(['5', '9', '14', '28']), { sortOrder: index })
+        )
+      const opts: CalcOptions = {
+        currencyCode,
+        taxRounding: pick(['line', 'invoice'] as const),
+        roundingMode: pick(['half_up', 'down', 'up'] as const)
+      }
+      const items = Array.from(
+        { length: Math.floor(random() * 3) + 1 },
+        (_, index) =>
+          line(random() < 0.5 ? tinyPrice() : '100', 1, rates(), {
+            id: `l${index}`,
+            taxCalculationType: pick(['inclusive', 'exclusive'] as const)
+          })
+      )
+      const charges = Array.from(
+        { length: Math.floor(random() * 3) },
+        (_, index) =>
+          charge(random() < 0.5 ? tinyPrice() : '10', {
+            id: `c${index}`,
+            type: random() < 0.5 ? 'flat' : 'percentage',
+            taxCalculationType: pick(['inclusive', 'exclusive'] as const),
+            taxRates: rates()
+          })
+      )
+      const r = calculate(items, opts, charges)
+      const label = JSON.stringify({ opts, items, charges })
+      const figures = [
+        r.overall.subtotal,
+        r.overall.totalTax,
+        r.overall.total,
+        r.overall.item.subtotal,
+        r.overall.charge.subtotal,
+        r.overall.charge.totalTax,
+        ...r.overall.taxBreakdown.flatMap(t => [t.taxable, t.amount]),
+        ...r.chargesWithTotal.flatMap(c => [c.subtotal, c.totalTax])
+      ]
+      for (const value of figures) {
+        expect([label, money(value).isNegative()]).toEqual([label, false])
+      }
+      expect([
+        label,
+        r.overall.taxBreakdown
+          .reduce((acc, t) => acc.add(t.amount), money(0))
+          .toFixed(digits)
+      ]).toEqual([label, r.overall.totalTax])
+    }
+  })
+
+  test('a comp on the items never takes anything off a charge', () => {
+    const invoiceUsd: CalcOptions = { ...usd, taxRounding: 'invoice' }
+    const comped = Array.from({ length: 3 }, (_, index) =>
+      line('0.05', 1, [rate('VAT', '10')], {
+        id: `l${index}`,
+        discounts: [discount('Comp', 'percentage', '100', 'after_tax')]
+      })
+    )
+    const r = calculate(comped, invoiceUsd, [charge('1.00', { type: 'flat' })])
+    expect(r.overall.total).toBe('1.00')
+    expect(r.overall.charge.subtotal).toBe('1.00')
+  })
+
+  test('a zero charge still reports a row and moves nothing', () => {
+    const r = calculate([line('10.00', 1)], usd, [charge('0')])
+    expect(r.chargesWithTotal).toHaveLength(1)
+    expect(r.chargesWithTotal[0]!.amount).toBe('0.00')
+    expect(r.overall.charge.subtotal).toBe('0.00')
+    expect(r.overall.total).toBe('10.00')
+  })
+
+  test('a charge on an order whose items are all discounted away is zero', () => {
+    const r = calculate(
+      [
+        line('10.00', 1, [], {
+          discounts: [discount('Comp', 'percentage', '100', 'before_tax')]
+        })
+      ],
+      usd,
+      [charge('10')]
+    )
+    expect(r.overall.item.subtotal).toBe('0.00')
+    expect(r.chargesWithTotal[0]!.amount).toBe('0.00')
+    expect(r.overall.total).toBe('0.00')
+  })
+
+  test('charge tax components carry only the rate fields', () => {
+    const row = {
+      ...rate('VAT', '20'),
+      // A database row arrives with more than the engine needs.
+      id: 'tax_rate_1',
+      createdAt: new Date()
+    }
+    const r = calculate([line('100.00', 1)], usd, [
+      charge('10', { taxRates: [row] })
+    ])
+    expect(r.chargesWithTotal[0]!.taxComponents).toEqual([
+      {
+        sortOrder: 0,
+        name: 'VAT',
+        rate: '20',
+        exemptionType: 'none',
+        exemptionValue: '0',
+        taxable: '10.00',
+        amount: '2.00'
+      }
+    ])
+  })
+
+  test('rejects a negative value, an over-scale flat amount, and a rate past the ceiling', () => {
+    const items = [line('10.00', 1)]
+    expect(() => calculate(items, usd, [charge('-5')])).toThrow(AppError)
+    expect(() =>
+      calculate(items, usd, [charge('1.005', { type: 'flat' })])
+    ).toThrow(AppError)
+    expect(() => calculate(items, usd, [charge('100.01')])).toThrow(AppError)
+    expect(() =>
+      calculate(items, usd, [
+        charge('10', { apply: 'on_items' as CalcCharge['apply'] })
+      ])
+    ).toThrow(AppError)
+    expect(() => calculate(items, usd, [charge('100')])).not.toThrow()
+    // A flat charge that pushes the header past the money ceiling is refused.
+    expect(() =>
+      calculate([line('9999999999.99', 1)], usd, [
+        charge('1.00', { type: 'flat' })
+      ])
+    ).toThrow(AppError)
+  })
+
+  test('no charges reproduces the item-only result', () => {
+    const items = [line('9.99', 3, gst())]
+    const withNone = calculate(items, usd)
+    expect(calculate(items, usd, [] as CalcCharge[])).toEqual(withNone)
+    expect(withNone.chargesWithTotal).toEqual([])
+    expect(withNone.overall.charge).toEqual({
+      subtotal: '0.00',
+      totalTax: '0.00'
+    })
+    expect(withNone.overall.subtotal).toBe(withNone.overall.item.subtotal)
+    expect(withNone.overall.totalTax).toBe(withNone.overall.item.totalTax)
+  })
+})
+
 describe('invariants over random cases', () => {
   const currencies = [
     ['USD', 2],
@@ -684,7 +1152,21 @@ describe('invariants over random cases', () => {
       const opts: CalcOptions = { currencyCode, taxRounding, roundingMode }
       const lineCount = Math.floor(random() * 5) + 1
       const items: CalcItem[] = []
-      for (let i = 0; i < lineCount; i++) {
+      // A fifth of the rounds comp every line in full at one shared rate: the
+      // shape where line-rounded tax and header-rounded tax part ways and the
+      // header after-tax discount cap has to hold the total at zero or above.
+      if (random() < 0.2) {
+        const shared = [rate('VAT', pick(['8.25', '10', '12', '18']))]
+        for (let i = 0; i < lineCount; i++) {
+          items.push(
+            line(price(digits), 1, shared, {
+              id: `l${i}`,
+              discounts: [discount('Comp', 'percentage', '100', 'after_tax')]
+            })
+          )
+        }
+      }
+      for (let i = items.length; i < lineCount; i++) {
         const rateCount = Math.floor(random() * 3)
         const taxRates = Array.from({ length: rateCount }, (_, index) =>
           rate(`R${index}`, pick(rates), { sortOrder: index })
@@ -696,7 +1178,8 @@ describe('invariants over random cases', () => {
                 discount(
                   'D',
                   pick(['percentage', 'flat'] as const),
-                  pick(['5', '10', '1.5']),
+                  // 100 reaches the full comp that exposes the header cap.
+                  pick(['5', '10', '1.5', '100']),
                   type === 'inclusive'
                     ? 'after_tax'
                     : pick(['before_tax', 'after_tax'] as const)
@@ -712,16 +1195,52 @@ describe('invariants over random cases', () => {
         )
       }
 
-      const label = `seed ${seed} round ${round} ${JSON.stringify({ opts, items })}`
-      const r = calculate(items, opts)
+      const chargeCount = random() < 0.5 ? 0 : Math.floor(random() * 3) + 1
+      const charges: CalcCharge[] = Array.from(
+        { length: chargeCount },
+        (_, index) => {
+          const type = pick(['percentage', 'flat'] as const)
+          const rateCount = Math.floor(random() * 3)
+          return {
+            id: `c${index}`,
+            name: `C${index}`,
+            type,
+            value:
+              type === 'flat'
+                ? price(digits)
+                : pick(['0', '2.5', '10', '12.5', '100']),
+            apply: pick(['before_tax', 'after_tax'] as const),
+            taxCalculationType: pick(['exclusive', 'inclusive'] as const),
+            // Charges share rate names with the items, so the breakdown
+            // merges both origins onto one row.
+            taxRates: Array.from({ length: rateCount }, (_, r) =>
+              rate(`R${r}`, pick(rates), { sortOrder: r })
+            )
+          }
+        }
+      )
+
+      const label = `seed ${seed} round ${round} ${JSON.stringify({ opts, items, charges })}`
+      const r = calculate(items, opts, charges)
       const re = scaleRe(digits)
       const money = (value: string) => new Decimal(value)
 
       const strings = [
         r.overall.total,
+        r.overall.subtotal,
+        r.overall.totalTax,
         r.overall.item.subtotal,
         r.overall.item.totalDiscount,
         r.overall.item.totalTax,
+        r.overall.charge.subtotal,
+        r.overall.charge.totalTax,
+        ...r.chargesWithTotal.flatMap(c => [
+          c.amount,
+          c.subtotal,
+          c.totalTax,
+          c.total,
+          ...c.taxComponents.flatMap(t => [t.taxable, t.amount])
+        ]),
         ...r.overall.taxBreakdown.flatMap(t => [t.taxable, t.amount]),
         ...r.itemsWithTotal.flatMap(i => [
           i.subtotal,
@@ -736,61 +1255,106 @@ describe('invariants over random cases', () => {
         expect(money(value).isNegative()).toBe(false)
       }
 
-      const breakdownTax = r.overall.taxBreakdown.reduce(
-        (acc, t) => acc.plus(t.amount),
-        new Decimal(0)
-      )
-      expect([label, breakdownTax.toFixed(digits)]).toEqual([
-        label,
-        r.overall.item.totalTax
-      ])
+      const sumOf = (values: readonly string[]) =>
+        values.reduce((acc, v) => acc.plus(v), new Decimal(0))
 
-      const afterTaxDiscount = r.itemsWithTotal
-        .filter(i => i.taxCalculationType === 'exclusive')
-        .reduce((acc, i) => acc.plus(i.afterTaxDiscount), new Decimal(0))
+      // The printed breakdown is the whole tax, items and charges together.
+      expect([
+        label,
+        sumOf(r.overall.taxBreakdown.map(t => t.amount)).toFixed(digits)
+      ]).toEqual([label, r.overall.totalTax])
       expect([
         label,
         money(r.overall.item.subtotal)
-          .plus(r.overall.item.totalTax)
-          .minus(afterTaxDiscount)
+          .plus(r.overall.charge.subtotal)
+          .toFixed(digits),
+        money(r.overall.item.totalTax)
+          .plus(r.overall.charge.totalTax)
+          .toFixed(digits)
+      ]).toEqual([label, r.overall.subtotal, r.overall.totalTax])
+
+      // An exclusive after-tax discount that cleared its line can exceed what
+      // the header owes, because the header rounds tax on its own. The engine
+      // caps it and takes the overshoot off the reported discount, so the
+      // discount the header actually applied is recoverable from that gap.
+      const overshoot = sumOf(r.itemsWithTotal.map(i => i.totalDiscount)).minus(
+        r.overall.item.totalDiscount
+      )
+      expect([label, overshoot.isNegative()]).toEqual([label, false])
+      const afterTaxDiscount = sumOf(
+        r.itemsWithTotal
+          .filter(i => i.taxCalculationType === 'exclusive')
+          .map(i => i.afterTaxDiscount)
+      ).minus(overshoot)
+      const itemTotal = money(r.overall.item.subtotal)
+        .plus(r.overall.item.totalTax)
+        .minus(afterTaxDiscount)
+      // Charges carry no discounts, so they add their net and their tax.
+      expect([
+        label,
+        itemTotal
+          .plus(r.overall.charge.subtotal)
+          .plus(r.overall.charge.totalTax)
           .toFixed(digits)
       ]).toEqual([label, r.overall.total])
 
-      if (taxRounding === 'line') {
-        const sum = (key: 'total' | 'totalTax' | 'subtotal') =>
-          r.itemsWithTotal
-            .reduce((acc, i) => acc.plus(i[key]), new Decimal(0))
-            .toFixed(digits)
-        expect([label, sum('total')]).toEqual([label, r.overall.total])
-        expect([label, sum('totalTax')]).toEqual([
-          label,
-          r.overall.item.totalTax
-        ])
-        expect([label, sum('subtotal')]).toEqual([
-          label,
-          r.overall.item.subtotal
-        ])
-      } else {
-        const lineTax = r.itemsWithTotal.reduce(
-          (acc, i) => acc.plus(i.totalTax),
-          new Decimal(0)
+      // A percentage charge is taken on the finished item figures.
+      const decimalMode = {
+        half_up: Decimal.ROUND_HALF_UP,
+        down: Decimal.ROUND_DOWN,
+        up: Decimal.ROUND_UP
+      }[roundingMode]
+      // The charges are priced from an item-only header whose after-tax
+      // discount cap can differ from the document's under `invoice`, so the
+      // base is only recoverable from the output when no cap can apply.
+      const capCanApply =
+        taxRounding === 'invoice' &&
+        r.itemsWithTotal.some(
+          i =>
+            i.taxCalculationType === 'exclusive' &&
+            !money(i.afterTaxDiscount).isZero()
         )
-        const unit = new Decimal(1).div(new Decimal(10).pow(digits))
-        const slack = unit.mul(r.itemsWithTotal.length).mul(3)
-        expect(lineTax.minus(r.overall.item.totalTax).abs().lte(slack)).toBe(
-          true
-        )
+      for (const applied of capCanApply ? [] : r.chargesWithTotal) {
+        const expected =
+          applied.type === 'flat'
+            ? money(applied.value)
+            : (applied.apply === 'before_tax'
+                ? money(r.overall.item.subtotal)
+                : itemTotal
+              )
+                .mul(applied.value)
+                .div(100)
+                .toDecimalPlaces(digits, decimalMode)
+        expect([label, applied.amount]).toEqual([
+          label,
+          expected.toFixed(digits)
+        ])
+        const gross =
+          applied.taxCalculationType === 'inclusive'
+            ? money(applied.subtotal).plus(applied.totalTax)
+            : money(applied.subtotal)
+        expect([label, gross.toFixed(digits)]).toEqual([label, applied.amount])
       }
 
-      for (const item of r.itemsWithTotal) {
-        const componentSum = item.taxComponents.reduce(
-          (acc, c) => acc.plus(c.amount),
-          new Decimal(0)
-        )
-        expect([label, componentSum.toFixed(digits)]).toEqual([
+      const lines = [...r.itemsWithTotal, ...r.chargesWithTotal]
+      if (taxRounding === 'line') {
+        const sum = (key: 'total' | 'totalTax' | 'subtotal') =>
+          sumOf(lines.map(l => l[key])).toFixed(digits)
+        expect([label, sum('total')]).toEqual([label, r.overall.total])
+        expect([label, sum('totalTax')]).toEqual([label, r.overall.totalTax])
+        expect([label, sum('subtotal')]).toEqual([label, r.overall.subtotal])
+      } else {
+        const lineTax = sumOf(lines.map(l => l.totalTax))
+        const unit = new Decimal(1).div(new Decimal(10).pow(digits))
+        const slack = unit.mul(lines.length).mul(3)
+        expect(lineTax.minus(r.overall.totalTax).abs().lte(slack)).toBe(true)
+      }
+
+      for (const entry of lines) {
+        expect([
           label,
-          item.totalTax
-        ])
+          sumOf(entry.taxComponents.map(c => c.amount)).toFixed(digits)
+        ]).toEqual([label, entry.totalTax])
       }
 
       const again = calculate(
@@ -801,7 +1365,8 @@ describe('invariants over random cases', () => {
             id: i.id
           })
         ),
-        opts
+        opts,
+        charges
       )
       expect(again.overall).toEqual(r.overall)
     }

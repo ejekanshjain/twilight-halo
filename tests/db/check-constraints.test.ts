@@ -15,8 +15,10 @@ import {
   orderReviewsTable,
   paymentsTable,
   plansTable,
+  restaurantChargesTable,
   restaurantTablesTable,
   restaurantThemeGenerationCountsTable,
+  salesOrderChargesTable,
   salesOrderItemTaxRatesTable,
   salesOrderItemsTable,
   salesOrdersTable,
@@ -364,5 +366,105 @@ describe('database CHECK constraints', () => {
       .update(salesOrderItemsTable)
       .set({ isTaxable: true, taxClassId: taxClass.id })
       .where(eq(salesOrderItemsTable.salesOrderId, order.id))
+  })
+
+  test('rejects negative money and mismatched tax flags on charges', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00'
+      },
+      total: '100.00'
+    })
+
+    const [taxClass] = await db
+      .insert(taxClassesTable)
+      .values({ restaurantId: ws.restaurant.id, name: 'Service tax' })
+      .returning({ id: taxClassesTable.id })
+    if (!taxClass) throw new Error('Failed to create tax class')
+
+    const [charge] = await db
+      .insert(restaurantChargesTable)
+      .values({
+        restaurantId: ws.restaurant.id,
+        name: 'Service charge',
+        type: 'percentage',
+        value: '10',
+        apply: 'before_tax'
+      })
+      .returning({ id: restaurantChargesTable.id })
+    if (!charge) throw new Error('Failed to create charge')
+
+    await expectRejected(
+      db
+        .update(restaurantChargesTable)
+        .set({ value: '-10' })
+        .where(eq(restaurantChargesTable.id, charge.id))
+    )
+
+    const [applied] = await db
+      .insert(salesOrderChargesTable)
+      .values({
+        salesOrderId: order.id,
+        chargeId: charge.id,
+        sortOrder: 0,
+        name: 'Service charge',
+        type: 'percentage',
+        value: '10',
+        apply: 'before_tax',
+        isTaxable: false,
+        taxCalculationType: 'exclusive',
+        amount: '10.00',
+        subtotal: '10.00',
+        totalTax: '0.00',
+        total: '10.00'
+      })
+      .returning({ id: salesOrderChargesTable.id })
+    if (!applied) throw new Error('Failed to apply charge')
+
+    for (const column of [
+      'amount',
+      'subtotal',
+      'totalTax',
+      'total',
+      'value'
+    ] as const) {
+      await expectRejected(
+        db
+          .update(salesOrderChargesTable)
+          .set({ [column]: '-1' })
+          .where(eq(salesOrderChargesTable.id, applied.id))
+      )
+    }
+
+    // A taxed charge names its class; an untaxed one names none.
+    await expectRejected(
+      db
+        .update(salesOrderChargesTable)
+        .set({ isTaxable: true, taxClassId: null })
+        .where(eq(salesOrderChargesTable.id, applied.id))
+    )
+    await expectRejected(
+      db
+        .update(salesOrderChargesTable)
+        .set({ isTaxable: false, taxClassId: taxClass.id })
+        .where(eq(salesOrderChargesTable.id, applied.id))
+    )
+    await db
+      .update(salesOrderChargesTable)
+      .set({ isTaxable: true, taxClassId: taxClass.id })
+      .where(eq(salesOrderChargesTable.id, applied.id))
+
+    for (const column of ['chargeSubtotal', 'chargeTotalTax'] as const) {
+      await expectRejected(
+        db
+          .update(salesOrdersTable)
+          .set({ [column]: '-1' })
+          .where(eq(salesOrdersTable.id, order.id))
+      )
+    }
   })
 })

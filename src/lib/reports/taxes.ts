@@ -3,6 +3,7 @@ import 'server-only'
 import { and, count, countDistinct, eq, gte, lt, sql } from 'drizzle-orm'
 import { db } from '~/db'
 import {
+  invoiceChargesTable,
   invoiceItemsTable,
   invoicesTable,
   invoiceTaxSummaryTable
@@ -46,7 +47,8 @@ export type TaxesReport = {
  * prints, so they are exact under both rounding policies. Voided invoices
  * are excluded.
  *
- * Non-taxable sales sum the lines that carry no tax, which is exact. Taxable
+ * Non-taxable sales sum the lines and charges that carry no tax, which is
+ * exact. Taxable
  * sales are the invoiced total minus the header tax minus that, rather than a
  * sum of line nets: under `invoice` rounding an inclusive line's tax is
  * informational and its net can differ from the header by a minor unit. This
@@ -63,51 +65,67 @@ export async function taxesReport(ctx: ReportContext): Promise<TaxesReport> {
   )
   const bucket = bucketExpr(invoicesTable.issuedAt, granularity, timeZone)
 
-  const [[totals], [lines], rateRows, seriesRows] = await Promise.all([
-    db
-      .select({
-        invoices: count(),
-        invoiced: sumOf(invoicesTable.total),
-        tax: sumOf(invoicesTable.totalTax)
-      })
-      .from(invoicesTable)
-      .where(issuedInRange),
-    db
-      .select({
-        nonTaxable: sql<string>`coalesce(sum(case when ${invoiceItemsTable.isTaxable} then 0 else ${invoiceItemsTable.total} end), 0)`
-      })
-      .from(invoiceItemsTable)
-      .innerJoin(
-        invoicesTable,
-        eq(invoiceItemsTable.invoiceId, invoicesTable.id)
-      )
-      .where(issuedInRange),
-    db
-      .select({
-        name: invoiceTaxSummaryTable.name,
-        rate: invoiceTaxSummaryTable.rate,
-        invoices: countDistinct(invoiceTaxSummaryTable.invoiceId),
-        taxable: sumOf(invoiceTaxSummaryTable.taxable),
-        tax: sumOf(invoiceTaxSummaryTable.amount)
-      })
-      .from(invoiceTaxSummaryTable)
-      .innerJoin(
-        invoicesTable,
-        eq(invoiceTaxSummaryTable.invoiceId, invoicesTable.id)
-      )
-      .where(issuedInRange)
-      .groupBy(invoiceTaxSummaryTable.name, invoiceTaxSummaryTable.rate)
-      .orderBy(invoiceTaxSummaryTable.name, invoiceTaxSummaryTable.rate),
-    db
-      .select({ bucket, value: sumOf(invoicesTable.totalTax) })
-      .from(invoicesTable)
-      .where(issuedInRange)
-      .groupBy(bucket)
-  ])
+  const [[totals], [lines], [charges], rateRows, seriesRows] =
+    await Promise.all([
+      db
+        .select({
+          invoices: count(),
+          invoiced: sumOf(invoicesTable.total),
+          tax: sumOf(invoicesTable.totalTax)
+        })
+        .from(invoicesTable)
+        .where(issuedInRange),
+      db
+        .select({
+          nonTaxable: sql<string>`coalesce(sum(case when ${invoiceItemsTable.isTaxable} then 0 else ${invoiceItemsTable.total} end), 0)`
+        })
+        .from(invoiceItemsTable)
+        .innerJoin(
+          invoicesTable,
+          eq(invoiceItemsTable.invoiceId, invoicesTable.id)
+        )
+        .where(issuedInRange),
+      db
+        .select({
+          nonTaxable: sql<string>`coalesce(sum(case when ${invoiceChargesTable.isTaxable} then 0 else ${invoiceChargesTable.total} end), 0)`
+        })
+        .from(invoiceChargesTable)
+        .innerJoin(
+          invoicesTable,
+          eq(invoiceChargesTable.invoiceId, invoicesTable.id)
+        )
+        .where(issuedInRange),
+      db
+        .select({
+          name: invoiceTaxSummaryTable.name,
+          rate: invoiceTaxSummaryTable.rate,
+          invoices: countDistinct(invoiceTaxSummaryTable.invoiceId),
+          taxable: sumOf(invoiceTaxSummaryTable.taxable),
+          tax: sumOf(invoiceTaxSummaryTable.amount)
+        })
+        .from(invoiceTaxSummaryTable)
+        .innerJoin(
+          invoicesTable,
+          eq(invoiceTaxSummaryTable.invoiceId, invoicesTable.id)
+        )
+        .where(issuedInRange)
+        .groupBy(invoiceTaxSummaryTable.name, invoiceTaxSummaryTable.rate)
+        .orderBy(invoiceTaxSummaryTable.name, invoiceTaxSummaryTable.rate),
+      db
+        .select({ bucket, value: sumOf(invoicesTable.totalTax) })
+        .from(invoicesTable)
+        .where(issuedInRange)
+        .groupBy(bucket)
+    ])
 
   const invoiced = amount(totals?.invoiced, digits)
   const tax = amount(totals?.tax, digits)
-  const nonTaxableSales = amount(lines?.nonTaxable, digits)
+  const nonTaxableSales = moneyString(
+    money(amount(lines?.nonTaxable, digits)).add(
+      amount(charges?.nonTaxable, digits)
+    ),
+    digits
+  )
   const taxableSales = moneyString(
     money(invoiced).sub(tax).sub(nonTaxableSales),
     digits

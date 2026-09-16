@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
+import { getOrderableChargesAction } from '~/app/(app)/actions/charges'
 import {
   getOrderByIdAction,
   updateOrderItemsAction,
@@ -37,6 +38,7 @@ import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
 import { Separator } from '~/components/ui/separator'
+import { chargeLabel } from '~/lib/charges-domain'
 import { MAX_ORDER_ITEM_QUANTITY } from '~/lib/constants'
 import { formatCurrency } from '~/lib/format-currency'
 import { formatDateTime } from '~/lib/format-date'
@@ -52,6 +54,10 @@ import {
   toastErrorMessage,
   toastSuccessMessage
 } from '~/lib/toast-message'
+import {
+  ChargePicker,
+  type ChargeOption
+} from '../../_components/charge-picker'
 
 interface OrderDetailClientProps {
   restaurantId: string
@@ -89,6 +95,7 @@ export function OrderDetailClient({
   const [editQuantities, setEditQuantities] = useState<Record<string, number>>(
     {}
   )
+  const [editChargeIds, setEditChargeIds] = useState<string[]>([])
 
   const queryKey = `order-${orderId}`
 
@@ -99,6 +106,13 @@ export function OrderDetailClient({
   )
 
   const currencyCode = order?.currencyCode || restaurantCurrencyCode
+
+  const { data: orderableCharges } = useSafeActionQuery(
+    `orderable-charges-${restaurantId}`,
+    getOrderableChargesAction,
+    { restaurantId },
+    { enabled: isEditing, staleTime: 60_000 }
+  )
 
   const { mutate: updateStatus, isPending: isUpdatingStatus } =
     useSafeActionMutation(updateOrderStatusAction, {
@@ -137,6 +151,7 @@ export function OrderDetailClient({
       initial[item.id] = item.quantity
     })
     setEditQuantities(initial)
+    setEditChargeIds(order.charges.map(charge => charge.chargeId ?? charge.id))
     setIsEditing(true)
   }
 
@@ -161,7 +176,12 @@ export function OrderDetailClient({
       })
     )
 
-    updateItems({ orderId: order.id, restaurantId, items: itemUpdates })
+    updateItems({
+      orderId: order.id,
+      restaurantId,
+      items: itemUpdates,
+      chargeIds: editChargeIds
+    })
   }
 
   const handleStatusUpdate = (status: SalesOrderStatus) => {
@@ -193,6 +213,20 @@ export function OrderDetailClient({
 
   const items = order.items || []
 
+  // The order's own charges come first, so one whose registry entry was
+  // turned off or deleted can still be kept; active registry charges follow.
+  const chargeOptions: ChargeOption[] = [
+    ...order.charges.map(charge => ({
+      id: charge.chargeId ?? charge.id,
+      name: charge.name,
+      type: charge.type,
+      value: charge.value
+    })),
+    ...(orderableCharges ?? []).filter(
+      charge => !order.charges.some(applied => applied.chargeId === charge.id)
+    )
+  ]
+
   // Per-rate tax from the line snapshots. Under the `invoice` rounding policy
   // the header is rounded once per rate, so these rows can differ from it by
   // a minor unit; the invoice is the authoritative document.
@@ -201,7 +235,7 @@ export function OrderDetailClient({
       string,
       { name: string; rate: string; amount: ReturnType<typeof money> }
     >()
-    for (const item of items) {
+    for (const item of [...items, ...order.charges]) {
       for (const rate of item.taxRates ?? []) {
         const rateLabel = money(rate.rate).toString()
         const key = `${rate.name}|${rateLabel}`
@@ -582,6 +616,19 @@ export function OrderDetailClient({
                   At least one item must remain in the order
                 </p>
               )}
+
+              {isEditing && (
+                <>
+                  <Separator />
+                  <ChargePicker
+                    options={chargeOptions}
+                    selected={editChargeIds}
+                    onChange={setEditChargeIds}
+                    currencyCode={currencyCode}
+                    disabled={isUpdatingItems}
+                  />
+                </>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -603,12 +650,19 @@ export function OrderDetailClient({
                 <span>Subtotal</span>
                 <span>{formatCurrency(currencyCode, order.itemSubtotal)}</span>
               </div>
-              {money(order.itemTotalTax).gt(0) && (
+              {order.charges.map(charge => (
+                <div
+                  key={charge.id}
+                  className="text-muted-foreground flex justify-between"
+                >
+                  <span>{chargeLabel(charge)}</span>
+                  <span>{formatCurrency(currencyCode, charge.subtotal)}</span>
+                </div>
+              ))}
+              {money(order.totalTax).gt(0) && (
                 <div className="text-muted-foreground flex justify-between">
                   <span>Tax</span>
-                  <span>
-                    {formatCurrency(currencyCode, order.itemTotalTax)}
-                  </span>
+                  <span>{formatCurrency(currencyCode, order.totalTax)}</span>
                 </div>
               )}
               {taxRows.map(row => (

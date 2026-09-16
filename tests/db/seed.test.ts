@@ -5,6 +5,7 @@ import { drizzle } from 'drizzle-orm/pglite'
 import * as relations from '~/db/relations'
 import * as schema from '~/db/schema'
 import { isStoredImageValue } from '~/lib/image-url'
+import { money } from '~/lib/money'
 import { seedDatabase } from '~/scripts/seed'
 import { setupDatabase } from '~/scripts/setup-db'
 
@@ -85,6 +86,43 @@ describe('seed script', () => {
       .from(schema.menuItemImagesTable)
     for (const row of itemImages) {
       expect(isStoredImageValue(row.url)).toBe(true)
+    }
+
+    // The US and UK restaurants each carry one charge that their generated
+    // orders apply; the Indian restaurant carries none.
+    const restaurants = await db.query.restaurantsTable.findMany({
+      columns: { country: true },
+      with: {
+        charges: { columns: { name: true } },
+        salesOrders: {
+          columns: {
+            source: true,
+            itemSubtotal: true,
+            chargeSubtotal: true,
+            subTotal: true
+          },
+          with: { charges: { columns: { name: true } } }
+        }
+      }
+    })
+    const byCountry = new Map(restaurants.map(row => [row.country, row]))
+    expect(byCountry.get('US')!.charges.map(c => c.name)).toEqual([
+      'Packaging fee'
+    ])
+    expect(byCountry.get('GB')!.charges.map(c => c.name)).toEqual([
+      'Service charge'
+    ])
+    expect(byCountry.get('IN')!.charges).toEqual([])
+    for (const row of restaurants) {
+      for (const order of row.salesOrders) {
+        const expected = row.charges.length && order.source === 'qr' ? 1 : 0
+        if (order.source === 'qr') {
+          expect(order.charges).toHaveLength(expected)
+        }
+        expect(
+          money(order.itemSubtotal).add(order.chargeSubtotal).eq(order.subTotal)
+        ).toBe(true)
+      }
     }
 
     const userCountAfterFirst = (await db.select().from(schema.usersTable))

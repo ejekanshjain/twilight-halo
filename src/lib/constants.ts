@@ -212,6 +212,18 @@ export const MAX_RATING = 5
 export const MAX_TAX_RATE_PERCENT = 100
 
 /**
+ * Ceiling for a percentage charge, such as a service charge.
+ * A charge that doubled the bill is a typo, not a policy.
+ */
+export const MAX_CHARGE_PERCENT = 100
+
+/**
+ * Charges one restaurant can offer, and the ceiling for the charge list an
+ * order action accepts.
+ */
+export const MAX_CHARGES_PER_RESTAURANT = 20
+
+/**
  * Ceiling for money amounts stored as numeric(18,4).
  * The column accepts up to 99999999999999.9999. This value stays far inside
  * that and inside the 15 significant digits a JS Number holds exactly, so

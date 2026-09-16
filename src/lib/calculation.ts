@@ -1,4 +1,5 @@
 import type Decimal from 'decimal.js'
+import { MAX_CHARGE_PERCENT } from './constants'
 import type { TaxRounding } from './country'
 import { currencyDigits } from './currency'
 import { AppError, AppErrorCode } from './errors'
@@ -27,6 +28,11 @@ import {
  *   expect. Line-level tax values are then informational.
  *
  * Under both policies inclusive lines keep their sticker total exactly.
+ *
+ * Order-level charges (a service charge, a packaging fee) are computed after
+ * the items, because a percentage needs the item figures to work from. They
+ * are taxed the same way a line is, and their tax is accumulated with item
+ * tax, so a rate still gets one rounding per document under `invoice`.
  */
 export type CalcDiscountType = 'percentage' | 'flat'
 export type CalcDiscountApply = 'before_tax' | 'after_tax'
@@ -60,6 +66,25 @@ export type CalcItem = {
   taxRates: CalcTaxRate[]
 }
 
+export type CalcChargeType = 'percentage' | 'flat'
+
+/**
+ * A charge added to the order on top of its items.
+ *
+ * `value` is a percentage for `percentage` and an amount at the currency scale
+ * for `flat`. `apply` picks what a percentage is taken on: the item subtotal
+ * (`before_tax`) or the item total (`after_tax`). It is ignored for `flat`.
+ */
+export type CalcCharge = {
+  id: string
+  name: string
+  type: CalcChargeType
+  value: string
+  apply: CalcDiscountApply
+  taxCalculationType: CalcTaxCalculationType
+  taxRates: CalcTaxRate[]
+}
+
 export type CalcTaxComponent = {
   name: string
   rate: string
@@ -83,24 +108,46 @@ export type CalcItemResult<T extends CalcItem> = T & {
   taxComponents: CalcLineTaxRate[]
 }
 
+export type CalcChargeResult<C extends CalcCharge> = C & {
+  /** What the charge came to, tax included when its class is inclusive. */
+  amount: string
+  subtotal: string
+  totalTax: string
+  total: string
+  taxComponents: CalcLineTaxRate[]
+}
+
 export type CalcOptions = {
   currencyCode: string
   taxRounding: TaxRounding
   roundingMode: RoundingMode
 }
 
-export type CalcResult<T extends CalcItem> = {
+export type CalcResult<
+  T extends CalcItem,
+  C extends CalcCharge = CalcCharge
+> = {
   overall: {
+    /** Items alone, whatever charges the order also carries. */
     item: {
       subtotal: string
       totalDiscount: string
       totalTax: string
     }
+    /** Charges alone: net of their own tax, and the tax on them. */
+    charge: {
+      subtotal: string
+      totalTax: string
+    }
+    /** Items and charges together. */
+    subtotal: string
+    totalTax: string
     total: string
     taxBreakdown: CalcTaxComponent[]
     discountBreakdown: { name: string; amount: string }[]
   }
   itemsWithTotal: CalcItemResult<T>[]
+  chargesWithTotal: CalcChargeResult<C>[]
   currencyCode: string
   digits: number
   taxRounding: TaxRounding
@@ -157,32 +204,40 @@ function assertPositiveInteger(value: number, id: string) {
   }
 }
 
+/** Per-`(name, rate)` tax for one origin, after the policy's rounding. */
+type RateTotals = {
+  key: string
+  name: string
+  rate: string
+  taxable: Decimal
+  amount: Decimal
+}
+
+type TaxAccumulation = {
+  perRate: RateTotals[]
+  taxExcl: Decimal
+  taxIncl: Decimal
+}
+
+type LineContext = {
+  currencyCode: string
+  digits: number
+  taxRounding: TaxRounding
+  round: (value: Decimal) => Decimal
+}
+
 /**
- * Compute totals for a set of lines in one currency.
+ * Tax per `(name, rate)` across one set of lines.
  *
- * Throws `AppError` for prices below the currency scale, non-integer
- * quantities, negative values, before-tax discounts or exemptions on inclusive
- * lines, unknown currencies, and header totals past `MAX_MONEY_AMOUNT`.
+ * Called for the items alone, which the charges are priced from, and for the
+ * items and charges together, which is what the document reports.
  */
-export function calculate<T extends CalcItem>(
-  items: readonly T[],
-  options: CalcOptions
-): CalcResult<T> {
-  const { currencyCode, taxRounding, roundingMode } = options
-  const digits = currencyDigits(currencyCode)
-  const round = (value: Decimal) => roundMoney(value, digits, roundingMode)
-  const str = (value: Decimal) => moneyString(value, digits)
-
-  const lines = items.map(item =>
-    computeLine(item, { currencyCode, digits, round })
-  )
-
-  // Header accumulation per (name, rate). Inclusive and exclusive
-  // contributions stay apart until the end: each pricing style gets its own
-  // single rounding under the invoice policy, so collected tax equals
-  // reported tax.
+function accumulateTax<T extends CalcItem>(
+  lines: readonly LineComputation<T>[],
+  ctx: LineContext
+): TaxAccumulation {
+  const { taxRounding, digits, round } = ctx
   const buckets = new Map<string, Bucket>()
-  const discountBuckets = new Map<string, Decimal>()
 
   lines.forEach((line, lineIndex) => {
     for (const component of line.components) {
@@ -212,15 +267,10 @@ export function calculate<T extends CalcItem>(
         bucket.roundedExcl = bucket.roundedExcl.add(component.rounded)
       }
     }
-    for (const discount of line.discounts) {
-      discountBuckets.set(
-        discount.name,
-        (discountBuckets.get(discount.name) ?? ZERO).add(discount.amount)
-      )
-    }
   })
 
-  const amounts = Array.from(buckets.values(), bucket => ({
+  const amounts = Array.from(buckets, ([key, bucket]) => ({
+    key,
     bucket,
     excl: taxRounding === 'line' ? bucket.roundedExcl : round(bucket.rawExcl),
     incl: taxRounding === 'line' ? bucket.roundedIncl : round(bucket.rawIncl)
@@ -246,8 +296,20 @@ export function calculate<T extends CalcItem>(
       })
     }
   }
+  // Rounding each rate once across the document can hand a tiny inclusive
+  // line more tax than its price holds, when several rates each round up onto
+  // it. Then keep each line's own rounding for inclusive tax, which never
+  // exceeds the line; exclusive tax keeps its single rounding.
+  const inclusivePerLine =
+    taxRounding === 'line' ||
+    lines.some(
+      (line, index) => line.inclusive && allocatedTax[index]!.gt(line.base)
+    )
+  if (inclusivePerLine) {
+    for (const entry of amounts) entry.incl = entry.bucket.roundedIncl
+  }
   const inclusiveTaxable = (bucket: Bucket) => {
-    if (taxRounding === 'line') return bucket.taxableInclLine
+    if (inclusivePerLine) return bucket.taxableInclLine
     let taxable = ZERO
     for (const lineIndex of new Set(bucket.inclusive.map(e => e.lineIndex))) {
       taxable = taxable.add(
@@ -259,18 +321,34 @@ export function calculate<T extends CalcItem>(
 
   let taxExcl = ZERO
   let taxIncl = ZERO
-  const taxBreakdown: CalcTaxComponent[] = []
-  for (const { bucket, excl, incl } of amounts) {
+  const perRate: RateTotals[] = []
+  for (const { key, bucket, excl, incl } of amounts) {
     taxExcl = taxExcl.add(excl)
     taxIncl = taxIncl.add(incl)
-    taxBreakdown.push({
+    perRate.push({
+      key,
       name: bucket.name,
       rate: bucket.rate,
-      taxable: str(bucket.taxableExcl.add(inclusiveTaxable(bucket))),
-      amount: str(excl.add(incl))
+      taxable: bucket.taxableExcl.add(inclusiveTaxable(bucket)),
+      amount: excl.add(incl)
     })
   }
 
+  return { perRate, taxExcl, taxIncl }
+}
+
+type HeaderTotals = {
+  subtotal: Decimal
+  totalDiscount: Decimal
+  totalTax: Decimal
+  total: Decimal
+}
+
+/** Header figures for one set of lines and the tax already accumulated for it. */
+function headerTotals<T extends CalcItem>(
+  lines: readonly LineComputation<T>[],
+  tax: TaxAccumulation
+): HeaderTotals {
   let exclusiveBase = ZERO
   let exclusiveAfterDiscount = ZERO
   let inclusiveTotal = ZERO
@@ -287,14 +365,192 @@ export function calculate<T extends CalcItem>(
     }
   }
 
+  // Each line caps its after-tax discount against its own rounded tax, but
+  // under `invoice` the header rounds tax once, so it can owe a minor unit
+  // less than the lines did. Cap the discount at what the exclusive side
+  // actually owes, and report the discount that was applied rather than the
+  // one the lines asked for. Capping here, not on the combined total, keeps an
+  // exclusive comp from eating into an inclusive line's sticker price.
+  const exclusiveDue = exclusiveBase.add(tax.taxExcl)
+  if (exclusiveAfterDiscount.gt(exclusiveDue)) {
+    totalDiscount = totalDiscount.sub(exclusiveAfterDiscount.sub(exclusiveDue))
+    exclusiveAfterDiscount = exclusiveDue
+  }
+
   // Inclusive lines already contain their tax and their after-tax discount;
   // exclusive lines add tax and subtract the after-tax discount here.
-  const totalTax = taxExcl.add(taxIncl)
-  const subtotal = exclusiveBase.add(inclusiveTotal).sub(taxIncl)
-  const total = exclusiveBase
-    .sub(exclusiveAfterDiscount)
-    .add(taxExcl)
-    .add(inclusiveTotal)
+  return {
+    subtotal: exclusiveBase.add(inclusiveTotal).sub(tax.taxIncl),
+    totalDiscount,
+    totalTax: tax.taxExcl.add(tax.taxIncl),
+    total: exclusiveDue.sub(exclusiveAfterDiscount).add(inclusiveTotal)
+  }
+}
+
+/** What the charges add to a document: its header less the items' own. */
+function chargePortion(document: HeaderTotals, items: HeaderTotals) {
+  return {
+    subtotal: document.subtotal.sub(items.subtotal),
+    totalTax: document.totalTax.sub(items.totalTax)
+  }
+}
+
+/** Tax from two separately rounded sets of lines, as one printed breakdown. */
+function mergeTax(a: TaxAccumulation, b: TaxAccumulation): TaxAccumulation {
+  const perRate = new Map<string, RateTotals>()
+  for (const entry of [...a.perRate, ...b.perRate]) {
+    const existing = perRate.get(entry.key)
+    perRate.set(
+      entry.key,
+      existing
+        ? {
+            ...existing,
+            taxable: existing.taxable.add(entry.taxable),
+            amount: existing.amount.add(entry.amount)
+          }
+        : entry
+    )
+  }
+  return {
+    perRate: [...perRate.values()],
+    taxExcl: a.taxExcl.add(b.taxExcl),
+    taxIncl: a.taxIncl.add(b.taxIncl)
+  }
+}
+
+/**
+ * What one charge comes to, before it is taxed.
+ *
+ * A percentage is taken on the items alone: their subtotal for `before_tax`,
+ * their total for `after_tax`. Both bases are already net of every item
+ * discount, so a discounted bill carries a smaller charge.
+ */
+function chargeAmount(
+  charge: CalcCharge,
+  items: HeaderTotals,
+  ctx: LineContext
+): Decimal {
+  const { digits, round, currencyCode } = ctx
+  const value = money(charge.value)
+
+  if (value.isNegative()) {
+    throw new AppError(
+      AppErrorCode.BAD_REQUEST,
+      `Charge ${charge.name} cannot be negative.`
+    )
+  }
+
+  if (charge.apply !== 'before_tax' && charge.apply !== 'after_tax') {
+    throw new AppError(
+      AppErrorCode.BAD_REQUEST,
+      `Charge ${charge.name} must be calculated on items before or after tax.`
+    )
+  }
+
+  if (charge.type === 'flat') {
+    if (!isAtScale(value, digits)) {
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
+        `Charge ${charge.name} has more decimals than ${currencyCode} allows.`
+      )
+    }
+    return value
+  }
+
+  if (value.gt(MAX_CHARGE_PERCENT)) {
+    throw new AppError(
+      AppErrorCode.BAD_REQUEST,
+      `Charge ${charge.name} cannot be more than ${MAX_CHARGE_PERCENT}%.`
+    )
+  }
+
+  const base = charge.apply === 'before_tax' ? items.subtotal : items.total
+  return round(base.mul(value).div(100))
+}
+
+/**
+ * Compute totals for a set of lines, and any order-level charges, in one
+ * currency.
+ *
+ * Throws `AppError` for prices below the currency scale, non-integer
+ * quantities, negative values, charge percentages past `MAX_CHARGE_PERCENT`,
+ * before-tax discounts or exemptions on inclusive lines, unknown currencies,
+ * and header totals past `MAX_MONEY_AMOUNT`.
+ */
+export function calculate<
+  T extends CalcItem,
+  C extends CalcCharge = CalcCharge
+>(
+  items: readonly T[],
+  options: CalcOptions,
+  charges: readonly C[] = []
+): CalcResult<T, C> {
+  const { currencyCode, taxRounding, roundingMode } = options
+  const digits = currencyDigits(currencyCode)
+  const round = (value: Decimal) => roundMoney(value, digits, roundingMode)
+  const str = (value: Decimal) => moneyString(value, digits)
+  const ctx: LineContext = { currencyCode, digits, taxRounding, round }
+
+  const lines = items.map(item => computeLine(item, ctx))
+  const itemTax = accumulateTax(lines, ctx)
+  const itemHeader = headerTotals(lines, itemTax)
+
+  // Charges price off the finished item figures, so they are built only once
+  // the items have been through their own rounding.
+  const chargeAmounts = charges.map(charge =>
+    chargeAmount(charge, itemHeader, ctx)
+  )
+  const chargeLines = charges.map((charge, index) =>
+    computeLine(
+      {
+        id: charge.id,
+        price: str(chargeAmounts[index]!),
+        quantity: 1,
+        discounts: [],
+        taxCalculationType: charge.taxCalculationType,
+        taxRates: charge.taxRates
+      },
+      ctx
+    )
+  )
+  // The document's tax is accumulated over items and charges together, so a
+  // rate that appears on both still gets one rounding under `invoice`, as
+  // Japan requires. The item figures above stay item-only, since the charges
+  // were priced from them; the charge figures are what the whole adds on top.
+  const allLines: LineComputation<CalcItem>[] = [...lines, ...chargeLines]
+  let documentTax = accumulateTax(allLines, ctx)
+  let charge = chargePortion(
+    headerTotals(allLines, documentTax),
+    headerTotals(lines, itemTax)
+  )
+  // Rounding a rate once across items and charges can, with tiny inclusive
+  // charges, attribute more to the charges than they hold. Then round the
+  // charges on their own, which each side's own guards keep non-negative.
+  if (charge.subtotal.isNegative() || charge.totalTax.isNegative()) {
+    const chargeTax = accumulateTax(chargeLines, ctx)
+    const chargeHeader = headerTotals(chargeLines, chargeTax)
+    documentTax = mergeTax(itemTax, chargeTax)
+    charge = {
+      subtotal: chargeHeader.subtotal,
+      totalTax: chargeHeader.totalTax
+    }
+  }
+
+  const discountBuckets = new Map<string, Decimal>()
+  for (const line of lines) {
+    for (const discount of line.discounts) {
+      discountBuckets.set(
+        discount.name,
+        (discountBuckets.get(discount.name) ?? ZERO).add(discount.amount)
+      )
+    }
+  }
+
+  // Discounts sit on items only, so the items' own header settles them; the
+  // charges add their net and their tax on top.
+  const subtotal = itemHeader.subtotal.add(charge.subtotal)
+  const totalTax = itemHeader.totalTax.add(charge.totalTax)
+  const total = itemHeader.total.add(charge.subtotal).add(charge.totalTax)
 
   assertMoneyBound(total, 'This total')
   assertMoneyBound(subtotal, 'This subtotal')
@@ -314,40 +570,73 @@ export function calculate<T extends CalcItem>(
       afterTaxDiscount: str(line.afterTaxDiscount),
       totalTax: str(line.lineTax),
       total: str(lineTotal),
-      // Pick the rate fields by name. Callers pass database rows here, and a
-      // row's id and timestamps must not ride along into a fresh insert.
-      taxComponents: line.components.map(({ rate, taxable, rounded }) => ({
-        sortOrder: rate.sortOrder,
-        name: rate.name,
-        rate: rate.rate,
-        exemptionType: rate.exemptionType,
-        exemptionValue: rate.exemptionValue,
-        taxable: str(taxable),
-        amount: str(rounded)
-      }))
+      taxComponents: taxComponents(line.components, str)
+    }
+  })
+
+  const chargesWithTotal = charges.map((charge, index) => {
+    const line = chargeLines[index]!
+    return {
+      ...charge,
+      amount: str(line.base),
+      subtotal: str(line.inclusive ? line.base.sub(line.lineTax) : line.base),
+      totalTax: str(line.lineTax),
+      total: str(line.inclusive ? line.base : line.base.add(line.lineTax)),
+      taxComponents: taxComponents(line.components, str)
     }
   })
 
   return {
     overall: {
       item: {
-        subtotal: str(subtotal),
-        totalDiscount: str(totalDiscount),
-        totalTax: str(totalTax)
+        subtotal: str(itemHeader.subtotal),
+        totalDiscount: str(itemHeader.totalDiscount),
+        totalTax: str(itemHeader.totalTax)
       },
+      charge: {
+        subtotal: str(charge.subtotal),
+        totalTax: str(charge.totalTax)
+      },
+      subtotal: str(subtotal),
+      totalTax: str(totalTax),
       total: str(total),
-      taxBreakdown,
+      taxBreakdown: documentTax.perRate.map(row => ({
+        name: row.name,
+        rate: row.rate,
+        taxable: str(row.taxable),
+        amount: str(row.amount)
+      })),
       discountBreakdown: Array.from(discountBuckets, ([name, amount]) => ({
         name,
         amount: str(amount)
       }))
     },
     itemsWithTotal,
+    chargesWithTotal,
     currencyCode,
     digits,
     taxRounding,
     roundingMode
   }
+}
+
+/**
+ * Pick the rate fields by name. Callers pass database rows here, and a row's
+ * id and timestamps must not ride along into a fresh insert.
+ */
+function taxComponents(
+  components: readonly RateComponent[],
+  str: (value: Decimal) => string
+): CalcLineTaxRate[] {
+  return components.map(({ rate, taxable, rounded }) => ({
+    sortOrder: rate.sortOrder,
+    name: rate.name,
+    rate: rate.rate,
+    exemptionType: rate.exemptionType,
+    exemptionValue: rate.exemptionValue,
+    taxable: str(taxable),
+    amount: str(rounded)
+  }))
 }
 
 /**
@@ -486,6 +775,15 @@ function computeLine<T extends CalcItem>(
         taxable: ZERO
       }
     })
+    // Rounding each rate up on its own can take more tax out of a tiny
+    // sticker price than the price holds: two rates of 0.0005 each round up to
+    // 0.01 apiece against a 0.01 line. Round those components down instead, so
+    // the net never goes below zero.
+    if (components.reduce((acc, c) => acc.add(c.rounded), ZERO).gt(lineTotal)) {
+      for (const component of components) {
+        component.rounded = roundMoney(component.raw, digits, 'down')
+      }
+    }
     const lineTax = components.reduce((acc, c) => acc.add(c.rounded), ZERO)
     // The taxable base shown per component is the line's net at scale.
     const lineSubtotal = lineTotal.sub(lineTax)

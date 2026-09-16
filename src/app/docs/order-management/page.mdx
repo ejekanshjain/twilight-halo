@@ -64,19 +64,20 @@ Open an order from any board or list to see everything about it:
 - **Status bar**: the same buttons as the live board, plus **Cancel order**, which asks you to confirm.
 - **Customer Details**: name, phone, email, and notes.
 - **Order Items**: each item with quantity, extra options, and price.
-- **Order Summary**: subtotal, tax split by rate, discount, and total.
+- **Order Summary**: subtotal, each charge such as a service charge, tax split by rate, discount, and total.
 - **Customer Review**: the star rating and comment the guest left after the order was completed.
 - **Invoice badge**: if the order is on an invoice, a badge at the top links to it.
 
-### Change Quantities
+### Change Quantities and Charges
 
 Fix a mistake before the food is served:
 
 1. Select **Edit items**.
 2. Use the plus and minus buttons next to each item, or the trash icon to remove it. You can set up to {MAX_ORDER_ITEM_QUANTITY} of one item. A removed item is greyed out with **Will be removed on save**. Select the undo arrow to restore it.
-3. Select **Save Changes**.
+3. Under **Charges**, tick or untick each charge the order should carry, for example to remove a service charge a guest declined.
+4. Select **Save Changes**.
 
-Totals and tax are recalculated. You cannot remove every item. Cancel the order instead.
+Totals, charges, and tax are recalculated. A percentage charge follows the new item total, at the rate it had when it was added to the order. You cannot remove every item. Cancel the order instead. See [Service Charges](/docs/charges).
 
 You cannot edit an order that is Completed, Cancelled, or already on an invoice. To fix an invoiced order, void the invoice first. See [Invoices](/docs/invoices).
 
