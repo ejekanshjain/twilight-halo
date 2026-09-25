@@ -14,8 +14,8 @@ const globalForDb = globalThis as unknown as {
 }
 
 // Prefer the cached client (dev) and fall back to creating a new one.
-// statements for compatibility with environments where prepared statements
-// can be problematic.
+// `prepare: false` disables prepared statements for compatibility with
+// environments where prepared statements can be problematic.
 const client =
   globalForDb.client ??
   postgres(env.DATABASE_URL, {
