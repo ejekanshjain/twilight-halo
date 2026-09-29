@@ -6,6 +6,16 @@ Shared guidance for agentic coding tools working in this repository.
 
 Twilight Halo is a multi-tenant SaaS platform for restaurant operations: QR-code table ordering, menu management, billing, invoicing, and payments. Users own restaurant workspaces; staff operate within them.
 
+## Surfaces
+
+One website serves every surface. A change to ordering, money, menus, or access stays correct on each surface it touches:
+
+- **Guest menu**: A guest opens this on their phone from a table QR code, with no account. They browse and order. Keep it public, usable on a phone, and free of staff controls.
+- **Restaurant dashboard**: Owners, admins, and staff run the menu, tables, live orders, invoices, reports, and the team here. Enforce the restaurant role and the plan limits.
+- **Platform admin**: Operators manage restaurants, plans, users, and support. Each page checks the right system role on its own.
+- **Marketing and docs**: Write these as public pages in customer language. Never show orders, invoices, guests, or table sessions.
+- **Account and email**: Sign-in, profile, invitations, and mail follow the same voice, money, and dates as the screen they refer to.
+
 ## Coding preferences
 
 - Keep things simple. Channel “yagni” energy unless told otherwise.
