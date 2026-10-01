@@ -7,7 +7,7 @@
  */
 
 /** Calendar days a run covers, ending on today in the restaurant's zone. */
-export const DEMO_DAYS = 7
+export const DEMO_DAYS = 30
 
 /** Table sessions opened per day. Each carries one to three orders. */
 export const DEMO_SESSIONS_PER_DAY = 4

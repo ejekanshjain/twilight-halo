@@ -60,7 +60,7 @@ describe('demo data', () => {
     setSystemTime()
   })
 
-  test('generates a week of trading from the restaurant menu', async () => {
+  test('generates trading across the configured days', async () => {
     setSystemTime(new Date('2026-03-18T09:30:00Z'))
 
     const ws = await fx.workspace({ plan: 'pro' })
@@ -85,7 +85,7 @@ describe('demo data', () => {
     const orders = await demoOrders(ws.restaurant.id)
     expect(orders.length).toBe(result.data.orders)
 
-    // Every order sits inside the seven local days ending now.
+    // Every order stays inside the local recording window.
     const windowStart = startOfDaysAgoInTimeZone(
       new Date(),
       ws.restaurant.timezone,

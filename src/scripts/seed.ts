@@ -10,7 +10,7 @@
  * - Menu categories and menu items
  * - Item images (fetched from Unsplash at runtime and stored as data URLs)
  * - Add-on groups and add-ons
- * - A week of sample orders, invoices, payments, refunds, and live sessions,
+ * - the configured days of sample orders, invoices, payments, refunds, and live sessions,
  *   only when asked for with `--demo`
  *
  * Remote seed images are downloaded before the transaction starts. Failed
@@ -50,7 +50,7 @@ import { generateDemoData } from '~/lib/demo-data/generate'
 
 export type SeedOptions = {
   /**
-   * Generate a week of sample trading data per restaurant, as
+   * Generate the configured days of sample trading data per restaurant, as
    * `~/lib/demo-data` does for the Settings buttons. Off by default.
    */
   demoData?: boolean
@@ -1796,7 +1796,7 @@ export async function seedDatabase(
     // SECTION 10: Sample Trading Data
     // -------------------------------------------------------------------------
 
-    // A week of orders, invoices, payments, refunds, reviews, and live table
+    // the configured days of orders, invoices, payments, refunds, reviews, and live table
     // sessions per restaurant, so a seeded database shows a working dashboard
     // and populated reports on first login. Off unless asked for: a seed is the
     // starting point for real data, and sample rows would mix into it.
@@ -1818,7 +1818,7 @@ export async function seedDatabase(
 }
 
 // Execute the seeding function and exit the process on completion.
-// Pass --demo to add a week of sample trading data (`bun run db:seed:demo`).
+// Pass --demo to add the configured days of sample trading data (`bun run db:seed:demo`).
 if (import.meta.main) {
   seedDatabase(db, { demoData: process.argv.includes('--demo') })
     .then(result => {

@@ -1,3 +1,4 @@
+import { DEMO_DAYS } from '~/lib/demo-data/content'
 import { Access } from '../_components/access'
 import { Callout } from '../_components/callout'
 import { DocsRestaurantLink } from '../_components/restaurant-link'
@@ -76,9 +77,9 @@ A switch marked **Plan locked** is not included in your plan. See [Plans and Lim
 
 ## Sample Data
 
-Only the owner sees this section. Sample data fills the last 7 days with example orders, invoices, payments, refunds, reviews, and live table sessions, so you can try the dashboard and reports before you open.
+Only the owner sees this section. Sample data fills the last {DEMO_DAYS} days with example orders, invoices, payments, refunds, reviews, and live table sessions, so you can try the dashboard and reports before you open.
 
-- **Generate**: builds a week from your own tables, menu items, add-ons, and charges. Guest orders carry the charges set to apply to guest orders, and some staff orders leave a charge off. With no charges set up, no order carries one. Generate again to add another week on top.
+- **Generate**: builds {DEMO_DAYS} days from your own tables, menu items, add-ons, and charges. Guest orders carry the charges set to apply to guest orders, and some staff orders leave a charge off. With no charges set up, no order carries one. Generate again to add another {DEMO_DAYS} days on top.
 - **Delete**: removes every row the generator created. Orders and invoices you took yourself stay.
 
 <Callout variant="warning">

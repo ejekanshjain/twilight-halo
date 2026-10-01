@@ -103,7 +103,7 @@ bun run format       # Prettier
 bun run db:push      # Apply schema to the database
 bun run db:studio    # Open Drizzle Studio
 bun run db:seed      # Seed database
-bun run db:seed:demo # Seed database, plus a week of sample trading data
+bun run db:seed:demo # Seed database, plus the configured days of sample trading data
 bun run db:reset     # Reset database
 
 bun test             # Bun tests against in-memory PGlite
@@ -284,7 +284,7 @@ Query results are fresh object identities on every refetch, and TanStack refetch
 
 ### Sample data
 
-`src/lib/demo-data/` generates a week of demo rows for one restaurant, marked with the `isDemo` column. Extend it whenever you add/change a feature or a table it should exercise.
+`src/lib/demo-data/` generates the configured days of demo rows for one restaurant, marked with the `isDemo` column. Extend it whenever you add/change a feature or a table it should exercise.
 
 ### Email
 

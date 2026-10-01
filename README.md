@@ -72,7 +72,7 @@ Start the development server:
 bun run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Use `bun run db:seed:demo` when you need one week of sample restaurant data.
+Open [http://localhost:3000](http://localhost:3000). Use `bun run db:seed:demo` when you need the configured days of sample restaurant data.
 
 ## Commands
 

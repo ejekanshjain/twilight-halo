@@ -18,13 +18,14 @@ import {
   DialogTitle,
   DialogTrigger
 } from '~/components/ui/dialog'
+import { DEMO_DAYS } from '~/lib/demo-data/content'
 import { toastActionError, toastSuccessMessage } from '~/lib/toast-message'
 
 /**
  * Owner-only controls for the sample dataset.
  *
  * Both actions are restaurant-scoped and reversible: generating adds another
- * week of sample trading, and deleting takes every generated row back out.
+ * configured days of sample trading, and deleting takes every generated row back out.
  */
 export function DemoDataSection({ restaurantId }: { restaurantId: string }) {
   const router = useRouter()
@@ -35,7 +36,7 @@ export function DemoDataSection({ restaurantId }: { restaurantId: string }) {
     {
       onSuccess: ({ data }) => {
         toastSuccessMessage(
-          `Added ${data?.orders ?? 0} orders and ${data?.invoices ?? 0} invoices across the last 7 days.`
+          `Added ${data?.orders ?? 0} orders and ${data?.invoices ?? 0} invoices across the last ${DEMO_DAYS} days.`
         )
         router.refresh()
       },
@@ -74,8 +75,8 @@ export function DemoDataSection({ restaurantId }: { restaurantId: string }) {
           <div>
             <h2 className="text-base font-semibold">Sample Data</h2>
             <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
-              Fill the last 7 days with sample orders, invoices, and payments so
-              you can try the dashboard and reports.
+              Fill the last {DEMO_DAYS} days with sample orders, invoices, and
+              payments so you can try the dashboard and reports.
             </p>
           </div>
         </div>
@@ -86,7 +87,7 @@ export function DemoDataSection({ restaurantId }: { restaurantId: string }) {
                 <p className="text-sm font-medium">Generate sample data</p>
                 <p className="text-muted-foreground mt-1 text-sm">
                   Uses your own tables, menu items, and add-ons. Generate again
-                  to add another week on top.
+                  to add another {DEMO_DAYS} days on top.
                 </p>
               </div>
               <Button
