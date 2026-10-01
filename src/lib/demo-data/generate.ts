@@ -74,7 +74,7 @@ import {
 import { createRandom, hashSeed, type Random } from './random'
 
 /**
- * Sample data generator: 30 days of plausible trading for one restaurant.
+ * Sample data generator: the configured days of plausible trading for one restaurant.
  *
  * Everything it writes carries `isDemo`, so `deleteDemoData` can take it all
  * back out. Nothing else in the platform reads that flag: a demo order is an
@@ -156,7 +156,7 @@ type DemoOrder = OrderForInvoice & {
 }
 
 /**
- * Write 30 days of sample data for `restaurantId`.
+ * Write the configured days of sample data for `restaurantId`.
  *
  * Runs entirely on the caller's transaction so the seed script and the settings
  * action share one code path. Each call appends another dataset; call
