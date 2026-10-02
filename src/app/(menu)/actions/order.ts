@@ -1,7 +1,7 @@
 'use server'
 
 import { createId } from '@paralleldrive/cuid2'
-import { and, asc, desc, eq, isNull } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import { db, DbTx } from '~/db'
 import {
@@ -167,22 +167,37 @@ export const createOrderAction = actionClient
           throw new AppError(AppErrorCode.NOT_FOUND, 'Table not found.')
         }
 
-        if (!cartItems?.length) {
-          throw new AppError(AppErrorCode.BAD_REQUEST, 'Your cart is empty.')
+        // The cart hides a line the guest can no longer order, and they cannot
+        // remove it. Drop those lines and place the rest. When none remain,
+        // the cart is empty.
+        const linesInCart = cartItems ?? []
+        const orderable = linesInCart.filter(
+          item => !item.error && item.quantity > 0
+        )
+        const droppedIds = linesInCart
+          .filter(item => item.error || item.quantity <= 0)
+          .map(item => item.id)
+
+        if (droppedIds.length > 0) {
+          await db
+            .delete(cartItemsTable)
+            .where(
+              and(
+                eq(cartItemsTable.cartId, cartId),
+                inArray(cartItemsTable.id, droppedIds)
+              )
+            )
         }
 
-        if (cartItems.some(item => item.error)) {
-          throw new AppError(
-            AppErrorCode.BAD_REQUEST,
-            'Some items in your cart are unavailable or mis-configured. Please review your cart before placing the order.'
-          )
+        if (!orderable.length) {
+          throw new AppError(AppErrorCode.BAD_REQUEST, 'Your cart is empty.')
         }
 
         await assertOrderQuota(restaurantId)
 
         // Loaded before the transaction: PGlite has one connection, and the
         // outer client deadlocks inside it.
-        const { lines, charges } = await buildCartOrder(restaurantId, cartItems)
+        const { lines, charges } = await buildCartOrder(restaurantId, orderable)
 
         const result = await db.transaction(async tx => {
           const sessionId = await getOrCreateActiveTableSession(tx, {

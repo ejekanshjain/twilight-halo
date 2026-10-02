@@ -19,7 +19,8 @@ import { db } from '~/db'
 import {
   cartItemsTable,
   menuItemsTable,
-  restaurantTableSessionsTable
+  restaurantTableSessionsTable,
+  salesOrdersTable
 } from '~/db/schema'
 import {
   asAnonymous,
@@ -182,7 +183,7 @@ describe('public menu ordering (guest checkout)', () => {
     expect(result?.data ?? null).toBeNull()
   })
 
-  test('cannot add inactive menu item; mid-cart unavailability blocks checkout', async () => {
+  test('a sold-out cart line is removed and does not place an empty order', async () => {
     const ws = await fx.workspace({
       plan: 'pro',
       restaurant: { enableOrdering: true }
@@ -216,9 +217,94 @@ describe('public menu ordering (guest checkout)', () => {
           customerName: 'Stale Cart',
           customerPhone: '9876543210'
         }),
-        'unavailable'
+        'empty'
       )
+
+      const after = await getCartItems({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id
+      })
+      expectData(after)
+      expect(after.data).toEqual([])
     })
+
+    const orders = await db
+      .select({ id: salesOrdersTable.id })
+      .from(salesOrdersTable)
+      .where(eq(salesOrdersTable.restaurantId, ws.restaurant.id))
+    expect(orders).toHaveLength(0)
+  })
+
+  test('checkout places the remaining items and drops a sold-out line', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant, {
+      itemName: 'Garlic Bread',
+      menuPrice: '80.00'
+    })
+    const [side] = await db
+      .insert(menuItemsTable)
+      .values({
+        restaurantId: ws.restaurant.id,
+        categoryId: ops.category.id,
+        name: 'Herb Rice',
+        status: 'active',
+        type: 'veg',
+        price: '40.00',
+        isAvailable: true,
+        isTaxable: false,
+        sortOrder: 1
+      })
+      .returning()
+    if (!side) throw new Error('Failed to create menu item')
+
+    const order = await asAnonymous(async () => {
+      await addToCart({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        itemId: ops.menuItem.id,
+        quantity: 1
+      })
+      await addToCart({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        itemId: side.id,
+        quantity: 2
+      })
+
+      await db
+        .update(menuItemsTable)
+        .set({ isAvailable: false })
+        .where(eq(menuItemsTable.id, ops.menuItem.id))
+
+      const placed = await createOrderAction({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        customerName: 'Partial Cart',
+        customerPhone: '9876543210'
+      })
+      expectData(placed)
+
+      const cart = await getCartItems({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id
+      })
+      expectData(cart)
+      expect(cart.data).toEqual([])
+
+      return placed
+    })
+
+    const detail = await asUser(ws.owner, () =>
+      getOrderByIdAction({
+        orderId: order.data.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(detail)
+    expect(detail.data.items.map(item => item.menuItemId)).toEqual([side.id])
   })
 
   test('monthly order quota blocks guest checkout', async () => {

@@ -422,7 +422,7 @@ describe('public menu add-ons (cart + checkout)', () => {
     expect(Number(detail.data.totalTax)).toBe(20)
   })
 
-  test('add-on becoming unavailable after cart marks the line and blocks checkout', async () => {
+  test('a cart line with an unavailable add-on is dropped and does not place an order', async () => {
     const ws = await fx.workspace({
       plan: 'pro',
       restaurant: { enableOrdering: true }
@@ -467,8 +467,15 @@ describe('public menu add-ons (cart + checkout)', () => {
           customerName: 'Stale Add-On',
           customerPhone: '9876543210'
         }),
-        'unavailable'
+        'empty'
       )
+
+      const after = await getCartItems({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id
+      })
+      expectData(after)
+      expect(after.data).toEqual([])
     })
   })
 

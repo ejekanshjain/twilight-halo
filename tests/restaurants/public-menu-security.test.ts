@@ -704,7 +704,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
     })
   })
 
-  test('menu item status draft or archived mid-cart marks error and blocks checkout', async () => {
+  test('draft or archived cart line is dropped and does not place an order', async () => {
     const ws = await fx.workspace({
       plan: 'pro',
       restaurant: { enableOrdering: true }
@@ -738,8 +738,15 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
           customerName: 'Draft Item',
           customerPhone: '9876543210'
         }),
-        'unavailable'
+        'empty'
       )
+
+      const after = await getCartItems({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id
+      })
+      expectData(after)
+      expect(after.data).toEqual([])
     })
 
     // Restore for archived path in a fresh jar
@@ -775,8 +782,15 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
           customerName: 'Archived Item',
           customerPhone: '9876543210'
         }),
-        'unavailable'
+        'empty'
       )
+
+      const after = await getCartItems({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id
+      })
+      expectData(after)
+      expect(after.data).toEqual([])
     })
   })
 

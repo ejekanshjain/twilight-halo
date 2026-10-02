@@ -361,7 +361,7 @@ describe('order totals at the currency scale', () => {
     const optionId = group!.options[0]!.id
 
     // The price turns sub-scale after the guest added the item, so the cart
-    // read flags the line and checkout refuses it.
+    // read flags the line. Checkout drops it instead of rounding it into an order.
     const order = await asAnonymous(async () => {
       const added = await addToCart({
         restaurantId: ws.restaurant.id,
@@ -381,14 +381,21 @@ describe('order totals at the currency scale', () => {
       })
       expectData(cart)
       expect(cart.data![0]!.error).toBe(true)
-      return createOrderAction({
+      const placed = await createOrderAction({
         restaurantId: ws.restaurant.id,
         tableId: ops.table.id,
         customerName: 'Guest',
         customerPhone: '9876543210'
       })
+      const after = await getCartItems({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id
+      })
+      expectData(after)
+      expect(after.data).toEqual([])
+      return placed
     })
-    expectServerError(order, 'mis-configured')
+    expectServerError(order, 'empty')
 
     // A fresh add fails at once with the specific reason.
     const added = await asAnonymous(() =>

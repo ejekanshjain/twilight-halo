@@ -52,7 +52,8 @@ export const getCartItems = actionClient
  * restaurant adds to guest orders, tax, and total.
  *
  * Runs the same pricing checkout does. Returns null when there is nothing to
- * price, and leaves out items that cannot be ordered, as checkout refuses them.
+ * price, and leaves out items that cannot be ordered. Checkout skips those
+ * lines and removes them from the cart.
  */
 export const getCartTotalsAction = actionClient
   .inputSchema(
