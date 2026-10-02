@@ -169,10 +169,13 @@ export const upsertMenuItemAction = authActionClient
 
       const isTaxable = data.isTaxable && !!taxClassId
 
+      const { compareAtPrice, ...itemFields } = data
       const menuItemData = {
-        ...data,
+        ...itemFields,
         price: data.price,
-        compareAtPrice: data.compareAtPrice || null,
+        ...(id && compareAtPrice === undefined
+          ? {}
+          : { compareAtPrice: compareAtPrice || null }),
         categoryId,
         description: data.description || null,
         isTaxable,
@@ -539,6 +542,7 @@ export const getMenuItemsAction = authActionClient
             name: menuItemsTable.name,
             description: menuItemsTable.description,
             price: menuItemsTable.price,
+            compareAtPrice: menuItemsTable.compareAtPrice,
             type: menuItemsTable.type,
             status: menuItemsTable.status,
             isAvailable: menuItemsTable.isAvailable,

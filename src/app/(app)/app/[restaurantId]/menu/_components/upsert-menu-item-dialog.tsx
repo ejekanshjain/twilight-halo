@@ -109,6 +109,9 @@ export function UpsertMenuItemDialog({
       name: item?.name || '',
       description: item?.description || '',
       price: item?.price ? moneyString(item.price, digits) : '',
+      compareAtPrice: item?.compareAtPrice
+        ? moneyString(item.compareAtPrice, digits)
+        : '',
       type: (item?.type as any) || 'veg',
       status: (item?.status as any) || 'draft',
       categoryId: item?.categoryId || '',
@@ -143,6 +146,9 @@ export function UpsertMenuItemDialog({
       name: item?.name || '',
       description: item?.description || '',
       price: item?.price ? moneyString(item.price, digits) : '',
+      compareAtPrice: item?.compareAtPrice
+        ? moneyString(item.compareAtPrice, digits)
+        : '',
       type: (item?.type as any) || 'veg',
       status: (item?.status as any) || 'draft',
       categoryId: item?.categoryId || '',
@@ -330,6 +336,29 @@ export function UpsertMenuItemDialog({
                 </FieldDescription>
                 <FieldError
                   errors={[errors.price]}
+                  className="mt-1.5 text-[13px]"
+                />
+              </FieldContent>
+            </Field>
+
+            <Field orientation="vertical">
+              <FieldContent>
+                <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
+                  Compare-at Price ({currencyCode})
+                </FieldTitle>
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  step={moneyInputStep(currencyCode)}
+                  {...register('compareAtPrice')}
+                  aria-invalid={!!errors.compareAtPrice}
+                />
+                <FieldDescription className="mt-1.5 text-[12px]">
+                  Guests see this crossed out next to the selling price. Leave
+                  it blank to show the selling price only.
+                </FieldDescription>
+                <FieldError
+                  errors={[errors.compareAtPrice]}
                   className="mt-1.5 text-[13px]"
                 />
               </FieldContent>

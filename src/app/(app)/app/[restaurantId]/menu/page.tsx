@@ -53,6 +53,7 @@ type MenuItem = {
   name: string
   description: string | null
   price: string
+  compareAtPrice: string | null
   type: 'veg' | 'non_veg' | 'egg' | 'vegan'
   status: 'draft' | 'active' | 'archived'
   isAvailable: boolean
@@ -222,7 +223,16 @@ export default function MenuPage() {
       header: 'Price',
       enableSorting: true,
       cell: ({ row }) => (
-        <span>{formatCurrency(currencyCode, row.original.price)}</span>
+        <span className="inline-flex items-baseline gap-2 whitespace-nowrap">
+          <span className="tabular-nums">
+            {formatCurrency(currencyCode, row.original.price)}
+          </span>
+          {row.original.compareAtPrice ? (
+            <span className="text-muted-foreground text-xs tabular-nums line-through">
+              {formatCurrency(currencyCode, row.original.compareAtPrice)}
+            </span>
+          ) : null}
+        </span>
       )
     },
     {

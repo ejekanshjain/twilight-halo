@@ -386,6 +386,85 @@ describe('menu items', () => {
     expect(Number(ok.data.compareAtPrice)).toBe(250)
   })
 
+  test('editing a menu item keeps, replaces, and clears its compare-at price', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const fields = {
+      restaurantId: ws.restaurant.id,
+      name: 'Garlic Bread',
+      status: 'draft' as const,
+      type: 'veg' as const,
+      price: '200',
+      isAvailable: true,
+      isFeatured: false,
+      sortOrder: 0,
+      isTaxable: false,
+      imageUrls: [] as string[]
+    }
+
+    const created = await asUser(ws.owner, () =>
+      upsertMenuItemAction({ ...fields, compareAtPrice: '250' })
+    )
+    expectData(created)
+    expect(Number(created.data.compareAtPrice)).toBe(250)
+
+    const kept = await asUser(ws.owner, () =>
+      upsertMenuItemAction({
+        ...fields,
+        id: created.data.id,
+        name: 'Herb Bread'
+      })
+    )
+    expectData(kept)
+    expect(kept.data.name).toBe('Herb Bread')
+    expect(Number(kept.data.compareAtPrice)).toBe(250)
+
+    const listed = await asUser(ws.owner, () =>
+      getMenuItemsAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 10
+      })
+    )
+    expectData(listed)
+    const keptRow = listed.data[0].find(item => item.id === created.data.id)
+    expect(keptRow).toBeTruthy()
+    expect(Number(keptRow!.compareAtPrice)).toBe(250)
+
+    const replaced = await asUser(ws.owner, () =>
+      upsertMenuItemAction({
+        ...fields,
+        id: created.data.id,
+        compareAtPrice: '300'
+      })
+    )
+    expectData(replaced)
+    expect(Number(replaced.data.compareAtPrice)).toBe(300)
+
+    const cleared = await asUser(ws.owner, () =>
+      upsertMenuItemAction({
+        ...fields,
+        id: created.data.id,
+        compareAtPrice: ''
+      })
+    )
+    expectData(cleared)
+    expect(cleared.data.compareAtPrice).toBeNull()
+
+    const clearedList = await asUser(ws.owner, () =>
+      getMenuItemsAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 10
+      })
+    )
+    expectData(clearedList)
+    const clearedRow = clearedList.data[0].find(
+      item => item.id === created.data.id
+    )
+    expect(clearedRow).toBeTruthy()
+    expect(clearedRow!.compareAtPrice).toBeNull()
+  })
+
   test('owner can update and delete menu item', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
     const ops = await fx.ops(ws.restaurant)
