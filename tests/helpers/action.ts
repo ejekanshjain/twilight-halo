@@ -1,4 +1,5 @@
 import { expect } from 'bun:test'
+import { DEFAULT_SERVER_ERROR_MESSAGE } from 'next-safe-action'
 import { moneyString } from '~/lib/money'
 
 type ActionResult = {
@@ -6,8 +7,6 @@ type ActionResult = {
   serverError?: string
   validationErrors?: unknown
 }
-
-const MASKED = 'something went wrong while executing the operation.'
 
 export function expectData<T>(
   result: ActionResult | undefined
@@ -41,10 +40,13 @@ export function expectValidationError(result: ActionResult | undefined) {
   return result.validationErrors
 }
 
+const MASKED = DEFAULT_SERVER_ERROR_MESSAGE.toLowerCase()
+
 /**
- * Action failed with a serverError.
- * next-safe-action can mask thrown Error messages as a generic string.
- * In that case, this helper only asserts that a failure occurred.
+ * Assert the action failed.
+ *
+ * Pass a phrase or pattern when the refusal text matters. The generic
+ * mask fails this check, because that mask means the action crashed.
  */
 export function expectServerError(
   result: ActionResult | undefined,
@@ -55,19 +57,29 @@ export function expectServerError(
       `Expected serverError, got: ${JSON.stringify(result ?? null)}`
     )
   }
-  if (
-    messageIncludes &&
-    result.serverError.toLowerCase() !== MASKED.toLowerCase()
-  ) {
-    if (typeof messageIncludes === 'string') {
-      expect(result.serverError.toLowerCase()).toContain(
-        messageIncludes.toLowerCase()
-      )
-    } else {
-      expect(result.serverError).toMatch(messageIncludes)
-    }
+  if (result.serverError.toLowerCase() === MASKED) {
+    const expected =
+      messageIncludes === undefined
+        ? 'The server returned its generic error.'
+        : `Expected a refusal mentioning ${expectedLabel(messageIncludes)}.`
+    throw new Error(
+      `${expected} The action crashed, so this check does not pass.`
+    )
+  }
+  if (typeof messageIncludes === 'string') {
+    expect(result.serverError.toLowerCase()).toContain(
+      messageIncludes.toLowerCase()
+    )
+  } else if (messageIncludes) {
+    expect(result.serverError).toMatch(messageIncludes)
   }
   return result.serverError
+}
+
+function expectedLabel(messageIncludes: string | RegExp) {
+  return typeof messageIncludes === 'string'
+    ? `"${messageIncludes}"`
+    : String(messageIncludes)
 }
 
 /**
