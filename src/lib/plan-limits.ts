@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, count, eq, gte, inArray, lt, sum } from 'drizzle-orm'
+import { and, count, desc, eq, gte, inArray, lt, sum } from 'drizzle-orm'
 import { cache } from 'react'
 import { db } from '~/db'
 import {
@@ -32,6 +32,7 @@ const getRestaurantPlan = async (restaurantId: string) => {
       eq(subscriptionsTable.restaurantId, restaurantId),
       activePlanAssignmentWhere()
     ),
+    orderBy: [desc(subscriptionsTable.startedAt)],
     with: {
       plan: true
     }
@@ -46,7 +47,12 @@ const getTableCount = async (restaurantId: string) => {
   const [row] = await db
     .select({ count: count() })
     .from(restaurantTablesTable)
-    .where(eq(restaurantTablesTable.restaurantId, restaurantId))
+    .where(
+      and(
+        eq(restaurantTablesTable.restaurantId, restaurantId),
+        eq(restaurantTablesTable.isActive, true)
+      )
+    )
   return row?.count || 0
 }
 

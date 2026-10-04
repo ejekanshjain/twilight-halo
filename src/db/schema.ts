@@ -330,7 +330,10 @@ export const subscriptionsTable = pgTable(
   table => [
     index().on(table.restaurantId),
     index().on(table.restaurantId, table.endsAt),
-    index().on(table.planId)
+    index().on(table.planId),
+    uniqueIndex('subscriptions_one_open_ended_per_restaurant_idx')
+      .on(table.restaurantId)
+      .where(sql`${table.endsAt} IS NULL`)
   ]
 )
 

@@ -33,6 +33,76 @@ describe('plan quotas', () => {
     )
   })
 
+  test('inactive tables do not consume the table quota', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    await fx.updatePlan(ws.plan.id, { maxTables: 1 })
+    const ops = await fx.ops(ws.restaurant)
+
+    expectData(
+      await asUser(ws.owner, () =>
+        upsertTableAction({
+          id: ops.table.id,
+          restaurantId: ws.restaurant.id,
+          name: ops.table.name,
+          capacity: ops.table.capacity ?? 2,
+          isActive: false
+        })
+      )
+    )
+
+    expectData(
+      await asUser(ws.owner, () =>
+        upsertTableAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Replacement',
+          capacity: 4,
+          isActive: true
+        })
+      )
+    )
+  })
+
+  test('reactivating a table is refused when the plan is already full', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    await fx.updatePlan(ws.plan.id, { maxTables: 1 })
+    const ops = await fx.ops(ws.restaurant)
+
+    expectData(
+      await asUser(ws.owner, () =>
+        upsertTableAction({
+          id: ops.table.id,
+          restaurantId: ws.restaurant.id,
+          name: ops.table.name,
+          capacity: ops.table.capacity ?? 2,
+          isActive: false
+        })
+      )
+    )
+
+    const replacement = await asUser(ws.owner, () =>
+      upsertTableAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Replacement',
+        capacity: 4,
+        isActive: true
+      })
+    )
+    expectData(replacement)
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        upsertTableAction({
+          id: ops.table.id,
+          restaurantId: ws.restaurant.id,
+          name: ops.table.name,
+          capacity: ops.table.capacity ?? 2,
+          isActive: true
+        })
+      ),
+      'tables'
+    )
+  })
+
   test('menu item quota blocks creating more items than plan allows', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
     await fx.updatePlan(ws.plan.id, { maxMenuItems: 1 })

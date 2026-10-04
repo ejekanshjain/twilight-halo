@@ -66,6 +66,24 @@ export const upsertTableAction = authActionClient
         }
 
         if (id) {
+          const existing = await db.query.restaurantTablesTable.findFirst({
+            where: and(
+              eq(restaurantTablesTable.id, id),
+              eq(restaurantTablesTable.restaurantId, data.restaurantId)
+            ),
+            columns: { id: true, isActive: true }
+          })
+          if (!existing) {
+            throw new AppError(
+              AppErrorCode.NOT_FOUND,
+              'Table not found or failed to update.'
+            )
+          }
+
+          if (data.isActive && !existing.isActive) {
+            await assertTableQuota(data.restaurantId)
+          }
+
           try {
             const [updated] = await db
               .update(restaurantTablesTable)
@@ -97,7 +115,9 @@ export const upsertTableAction = authActionClient
           }
         }
 
-        await assertTableQuota(data.restaurantId)
+        if (data.isActive) {
+          await assertTableQuota(data.restaurantId)
+        }
 
         try {
           const [inserted] = await db

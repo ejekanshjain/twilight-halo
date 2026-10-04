@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test'
+import { and, eq } from 'drizzle-orm'
 import { getPlans } from '~/app/(admin)/actions/plans'
 import {
   assignRestaurantPlan,
@@ -8,7 +9,20 @@ import {
   getRestaurants
 } from '~/app/(admin)/actions/restaurants'
 import { getRestaurantSettingsAction } from '~/app/(app)/actions/restaurants'
+import { db } from '~/db'
+import { subscriptionsTable } from '~/db/schema'
+import { activePlanAssignmentWhere } from '~/lib/plan-assignments'
 import { asUser, expectData, expectServerError, Fixtures } from '../helpers'
+
+async function activeAssignments(restaurantId: string) {
+  return db.query.subscriptionsTable.findMany({
+    where: and(
+      eq(subscriptionsTable.restaurantId, restaurantId),
+      activePlanAssignmentWhere()
+    ),
+    columns: { id: true, planId: true }
+  })
+}
 
 describe('admin restaurants & plans', () => {
   const fx = new Fixtures()
@@ -139,6 +153,78 @@ describe('admin restaurants & plans', () => {
       'not available'
     )
   })
+
+  test('assigning over an empty restaurant leaves a single active plan', async () => {
+    const admin = await fx.platformUser('admin')
+    const ws = await fx.workspace({ plan: 'pro' })
+    const other = await fx.workspace({ plan: 'ultimate' })
+
+    await db
+      .delete(subscriptionsTable)
+      .where(eq(subscriptionsTable.restaurantId, ws.restaurant.id))
+
+    expectData(
+      await asUser(admin, () =>
+        assignRestaurantPlan({
+          restaurantId: ws.restaurant.id,
+          planId: other.plan.id
+        })
+      )
+    )
+
+    const active = await activeAssignments(ws.restaurant.id)
+    expect(active).toHaveLength(1)
+    expect(active[0]?.planId).toBe(other.plan.id)
+  })
+
+  // True concurrency needs real Postgres; PGlite is single-connection.
+  test.skipIf(process.env.TEST_DATABASE !== 'postgres')(
+    'concurrent plan assignments leave exactly one active plan',
+    async () => {
+      const adminA = await fx.platformUser('admin')
+      const adminB = await fx.platformUser('admin')
+      const ws = await fx.workspace({ plan: 'pro' })
+      const other = await fx.workspace({ plan: 'ultimate' })
+
+      await db
+        .delete(subscriptionsTable)
+        .where(eq(subscriptionsTable.restaurantId, ws.restaurant.id))
+
+      const [first, second] = await Promise.all([
+        asUser(adminA, () =>
+          assignRestaurantPlan({
+            restaurantId: ws.restaurant.id,
+            planId: ws.plan.id
+          })
+        ),
+        asUser(adminB, () =>
+          assignRestaurantPlan({
+            restaurantId: ws.restaurant.id,
+            planId: other.plan.id
+          })
+        )
+      ])
+
+      expectData(first)
+      expectData(second)
+
+      const active = await activeAssignments(ws.restaurant.id)
+      expect(active).toHaveLength(1)
+      const activePlanId = active[0]!.planId
+      expect([ws.plan.id, other.plan.id]).toContain(activePlanId)
+
+      const listed = await asUser(adminA, () =>
+        getRestaurants({
+          page: 1,
+          limit: 20,
+          search: ws.restaurant.slug
+        })
+      )
+      expectData(listed)
+      const row = listed.data[0].find(r => r.id === ws.restaurant.id)
+      expect(row?.plan?.id).toBe(activePlanId)
+    }
+  )
 
   test('admin can load distinct cities and countries', async () => {
     const admin = await fx.platformUser('admin')

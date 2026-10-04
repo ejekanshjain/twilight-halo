@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { getRestaurantQuotaUsage } from '~/app/(app)/actions/dashboard'
+import { upsertTableAction } from '~/app/(app)/actions/tables'
 import {
   menuCategoryLimit,
   UNLIMITED,
@@ -71,6 +72,30 @@ describe('plan quota usage', () => {
     expect(storage.unit).toBe('bytes')
     expect(storage.used).toBe(0)
     expect(storage.limit).toBe(500 * 1024 * 1024)
+  })
+
+  test('inactive tables are omitted from the tables usage count', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    await fx.updatePlan(ws.plan.id, { maxTables: 10 })
+    const ops = await fx.ops(ws.restaurant)
+
+    expectData(
+      await asUser(ws.owner, () =>
+        upsertTableAction({
+          id: ops.table.id,
+          restaurantId: ws.restaurant.id,
+          name: ops.table.name,
+          capacity: ops.table.capacity ?? 4,
+          isActive: false
+        })
+      )
+    )
+
+    const result = await asUser(ws.owner, () =>
+      getRestaurantQuotaUsage({ restaurantId: ws.restaurant.id })
+    )
+    expectData<Usage>(result)
+    expect(metric(result.data, 'tables').used).toBe(0)
   })
 
   test('carries the unlimited sentinel through untouched', async () => {

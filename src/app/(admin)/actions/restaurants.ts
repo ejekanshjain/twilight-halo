@@ -79,6 +79,7 @@ export const getRestaurants = adminActionClient
             with: {
               subscriptions: {
                 where: activePlanAssignmentWhere(),
+                orderBy: [desc(subscriptionsTable.startedAt)],
                 limit: 1,
                 columns: {},
                 with: {
@@ -190,22 +191,25 @@ export const assignRestaurantPlan = adminActionClient
           }
         }
 
-        const restaurant = await db.query.restaurantsTable.findFirst({
-          where: eq(restaurantsTable.id, restaurantId),
-          columns: { id: true }
-        })
-
-        if (!restaurant) {
-          throw new AppError(AppErrorCode.NOT_FOUND, 'Restaurant not found.')
-        }
-
         return await db.transaction(async tx => {
+          const [restaurant] = await tx
+            .select({ id: restaurantsTable.id })
+            .from(restaurantsTable)
+            .where(eq(restaurantsTable.id, restaurantId))
+            .for('update')
+            .limit(1)
+
+          if (!restaurant) {
+            throw new AppError(AppErrorCode.NOT_FOUND, 'Restaurant not found.')
+          }
+
           const currentAssignment = await tx.query.subscriptionsTable.findFirst(
             {
               where: and(
                 eq(subscriptionsTable.restaurantId, restaurantId),
                 activePlanAssignmentWhere()
               ),
+              orderBy: [desc(subscriptionsTable.startedAt)],
               columns: { planId: true }
             }
           )
