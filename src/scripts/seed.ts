@@ -1051,11 +1051,11 @@ export async function seedDatabase(
       {
         id: menuItem5Id,
         restaurantId: restaurant1Id,
-        name: 'Pepperoni Pizza',
+        name: 'Spinach and Ricotta Pizza',
         status: 'active',
-        type: 'non_veg',
+        type: 'veg',
         categoryId: menuCategory2Id,
-        description: 'Pizza topped with pepperoni slices',
+        description: 'Creamy spinach and ricotta on a tomato base',
         price: '14.99',
         compareAtPrice: '16.99',
         sortOrder: 1,
@@ -1065,11 +1065,11 @@ export async function seedDatabase(
       {
         id: menuItem6Id,
         restaurantId: restaurant1Id,
-        name: 'BBQ Chicken Pizza',
+        name: 'Veggie Supreme Pizza',
         status: 'active',
-        type: 'non_veg',
+        type: 'veg',
         categoryId: menuCategory2Id,
-        description: 'BBQ sauce, chicken, onions, and mozzarella',
+        description: 'Peppers, olives, onions, and mozzarella',
         price: '16.49',
         sortOrder: 2,
         isTaxable: true,
@@ -1493,13 +1493,13 @@ export async function seedDatabase(
         menuItemId: menuItem5Id,
         sourceUrl:
           'https://images.unsplash.com/photo-1692737580547-b45bb4a02356',
-        altText: 'Pepperoni Pizza'
+        altText: 'Spinach and Ricotta Pizza'
       },
       {
         menuItemId: menuItem6Id,
         sourceUrl:
           'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38',
-        altText: 'BBQ Chicken Pizza'
+        altText: 'Veggie Supreme Pizza'
       },
       {
         menuItemId: menuItem7Id,

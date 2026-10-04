@@ -10,7 +10,9 @@ describe('escapeLikePattern', () => {
   })
 
   test('leaves ordinary search text unchanged', () => {
-    expect(escapeLikePattern('Butter Chicken')).toBe('Butter Chicken')
+    expect(escapeLikePattern('Paneer Butter Masala')).toBe(
+      'Paneer Butter Masala'
+    )
   })
 })
 

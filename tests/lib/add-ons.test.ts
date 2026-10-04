@@ -38,7 +38,7 @@ const toppingsGroup = group({
   addOns: [
     { id: 'opt_cheese', name: 'Cheese', price: '20', isAvailable: true },
     { id: 'opt_olive', name: 'Olives', price: '15', isAvailable: true },
-    { id: 'opt_ham', name: 'Ham', price: '25', isAvailable: true }
+    { id: 'opt_jalapeno', name: 'Jalapeños', price: '25', isAvailable: true }
   ]
 })
 
@@ -91,7 +91,7 @@ describe('resolveAddOnSelection', () => {
   test('rejects above maxSelections', () => {
     const result = resolve(
       [sizeGroup, toppingsGroup],
-      ['opt_s', 'opt_cheese', 'opt_olive', 'opt_ham']
+      ['opt_s', 'opt_cheese', 'opt_olive', 'opt_jalapeno']
     )
     expect(result.valid).toBe(false)
     if (result.valid) return

@@ -43,7 +43,7 @@ describe('public menu add-ons (cart + checkout)', () => {
         maxSelections: 1,
         options: [
           { name: 'Tofu', price: '0' },
-          { name: 'Chicken', price: '40' }
+          { name: 'Paneer', price: '40' }
         ]
       }
     ])
@@ -315,13 +315,13 @@ describe('public menu add-ons (cart + checkout)', () => {
         name: 'Extras',
         maxSelections: 2,
         options: [
-          { name: 'Egg', price: '20' },
+          { name: 'Corn', price: '20' },
           { name: 'Avocado', price: '35' }
         ]
       }
     ])
     const large = groups[0]!.options.find(o => o.name === 'Large')!
-    const egg = groups[1]!.options.find(o => o.name === 'Egg')!
+    const corn = groups[1]!.options.find(o => o.name === 'Corn')!
 
     const order = await asAnonymous(async () => {
       await addToCart({
@@ -329,7 +329,7 @@ describe('public menu add-ons (cart + checkout)', () => {
         tableId: ops.table.id,
         itemId: ops.menuItem.id,
         quantity: 2,
-        addOnIds: [large.id, egg.id]
+        addOnIds: [large.id, corn.id]
       })
       return createOrderAction({
         restaurantId: ws.restaurant.id,
@@ -353,7 +353,7 @@ describe('public menu add-ons (cart + checkout)', () => {
     expect(detail.data.items[0]!.quantity).toBe(2)
     expect(detail.data.items[0]!.addOns).toHaveLength(2)
     expect(detail.data.items[0]!.addOns.map(a => a.addOnName).sort()).toEqual([
-      'Egg',
+      'Corn',
       'Large'
     ])
     expect(

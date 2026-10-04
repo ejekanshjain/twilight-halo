@@ -241,8 +241,8 @@ describe('countries', () => {
           postalCode: '100-0001',
           menuItems: [
             {
-              name: 'Ramen',
-              type: 'non_veg',
+              name: 'Vegetable Ramen',
+              type: 'veg',
               category: { name: 'Bowls' },
               price: '100.5'
             }
@@ -258,8 +258,8 @@ describe('countries', () => {
         postalCode: '13001',
         menuItems: [
           {
-            name: 'Machboos',
-            type: 'non_veg',
+            name: 'Hummus Plate',
+            type: 'veg',
             category: { name: 'Mains' },
             price: '1.250'
           }

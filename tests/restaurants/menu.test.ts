@@ -238,9 +238,9 @@ describe('menu items', () => {
     const item = await asUser(ws.owner, () =>
       upsertMenuItemAction({
         restaurantId: ws.restaurant.id,
-        name: 'Butter Chicken',
+        name: 'Paneer Butter Masala',
         status: 'active',
-        type: 'non_veg',
+        type: 'veg',
         categoryId: cat.data.id,
         price: '250',
         isAvailable: true,
@@ -251,7 +251,7 @@ describe('menu items', () => {
       })
     )
     expectData(item)
-    expect(item.data.name).toBe('Butter Chicken')
+    expect(item.data.name).toBe('Paneer Butter Masala')
     expect(Number(item.data.price)).toBe(250)
 
     const list = await asUser(ws.staff, () =>
@@ -262,7 +262,7 @@ describe('menu items', () => {
       })
     )
     expectData(list)
-    expect(list.data[0].some(i => i.name === 'Butter Chicken')).toBe(true)
+    expect(list.data[0].some(i => i.name === 'Paneer Butter Masala')).toBe(true)
   })
 
   test('staff cannot create menu items', async () => {
