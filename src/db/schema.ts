@@ -483,6 +483,7 @@ export const taxRatesTable = pgTable(
   },
   table => [
     index().on(table.taxClassId),
+    unique().on(table.taxClassId, table.name),
     nonNegativeCheck('tax_rates_rate_non_negative', [
       table.rate,
       table.priority
