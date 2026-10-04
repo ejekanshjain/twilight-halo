@@ -60,7 +60,7 @@ type InvitationRow = {
   id: string
   email: string
   role: 'owner' | 'admin' | 'staff'
-  status: 'pending' | 'accepted' | 'revoked' | 'expired'
+  status: 'pending' | 'accepted' | 'revoked' | 'expired' | 'declined'
   expiresAt: Date
   acceptedAt: Date | null
   createdAt: Date
@@ -87,6 +87,7 @@ const statusColor = (status: InvitationRow['status']) => {
       return 'bg-success/15 text-success'
     case 'revoked':
     case 'expired':
+    case 'declined':
     default:
       return 'bg-destructive/15 text-destructive'
   }
@@ -251,7 +252,8 @@ export function MembersContent({ restaurantId }: { restaurantId: string }) {
         { label: 'Pending', value: 'pending' },
         { label: 'Accepted', value: 'accepted' },
         { label: 'Revoked', value: 'revoked' },
-        { label: 'Expired', value: 'expired' }
+        { label: 'Expired', value: 'expired' },
+        { label: 'Declined', value: 'declined' }
       ]
     }
   ]

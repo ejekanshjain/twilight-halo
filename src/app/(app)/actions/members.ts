@@ -427,6 +427,12 @@ export const resendInvitationAction = authActionClient
             'This invitation was revoked. Create a new invitation if you want to invite this person again.'
           )
         }
+        if (invitation.status === 'declined') {
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            'This invitation was declined. Create a new invitation if you want to invite this person again.'
+          )
+        }
         if (invitation.status === 'expired') {
           throw new AppError(
             AppErrorCode.BAD_REQUEST,
@@ -707,7 +713,8 @@ export const getInvitationByTokenAction = authActionClient
           }
         }
 
-        let status: 'pending' | 'accepted' | 'revoked' | 'expired' =
+        let status:
+          'pending' | 'accepted' | 'revoked' | 'expired' | 'declined' =
           invitation.status
         if (
           status === 'pending' &&
@@ -758,6 +765,13 @@ export const acceptInvitationAction = authActionClient
           throw new AppError(
             AppErrorCode.BAD_REQUEST,
             'This invitation has been revoked.'
+          )
+        }
+
+        if (invitation.status === 'declined') {
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            'This invitation has been declined.'
           )
         }
 
@@ -830,6 +844,82 @@ export const acceptInvitationAction = authActionClient
         return {
           restaurantId: invitation.restaurantId
         }
+      }
+    )
+  )
+
+export const declineInvitationAction = authActionClient
+  .inputSchema(z.object({ token: stringValidation }))
+  .action(
+    withWideEvent(
+      'declineInvitationAction',
+      async ({ parsedInput: { token }, ctx: { user } }) => {
+        const invitation = await db.query.restaurantInvitationsTable.findFirst({
+          where: eq(restaurantInvitationsTable.token, token)
+        })
+
+        if (!invitation) {
+          throw new AppError(AppErrorCode.NOT_FOUND, 'Invitation not found.')
+        }
+
+        if (user.email.toLowerCase() !== invitation.email.toLowerCase()) {
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            'This invitation was sent to a different email address. Please sign in with that email.'
+          )
+        }
+
+        if (invitation.status === 'accepted') {
+          throw new AppError(
+            AppErrorCode.CONFLICT,
+            'This invitation has already been accepted.'
+          )
+        }
+
+        if (invitation.status === 'revoked') {
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            'This invitation has been revoked.'
+          )
+        }
+
+        if (invitation.status === 'declined') {
+          return { restaurantId: invitation.restaurantId }
+        }
+
+        if (
+          invitation.status === 'expired' ||
+          invitation.expiresAt.getTime() <= Date.now()
+        ) {
+          await db
+            .update(restaurantInvitationsTable)
+            .set({ status: 'expired' })
+            .where(eq(restaurantInvitationsTable.id, invitation.id))
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            'This invitation has expired.'
+          )
+        }
+
+        const [updated] = await db
+          .update(restaurantInvitationsTable)
+          .set({ status: 'declined' })
+          .where(
+            and(
+              eq(restaurantInvitationsTable.id, invitation.id),
+              eq(restaurantInvitationsTable.status, 'pending')
+            )
+          )
+          .returning()
+
+        if (!updated) {
+          throw new AppError(
+            AppErrorCode.CONFLICT,
+            'This invitation is no longer pending.'
+          )
+        }
+
+        return { restaurantId: invitation.restaurantId }
       }
     )
   )

@@ -202,7 +202,7 @@ export function SupportTicketsTable({
             cell: ({ row }: { row: { original: SupportTicket } }) =>
               row.original.restaurantId ? (
                 <Link
-                  href={`/admin/restaurants/${row.original.restaurantId}`}
+                  href={`/admin/restaurants?search=${encodeURIComponent(row.original.restaurantName || '')}`}
                   className="text-primary line-clamp-1 text-sm hover:underline"
                 >
                   {row.original.restaurantName || 'Unknown'}

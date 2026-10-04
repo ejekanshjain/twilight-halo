@@ -4,6 +4,7 @@ import {
   acceptInvitationAction,
   cancelInvitationAction,
   changeMemberRoleAction,
+  declineInvitationAction,
   getInvitationByTokenAction,
   getInvitationsAction,
   getMembersAction,
@@ -389,6 +390,113 @@ describe('members', () => {
         acceptInvitationAction({ token: invited.data.token })
       ),
       'revoked'
+    )
+  })
+
+  test('invitee can decline a pending invitation', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const inviteeWs = await fx.workspace({ plan: 'pro' })
+
+    const invited = await asUser(ws.owner, () =>
+      inviteMemberAction({
+        restaurantId: ws.restaurant.id,
+        email: inviteeWs.owner.email,
+        role: 'staff'
+      })
+    )
+    expectData(invited)
+
+    const declined = await asUser(inviteeWs.owner, () =>
+      declineInvitationAction({ token: invited.data.token })
+    )
+    expectData(declined)
+    expect(declined.data.restaurantId).toBe(ws.restaurant.id)
+
+    const byToken = await asUser(inviteeWs.owner, () =>
+      getInvitationByTokenAction({ token: invited.data.token })
+    )
+    expectData(byToken)
+    expect(byToken.data.ok).toBe(true)
+    if (byToken.data.ok) {
+      expect(byToken.data.invitation.status).toBe('declined')
+    }
+
+    expectServerError(
+      await asUser(inviteeWs.owner, () =>
+        acceptInvitationAction({ token: invited.data.token })
+      ),
+      'declined'
+    )
+
+    const membership = await getMembership(ws.restaurant.id, inviteeWs.owner.id)
+    expect(membership).toBeUndefined()
+
+    // Declining frees the email so the restaurant can invite again
+    const reinvited = await asUser(ws.owner, () =>
+      inviteMemberAction({
+        restaurantId: ws.restaurant.id,
+        email: inviteeWs.owner.email,
+        role: 'staff'
+      })
+    )
+    expectData(reinvited)
+    expect(reinvited.data.id).not.toBe(invited.data.id)
+    expect(reinvited.data.status).toBe('pending')
+  })
+
+  test('wrong account cannot decline an invitation', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const inviteeWs = await fx.workspace({ plan: 'pro' })
+
+    const invited = await asUser(ws.owner, () =>
+      inviteMemberAction({
+        restaurantId: ws.restaurant.id,
+        email: inviteeWs.owner.email,
+        role: 'staff'
+      })
+    )
+    expectData(invited)
+
+    expectServerError(
+      await asUser(ws.admin, () =>
+        declineInvitationAction({ token: invited.data.token })
+      ),
+      'different email'
+    )
+
+    const row = await db.query.restaurantInvitationsTable.findFirst({
+      where: eq(restaurantInvitationsTable.id, invited.data.id)
+    })
+    expect(row?.status).toBe('pending')
+  })
+
+  test('declined invitation cannot be resent', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const inviteeWs = await fx.workspace({ plan: 'pro' })
+
+    const invited = await asUser(ws.owner, () =>
+      inviteMemberAction({
+        restaurantId: ws.restaurant.id,
+        email: inviteeWs.owner.email,
+        role: 'staff'
+      })
+    )
+    expectData(invited)
+
+    expectData(
+      await asUser(inviteeWs.owner, () =>
+        declineInvitationAction({ token: invited.data.token })
+      )
+    )
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        resendInvitationAction({
+          restaurantId: ws.restaurant.id,
+          invitationId: invited.data.id
+        })
+      ),
+      'declined'
     )
   })
 

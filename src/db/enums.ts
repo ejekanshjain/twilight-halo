@@ -24,7 +24,7 @@ export const restaurantUserRoleEnum = pgEnum('restaurant_user_role_enum', [
 
 export const restaurantInvitationStatusEnum = pgEnum(
   'restaurant_invitation_status_enum',
-  ['pending', 'accepted', 'revoked', 'expired']
+  ['pending', 'accepted', 'revoked', 'expired', 'declined']
 )
 
 // ─── Menu Item enums ────────────────────────────────────────────────────

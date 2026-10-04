@@ -31,12 +31,14 @@ import {
 } from '~/lib/toast-message'
 import {
   acceptInvitationAction,
+  declineInvitationAction,
   getInvitationByTokenAction
 } from '../../../actions/members'
 
 export function AcceptInvitation({ token }: { token: string }) {
   const router = useRouter()
   const [accepting, setAccepting] = useState(false)
+  const [declining, setDeclining] = useState(false)
 
   const { data, isLoading, error } = useSafeActionQuery(
     `invitation-${token}`,
@@ -161,6 +163,15 @@ export function AcceptInvitation({ token }: { token: string }) {
     )
   }
 
+  if (invitation.status === 'declined') {
+    return (
+      <InvitationError
+        title="Invitation Declined"
+        message="You declined this invitation. Ask the restaurant owner to send a new one if you change your mind."
+      />
+    )
+  }
+
   if (invitation.status === 'expired') {
     return (
       <InvitationError
@@ -184,6 +195,18 @@ export function AcceptInvitation({ token }: { token: string }) {
       router.replace(`/app/${result.data.restaurantId}/dashboard`)
     } finally {
       setAccepting(false)
+    }
+  }
+
+  async function handleDecline() {
+    setDeclining(true)
+    try {
+      const result = await declineInvitationAction({ token })
+      if (toastIfActionFailed(result)) return
+      toastSuccessMessage('Invitation declined.')
+      router.replace('/app')
+    } finally {
+      setDeclining(false)
     }
   }
 
@@ -219,16 +242,21 @@ export function AcceptInvitation({ token }: { token: string }) {
         </p>
       </CardContent>
       <CardFooter className="flex flex-col gap-2">
-        <Button className="w-full" onClick={handleAccept} disabled={accepting}>
+        <Button
+          className="w-full"
+          onClick={handleAccept}
+          disabled={accepting || declining}
+        >
           {accepting ? 'Accepting…' : 'Accept invitation'}
         </Button>
         <Separator className="my-1" />
         <Button
           variant="ghost"
-          asChild
           className="text-muted-foreground w-full text-xs"
+          onClick={handleDecline}
+          disabled={accepting || declining}
         >
-          <Link href="/app">Decline and go to dashboard</Link>
+          {declining ? 'Declining…' : 'Decline and go to dashboard'}
         </Button>
       </CardFooter>
     </Card>
