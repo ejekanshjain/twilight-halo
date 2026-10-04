@@ -251,6 +251,150 @@ describe('dashboard', () => {
     ])
   })
 
+  test('pending preparing and ready cards ignore the date range', async () => {
+    setSystemTime(new Date('2026-03-15T12:00:00.000Z'))
+    try {
+      const ws = await fx.workspace({ plan: 'pro' })
+      await db
+        .update(restaurantsTable)
+        .set({ timezone: 'UTC' })
+        .where(eq(restaurantsTable.id, ws.restaurant.id))
+
+      const ops = await fx.ops(ws.restaurant, { menuPrice: '40.00' })
+      const menuItem = {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '40.00'
+      }
+
+      const pending = await fx.seedOrder(ws.restaurant, {
+        menuItem,
+        total: '40.00',
+        status: 'pending'
+      })
+      const preparing = await fx.seedOrder(ws.restaurant, {
+        menuItem,
+        total: '40.00',
+        status: 'preparing'
+      })
+      const ready = await fx.seedOrder(ws.restaurant, {
+        menuItem,
+        total: '40.00',
+        status: 'ready'
+      })
+      await fx.seedOrder(ws.restaurant, {
+        menuItem,
+        total: '40.00',
+        status: 'completed'
+      })
+
+      const yesterday = new Date('2026-03-14T15:00:00.000Z')
+      await db
+        .update(salesOrdersTable)
+        .set({ createdAt: yesterday, updatedAt: yesterday })
+        .where(eq(salesOrdersTable.id, pending.id))
+      await db
+        .update(salesOrdersTable)
+        .set({ createdAt: yesterday, updatedAt: yesterday })
+        .where(eq(salesOrdersTable.id, preparing.id))
+      await db
+        .update(salesOrdersTable)
+        .set({ createdAt: yesterday, updatedAt: yesterday })
+        .where(eq(salesOrdersTable.id, ready.id))
+
+      const dash = await asUser(ws.owner, () =>
+        getRestaurantDashboard({
+          restaurantId: ws.restaurant.id,
+          from: new Date('2026-03-15T00:00:00.000Z'),
+          to: new Date('2026-03-15T12:00:00.000Z')
+        })
+      )
+      expectData(dash)
+      expect(dash.data.operational.activeOrders).toEqual({
+        pending: 1,
+        preparing: 1,
+        ready: 1
+      })
+      expect(
+        dash.data.operational.orderStatusBreakdown.find(
+          row => row.status === 'pending'
+        )
+      ).toBeUndefined()
+    } finally {
+      setSystemTime()
+    }
+  })
+
+  test('revenue delta compares the same elapsed clock window', async () => {
+    setSystemTime(new Date('2026-03-15T10:00:00.000Z'))
+    try {
+      const ws = await fx.workspace({ plan: 'pro' })
+      await db
+        .update(restaurantsTable)
+        .set({ timezone: 'UTC' })
+        .where(eq(restaurantsTable.id, ws.restaurant.id))
+
+      const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+      const menuItem = {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00'
+      }
+
+      const morningToday = await fx.seedOrder(ws.restaurant, {
+        menuItem,
+        total: '100.00',
+        status: 'completed'
+      })
+      const morningYesterday = await fx.seedOrder(ws.restaurant, {
+        menuItem,
+        total: '100.00',
+        status: 'completed'
+      })
+      const eveningYesterday = await fx.seedOrder(ws.restaurant, {
+        menuItem,
+        total: '100.00',
+        status: 'completed'
+      })
+
+      await db
+        .update(salesOrdersTable)
+        .set({
+          createdAt: new Date('2026-03-15T09:00:00.000Z'),
+          updatedAt: new Date('2026-03-15T09:00:00.000Z')
+        })
+        .where(eq(salesOrdersTable.id, morningToday.id))
+      await db
+        .update(salesOrdersTable)
+        .set({
+          createdAt: new Date('2026-03-14T09:00:00.000Z'),
+          updatedAt: new Date('2026-03-14T09:00:00.000Z')
+        })
+        .where(eq(salesOrdersTable.id, morningYesterday.id))
+      await db
+        .update(salesOrdersTable)
+        .set({
+          createdAt: new Date('2026-03-14T18:00:00.000Z'),
+          updatedAt: new Date('2026-03-14T18:00:00.000Z')
+        })
+        .where(eq(salesOrdersTable.id, eveningYesterday.id))
+
+      const dash = await asUser(ws.owner, () =>
+        getRestaurantDashboard({
+          restaurantId: ws.restaurant.id,
+          from: new Date('2026-03-15T00:00:00.000Z'),
+          to: new Date('2026-03-15T10:00:00.000Z')
+        })
+      )
+      expectData(dash)
+      expect(dash.data.financial?.revenue).toBe(100)
+      // Same clock window yesterday is also $100; the evening order is excluded.
+      expect(dash.data.financial?.revenueDelta).toBe(0)
+    } finally {
+      setSystemTime()
+    }
+  })
+
   test('outsider cannot load dashboard', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
     const other = await fx.workspace({ plan: 'pro' })

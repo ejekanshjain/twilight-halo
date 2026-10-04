@@ -16,7 +16,7 @@ import { AppError, AppErrorCode } from '~/lib/errors'
 import {
   formatDateKey,
   resolveTimeZone,
-  startOfDaysAgoInTimeZone,
+  shiftInstantByCalendarDays,
   utcMidnight
 } from '~/lib/timezone'
 
@@ -98,13 +98,13 @@ export function getGranularity(
 }
 
 /**
- * The window with the same calendar-day count immediately preceding half-open
- * `[from, to)`, used for period-over-period deltas.
+ * The matching window immediately preceding half-open `[from, to)`, used for
+ * period-over-period deltas.
  *
- * Length is counted in restaurant calendar days, not fixed milliseconds. A
- * fixed-ms copy shifts by a day when the previous window crosses a spring-
- * forward or fall-back, so "last 7 days vs the 7 before" would compare 7 days
- * to 8 (or 6) and the delta would lie.
+ * Both endpoints shift back by the same number of restaurant calendar days, so
+ * a partial "today so far" compares with the same clock window on the previous
+ * days. At 10 AM on **Today**, that is yesterday midnight to 10 AM, not all of
+ * yesterday. Full calendar ranges still line up day-for-day.
  */
 export function getPreviousRange(from: Date, to: Date, timeZone: string) {
   const tz = resolveTimeZone(timeZone)
@@ -114,11 +114,9 @@ export function getPreviousRange(from: Date, to: Date, timeZone: string) {
   }
 
   const dayCount = rangeDayCount(from, to, tz)
-  const lastPreviousInstant = new Date(from.getTime() - 1)
-
   return {
-    from: startOfDaysAgoInTimeZone(lastPreviousInstant, tz, dayCount - 1),
-    to: new Date(from.getTime())
+    from: shiftInstantByCalendarDays(from, tz, -dayCount),
+    to: shiftInstantByCalendarDays(to, tz, -dayCount)
   }
 }
 

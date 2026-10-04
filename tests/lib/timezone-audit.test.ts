@@ -460,7 +460,35 @@ describe('getPreviousRange', () => {
     ])
   })
 
-  test('an arbitrary instant range does not add a previous calendar day', () => {
+  test('a partial today compares with the same clock window yesterday', () => {
+    const current = resolveDashboardRange({
+      preset: '1d',
+      timeZone: 'UTC',
+      now: new Date('2026-03-15T10:00:00.000Z')
+    })
+    const prev = getPreviousRange(current.from, current.to, 'UTC')
+
+    expect(current.from.toISOString()).toBe('2026-03-15T00:00:00.000Z')
+    expect(current.to.toISOString()).toBe('2026-03-15T10:00:00.000Z')
+    expect(prev.from.toISOString()).toBe('2026-03-14T00:00:00.000Z')
+    expect(prev.to.toISOString()).toBe('2026-03-14T10:00:00.000Z')
+  })
+
+  test('a partial multi-day preset keeps the same elapsed clock window', () => {
+    const current = resolveDashboardRange({
+      preset: '7d',
+      timeZone: 'Asia/Kolkata',
+      now: new Date('2026-03-15T04:30:00.000Z') // 10:00 IST
+    })
+    const prev = getPreviousRange(current.from, current.to, 'Asia/Kolkata')
+
+    expect(current.from.toISOString()).toBe('2026-03-08T18:30:00.000Z')
+    expect(current.to.toISOString()).toBe('2026-03-15T04:30:00.000Z')
+    expect(prev.from.toISOString()).toBe('2026-03-01T18:30:00.000Z')
+    expect(prev.to.toISOString()).toBe('2026-03-08T04:30:00.000Z')
+  })
+
+  test('an arbitrary instant range shifts both endpoints by the day count', () => {
     const from = new Date('2026-01-10T12:00:00.000Z')
     const to = new Date('2026-01-11T12:00:00.000Z')
     const prev = getPreviousRange(from, to, 'UTC')
@@ -469,9 +497,11 @@ describe('getPreviousRange', () => {
       '2026-01-10',
       '2026-01-11'
     ])
+    expect(prev.from.toISOString()).toBe('2026-01-08T12:00:00.000Z')
+    expect(prev.to.toISOString()).toBe('2026-01-09T12:00:00.000Z')
     expect(buildBucketKeys(prev.from, prev.to, 'day', 'UTC')).toEqual([
-      '2026-01-09',
-      '2026-01-10'
+      '2026-01-08',
+      '2026-01-09'
     ])
   })
 })

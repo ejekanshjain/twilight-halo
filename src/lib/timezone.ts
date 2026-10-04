@@ -217,6 +217,94 @@ function shiftDateKey(key: string, days: number): string {
   return new Date(utcMidnight(key) + days * DAY_MS).toISOString().slice(0, 10)
 }
 
+/**
+ * The instant at which `key` shows the given local wall clock in `timeZone`.
+ *
+ * When the wall clock is repeated (fall-back), returns the earlier occurrence.
+ * When it is skipped (spring-forward), returns the first instant on that local
+ * day at or after the requested time.
+ */
+function instantAtLocalWallClock(
+  key: string,
+  hour: number,
+  minute: number,
+  second: number,
+  timeZone: string
+): Date {
+  const tz = resolveTimeZone(timeZone)
+  const localAsUtc =
+    utcMidnight(key) + ((hour * 60 + minute) * 60 + second) * 1000
+
+  const offsets = new Set<number>()
+  for (const daysFromMidnight of [-2, -1, 0, 1, 2]) {
+    offsets.add(
+      offsetMs(new Date(utcMidnight(key) + daysFromMidnight * DAY_MS), tz)
+    )
+  }
+  for (const offset of [...offsets]) {
+    offsets.add(offsetMs(new Date(localAsUtc - offset), tz))
+  }
+
+  const candidates = [...offsets]
+    .map(offset => localAsUtc - offset)
+    .filter(candidateMs => {
+      const instant = new Date(candidateMs)
+      if (formatDateKeyInResolvedZone(instant, tz) !== key) return false
+      const wall = wallClock(instant, tz)
+      return (
+        wall.hour === hour && wall.minute === minute && wall.second === second
+      )
+    })
+    .sort((a, b) => a - b)
+
+  if (candidates.length > 0) {
+    return new Date(candidates[0]!)
+  }
+
+  const dayStart = startOfLocalDate(key, tz)
+  const dayEnd = endOfDayInTimeZone(dayStart, tz)
+  let low = dayStart.getTime() - 1
+  let high = dayEnd.getTime()
+  while (low + 1 < high) {
+    const middle = Math.floor((low + high) / 2)
+    const instant = new Date(middle)
+    const wall = wallClock(instant, tz)
+    const middleKey = formatDateKeyInResolvedZone(instant, tz)
+    const beforeRequested =
+      middleKey < key ||
+      (middleKey === key &&
+        (wall.hour < hour ||
+          (wall.hour === hour && wall.minute < minute) ||
+          (wall.hour === hour &&
+            wall.minute === minute &&
+            wall.second < second)))
+    if (beforeRequested) low = middle
+    else high = middle
+  }
+  return new Date(high)
+}
+
+/**
+ * Move `instant` by whole calendar days in `timeZone`, keeping the local
+ * wall-clock time. Dashboard comparisons use this so a partial "today so far"
+ * lines up with the same clock window on earlier days.
+ */
+export function shiftInstantByCalendarDays(
+  instant: Date,
+  timeZone: string,
+  days: number
+): Date {
+  if (!Number.isInteger(days)) {
+    throw new RangeError('Days must be an integer')
+  }
+  if (days === 0) return new Date(instant.getTime())
+
+  const tz = resolveTimeZone(timeZone)
+  const wall = wallClock(instant, tz)
+  const key = shiftDateKey(formatDateKeyInResolvedZone(instant, tz), days)
+  return instantAtLocalWallClock(key, wall.hour, wall.minute, wall.second, tz)
+}
+
 /** Start of the local day `days` before the one containing `instant`. */
 export function startOfDaysAgoInTimeZone(
   instant: Date,

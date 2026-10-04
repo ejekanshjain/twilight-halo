@@ -95,6 +95,7 @@ export const getRestaurantDashboard = authActionClient
         /* ---------------- Operational (all roles) ---------------- */
         const [
           statusRows,
+          activeStatusRows,
           sourceRows,
           todayRow,
           activeSessionsRow,
@@ -108,6 +109,18 @@ export const getRestaurantDashboard = authActionClient
             .select({ status: salesOrdersTable.status, value: count() })
             .from(salesOrdersTable)
             .where(inRange)
+            .groupBy(salesOrdersTable.status),
+          // Live kitchen cards ignore the date filter so a stuck order still
+          // counts after midnight when the range rolls to a new day.
+          db
+            .select({ status: salesOrdersTable.status, value: count() })
+            .from(salesOrdersTable)
+            .where(
+              and(
+                inRestaurant,
+                inArray(salesOrdersTable.status, [...ACTIVE_ORDER_STATUSES])
+              )
+            )
             .groupBy(salesOrdersTable.status),
           db
             .select({ source: salesOrdersTable.source, value: count() })
@@ -200,14 +213,16 @@ export const getRestaurantDashboard = authActionClient
             .limit(8)
         ])
 
-        const statusMap = new Map(statusRows.map(r => [r.status, r.value]))
+        const activeStatusMap = new Map(
+          activeStatusRows.map(r => [r.status, r.value])
+        )
         const peakMap = new Map(peakRows.map(r => [Number(r.hour), r.value]))
 
         const operational = {
           activeOrders: {
-            pending: statusMap.get('pending') ?? 0,
-            preparing: statusMap.get('preparing') ?? 0,
-            ready: statusMap.get('ready') ?? 0
+            pending: activeStatusMap.get('pending') ?? 0,
+            preparing: activeStatusMap.get('preparing') ?? 0,
+            ready: activeStatusMap.get('ready') ?? 0
           },
           todayOrders: todayRow[0]?.value ?? 0,
           activeSessions: activeSessionsRow[0]?.value ?? 0,
