@@ -76,6 +76,8 @@ Every amount is rounded to the decimals of your currency: two for INR, USD, GBP,
 - **Rounding policy**: **Per line** rounds the tax on each item and adds the lines up. **Once per rate per invoice** adds up the exact tax across the whole invoice and rounds once per rate. Under this policy an invoice total can differ from the sum of its orders by one smallest coin per rate. The invoice is the document that counts.
 - **Rounding mode**: **Half up**, **Down**, or **Up**.
 
+Each order stores the policy and mode in force when it was placed. Invoices for those orders reuse that snapshot, so changing the settings later does not change bills for orders guests already saw.
+
 Worked example with three items at 9.99 and an 8.25% rate: per line gives 0.82 tax on each item and 2.46 in total. Once per rate gives 2.47, because the exact tax of 2.4725 is rounded only once.
 
 See [Restaurant Settings](/docs/restaurant-settings) to change these settings.

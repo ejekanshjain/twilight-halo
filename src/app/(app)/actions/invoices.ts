@@ -501,7 +501,7 @@ export const previewSessionCloseAction = authActionClient
         const zero = moneyString(0, currencyDigits(restaurant.currencyCode))
         const estimate =
           billableOrders.length > 0
-            ? computeInvoiceTotals(billableOrders, restaurant).overall
+            ? computeInvoiceTotals(billableOrders).overall
             : null
 
         return {
@@ -551,14 +551,11 @@ export const previewInvoiceFromOrdersAction = authActionClient
         await assertMember(restaurantId, user.id)
 
         const uniqueIds = Array.from(new Set(salesOrderIds))
-        const [restaurant, orders] = await Promise.all([
-          loadRestaurantSnapshot(restaurantId),
-          loadOrdersForInvoice(restaurantId, uniqueIds)
-        ])
-        const { overall } = computeInvoiceTotals(orders, restaurant)
+        const orders = await loadOrdersForInvoice(restaurantId, uniqueIds)
+        const { overall } = computeInvoiceTotals(orders)
 
         return {
-          currencyCode: restaurant.currencyCode,
+          currencyCode: orders[0]!.currencyCode,
           subTotal: overall.subtotal,
           chargeSubtotal: overall.charge.subtotal,
           totalTax: overall.totalTax,

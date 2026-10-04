@@ -20,7 +20,6 @@ import {
   invoiceChargesTable,
   invoiceTaxSummaryTable,
   restaurantChargesTable,
-  restaurantsTable,
   salesOrderChargesTable,
   salesOrdersTable
 } from '~/db/schema'
@@ -175,7 +174,10 @@ describe('charges on invoices', () => {
   })
 
   test('under invoice rounding the tax on charges is rounded once per rate', async () => {
-    const ws = await fx.workspace({ plan: 'pro', restaurant: US })
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { ...US, taxRounding: 'invoice' }
+    })
     const ops = await fx.ops(ws.restaurant, { menuPrice: '8.95' })
     const sales = await salesTaxClass(ws, 8.25)
     const service = await addCharge(ws, { taxClassId: sales.id })
@@ -187,13 +189,8 @@ describe('charges on invoices', () => {
     const order = await db.query.salesOrdersTable.findFirst({
       where: eq(salesOrdersTable.id, orderIds[0]!)
     })
-    // 8.25% of 0.90 is 0.07425, rounded on the order to 0.07.
+    // Each order still rounds its own charge tax; the invoice rounds once.
     expectMoney(order!.chargeTotalTax, '0.07', 2)
-
-    await db
-      .update(restaurantsTable)
-      .set({ taxRounding: 'invoice' })
-      .where(eq(restaurantsTable.id, ws.restaurant.id))
 
     const invoice = await invoiceFor(ws, orderIds)
     // 0.22275 rounded once, not three rounded 0.07s.

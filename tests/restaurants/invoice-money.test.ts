@@ -18,6 +18,7 @@ import {
   menuItemsTable,
   paymentRefundsTable,
   paymentsTable,
+  restaurantsTable,
   salesOrdersTable
 } from '~/db/schema'
 import { money } from '~/lib/money'
@@ -211,6 +212,63 @@ describe('invoice money', () => {
     expect(summary).toHaveLength(1)
     expectMoney(summary[0]!.amount, '2.47', 2)
     expectMoney(summary[0]!.taxable, '29.97', 2)
+  })
+
+  test('a later change to restaurant rounding does not rewrite invoice totals', async () => {
+    const ws = await fx.workspace({ plan: 'pro', restaurant: US })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '9.99' })
+    await taxItem(ws, ops.menuItem.id, [{ name: 'Sales', rate: 8.25 }])
+    const a = await completedOrder(ws, ops.session.id, [
+      { menuItemId: ops.menuItem.id, quantity: 1 }
+    ])
+    const b = await completedOrder(ws, ops.session.id, [
+      { menuItemId: ops.menuItem.id, quantity: 1 }
+    ])
+    expectMoney(a.total, '10.81', 2)
+    expect(a.taxRounding).toBe('line')
+
+    await db
+      .update(restaurantsTable)
+      .set({ taxRounding: 'invoice', roundingMode: 'down' })
+      .where(eq(restaurantsTable.id, ws.restaurant.id))
+
+    const inv = await invoiceFor(ws, [a.id, b.id])
+    // Still line policy from the orders: sum of 10.81 + 10.81.
+    expectMoney(inv.total, '21.62', 2)
+    const detail = await invoiceDetail(ws, inv.id)
+    expect(detail.taxRounding).toBe('line')
+    expect(detail.roundingMode).toBe('half_up')
+  })
+
+  test('orders that snapshotted different rounding settings cannot share an invoice', async () => {
+    const ws = await fx.workspace({ plan: 'pro', restaurant: US })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '9.99' })
+    await taxItem(ws, ops.menuItem.id, [{ name: 'Sales', rate: 8.25 }])
+    const first = await completedOrder(ws, ops.session.id, [
+      { menuItemId: ops.menuItem.id, quantity: 1 }
+    ])
+
+    await db
+      .update(restaurantsTable)
+      .set({ taxRounding: 'invoice' })
+      .where(eq(restaurantsTable.id, ws.restaurant.id))
+
+    const second = await completedOrder(ws, ops.session.id, [
+      { menuItemId: ops.menuItem.id, quantity: 1 }
+    ])
+    expect(first.taxRounding).toBe('line')
+    expect(second.taxRounding).toBe('invoice')
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        createInvoiceFromOrdersAction({
+          restaurantId: ws.restaurant.id,
+          salesOrderIds: [first.id, second.id],
+          customer: { customerName: 'Guest' }
+        })
+      ),
+      'different tax rounding'
+    )
   })
 
   test('Japan: one rounding per rate, rounded down, integer rows', async () => {

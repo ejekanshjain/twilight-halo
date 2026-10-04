@@ -796,6 +796,8 @@ async function insertOrder(
     status: request.status,
     restaurantId: restaurant.id,
     currencyCode: restaurant.currencyCode,
+    taxRounding: restaurant.taxRounding,
+    roundingMode: restaurant.roundingMode,
     customerName: request.customerName,
     customerEmail: request.customerEmail,
     customerPhone: request.customerPhone,

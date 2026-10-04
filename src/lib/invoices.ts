@@ -306,6 +306,8 @@ export type OrderForInvoice = {
   status: string
   restaurantId: string
   currencyCode: string
+  taxRounding: TaxRounding
+  roundingMode: RoundingMode
   customerName: string
   customerEmail: string | null
   customerPhone: string | null
@@ -352,6 +354,41 @@ export type OrderForInvoice = {
   }>
 }
 
+/**
+ * Rounding every order on the invoice must share. Uses the values snapshotted
+ * when each order was placed, so a later settings change does not rewrite money
+ * guests already saw.
+ */
+export function resolveInvoiceRounding(orders: OrderForInvoice[]): {
+  taxRounding: TaxRounding
+  roundingMode: RoundingMode
+} {
+  const first = orders[0]
+  if (!first) {
+    throw new AppError(
+      AppErrorCode.BAD_REQUEST,
+      'At least one completed order is required to create an invoice.'
+    )
+  }
+
+  for (const order of orders) {
+    if (
+      order.taxRounding !== first.taxRounding ||
+      order.roundingMode !== first.roundingMode
+    ) {
+      throw new AppError(
+        AppErrorCode.BAD_REQUEST,
+        'These orders used different tax rounding settings when they were placed. Invoice them in separate groups that share the same settings.'
+      )
+    }
+  }
+
+  return {
+    taxRounding: first.taxRounding,
+    roundingMode: first.roundingMode
+  }
+}
+
 type InvoiceCalcItem = CalcItem & {
   order: OrderForInvoice
   source: OrderForInvoice['items'][number]
@@ -373,17 +410,14 @@ const rateFields = (rate: CalcTaxRate): CalcTaxRate => ({
 
 /**
  * Totals for an invoice, recomputed from the order line snapshots with the
- * restaurant's current rounding policy and mode. Under `line` this equals the
- * sum of the order headers; under `invoice` it is the document that gets one
- * rounding per rate, so it can differ from that sum by a minor unit per rate.
+ * rounding policy and mode those orders snapshotted. Under `line` this equals
+ * the sum of the order headers; under `invoice` the document gets one rounding
+ * per rate, so it can differ from that sum by a minor unit per rate.
  */
-export function computeInvoiceTotals(
-  orders: OrderForInvoice[],
-  restaurant: Pick<
-    RestaurantSnapshot,
-    'currencyCode' | 'taxRounding' | 'roundingMode'
-  >
-) {
+export function computeInvoiceTotals(orders: OrderForInvoice[]) {
+  const { taxRounding, roundingMode } = resolveInvoiceRounding(orders)
+  const currencyCode = orders[0]!.currencyCode
+
   const items: InvoiceCalcItem[] = orders.flatMap(order =>
     order.items.map(item => ({
       id: item.id,
@@ -424,9 +458,9 @@ export function computeInvoiceTotals(
   return calculate(
     items,
     {
-      currencyCode: restaurant.currencyCode,
-      taxRounding: restaurant.taxRounding,
-      roundingMode: restaurant.roundingMode
+      currencyCode,
+      taxRounding,
+      roundingMode
     },
     charges
   )
@@ -492,10 +526,9 @@ export async function createInvoiceFromOrders(
   }
 
   const digits = currencyDigits(currencyCode)
-  const { overall, itemsWithTotal, chargesWithTotal } = computeInvoiceTotals(
-    orders,
-    restaurant
-  )
+  const { taxRounding, roundingMode } = resolveInvoiceRounding(orders)
+  const { overall, itemsWithTotal, chargesWithTotal } =
+    computeInvoiceTotals(orders)
   const settlementStatus = deriveSettlementStatus(overall.total, 0, digits)
 
   const [invoice] = await tx
@@ -531,8 +564,8 @@ export async function createInvoiceFromOrders(
       restaurantPostalCode: restaurant.postalCode,
       restaurantCountry: restaurant.country,
       currencyCode,
-      taxRounding: restaurant.taxRounding,
-      roundingMode: restaurant.roundingMode,
+      taxRounding,
+      roundingMode,
       ...orderHeaderTotals(overall),
       amountPaid: moneyString(0, digits),
       amountRefunded: moneyString(0, digits)
