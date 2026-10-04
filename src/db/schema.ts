@@ -1557,7 +1557,11 @@ export const paymentsTable = pgTable(
     nonNegativeCheck('payments_amounts_non_negative', [
       table.amount,
       table.refundedAmount
-    ])
+    ]),
+    check(
+      'payments_refunded_not_exceed_amount',
+      sql`${table.refundedAmount} <= ${table.amount}`
+    )
   ]
 )
 

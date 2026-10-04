@@ -209,6 +209,51 @@ describe('database CHECK constraints', () => {
     )
   })
 
+  test('rejects a refunded amount larger than the payment', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '100.00'
+      },
+      total: '100.00'
+    })
+
+    const inv = await asUser(ws.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [order.id],
+        customer: { customerName: 'Refund Cap' }
+      })
+    )
+    expectData(inv)
+
+    const pay = await asUser(ws.staff, () =>
+      recordPaymentAction({
+        restaurantId: ws.restaurant.id,
+        invoiceId: inv.data.id,
+        method: 'cash',
+        amount: '100.00'
+      })
+    )
+    expectData(pay)
+
+    await expectRejected(
+      db
+        .update(paymentsTable)
+        .set({ refundedAmount: '100.01' })
+        .where(eq(paymentsTable.id, pay.data.payment.id))
+    )
+
+    // Equal is allowed: a full refund.
+    await db
+      .update(paymentsTable)
+      .set({ refundedAmount: '100.00' })
+      .where(eq(paymentsTable.id, pay.data.payment.id))
+  })
+
   test('rejects negative taxable bases and tax amounts on tax rows', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
     const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
