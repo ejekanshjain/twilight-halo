@@ -1,6 +1,7 @@
 'use client'
 
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
   BadgeCheck,
@@ -159,6 +160,7 @@ export function RestaurantSettingsForm({
   logoCurrentUrl?: string | null
 }) {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [deleteConfirmation, setDeleteConfirmation] = useState('')
   const canEnableOrdering = !!plan?.enableOrdering
@@ -209,7 +211,9 @@ export function RestaurantSettingsForm({
     {
       onSuccess: () => {
         toastSuccessMessage('Restaurant deleted')
+        void queryClient.invalidateQueries({ queryKey: ['user-restaurants'] })
         router.push('/app')
+        router.refresh()
       },
       onError: ({ error }) => {
         toastActionError(error, 'Failed to delete restaurant')

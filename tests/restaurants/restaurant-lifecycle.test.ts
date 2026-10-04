@@ -362,6 +362,12 @@ describe('restaurant lifecycle', () => {
     )
     expect(deleted?.serverError).toBeUndefined()
     fx.untrackRestaurant(ws.restaurant.id)
+
+    const remaining = await asUser(ws.owner, () => getRestaurants())
+    expect(remaining?.serverError).toBeUndefined()
+    expect(
+      remaining?.data?.some(restaurant => restaurant.id === ws.restaurant.id)
+    ).toBe(false)
   })
 
   test('anonymous cannot create a restaurant', async () => {
