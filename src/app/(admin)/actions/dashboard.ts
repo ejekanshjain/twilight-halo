@@ -164,6 +164,7 @@ export const getAdminDashboard = adminActionClient
             .from(salesOrdersTable)
             .where(
               and(
+                eq(salesOrdersTable.isDemo, false),
                 gte(salesOrdersTable.createdAt, from),
                 lt(salesOrdersTable.createdAt, to)
               )
@@ -211,6 +212,7 @@ export const getAdminDashboard = adminActionClient
               )
               .where(
                 and(
+                  eq(salesOrdersTable.isDemo, false),
                   gte(salesOrdersTable.createdAt, from),
                   lt(salesOrdersTable.createdAt, to)
                 )

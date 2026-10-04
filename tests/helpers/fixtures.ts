@@ -471,6 +471,7 @@ export class Fixtures {
       customerEmail?: string | null
       total?: string
       currencyCode?: string
+      isDemo?: boolean
     }
   ) {
     const total = options.total ?? options.menuItem.price
@@ -497,7 +498,8 @@ export class Fixtures {
         subTotal: total,
         totalDiscount: '0',
         totalTax: '0',
-        total
+        total,
+        isDemo: options.isDemo ?? false
       })
       .returning()
     if (!order) throw new Error('Failed to create order')
