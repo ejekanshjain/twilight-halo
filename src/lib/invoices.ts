@@ -44,17 +44,24 @@ type TaxRounding = (typeof taxRoundingEnum.enumValues)[number]
 type RoundingMode = (typeof roundingModeEnum.enumValues)[number]
 
 /**
- * Settlement status from invoice total and net amountPaid, compared at the
- * currency scale. Zero-total invoices are paid immediately on issue.
+ * Settlement status from invoice total vs money received (net paid plus
+ * refunds), compared at the currency scale. A refund closes that amount; it
+ * does not reopen a balance. Zero-total invoices are paid immediately on
+ * issue.
  */
 export function deriveSettlementStatus(
   total: string | number | Decimal,
   amountPaid: string | number | Decimal,
-  digits: number
+  digits: number,
+  amountRefunded: string | number | Decimal = 0
 ): SettlementStatus {
   if (moneyEq(total, 0, digits)) return 'paid'
-  if (moneyEq(amountPaid, 0, digits)) return 'unpaid'
-  if (moneyLt(amountPaid, total, digits)) return 'partially_paid'
+  const received = moneyString(
+    money(amountPaid).add(money(amountRefunded)),
+    digits
+  )
+  if (moneyEq(received, 0, digits)) return 'unpaid'
+  if (moneyLt(received, total, digits)) return 'partially_paid'
   return 'paid'
 }
 
@@ -78,12 +85,17 @@ export function deriveRefundStatus(
   return 'partially_refunded'
 }
 
-/** balanceDue = max(total - amountPaid, 0). amountPaid is already net of refunds. */
+/**
+ * balanceDue = max(total - amountPaid - amountRefunded, 0).
+ * amountPaid is net of refunds, so paid + refunded is gross received. A
+ * refund does not create a new amount due.
+ */
 export function deriveBalanceDue(
   total: string | number | Decimal,
-  amountPaid: string | number | Decimal
+  amountPaid: string | number | Decimal,
+  amountRefunded: string | number | Decimal = 0
 ): Decimal {
-  const due = money(total).sub(money(amountPaid))
+  const due = money(total).sub(money(amountPaid)).sub(money(amountRefunded))
   return due.isNegative() ? money(0) : due
 }
 
@@ -142,7 +154,8 @@ export async function recomputeInvoicePaymentCaches(
     settlementStatus: deriveSettlementStatus(
       invoiceTotal,
       amountPaidStr,
-      digits
+      digits,
+      amountRefundedStr
     ),
     refundStatus: deriveRefundStatus(amountPaidStr, amountRefundedStr, digits)
   }

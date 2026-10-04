@@ -457,10 +457,23 @@ describe('invoices', () => {
       })
     )
     expectData(detail)
-    expect(detail.data.settlementStatus).toBe('partially_paid')
+    expect(detail.data.settlementStatus).toBe('paid')
     expect(detail.data.refundStatus).toBe('partially_refunded')
     expect(Number(detail.data.amountPaid)).toBe(700)
     expect(Number(detail.data.amountRefunded)).toBe(300)
+    expect(Number(detail.data.balanceDue)).toBe(0)
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        recordPaymentAction({
+          restaurantId: ws.restaurant.id,
+          invoiceId: inv.data.id,
+          method: 'cash',
+          amount: '300.00'
+        })
+      ),
+      'balance due'
+    )
 
     // cannot void payment once refunded
     expectServerError(
@@ -507,10 +520,66 @@ describe('invoices', () => {
       })
     )
     expectData(detail)
-    expect(detail.data.settlementStatus).toBe('unpaid')
+    expect(detail.data.settlementStatus).toBe('paid')
     expect(detail.data.refundStatus).toBe('fully_refunded')
     expect(Number(detail.data.amountPaid)).toBe(0)
     expect(Number(detail.data.amountRefunded)).toBe(1000)
+    expect(Number(detail.data.balanceDue)).toBe(0)
+  })
+
+  test('refund on a part-paid invoice does not increase the remaining due', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '1000.00' })
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '1000.00'
+      },
+      total: '1000.00'
+    })
+    const inv = await asUser(ws.staff, () =>
+      createInvoiceFromOrdersAction({
+        restaurantId: ws.restaurant.id,
+        salesOrderIds: [order.id],
+        customer: { customerName: 'Part' }
+      })
+    )
+    expectData(inv)
+
+    const pay = await asUser(ws.staff, () =>
+      recordPaymentAction({
+        restaurantId: ws.restaurant.id,
+        invoiceId: inv.data.id,
+        method: 'cash',
+        amount: '400.00'
+      })
+    )
+    expectData(pay)
+    expect(Number(pay.data.balanceDue)).toBe(600)
+
+    const refund = await asUser(ws.owner, () =>
+      refundPaymentAction({
+        restaurantId: ws.restaurant.id,
+        paymentId: pay.data.payment.id,
+        method: 'cash',
+        amount: '100.00',
+        reason: 'goodwill'
+      })
+    )
+    expectData(refund)
+
+    const detail = await asUser(ws.staff, () =>
+      getInvoiceByIdAction({
+        restaurantId: ws.restaurant.id,
+        invoiceId: inv.data.id
+      })
+    )
+    expectData(detail)
+    expect(detail.data.settlementStatus).toBe('partially_paid')
+    expect(Number(detail.data.amountPaid)).toBe(300)
+    expect(Number(detail.data.amountRefunded)).toBe(100)
+    expect(Number(detail.data.balanceDue)).toBe(600)
   })
 
   test('cannot void invoice with completed payment; can after full refund', async () => {

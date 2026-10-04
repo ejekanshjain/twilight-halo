@@ -100,7 +100,11 @@ export async function recordPayment(
     invoice.total,
     invoice.currencyCode
   )
-  const balanceDue = deriveBalanceDue(invoice.total, current.amountPaid)
+  const balanceDue = deriveBalanceDue(
+    invoice.total,
+    current.amountPaid,
+    current.amountRefunded
+  )
   if (moneyGt(amount, balanceDue, digits)) {
     throw new AppError(
       AppErrorCode.BAD_REQUEST,
@@ -151,7 +155,7 @@ export async function recordPayment(
     payment,
     caches,
     balanceDue: moneyString(
-      deriveBalanceDue(invoice.total, caches.amountPaid),
+      deriveBalanceDue(invoice.total, caches.amountPaid, caches.amountRefunded),
       digits
     )
   }
@@ -178,7 +182,8 @@ export type RefundPaymentParams = {
  *
  * The payment's status follows from what is left on it, so a refund that covers
  * the whole amount lands as `refunded` and anything less as
- * `partially_refunded`.
+ * `partially_refunded`. The invoice treats the refund as closing that amount:
+ * the guest does not owe it again.
  */
 export async function refundPayment(
   tx: DbTx,

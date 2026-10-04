@@ -71,12 +71,12 @@ The table has one row per tax rate, exactly as printed on your invoices. A class
 
 Payments show money in and money out: payments by the date they were received and refunds by the date they were returned. Voided payments never count.
 
-| Figure       | What it means                                     |
-| ------------ | ------------------------------------------------- |
-| Collected    | Payments received in the range                    |
-| Refunded     | Refunds returned in the range                     |
-| Net received | Collected minus refunded                          |
-| Outstanding  | Balance still due on invoices issued in the range |
+| Figure       | What it means                                                                        |
+| ------------ | ------------------------------------------------------------------------------------ |
+| Collected    | Payments received in the range                                                       |
+| Refunded     | Refunds returned in the range                                                        |
+| Net received | Collected minus refunded                                                             |
+| Outstanding  | Balance still due on invoices issued in the range. Refunds do not add to this figure |
 
 The table has one row per payment method. A refund counts against the method it was returned through, which can differ from the method of the original payment: a card payment refunded in cash shows under **Cash**.
 

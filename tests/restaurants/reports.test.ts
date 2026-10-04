@@ -673,15 +673,15 @@ describe('payments report', () => {
     expectData(result)
     const { totals, rows, series } = result.data
 
-    // Outstanding: the unpaid 50.00 invoice plus the 5.00 the refund reopened
-    // on the paid one, because an invoice's paid amount is net of refunds.
+    // Outstanding: the unpaid 50.00 invoice. The $5 goodwill refund on the
+    // paid invoice does not reopen a balance.
     expect(totals).toEqual({
       payments: 2,
       collected: '105.00',
       refunds: 1,
       refunded: '5.00',
       net: '100.00',
-      outstanding: '55.00'
+      outstanding: '50.00'
     })
     expect(rows).toEqual([
       {

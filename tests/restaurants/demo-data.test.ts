@@ -210,7 +210,12 @@ describe('demo data', () => {
         moneyString(paid, digits)
       )
       expect(invoice.settlementStatus).toBe(
-        deriveSettlementStatus(invoice.total, moneyString(paid, digits), digits)
+        deriveSettlementStatus(
+          invoice.total,
+          moneyString(paid, digits),
+          digits,
+          moneyString(refunded, digits)
+        )
       )
     }
   })

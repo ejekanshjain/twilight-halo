@@ -825,8 +825,8 @@ export function InvoiceDetailClient({
                 ? `Refundable remaining: ${formatCurrency(
                     currency,
                     refundTarget.refundableAmount
-                  )}`
-                : 'Money returned against this payment.'}
+                  )}. The guest does not owe this amount again.`
+                : 'Money returned against this payment. The guest does not owe it again.'}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3">

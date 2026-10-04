@@ -310,7 +310,7 @@ describe('invoice money', () => {
     const detail = await invoiceDetail(ws, inv.id)
     expect(detail.amountPaid).toBe('1.3730')
     expect(detail.amountRefunded).toBe('0.0010')
-    expect(detail.balanceDue).toBe('0.002')
+    expect(detail.balanceDue).toBe('0.001')
     expect(detail.payments[0]!.refundableAmount).toBe('1.373')
   })
 
@@ -388,7 +388,8 @@ describe('invoice money', () => {
     const detail = await invoiceDetail(ws, inv.id)
     expectMoney(detail.amountPaid, '0.00', 2)
     expectMoney(detail.amountRefunded, '1000.00', 2)
-    expect(detail.settlementStatus).toBe('unpaid')
+    expect(detail.settlementStatus).toBe('paid')
+    expect(detail.balanceDue).toBe('0.00')
     expect(detail.refundStatus).toBe('fully_refunded')
     expect(detail.payments[0]!.refundableAmount).toBe('0.00')
   })

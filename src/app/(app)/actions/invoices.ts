@@ -345,7 +345,11 @@ export const getInvoiceByIdAction = authActionClient
 
         const digits = currencyDigits(invoice.currencyCode)
         const balanceDue = moneyString(
-          deriveBalanceDue(invoice.total, invoice.amountPaid),
+          deriveBalanceDue(
+            invoice.total,
+            invoice.amountPaid,
+            invoice.amountRefunded
+          ),
           digits
         )
 

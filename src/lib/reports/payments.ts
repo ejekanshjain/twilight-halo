@@ -30,7 +30,7 @@ export type PaymentsReport = {
     refunds: number
     refunded: string
     net: string
-    /** Balance still due on invoices issued in the range. */
+    /** Balance still due on invoices issued in the range. Refunds are closed. */
     outstanding: string
   }
   rows: PaymentMethodRow[]
@@ -89,7 +89,7 @@ export async function paymentsReport(
         .groupBy(paymentRefundsTable.method),
       db
         .select({
-          value: sql<string>`coalesce(sum(greatest(${invoicesTable.total} - ${invoicesTable.amountPaid}, 0)), 0)`
+          value: sql<string>`coalesce(sum(greatest(${invoicesTable.total} - ${invoicesTable.amountPaid} - ${invoicesTable.amountRefunded}, 0)), 0)`
         })
         .from(invoicesTable)
         .where(
