@@ -674,12 +674,12 @@ export function InvoiceDetailClient({
           </DialogHeader>
           <div className="grid gap-3">
             <div className="space-y-1.5">
-              <Label>Method</Label>
+              <Label htmlFor="pay-method">Method</Label>
               <Select
                 value={payMethod}
                 onValueChange={v => setPayMethod(v as PaymentMethod)}
               >
-                <SelectTrigger>
+                <SelectTrigger id="pay-method">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -831,12 +831,12 @@ export function InvoiceDetailClient({
           </DialogHeader>
           <div className="grid gap-3">
             <div className="space-y-1.5">
-              <Label>Refund method</Label>
+              <Label htmlFor="refund-method">Refund method</Label>
               <Select
                 value={refundMethod}
                 onValueChange={v => setRefundMethod(v as PaymentMethod)}
               >
-                <SelectTrigger>
+                <SelectTrigger id="refund-method">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

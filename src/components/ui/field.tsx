@@ -1,8 +1,10 @@
 'use client'
 
 import { cva, type VariantProps } from 'class-variance-authority'
+import * as React from 'react'
 import { useMemo } from 'react'
 
+import { FieldProvider, useFieldControlId } from '~/components/ui/field-context'
 import { Label } from '~/components/ui/label'
 import { Separator } from '~/components/ui/separator'
 import { cn } from '~/lib/cn'
@@ -74,14 +76,18 @@ function Field({
   orientation = 'vertical',
   ...props
 }: React.ComponentProps<'div'> & VariantProps<typeof fieldVariants>) {
+  const id = React.useId()
+
   return (
-    <div
-      role="group"
-      data-slot="field"
-      data-orientation={orientation}
-      className={cn(fieldVariants({ orientation }), className)}
-      {...props}
-    />
+    <FieldProvider id={id}>
+      <div
+        role="group"
+        data-slot="field"
+        data-orientation={orientation}
+        className={cn(fieldVariants({ orientation }), className)}
+        {...props}
+      />
+    </FieldProvider>
   )
 }
 
@@ -100,11 +106,15 @@ function FieldContent({ className, ...props }: React.ComponentProps<'div'>) {
 
 function FieldLabel({
   className,
+  htmlFor,
   ...props
 }: React.ComponentProps<typeof Label>) {
+  const id = useFieldControlId(htmlFor)
+
   return (
     <Label
       data-slot="field-label"
+      htmlFor={id}
       className={cn(
         'group/field-label peer/field-label has-data-checked:border-primary/30 has-data-checked:bg-primary/5 dark:has-data-checked:border-primary/20 dark:has-data-checked:bg-primary/10 flex w-fit gap-2 leading-snug group-data-[disabled=true]/field:opacity-50 has-[>[data-slot=field]]:rounded-md has-[>[data-slot=field]]:border *:data-[slot=field]:p-3',
         'has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col',
@@ -115,10 +125,17 @@ function FieldLabel({
   )
 }
 
-function FieldTitle({ className, ...props }: React.ComponentProps<'div'>) {
+function FieldTitle({
+  className,
+  htmlFor,
+  ...props
+}: React.ComponentProps<typeof Label>) {
+  const id = useFieldControlId(htmlFor)
+
   return (
-    <div
+    <Label
       data-slot="field-label"
+      htmlFor={id}
       className={cn(
         'flex w-fit items-center gap-2 text-sm font-medium group-data-[disabled=true]/field:opacity-50',
         className
@@ -234,5 +251,6 @@ export {
   FieldLegend,
   FieldSeparator,
   FieldSet,
-  FieldTitle
+  FieldTitle,
+  useFieldControlId
 }

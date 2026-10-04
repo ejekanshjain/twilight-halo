@@ -178,8 +178,8 @@ export function CreateInvoiceDialog({
         </DialogHeader>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
-          <div className="space-y-2">
-            <Label className="text-sm font-medium">Orders</Label>
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">Orders</legend>
             {isLoading ? (
               <div className="text-muted-foreground flex items-center gap-2 text-sm">
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -238,7 +238,7 @@ export function CreateInvoiceDialog({
                 )}
               </p>
             )}
-          </div>
+          </fieldset>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">

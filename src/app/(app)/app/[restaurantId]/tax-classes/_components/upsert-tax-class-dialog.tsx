@@ -20,10 +20,10 @@ import {
   Field,
   FieldContent,
   FieldError,
+  FieldLabel,
   FieldTitle
 } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
-import { Label } from '~/components/ui/label'
 import { Textarea } from '~/components/ui/textarea'
 import {
   toastErrorMessage,
@@ -202,7 +202,10 @@ export function UpsertTaxClassDialog({
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-3">
-                  <div className="flex items-center gap-2">
+                  <Field
+                    orientation="horizontal"
+                    className="items-center gap-2"
+                  >
                     <Checkbox
                       checked={!!includedInPrice}
                       onCheckedChange={checked =>
@@ -211,9 +214,14 @@ export function UpsertTaxClassDialog({
                         })
                       }
                     />
-                    <Label className="text-sm">Included in price</Label>
-                  </div>
-                  <div className="flex items-center gap-2">
+                    <FieldLabel className="text-sm font-normal">
+                      Included in price
+                    </FieldLabel>
+                  </Field>
+                  <Field
+                    orientation="horizontal"
+                    className="items-center gap-2"
+                  >
                     <Checkbox
                       checked={!!isDefault}
                       onCheckedChange={checked => {
@@ -225,9 +233,14 @@ export function UpsertTaxClassDialog({
                         }
                       }}
                     />
-                    <Label className="text-sm">Default class</Label>
-                  </div>
-                  <div className="flex items-center gap-2">
+                    <FieldLabel className="text-sm font-normal">
+                      Default class
+                    </FieldLabel>
+                  </Field>
+                  <Field
+                    orientation="horizontal"
+                    className="items-center gap-2"
+                  >
                     <Checkbox
                       checked={!!isActive}
                       onCheckedChange={checked => {
@@ -238,8 +251,10 @@ export function UpsertTaxClassDialog({
                         }
                       }}
                     />
-                    <Label className="text-sm">Active</Label>
-                  </div>
+                    <FieldLabel className="text-sm font-normal">
+                      Active
+                    </FieldLabel>
+                  </Field>
                 </div>
               </div>
 

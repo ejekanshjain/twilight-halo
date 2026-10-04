@@ -14,6 +14,7 @@ import {
   DialogTitle,
   DialogTrigger
 } from '~/components/ui/dialog'
+import { Field, FieldContent, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import {
   Select,
@@ -78,32 +79,49 @@ export function CreateSupportTicketDialog({
         </DialogHeader>
 
         <div className="space-y-4">
-          <Input
-            value={subject}
-            onChange={event => setSubject(event.target.value)}
-            placeholder="Subject"
-          />
-          <Select
-            value={priority}
-            onValueChange={value => setPriority(value as SupportTicketPriority)}
-          >
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="Priority" />
-            </SelectTrigger>
-            <SelectContent>
-              {supportPriorityOptions.map(option => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Textarea
-            value={message}
-            onChange={event => setMessage(event.target.value)}
-            placeholder="What can we help with?"
-            className="min-h-32"
-          />
+          <Field>
+            <FieldLabel>Subject</FieldLabel>
+            <FieldContent>
+              <Input
+                value={subject}
+                onChange={event => setSubject(event.target.value)}
+                placeholder="Short summary"
+              />
+            </FieldContent>
+          </Field>
+          <Field>
+            <FieldLabel>Priority</FieldLabel>
+            <FieldContent>
+              <Select
+                value={priority}
+                onValueChange={value =>
+                  setPriority(value as SupportTicketPriority)
+                }
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Priority" />
+                </SelectTrigger>
+                <SelectContent>
+                  {supportPriorityOptions.map(option => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FieldContent>
+          </Field>
+          <Field>
+            <FieldLabel>Message</FieldLabel>
+            <FieldContent>
+              <Textarea
+                value={message}
+                onChange={event => setMessage(event.target.value)}
+                placeholder="What can we help with?"
+                className="min-h-32"
+              />
+            </FieldContent>
+          </Field>
         </div>
 
         <DialogFooter>

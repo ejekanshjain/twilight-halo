@@ -11,6 +11,7 @@ import {
   CommandItem,
   CommandList
 } from '~/components/ui/command'
+import { useFieldControlId } from '~/components/ui/field-context'
 import {
   Popover,
   PopoverContent,
@@ -36,6 +37,7 @@ export function CountryPicker({
   invalid?: boolean
   id?: string
 }) {
+  const controlId = useFieldControlId(id)
   const [open, setOpen] = useState(false)
   const selected = isCountryCode(value) ? getCountry(value) : null
 
@@ -43,7 +45,7 @@ export function CountryPicker({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
-          id={id}
+          id={controlId}
           type="button"
           variant="outline"
           role="combobox"

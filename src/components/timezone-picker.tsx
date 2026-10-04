@@ -11,6 +11,7 @@ import {
   CommandItem,
   CommandList
 } from '~/components/ui/command'
+import { useFieldControlId } from '~/components/ui/field-context'
 import {
   Popover,
   PopoverContent,
@@ -58,6 +59,7 @@ export function TimezonePicker({
   invalid?: boolean
   id?: string
 }) {
+  const controlId = useFieldControlId(id)
   const [open, setOpen] = useState(false)
 
   const zones = useMemo(() => {
@@ -75,7 +77,7 @@ export function TimezonePicker({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
-          id={id}
+          id={controlId}
           type="button"
           variant="outline"
           role="combobox"

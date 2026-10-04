@@ -3,17 +3,22 @@
 import { Switch as SwitchPrimitive } from 'radix-ui'
 import * as React from 'react'
 
+import { useFieldControlId } from '~/components/ui/field-context'
 import { cn } from '~/lib/cn'
 
 function Switch({
   className,
   size = 'default',
+  id,
   ...props
 }: React.ComponentProps<typeof SwitchPrimitive.Root> & {
   size?: 'sm' | 'default'
 }) {
+  const controlId = useFieldControlId(id)
+
   return (
     <SwitchPrimitive.Root
+      id={controlId}
       data-slot="switch"
       data-size={size}
       className={cn(
