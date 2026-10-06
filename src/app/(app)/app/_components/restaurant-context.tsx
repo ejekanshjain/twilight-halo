@@ -8,6 +8,7 @@ type RestaurantContextType = {
   currencyCode: string
   timezone: string
   role: string
+  appOrigin: string
 }
 
 // No default: a component rendered outside the provider is a bug, and the hook

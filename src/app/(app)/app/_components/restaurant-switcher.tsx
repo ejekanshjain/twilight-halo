@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronsUpDown, PlusCircle, StoreIcon } from 'lucide-react'
+import { ChevronsUpDown, LogOut, PlusCircle, StoreIcon } from 'lucide-react'
 import Image from 'next/image'
 import { useParams, useRouter } from 'next/navigation'
 import * as React from 'react'
@@ -18,6 +18,8 @@ import {
   SidebarMenuButton,
   SidebarMenuItem
 } from '~/components/ui/sidebar'
+import { toastIfActionFailed, toastSuccessMessage } from '~/lib/toast-message'
+import { leaveRestaurantAction } from '../../actions/members'
 
 type Restaurant = {
   id: string
@@ -72,10 +74,40 @@ export function RestaurantSwitcher({
   const router = useRouter()
   const params = useParams()
   const activeRestaurantId = params?.restaurantId as string | undefined
+  const [isLeaving, setIsLeaving] = React.useState(false)
 
   const activeRestaurant = React.useMemo(() => {
     return restaurants.find(r => r.id === activeRestaurantId) || restaurants[0]
   }, [restaurants, activeRestaurantId])
+
+  const canLeave =
+    !!activeRestaurant &&
+    activeRestaurant.role !== 'owner' &&
+    activeRestaurant.id === activeRestaurantId
+
+  const handleLeave = async () => {
+    if (!activeRestaurant || isLeaving) return
+    if (
+      !confirm(
+        `Leave ${activeRestaurant.name}? You will lose access immediately.`
+      )
+    ) {
+      return
+    }
+
+    setIsLeaving(true)
+    try {
+      const result = await leaveRestaurantAction({
+        restaurantId: activeRestaurant.id
+      })
+      if (toastIfActionFailed(result)) return
+      toastSuccessMessage('You left the restaurant')
+      router.push('/app')
+      router.refresh()
+    } finally {
+      setIsLeaving(false)
+    }
+  }
 
   return (
     <SidebarMenu>
@@ -136,6 +168,23 @@ export function RestaurantSwitcher({
                 Add new restaurant
               </div>
             </DropdownMenuItem>
+            {canLeave ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="text-destructive gap-2 p-2"
+                  disabled={isLeaving}
+                  onClick={() => void handleLeave()}
+                >
+                  <div className="bg-background flex size-6 items-center justify-center rounded-md border">
+                    <LogOut className="size-4" />
+                  </div>
+                  <div className="font-medium">
+                    {isLeaving ? 'Leaving…' : 'Leave Restaurant'}
+                  </div>
+                </DropdownMenuItem>
+              </>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>

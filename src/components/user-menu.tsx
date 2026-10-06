@@ -36,8 +36,8 @@ type UserMenuProps = {
   fallbackName?: string
   fallbackInitials?: string
   wrapperClassName?: string
-  /** Superadmins work in both panels, so they get a way to cross over. */
-  isSuperAdmin?: boolean
+  /** Platform admins and superadmins work in both panels, so they get a way to cross over. */
+  isAdmin?: boolean
   /** This session is an admin acting as someone else. */
   isImpersonating?: boolean
 }
@@ -47,7 +47,7 @@ export function UserMenu({
   fallbackName = 'Unknown',
   fallbackInitials = 'NA',
   wrapperClassName = 'flex items-center gap-2',
-  isSuperAdmin = false,
+  isAdmin = false,
   isImpersonating = false
 }: UserMenuProps) {
   const router = useRouter()
@@ -159,7 +159,7 @@ export function UserMenu({
             </>
           ) : null}
 
-          {isSuperAdmin ? (
+          {isAdmin ? (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuGroup>

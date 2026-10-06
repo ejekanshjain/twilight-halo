@@ -10,13 +10,14 @@ export const AdminHeader: FC<{
     email?: string | null
     image?: string | null
   }
+  isAdmin: boolean
   isSuperAdmin: boolean
   isImpersonating: boolean
-}> = ({ user, isSuperAdmin, isImpersonating }) => {
+}> = ({ user, isAdmin, isSuperAdmin, isImpersonating }) => {
   return (
     <DashboardHeader
       user={user}
-      isSuperAdmin={isSuperAdmin}
+      isAdmin={isAdmin}
       isImpersonating={isImpersonating}
       search={<AdminSearch isSuperAdmin={isSuperAdmin} />}
     />

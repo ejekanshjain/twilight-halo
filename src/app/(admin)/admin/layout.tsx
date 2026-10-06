@@ -42,6 +42,7 @@ export default async function Layout({
               email: authSession.user?.email,
               image: authSession.user?.image
             }}
+            isAdmin={authSession.isAdmin}
             isSuperAdmin={authSession.isSuperAdmin}
             isImpersonating={!!authSession.session.impersonatedBy}
           />

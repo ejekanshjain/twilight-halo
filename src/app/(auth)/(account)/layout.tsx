@@ -49,7 +49,7 @@ export default async function AccountLayout({
             </Button>
             <UserMenu
               user={authSession.user}
-              isSuperAdmin={authSession.isSuperAdmin}
+              isAdmin={authSession.isAdmin}
               isImpersonating={!!authSession.session.impersonatedBy}
             />
           </div>

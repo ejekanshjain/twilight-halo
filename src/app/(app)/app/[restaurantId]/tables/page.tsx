@@ -67,7 +67,7 @@ const statusColor = (isActive: boolean) =>
   isActive ? 'bg-success/15 text-success' : 'bg-destructive/15 text-destructive'
 
 export default function TablesPage() {
-  const { id: restaurantId, timezone, role } = useRestaurantContext()
+  const { id: restaurantId, timezone, role, appOrigin } = useRestaurantContext()
   const canManage = isManagerRole(role)
   const [deleteTarget, setDeleteTarget] = useState<{
     id: string
@@ -147,6 +147,7 @@ export default function TablesPage() {
         <QRCodeDialog
           restaurant={restaurant as RestaurantSummary}
           table={row.original}
+          appOrigin={appOrigin}
         >
           <button
             type="button"
@@ -218,6 +219,7 @@ export default function TablesPage() {
             <QRCodeDialog
               restaurant={restaurant as RestaurantSummary}
               table={row.original}
+              appOrigin={appOrigin}
             >
               <DropdownMenuItem onSelect={event => event.preventDefault()}>
                 <QrCode className="mr-2 h-4 w-4" />

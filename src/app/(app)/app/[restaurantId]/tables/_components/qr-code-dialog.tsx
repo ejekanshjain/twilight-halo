@@ -60,12 +60,14 @@ const PRINT_STYLES = `
 interface QRCodeDialogProps {
   restaurant: { slug: string; name: string } | undefined
   table: { slug: string; name: string }
+  appOrigin: string
   children: React.ReactNode
 }
 
 export function QRCodeDialog({
   restaurant,
   table,
+  appOrigin,
   children
 }: QRCodeDialogProps) {
   const qrRef = useRef<SVGSVGElement>(null)
@@ -73,7 +75,7 @@ export function QRCodeDialog({
 
   if (!restaurant) return <>{children}</>
 
-  const menuUrl = `${window.location.origin}/m/${encodeURIComponent(restaurant.slug)}/${encodeURIComponent(table.slug)}`
+  const menuUrl = `${appOrigin}/m/${encodeURIComponent(restaurant.slug)}/${encodeURIComponent(table.slug)}`
 
   const handleCopy = async () => {
     await navigator.clipboard.writeText(menuUrl)

@@ -61,7 +61,7 @@ export default async function AppLayout({
           <AppHeader
             user={authSession.user}
             restaurants={restaurants.data}
-            isSuperAdmin={authSession.isSuperAdmin}
+            isAdmin={authSession.isAdmin}
             isImpersonating={!!authSession.session.impersonatedBy}
           />
           <div className="flex flex-1 flex-col gap-4 p-4">{children}</div>

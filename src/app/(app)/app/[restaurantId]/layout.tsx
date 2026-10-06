@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation'
+import { env } from '~/env'
 import { getRestaurantByIdCached } from '../../actions/restaurants'
 import { RestaurantContextProvider } from '../_components/restaurant-context'
 
@@ -24,7 +25,8 @@ export default async function Layout({
         name: restaurant.data.name,
         currencyCode: restaurant.data.currencyCode,
         timezone: restaurant.data.timezone,
-        role: restaurant.data.role
+        role: restaurant.data.role,
+        appOrigin: env.BETTER_AUTH_URL.replace(/\/$/, '')
       }}
     >
       {children}
