@@ -356,7 +356,7 @@ export function LiveOrderBoard({
                               </span>
                             </span>
                             <div className="flex items-center gap-1">
-                              {['pending', 'preparing'].includes(
+                              {['pending', 'preparing', 'ready'].includes(
                                 order.status
                               ) && (
                                 <Button

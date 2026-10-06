@@ -206,7 +206,6 @@ export function OrdersClient() {
       cell: ({ row }) =>
         formatDate(row.original.createdAt, {
           short: true,
-          noYear: true,
           time: true,
           timeZone: timezone
         })

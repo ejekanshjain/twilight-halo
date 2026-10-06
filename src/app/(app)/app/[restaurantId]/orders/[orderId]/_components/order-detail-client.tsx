@@ -350,7 +350,7 @@ export function OrderDetailClient({
                 Complete order
               </Button>
             )}
-            {['pending', 'preparing'].includes(order.status) && (
+            {['pending', 'preparing', 'ready'].includes(order.status) && (
               <>
                 <Button
                   size="sm"

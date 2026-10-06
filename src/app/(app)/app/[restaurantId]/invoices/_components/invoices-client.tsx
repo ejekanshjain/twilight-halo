@@ -227,7 +227,6 @@ export function InvoicesClient() {
       cell: ({ row }) =>
         formatDate(row.original.issuedAt, {
           short: true,
-          noYear: true,
           time: true,
           timeZone: timezone
         })
