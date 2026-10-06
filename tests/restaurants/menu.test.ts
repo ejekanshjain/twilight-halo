@@ -175,6 +175,39 @@ describe('categories', () => {
     expect(item!.categoryId).toBe(ops.category.id)
   })
 
+  test('deleting a category with several active items names the count', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+
+    expectData(
+      await asUser(ws.owner, () =>
+        upsertMenuItemAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Second Bowl',
+          status: 'active',
+          type: 'veg',
+          categoryId: ops.category.id,
+          price: '10',
+          isAvailable: true,
+          isFeatured: false,
+          sortOrder: 1,
+          isTaxable: false,
+          imageUrls: []
+        })
+      )
+    )
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        deleteCategoryAction({
+          id: ops.category.id,
+          restaurantId: ws.restaurant.id
+        })
+      ),
+      '2 active menu items'
+    )
+  })
+
   test('deleting a category unlinks non-active menu items via set null', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
     const ops = await fx.ops(ws.restaurant)
@@ -263,6 +296,18 @@ describe('menu items', () => {
     )
     expectData(list)
     expect(list.data[0].some(i => i.name === 'Paneer Butter Masala')).toBe(true)
+
+    const searched = await asUser(ws.staff, () =>
+      getMenuItemsAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 10,
+        search: 'Paneer'
+      })
+    )
+    expectData(searched)
+    expect(searched.data[0].every(i => i.name.includes('Paneer'))).toBe(true)
+    expect(searched.data[1]).toBe(1)
   })
 
   test('staff cannot create menu items', async () => {
@@ -881,6 +926,22 @@ describe('menu security (IDOR, auth, scoping)', () => {
       where: eq(fileUploadsTable.key, upload.key)
     })
     expect(confirmed?.isTemp).toBe(false)
+  })
+
+  test('category save rejects an owned-looking key that was never uploaded', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        upsertCategoryAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Missing Upload',
+          imageUrl: `uploads/restaurants/${ws.restaurant.id}/missing.png`,
+          sortOrder: 0
+        })
+      ),
+      'permission'
+    )
   })
 
   test('category and menu item saves reject an external image URL', async () => {

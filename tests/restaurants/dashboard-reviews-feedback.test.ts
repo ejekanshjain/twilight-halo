@@ -935,6 +935,40 @@ describe('reviews security (auth, RBAC, outsider)', () => {
     expect(multi.data[1]).toBe(2)
   })
 
+  test('reviews search matches the comment', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '30.00' })
+
+    const order = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '30.00'
+      },
+      total: '30.00',
+      status: 'completed'
+    })
+
+    await db.insert(orderReviewsTable).values({
+      salesOrderId: order.id,
+      restaurantId: ws.restaurant.id,
+      rating: 5,
+      comment: 'Crispy dosa, will return'
+    })
+
+    const list = await asUser(ws.owner, () =>
+      getReviews({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 20,
+        search: 'dosa'
+      })
+    )
+    expectData(list)
+    expect(list.data[0]).toHaveLength(1)
+    expect(list.data[0][0]?.comment).toMatch(/dosa/)
+  })
+
   test('anonymous cannot load dashboard or submit feedback', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
     const from = new Date(Date.now() - 86400000)

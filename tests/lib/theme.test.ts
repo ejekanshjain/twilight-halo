@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { buildThemeCss } from '~/lib/theme'
+import { buildThemeCss, hasThemeColors } from '~/lib/theme'
 
 describe('buildThemeCss', () => {
   test('drops non-hex color values instead of interpolating them raw', () => {
@@ -36,5 +36,23 @@ describe('buildThemeCss', () => {
     })
 
     expect(css).toContain('--radius: 0.5rem;')
+  })
+})
+
+describe('hasThemeColors', () => {
+  test('is false with no theme, empty palettes, and no radius', () => {
+    expect(hasThemeColors(null)).toBe(false)
+    expect(hasThemeColors(undefined)).toBe(false)
+    expect(hasThemeColors({ light: {}, dark: {} })).toBe(false)
+  })
+
+  test('is true when a colour or a radius is set', () => {
+    expect(hasThemeColors({ light: { primary: '#d83f01' }, dark: {} })).toBe(
+      true
+    )
+    expect(hasThemeColors({ light: {}, dark: { background: '#0a0a0a' } })).toBe(
+      true
+    )
+    expect(hasThemeColors({ light: {}, dark: {}, radius: 0.5 })).toBe(true)
   })
 })

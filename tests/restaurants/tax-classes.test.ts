@@ -58,6 +58,17 @@ describe('tax classes', () => {
     expectData(list)
     expect(list.data[0].some(t => t.name === 'GST 5%')).toBe(true)
 
+    const searched = await asUser(ws.staff, () =>
+      getTaxClassesAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 10,
+        search: 'GST 5%'
+      })
+    )
+    expectData(searched)
+    expect(searched.data[0].every(t => t.name.includes('GST 5%'))).toBe(true)
+
     const options = await asUser(ws.staff, () =>
       getTaxClassOptionsAction(ws.restaurant.id)
     )

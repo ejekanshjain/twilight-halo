@@ -15,6 +15,7 @@ import {
   resendInvitationAction,
   transferOwnershipAction
 } from '~/app/(app)/actions/members'
+import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
 import {
   restaurantInvitationSendCountsTable,
@@ -1069,6 +1070,42 @@ describe('members', () => {
       expect(expiredList.data[1]).toBe(1)
       expect(expiredList.data[0].map(row => row.id)).toEqual([expired.data.id])
       expect(expiredList.data[0][0]?.status).toBe('expired')
+
+      const byEmail = await asUser(ws.owner, () =>
+        getInvitationsAction({
+          restaurantId: ws.restaurant.id,
+          page: 1,
+          limit: 20,
+          search: pendingInvitee.owner.email
+        })
+      )
+      expectData(byEmail)
+      expect(byEmail.data[0].map(row => row.id)).toEqual([pending.data.id])
+
+      const byEmailSort = await asUser(ws.owner, () =>
+        getInvitationsAction({
+          restaurantId: ws.restaurant.id,
+          page: 1,
+          limit: 20,
+          sortBy: 'email',
+          sortOrder: SortOrderEnum.ASC
+        })
+      )
+      expectData(byEmailSort)
+      const emails = byEmailSort.data[0].map(row => row.email)
+      expect(emails).toEqual([...emails].sort())
+
+      const byRole = await asUser(ws.owner, () =>
+        getInvitationsAction({
+          restaurantId: ws.restaurant.id,
+          page: 1,
+          limit: 20,
+          sortBy: 'role',
+          sortOrder: SortOrderEnum.ASC
+        })
+      )
+      expectData(byRole)
+      expect(byRole.data[1]).toBe(2)
     } finally {
       setSystemTime()
     }
@@ -1104,6 +1141,11 @@ describe('members', () => {
   test('unknown invitation token is not found', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
     const bogus = 'not_a_real_invitation_token_xxxxxxxx'
+
+    expectServerError(
+      await asUser(ws.owner, () => declineInvitationAction({ token: bogus })),
+      'not found'
+    )
 
     const byToken = await asUser(ws.owner, () =>
       getInvitationByTokenAction({ token: bogus })
@@ -1286,6 +1328,78 @@ describe('members security (IDOR, scoping)', () => {
     expect(list.data[0].every(m => m.role === 'staff')).toBe(true)
     expect(list.data[0].some(m => m.userId === ws.staff.id)).toBe(true)
     expect(list.data[1]).toBe(1)
+  })
+
+  test('getMembers search matches name or email', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const byName = await asUser(ws.owner, () =>
+      getMembersAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 20,
+        search: 'Owner'
+      })
+    )
+    expectData(byName)
+    expect(byName.data[0].every(m => m.userId === ws.owner.id)).toBe(true)
+    expect(byName.data[1]).toBe(1)
+
+    const byEmail = await asUser(ws.owner, () =>
+      getMembersAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 20,
+        search: ws.staff.email
+      })
+    )
+    expectData(byEmail)
+    expect(byEmail.data[0].map(m => m.userId)).toEqual([ws.staff.id])
+  })
+
+  test('getMembers sorts by name, email, and role', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const byName = await asUser(ws.owner, () =>
+      getMembersAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 20,
+        sortBy: 'name',
+        sortOrder: SortOrderEnum.ASC
+      })
+    )
+    expectData(byName)
+    expect(byName.data[0].map(m => m.name)).toEqual([
+      'Test Admin',
+      'Test Owner',
+      'Test Staff'
+    ])
+
+    const byEmail = await asUser(ws.owner, () =>
+      getMembersAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 20,
+        sortBy: 'email',
+        sortOrder: SortOrderEnum.ASC
+      })
+    )
+    expectData(byEmail)
+    const emails = byEmail.data[0].map(m => m.email)
+    expect(emails).toEqual([...emails].sort())
+
+    const byRole = await asUser(ws.owner, () =>
+      getMembersAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 20,
+        sortBy: 'role',
+        sortOrder: SortOrderEnum.ASC
+      })
+    )
+    expectData(byRole)
+    expect(byRole.data[0].map(m => m.role)).toEqual(['owner', 'admin', 'staff'])
   })
 
   test('member list is restaurant-scoped', async () => {
@@ -1668,6 +1782,145 @@ describe('members invitation lifecycle and transfer targets', () => {
           role: 'staff'
         })
       )
+    )
+  })
+})
+
+describe('invitation decline and transfer target edges', () => {
+  const fx = new Fixtures()
+  afterEach(() => {
+    setSystemTime()
+    return fx.cleanup()
+  })
+
+  test('declining an invitation a second time is a no-op', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const invitee = await fx.workspace({ plan: 'pro' })
+
+    const invited = await asUser(ws.owner, () =>
+      inviteMemberAction({
+        restaurantId: ws.restaurant.id,
+        email: invitee.owner.email,
+        role: 'staff'
+      })
+    )
+    expectData(invited)
+
+    expectData(
+      await asUser(invitee.owner, () =>
+        declineInvitationAction({ token: invited.data.token })
+      )
+    )
+    const again = await asUser(invitee.owner, () =>
+      declineInvitationAction({ token: invited.data.token })
+    )
+    expectData(again)
+    expect(again.data.restaurantId).toBe(ws.restaurant.id)
+  })
+
+  test('an accepted invitation cannot be declined', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const invitee = await fx.workspace({ plan: 'pro' })
+
+    const invited = await asUser(ws.owner, () =>
+      inviteMemberAction({
+        restaurantId: ws.restaurant.id,
+        email: invitee.owner.email,
+        role: 'staff'
+      })
+    )
+    expectData(invited)
+    expectData(
+      await asUser(invitee.owner, () =>
+        acceptInvitationAction({ token: invited.data.token })
+      )
+    )
+
+    expectServerError(
+      await asUser(invitee.owner, () =>
+        declineInvitationAction({ token: invited.data.token })
+      ),
+      'already been accepted'
+    )
+  })
+
+  test('a revoked invitation cannot be declined', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const invitee = await fx.workspace({ plan: 'pro' })
+
+    const invited = await asUser(ws.owner, () =>
+      inviteMemberAction({
+        restaurantId: ws.restaurant.id,
+        email: invitee.owner.email,
+        role: 'staff'
+      })
+    )
+    expectData(invited)
+    expectData(
+      await asUser(ws.owner, () =>
+        cancelInvitationAction({
+          restaurantId: ws.restaurant.id,
+          invitationId: invited.data.id
+        })
+      )
+    )
+
+    expectServerError(
+      await asUser(invitee.owner, () =>
+        declineInvitationAction({ token: invited.data.token })
+      ),
+      'revoked'
+    )
+  })
+
+  test('an expired invitation cannot be declined or resent', async () => {
+    setSystemTime(new Date('2026-01-01T12:00:00.000Z'))
+    const ws = await fx.workspace({ plan: 'pro' })
+    const invitee = await fx.workspace({ plan: 'pro' })
+
+    const invited = await asUser(ws.owner, () =>
+      inviteMemberAction({
+        restaurantId: ws.restaurant.id,
+        email: invitee.owner.email,
+        role: 'staff'
+      })
+    )
+    expectData(invited)
+
+    setSystemTime(new Date('2026-01-09T12:00:00.000Z'))
+
+    expectServerError(
+      await asUser(invitee.owner, () =>
+        declineInvitationAction({ token: invited.data.token })
+      ),
+      'expired'
+    )
+
+    const row = await db.query.restaurantInvitationsTable.findFirst({
+      where: eq(restaurantInvitationsTable.id, invited.data.id),
+      columns: { status: true }
+    })
+    expect(row?.status).toBe('expired')
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        resendInvitationAction({
+          restaurantId: ws.restaurant.id,
+          invitationId: invited.data.id
+        })
+      ),
+      'expired'
+    )
+  })
+
+  test('transfer targets reject an unknown restaurant', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        getTransferTargetsAction({ restaurantId: 'restaurant_missing' })
+      ),
+      'not found'
     )
   })
 })

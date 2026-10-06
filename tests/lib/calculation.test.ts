@@ -342,6 +342,19 @@ describe('discounts', () => {
     expect(tiny.overall.item.totalDiscount).toBe('0.00')
   })
 
+  test('rejects a negative discount value', () => {
+    expect(() =>
+      calculate(
+        [
+          line('10', 1, [], {
+            discounts: [discount('Bad', 'flat', '-1', 'before_tax')]
+          })
+        ],
+        usd
+      )
+    ).toThrow(AppError)
+  })
+
   test('inclusive after-tax discount reduces the sticker price and the tax inside it', () => {
     const r = calculate(
       [

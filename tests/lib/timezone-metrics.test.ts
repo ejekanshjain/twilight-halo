@@ -4,12 +4,14 @@ import { db } from '~/db'
 import { salesOrdersTable } from '~/db/schema'
 import {
   assertDashboardDateRange,
+  assertDashboardDateRangeInput,
   bucketExpr,
   buildBucketKeys,
   hourExpr,
   MAX_DASHBOARD_RANGE_DAYS,
   MAX_DASHBOARD_RANGE_MS
 } from '~/lib/dashboard-metrics'
+import { AppError } from '~/lib/errors'
 import {
   formatDateKey,
   resolveTimeZone,
@@ -95,6 +97,12 @@ describe('assertDashboardDateRange', () => {
     ).not.toThrow()
   })
 
+  test('rejects invalid Date objects', () => {
+    expect(() =>
+      assertDashboardDateRange(new Date('invalid'), new Date('2026-01-01'))
+    ).toThrow('must be valid')
+  })
+
   test('rejects inverted ranges and spans over 366 days', () => {
     const from = new Date('2026-01-10T00:00:00.000Z')
     const to = new Date('2026-01-01T00:00:00.000Z')
@@ -121,6 +129,45 @@ describe('assertDashboardDateRange', () => {
     expect(() => assertDashboardDateRange(from, day367End, zone)).toThrow(
       new RegExp(`cannot exceed ${MAX_DASHBOARD_RANGE_DAYS} days`)
     )
+  })
+})
+
+describe('assertDashboardDateRangeInput', () => {
+  test('turns an inverted range into a customer-facing message', () => {
+    expect(() =>
+      assertDashboardDateRangeInput(
+        new Date('2026-01-10T00:00:00.000Z'),
+        new Date('2026-01-01T00:00:00.000Z'),
+        'UTC'
+      )
+    ).toThrow(AppError)
+    try {
+      assertDashboardDateRangeInput(
+        new Date('2026-01-10T00:00:00.000Z'),
+        new Date('2026-01-01T00:00:00.000Z'),
+        'UTC'
+      )
+    } catch (error) {
+      expect(error).toBeInstanceOf(AppError)
+      expect((error as AppError).message).toMatch(/invalid/)
+    }
+  })
+
+  test('tells you to pick a shorter range when the window is too long', () => {
+    const from = new Date('2026-01-01T00:00:00.000Z')
+    try {
+      assertDashboardDateRangeInput(
+        from,
+        new Date(from.getTime() + MAX_DASHBOARD_RANGE_MS + 86400000),
+        'UTC'
+      )
+      throw new Error('expected a range error')
+    } catch (error) {
+      expect(error).toBeInstanceOf(AppError)
+      expect((error as AppError).message).toMatch(
+        new RegExp(`exceeds ${MAX_DASHBOARD_RANGE_DAYS} days`)
+      )
+    }
   })
 })
 

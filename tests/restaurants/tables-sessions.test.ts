@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { eq } from 'drizzle-orm'
+import { upsertCategoryAction } from '~/app/(app)/actions/categories'
 import {
   closeTableSessionWithInvoiceAction,
   previewSessionCloseAction
@@ -1063,6 +1064,61 @@ describe('session order add-ons and menu availability', () => {
     expect(active.addOnGroups[0]!.addOns.map(a => a.id).sort()).toEqual(
       groups[0]!.options.map(o => o.id).sort()
     )
+  })
+
+  test('orderable menu sorts by category then name', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+
+    const starters = await asUser(ws.owner, () =>
+      upsertCategoryAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Starters',
+        sortOrder: 0
+      })
+    )
+    expectData(starters)
+    const mains = await asUser(ws.owner, () =>
+      upsertCategoryAction({
+        restaurantId: ws.restaurant.id,
+        name: 'Mains',
+        sortOrder: 1
+      })
+    )
+    expectData(mains)
+
+    const item = (name: string, categoryId: string) =>
+      asUser(ws.owner, () =>
+        upsertMenuItemAction({
+          restaurantId: ws.restaurant.id,
+          name,
+          status: 'active',
+          type: 'veg',
+          categoryId,
+          price: '10',
+          isAvailable: true,
+          isFeatured: false,
+          sortOrder: 0,
+          isTaxable: false,
+          imageUrls: []
+        })
+      )
+
+    expectData(await item('Zucchini Soup', starters.data.id))
+    expectData(await item('Apple Salad', starters.data.id))
+    expectData(await item('Banana Split', mains.data.id))
+
+    const menu = await asUser(ws.staff, () =>
+      getOrderableMenuItemsAction({ restaurantId: ws.restaurant.id })
+    )
+    expectData(menu)
+    expect(menu.data.map(i => i.name)).toEqual([
+      'Apple Salad',
+      'Zucchini Soup',
+      'Banana Split'
+    ])
   })
 })
 

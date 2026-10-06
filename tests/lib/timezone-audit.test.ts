@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { formatDateLabel } from '~/components/dashboard/format'
+import { formatDateLabel, formatNumber } from '~/components/dashboard/format'
 import {
   assertDashboardDateRange,
   buildBucketKeys,
@@ -304,6 +304,13 @@ describe('formatDateLabel (chart axis keys)', () => {
   })
 })
 
+describe('formatNumber', () => {
+  test('groups a count with the runtime locale', () => {
+    expect(formatNumber(1234)).toMatch(/1.?234/)
+    expect(formatNumber(0)).toBe('0')
+  })
+})
+
 describe('formatDate family', () => {
   const lateDinner = new Date('2026-01-10T20:00:00.000Z')
 
@@ -503,6 +510,14 @@ describe('getPreviousRange', () => {
       '2026-01-08',
       '2026-01-09'
     ])
+  })
+
+  test('an empty range collapses to the start instant', () => {
+    const from = new Date('2026-01-10T12:00:00.000Z')
+    const prev = getPreviousRange(from, from, 'UTC')
+    expect(prev.from.toISOString()).toBe(from.toISOString())
+    expect(prev.to.toISOString()).toBe(from.toISOString())
+    expect(prev.from).not.toBe(from)
   })
 })
 

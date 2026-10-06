@@ -770,6 +770,18 @@ describe('invoices', () => {
     expect(unpaid.data[0].every(i => i.settlementStatus === 'unpaid')).toBe(
       true
     )
+
+    const searched = await asUser(ws.staff, () =>
+      getInvoicesAction({
+        restaurantId: ws.restaurant.id,
+        page: 1,
+        limit: 10,
+        search: 'List'
+      })
+    )
+    expectData(searched)
+    expect(searched.data[0].every(i => i.customerName === 'List')).toBe(true)
+    expect(searched.data[1]).toBeGreaterThanOrEqual(1)
   })
 
   test('anonymous cannot list invoices', async () => {
@@ -841,6 +853,40 @@ describe('invoices', () => {
     expectData(after)
     expect(after.data.some(o => o.id === a.id)).toBe(false)
     expect(after.data.some(o => o.id === b.id)).toBe(true)
+  })
+
+  test('uninvoiced orders search matches the customer name', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '45.00' })
+    const named = await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '45.00'
+      },
+      total: '45.00',
+      status: 'completed',
+      customerName: 'Priya Patel'
+    })
+    await fx.seedOrder(ws.restaurant, {
+      menuItem: {
+        id: ops.menuItem.id,
+        name: ops.menuItem.name,
+        price: '45.00'
+      },
+      total: '45.00',
+      status: 'completed',
+      customerName: 'Other Guest'
+    })
+
+    const list = await asUser(ws.staff, () =>
+      getUninvoicedOrdersAction({
+        restaurantId: ws.restaurant.id,
+        search: 'Priya'
+      })
+    )
+    expectData(list)
+    expect(list.data.map(o => o.id)).toEqual([named.id])
   })
 
   test('cross-restaurant member cannot pay or refund another restaurant invoice', async () => {

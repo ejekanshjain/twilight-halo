@@ -156,6 +156,29 @@ describe('admin panel auth & RBAC', () => {
     )
   })
 
+  test('superadmin can list distinct roles and search them', async () => {
+    const superadmin = await fx.platformUser('superadmin')
+    await fx.workspace({ plan: 'pro' })
+
+    const roles = await asUser(superadmin, () =>
+      getDistinctRoles({ page: 1, limit: 10 })
+    )
+    expectData(roles)
+    expect(roles.data.some(r => r.value === 'user' && r.label === 'User')).toBe(
+      true
+    )
+    expect(
+      roles.data.some(r => r.value === 'superadmin' && r.label === 'Superadmin')
+    ).toBe(true)
+
+    const filtered = await asUser(superadmin, () =>
+      getDistinctRoles({ page: 1, limit: 10, search: 'super' })
+    )
+    expectData(filtered)
+    expect(filtered.data.length).toBeGreaterThan(0)
+    expect(filtered.data.every(r => r.value.includes('super'))).toBe(true)
+  })
+
   test('superadmin can manage platform users', async () => {
     const superadmin = await fx.platformUser('superadmin')
 

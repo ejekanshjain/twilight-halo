@@ -4,6 +4,7 @@ import {
   calendarDateInTimeZone,
   endOfDayInTimeZone,
   formatDateKey,
+  shiftInstantByCalendarDays,
   startOfDayInTimeZone,
   startOfDaysAgoInTimeZone,
   startOfLocalDate,
@@ -13,6 +14,20 @@ import {
 
 // 01:30 on 11 January in Kolkata, 20:00 on 10 January in UTC.
 const LATE_DINNER = new Date('2026-01-10T20:00:00.000Z')
+
+describe('shiftInstantByCalendarDays', () => {
+  test('rejects a non-integer day count', () => {
+    expect(() => shiftInstantByCalendarDays(LATE_DINNER, 'UTC', 1.5)).toThrow(
+      'Days must be an integer'
+    )
+  })
+
+  test('returns a copy when the shift is zero', () => {
+    const shifted = shiftInstantByCalendarDays(LATE_DINNER, 'UTC', 0)
+    expect(shifted.toISOString()).toBe(LATE_DINNER.toISOString())
+    expect(shifted).not.toBe(LATE_DINNER)
+  })
+})
 
 describe('endOfDayInTimeZone', () => {
   test('returns the following local midnight', () => {

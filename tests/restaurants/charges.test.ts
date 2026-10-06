@@ -105,6 +105,15 @@ describe('charge registry', () => {
     expectData(listed)
     expect(listed.data[0].map(c => c.name)).toEqual(['Service charge'])
 
+    const searched = await asUser(ws.staff, () =>
+      getChargesAction({
+        restaurantId: ws.restaurant.id,
+        search: 'Service'
+      })
+    )
+    expectData(searched)
+    expect(searched.data[0].map(c => c.name)).toEqual(['Service charge'])
+
     const orderable = await asUser(ws.staff, () =>
       getOrderableChargesAction({ restaurantId: ws.restaurant.id })
     )

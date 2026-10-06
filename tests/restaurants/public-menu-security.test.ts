@@ -884,6 +884,39 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
     })
   })
 
+  test('guest cannot review an order that is not theirs', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '18.00' })
+
+    await asAnonymous(async () => {
+      await addToCart({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        itemId: ops.menuItem.id,
+        quantity: 1
+      })
+      expectData(
+        await createOrderAction({
+          restaurantId: ws.restaurant.id,
+          tableId: ops.table.id,
+          customerName: 'Review Guest',
+          customerPhone: '9666666666'
+        })
+      )
+
+      expectServerError(
+        await submitOrderReviewAction({
+          orderId: 'sales_order_missing',
+          rating: 5
+        }),
+        'not found'
+      )
+    })
+  })
+
   test('getRecentGuestOrders returns nothing after the table session ends', async () => {
     const ws = await fx.workspace({
       plan: 'pro',
