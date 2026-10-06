@@ -1,3 +1,7 @@
+telemetry = false
+
 [test]
 preload = ["./tests/setup/preload.ts"]
+coverage = true
+randomize = true
 retry = 1
