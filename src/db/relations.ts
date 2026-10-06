@@ -41,6 +41,7 @@ import {
   planPricesTable,
   plansTable,
   restaurantChargesTable,
+  restaurantInvitationSendCountsTable,
   restaurantInvitationsTable,
   restaurantTableSessionsTable,
   restaurantTablesTable,
@@ -60,6 +61,7 @@ import {
   supportTicketsTable,
   taxClassesTable,
   taxRatesTable,
+  userInvitationInviteCountsTable,
   userMenuImportCountsTable,
   userTrialCountsTable,
   usersTable
@@ -72,6 +74,7 @@ export const usersRelations = relations(usersTable, ({ many, one }) => ({
   restaurantUsers: many(restaurantUsersTable),
   trialCount: one(userTrialCountsTable),
   menuImportCount: one(userMenuImportCountsTable),
+  invitationInviteCount: one(userInvitationInviteCountsTable),
   issuedInvoices: many(invoicesTable, {
     relationName: 'invoiceIssuedBy'
   }),
@@ -112,6 +115,16 @@ export const userMenuImportCountsRelations = relations(
   })
 )
 
+export const userInvitationInviteCountsRelations = relations(
+  userInvitationInviteCountsTable,
+  ({ one }) => ({
+    user: one(usersTable, {
+      fields: [userInvitationInviteCountsTable.userId],
+      references: [usersTable.id]
+    })
+  })
+)
+
 export const accountsRelations = relations(accountsTable, ({ one }) => ({
   user: one(usersTable, {
     fields: [accountsTable.userId],
@@ -135,6 +148,7 @@ export const restaurantsRelations = relations(
     }),
     users: many(restaurantUsersTable),
     themeGenerationCount: one(restaurantThemeGenerationCountsTable),
+    invitationSendCount: one(restaurantInvitationSendCountsTable),
     subscriptions: many(subscriptionsTable),
     invitations: many(restaurantInvitationsTable),
     tables: many(restaurantTablesTable),
@@ -157,6 +171,16 @@ export const restaurantThemeGenerationCountsRelations = relations(
   ({ one }) => ({
     restaurant: one(restaurantsTable, {
       fields: [restaurantThemeGenerationCountsTable.restaurantId],
+      references: [restaurantsTable.id]
+    })
+  })
+)
+
+export const restaurantInvitationSendCountsRelations = relations(
+  restaurantInvitationSendCountsTable,
+  ({ one }) => ({
+    restaurant: one(restaurantsTable, {
+      fields: [restaurantInvitationSendCountsTable.restaurantId],
       references: [restaurantsTable.id]
     })
   })

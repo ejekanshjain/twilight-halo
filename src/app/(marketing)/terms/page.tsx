@@ -70,18 +70,21 @@ export default function TermsPage() {
 
       <LegalSection title="4. Restaurants and Teams">
         <p>
-          The person who creates a restaurant is its owner. The owner can invite
-          admins and staff, change their roles, remove them, transfer ownership,
-          and delete the restaurant. Admins can do everything except transfer
-          ownership and delete the restaurant. Staff can run service: orders,
-          tables, live sessions, and payments on invoices.
+          The person who creates a restaurant is its owner. On a paid plan, the
+          owner can invite admins and staff, change their roles, remove them,
+          transfer ownership, and delete the restaurant. Trial restaurants
+          cannot send invitations until a paid plan is assigned. Admins can do
+          everything except transfer ownership and delete the restaurant. Staff
+          can run service: orders, tables, live sessions, and payments on
+          invoices.
         </p>
         <p>
           As an owner or admin you are responsible for the people you invite.
           Give each person the smallest role that fits their job and remove
-          people when they leave. Members see the restaurant&apos;s data
-          according to their role, including guest details on orders and
-          invoices.
+          people when they leave. Pending invitations count toward your plan
+          staff limit, and invitation emails are rate-limited. Members see the
+          restaurant&apos;s data according to their role, including guest
+          details on orders and invoices.
         </p>
       </LegalSection>
 

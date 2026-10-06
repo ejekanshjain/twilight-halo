@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { and, count, desc, eq, gte, inArray, lt, sum } from 'drizzle-orm'
+import { and, count, desc, eq, gt, gte, inArray, lt, sum } from 'drizzle-orm'
 import { cache } from 'react'
 import { db } from '~/db'
 import {
@@ -8,6 +8,7 @@ import {
   menuCategoriesTable,
   menuItemsTable,
   plansTable,
+  restaurantInvitationsTable,
   restaurantsTable,
   restaurantTablesTable,
   restaurantUsersTable,
@@ -83,6 +84,34 @@ const getStaffCount = async (restaurantId: string) => {
       )
     )
   return row?.count || 0
+}
+
+/**
+ * Pending admin/staff invitations that still reserve a seat.
+ * Expired rows free the seat even while status stays pending.
+ */
+const getPendingStaffInvitationCount = async (restaurantId: string) => {
+  const [row] = await db
+    .select({ count: count() })
+    .from(restaurantInvitationsTable)
+    .where(
+      and(
+        eq(restaurantInvitationsTable.restaurantId, restaurantId),
+        eq(restaurantInvitationsTable.status, 'pending'),
+        inArray(restaurantInvitationsTable.role, ['admin', 'staff']),
+        gt(restaurantInvitationsTable.expiresAt, new Date())
+      )
+    )
+  return row?.count || 0
+}
+
+/** Joined staff plus unexpired pending invites, matching assertStaffQuota. */
+const getStaffSeatUsage = async (restaurantId: string) => {
+  const [staff, pending] = await Promise.all([
+    getStaffCount(restaurantId),
+    getPendingStaffInvitationCount(restaurantId)
+  ])
+  return staff + pending
 }
 
 const getStorageUsageBytes = async (restaurantId: string) => {
@@ -200,7 +229,7 @@ export async function assertStaffQuota(restaurantId: string, adding = 1) {
   const plan = await getRestaurantPlanCached(restaurantId)
   planRequired(plan)
   if (plan.maxStaffUsers < 0) return
-  const current = await getStaffCount(restaurantId)
+  const current = await getStaffSeatUsage(restaurantId)
   if (current + adding > plan.maxStaffUsers) {
     throw new AppError(
       AppErrorCode.QUOTA_EXCEEDED,
@@ -285,7 +314,7 @@ export async function getPlanUsage(restaurantId: string): Promise<{
       getTableCount(restaurantId),
       getMenuItemCount(restaurantId),
       getMenuCategoryCount(restaurantId),
-      getStaffCount(restaurantId),
+      getStaffSeatUsage(restaurantId),
       getStorageUsageBytes(restaurantId)
     ])
 

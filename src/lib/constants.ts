@@ -116,6 +116,28 @@ export const MAX_INITIAL_MENU_ITEMS = 500
 /* Trial plans granted to one user across restaurants they create */
 export const MAX_TRIALS_PER_USER = 5
 
+/* New invitations one restaurant can send in a rolling hour */
+export const MAX_INVITATIONS_PER_RESTAURANT_PER_HOUR = 10
+
+/* Resends one restaurant can send in a rolling hour */
+export const MAX_INVITATION_RESENDS_PER_RESTAURANT_PER_HOUR = 10
+
+/* Minimum wait between emails for the same pending invitation */
+export const INVITATION_RESEND_COOLDOWN_MINUTES = 15
+export const INVITATION_RESEND_COOLDOWN_MS =
+  INVITATION_RESEND_COOLDOWN_MINUTES * 60 * 1000
+
+/* New invitations one account can create across restaurants in a rolling day */
+export const MAX_INVITATIONS_PER_USER_PER_DAY = 30
+
+/* Rolling windows for invitation send caps */
+export const INVITATION_HOURLY_WINDOW_HOURS = 1
+export const INVITATION_HOURLY_WINDOW_MS =
+  INVITATION_HOURLY_WINDOW_HOURS * 60 * 60 * 1000
+export const INVITATION_DAILY_WINDOW_HOURS = 24
+export const INVITATION_DAILY_WINDOW_MS =
+  INVITATION_DAILY_WINDOW_HOURS * 60 * 60 * 1000
+
 /* AI theme generations allowed per restaurant in a rolling 24-hour window */
 export const MAX_THEME_GENERATIONS_PER_DAY = 5
 

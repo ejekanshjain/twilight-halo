@@ -101,7 +101,13 @@ function getInitials(name: string, email: string) {
   return (parts[0]![0]! + parts[1]![0]!).toUpperCase()
 }
 
-export function MembersContent({ restaurantId }: { restaurantId: string }) {
+export function MembersContent({
+  restaurantId,
+  canSendInvitations
+}: {
+  restaurantId: string
+  canSendInvitations: boolean
+}) {
   const { timezone } = useRestaurantContext()
   const queryClient = useQueryClient()
   const router = useRouter()
@@ -431,13 +437,17 @@ export function MembersContent({ restaurantId }: { restaurantId: string }) {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onClick={() => handleResendInvite(row.original)}
-              >
-                <RefreshCcw className="mr-2 h-4 w-4" />
-                Resend invitation
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
+              {canSendInvitations ? (
+                <>
+                  <DropdownMenuItem
+                    onClick={() => handleResendInvite(row.original)}
+                  >
+                    <RefreshCcw className="mr-2 h-4 w-4" />
+                    Resend invitation
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
+              ) : null}
               <DropdownMenuItem
                 className="text-destructive"
                 onClick={() => handleCancelInvite(row.original)}
@@ -454,6 +464,16 @@ export function MembersContent({ restaurantId }: { restaurantId: string }) {
 
   return (
     <div className="space-y-8">
+      {!canSendInvitations ? (
+        <div className="bg-muted/50 rounded-lg border p-4 text-sm">
+          <p className="font-medium">Inviting is locked on a trial</p>
+          <p className="text-muted-foreground mt-1">
+            Open a support ticket to move to a paid plan, then invite your team
+            from this page.
+          </p>
+        </div>
+      ) : null}
+
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -462,12 +482,14 @@ export function MembersContent({ restaurantId }: { restaurantId: string }) {
               Active members
             </h2>
           </div>
-          <InviteMemberDialog restaurantId={restaurantId}>
-            <Button size="sm">
-              <Plus className="mr-2 h-4 w-4" />
-              Invite member
-            </Button>
-          </InviteMemberDialog>
+          {canSendInvitations ? (
+            <InviteMemberDialog restaurantId={restaurantId}>
+              <Button size="sm">
+                <Plus className="mr-2 h-4 w-4" />
+                Invite member
+              </Button>
+            </InviteMemberDialog>
+          ) : null}
         </div>
 
         <DataTable

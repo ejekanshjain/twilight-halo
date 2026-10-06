@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, setSystemTime, test } from 'bun:test'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import {
   acceptInvitationAction,
   cancelInvitationAction,
@@ -16,7 +16,20 @@ import {
   transferOwnershipAction
 } from '~/app/(app)/actions/members'
 import { db } from '~/db'
-import { restaurantInvitationsTable, restaurantUsersTable } from '~/db/schema'
+import {
+  restaurantInvitationSendCountsTable,
+  restaurantInvitationsTable,
+  restaurantUsersTable,
+  userInvitationInviteCountsTable
+} from '~/db/schema'
+import {
+  INVITATION_DAILY_WINDOW_MS,
+  INVITATION_HOURLY_WINDOW_MS,
+  INVITATION_RESEND_COOLDOWN_MINUTES,
+  MAX_INVITATION_RESENDS_PER_RESTAURANT_PER_HOUR,
+  MAX_INVITATIONS_PER_RESTAURANT_PER_HOUR,
+  MAX_INVITATIONS_PER_USER_PER_DAY
+} from '~/lib/constants'
 import {
   asAnonymous,
   asUser,
@@ -30,7 +43,10 @@ import {
 
 describe('members', () => {
   const fx = new Fixtures()
-  afterEach(() => fx.cleanup())
+  afterEach(() => {
+    setSystemTime()
+    return fx.cleanup()
+  })
 
   test('owner can list members including owner/admin/staff', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
@@ -152,6 +168,70 @@ describe('members', () => {
           role: 'staff'
         })
       )
+    )
+  })
+
+  test('pending invitations count toward the staff seat limit', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    // admin+staff = 2; one pending fills the last seat when max is 3
+    await fx.updatePlan(ws.plan.id, { maxStaffUsers: 3 })
+
+    expectData(
+      await asUser(ws.owner, () =>
+        inviteMemberAction({
+          restaurantId: ws.restaurant.id,
+          email: `pending-seat-${Date.now()}@example.com`,
+          role: 'staff'
+        })
+      )
+    )
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        inviteMemberAction({
+          restaurantId: ws.restaurant.id,
+          email: `pending-seat-blocked-${Date.now()}@example.com`,
+          role: 'admin'
+        })
+      ),
+      'staff users'
+    )
+  })
+
+  test('trial plan blocks inviting and resending', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    await fx.updatePlan(ws.plan.id, { trial: true })
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        inviteMemberAction({
+          restaurantId: ws.restaurant.id,
+          email: `trial-invite-${Date.now()}@example.com`,
+          role: 'staff'
+        })
+      ),
+      'not included on a trial'
+    )
+
+    await fx.updatePlan(ws.plan.id, { trial: false })
+    const invited = await asUser(ws.owner, () =>
+      inviteMemberAction({
+        restaurantId: ws.restaurant.id,
+        email: `trial-resend-${Date.now()}@example.com`,
+        role: 'staff'
+      })
+    )
+    expectData(invited)
+
+    await fx.updatePlan(ws.plan.id, { trial: true })
+    expectServerError(
+      await asUser(ws.owner, () =>
+        resendInvitationAction({
+          restaurantId: ws.restaurant.id,
+          invitationId: invited.data.id
+        })
+      ),
+      'not included on a trial'
     )
   })
 
@@ -567,6 +647,11 @@ describe('members', () => {
     )
     expectData(invited)
     const oldToken = invited.data.token
+
+    // DB NOW() ignores bun:test setSystemTime, so backdate with SQL.
+    await db.execute(
+      sql`update restaurant_invitations set updated_at = now() - interval '16 minutes' where id = ${invited.data.id}`
+    )
 
     const resent = await asUser(ws.admin, () =>
       resendInvitationAction({
@@ -1442,5 +1527,141 @@ describe('members invitation lifecycle and transfer targets', () => {
 
     const membership = await getMembership(ws.restaurant.id, invitee.owner.id)
     expect(membership?.role).toBe('staff')
+  })
+
+  test('resend is blocked during the cooldown window', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const invited = await asUser(ws.owner, () =>
+      inviteMemberAction({
+        restaurantId: ws.restaurant.id,
+        email: `cooldown-${Date.now()}@example.com`,
+        role: 'staff'
+      })
+    )
+    expectData(invited)
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        resendInvitationAction({
+          restaurantId: ws.restaurant.id,
+          invitationId: invited.data.id
+        })
+      ),
+      `${INVITATION_RESEND_COOLDOWN_MINUTES} minutes`
+    )
+  })
+
+  test('restaurant hourly invitation cap blocks further invites', async () => {
+    const now = new Date('2026-06-15T12:00:00.000Z')
+    setSystemTime(now)
+    const ws = await fx.workspace({ plan: 'ultimate' })
+
+    await db.insert(restaurantInvitationSendCountsTable).values({
+      restaurantId: ws.restaurant.id,
+      inviteCount: MAX_INVITATIONS_PER_RESTAURANT_PER_HOUR,
+      resendCount: 0,
+      windowStartedAt: now
+    })
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        inviteMemberAction({
+          restaurantId: ws.restaurant.id,
+          email: `hourly-cap-${Date.now()}@example.com`,
+          role: 'staff'
+        })
+      ),
+      `${MAX_INVITATIONS_PER_RESTAURANT_PER_HOUR} invitations per hour`
+    )
+
+    setSystemTime(new Date(now.getTime() + INVITATION_HOURLY_WINDOW_MS + 1))
+    expectData(
+      await asUser(ws.owner, () =>
+        inviteMemberAction({
+          restaurantId: ws.restaurant.id,
+          email: `hourly-cap-reset-${Date.now()}@example.com`,
+          role: 'staff'
+        })
+      )
+    )
+  })
+
+  test('restaurant hourly resend cap blocks further resends', async () => {
+    const now = new Date('2026-06-15T12:00:00.000Z')
+    setSystemTime(now)
+    const ws = await fx.workspace({ plan: 'pro' })
+    const invited = await asUser(ws.owner, () =>
+      inviteMemberAction({
+        restaurantId: ws.restaurant.id,
+        email: `resend-cap-${Date.now()}@example.com`,
+        role: 'staff'
+      })
+    )
+    expectData(invited)
+
+    await db.execute(
+      sql`update restaurant_invitations set updated_at = now() - interval '16 minutes' where id = ${invited.data.id}`
+    )
+
+    await db
+      .insert(restaurantInvitationSendCountsTable)
+      .values({
+        restaurantId: ws.restaurant.id,
+        inviteCount: 1,
+        resendCount: MAX_INVITATION_RESENDS_PER_RESTAURANT_PER_HOUR,
+        windowStartedAt: now
+      })
+      .onConflictDoUpdate({
+        target: restaurantInvitationSendCountsTable.restaurantId,
+        set: {
+          inviteCount: 1,
+          resendCount: MAX_INVITATION_RESENDS_PER_RESTAURANT_PER_HOUR,
+          windowStartedAt: now
+        }
+      })
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        resendInvitationAction({
+          restaurantId: ws.restaurant.id,
+          invitationId: invited.data.id
+        })
+      ),
+      `${MAX_INVITATION_RESENDS_PER_RESTAURANT_PER_HOUR} invitations per hour`
+    )
+  })
+
+  test('account daily invitation cap blocks further invites', async () => {
+    const now = new Date('2026-06-15T12:00:00.000Z')
+    setSystemTime(now)
+    const ws = await fx.workspace({ plan: 'ultimate' })
+
+    await db.insert(userInvitationInviteCountsTable).values({
+      userId: ws.owner.id,
+      inviteCount: MAX_INVITATIONS_PER_USER_PER_DAY,
+      windowStartedAt: now
+    })
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        inviteMemberAction({
+          restaurantId: ws.restaurant.id,
+          email: `daily-cap-${Date.now()}@example.com`,
+          role: 'staff'
+        })
+      ),
+      `${MAX_INVITATIONS_PER_USER_PER_DAY} invitations per day`
+    )
+
+    setSystemTime(new Date(now.getTime() + INVITATION_DAILY_WINDOW_MS + 1))
+    expectData(
+      await asUser(ws.owner, () =>
+        inviteMemberAction({
+          restaurantId: ws.restaurant.id,
+          email: `daily-cap-reset-${Date.now()}@example.com`,
+          role: 'staff'
+        })
+      )
+    )
   })
 })

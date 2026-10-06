@@ -427,6 +427,59 @@ export const restaurantInvitationsTable = pgTable(
   ]
 )
 
+export const restaurantInvitationSendCountsTable = pgTable(
+  'restaurant_invitation_send_counts',
+  {
+    id: commonFieldDefs.id('restaurant_invitation_send_count'),
+    restaurantId: varchar('restaurant_id')
+      .notNull()
+      .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
+    inviteCount: integer('invite_count').notNull().default(0),
+    resendCount: integer('resend_count').notNull().default(0),
+    windowStartedAt: commonFieldDefs
+      .date('window_started_at')
+      .notNull()
+      .defaultNow(),
+    ...commonFieldDefs.dates
+  },
+  table => [
+    uniqueIndex('restaurant_invitation_send_counts_restaurant_id_key').on(
+      table.restaurantId
+    ),
+    nonNegativeCheck(
+      'restaurant_invitation_send_counts_invite_count_non_negative',
+      [table.inviteCount]
+    ),
+    nonNegativeCheck(
+      'restaurant_invitation_send_counts_resend_count_non_negative',
+      [table.resendCount]
+    )
+  ]
+)
+
+export const userInvitationInviteCountsTable = pgTable(
+  'user_invitation_invite_counts',
+  {
+    id: commonFieldDefs.id('user_invitation_invite_count'),
+    userId: varchar('user_id')
+      .notNull()
+      .references(() => usersTable.id, { onDelete: 'cascade' }),
+    inviteCount: integer('invite_count').notNull().default(0),
+    windowStartedAt: commonFieldDefs
+      .date('window_started_at')
+      .notNull()
+      .defaultNow(),
+    ...commonFieldDefs.dates
+  },
+  table => [
+    uniqueIndex('user_invitation_invite_counts_user_id_key').on(table.userId),
+    nonNegativeCheck(
+      'user_invitation_invite_counts_invite_count_non_negative',
+      [table.inviteCount]
+    )
+  ]
+)
+
 export const restaurantTablesTable = pgTable(
   'restaurant_tables',
   {

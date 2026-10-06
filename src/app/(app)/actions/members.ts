@@ -32,6 +32,13 @@ import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { MAX_FILTER_VALUES } from '~/lib/constants'
 import { sendInvitationEmail } from '~/lib/email-service'
 import { AppError, AppErrorCode } from '~/lib/errors'
+import {
+  assertInvitationResendCooldown,
+  assertPaidPlanForInvitations,
+  claimRestaurantInvitationResendSlot,
+  claimRestaurantInvitationSlot,
+  claimUserInvitationSlot
+} from '~/lib/invitation-limits'
 import { assertStaffQuota } from '~/lib/plan-limits'
 import {
   assertCanManageRestaurant,
@@ -308,6 +315,7 @@ export const inviteMemberAction = authActionClient
           throw new AppError(AppErrorCode.NOT_FOUND, 'Restaurant not found.')
         }
 
+        await assertPaidPlanForInvitations(restaurantId)
         await assertStaffQuota(restaurantId)
 
         const existingUser = await db.query.usersTable.findFirst({
@@ -349,6 +357,9 @@ export const inviteMemberAction = authActionClient
             'A pending invitation already exists for this email.'
           )
         }
+
+        await claimRestaurantInvitationSlot(restaurantId)
+        await claimUserInvitationSlot(user.id)
 
         const token = createId() + createId()
         const expiresAt = new Date(Date.now() + INVITATION_TTL_MS)
@@ -404,6 +415,7 @@ export const resendInvitationAction = authActionClient
         const { restaurantId, invitationId } = parsedInput
 
         await assertCanManageRestaurant(restaurantId, user.id)
+        await assertPaidPlanForInvitations(restaurantId)
 
         const invitation = await db.query.restaurantInvitationsTable.findFirst({
           where: and(
@@ -454,6 +466,8 @@ export const resendInvitationAction = authActionClient
           )
         }
 
+        assertInvitationResendCooldown(invitation.updatedAt)
+
         const restaurant = await db.query.restaurantsTable.findFirst({
           where: eq(restaurantsTable.id, restaurantId),
           columns: { name: true }
@@ -462,6 +476,8 @@ export const resendInvitationAction = authActionClient
         if (!restaurant) {
           throw new AppError(AppErrorCode.NOT_FOUND, 'Restaurant not found.')
         }
+
+        await claimRestaurantInvitationResendSlot(restaurantId)
 
         const expiresAt = new Date(Date.now() + INVITATION_TTL_MS)
         const token = createId() + createId()
