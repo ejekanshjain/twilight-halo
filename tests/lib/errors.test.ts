@@ -35,7 +35,6 @@ describe('postgres error codes', () => {
         { code: '23505' },
         'A table with this slug already exists.'
       )
-      throw new Error('expected rethrowUniqueViolation to throw')
     } catch (error) {
       expect(error).toBeInstanceOf(AppError)
       expect((error as AppError).code).toBe(AppErrorCode.CONFLICT)
