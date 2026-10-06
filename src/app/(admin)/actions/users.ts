@@ -159,6 +159,29 @@ export const updateUser = superAdminActionClient
   .inputSchema(updateUserSchema)
   .action(
     withWideEvent('updateUser', async ({ parsedInput }) => {
+      const existing = await db.query.usersTable.findFirst({
+        where: eq(usersTable.id, parsedInput.id),
+        columns: { id: true, role: true }
+      })
+
+      if (!existing) {
+        throw new AppError(AppErrorCode.NOT_FOUND, 'User not found.')
+      }
+
+      if (existing.role === 'superadmin' && parsedInput.role !== 'superadmin') {
+        const [{ value: superadminCount } = { value: 0 }] = await db
+          .select({ value: count() })
+          .from(usersTable)
+          .where(eq(usersTable.role, 'superadmin'))
+
+        if (superadminCount <= 1) {
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            'Promote another superadmin before changing this account. The platform needs at least one.'
+          )
+        }
+      }
+
       const [updated] = await db
         .update(usersTable)
         .set({

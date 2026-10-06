@@ -45,6 +45,7 @@ import {
   changeMemberRoleSchema,
   invitationIdSchema,
   inviteMemberSchema,
+  leaveRestaurantSchema,
   removeMemberSchema,
   transferOwnershipSchema
 } from './members.validation'
@@ -664,6 +665,59 @@ export const removeMemberAction = authActionClient
             throw new AppError(
               AppErrorCode.INTERNAL,
               'Failed to remove member.'
+            )
+          }
+
+          return deleted
+        })
+      }
+    )
+  )
+
+/**
+ * Any non-owner member can leave on their own. Owners must transfer
+ * ownership first. Staff use this from the restaurant switcher.
+ */
+export const leaveRestaurantAction = authActionClient
+  .inputSchema(leaveRestaurantSchema)
+  .action(
+    withWideEvent(
+      'leaveRestaurantAction',
+      async ({ parsedInput: { restaurantId }, ctx: { user } }) => {
+        await assertMember(restaurantId, user.id)
+
+        return db.transaction(async tx => {
+          const [restaurant] = await tx
+            .select({ ownerId: restaurantsTable.ownerId })
+            .from(restaurantsTable)
+            .where(eq(restaurantsTable.id, restaurantId))
+            .limit(1)
+
+          if (!restaurant) {
+            throw new AppError(AppErrorCode.NOT_FOUND, 'Restaurant not found.')
+          }
+
+          if (restaurant.ownerId === user.id) {
+            throw new AppError(
+              AppErrorCode.FORBIDDEN,
+              'Transfer ownership to another member before you leave.'
+            )
+          }
+
+          const [deleted] = await tx
+            .delete(restaurantUsersTable)
+            .where(
+              and(
+                eq(restaurantUsersTable.restaurantId, restaurantId),
+                eq(restaurantUsersTable.userId, user.id)
+              )
+            )
+            .returning()
+
+          if (!deleted) {
+            throw new AppError(
+              AppErrorCode.NOT_FOUND,
+              'You are not a member of this restaurant.'
             )
           }
 

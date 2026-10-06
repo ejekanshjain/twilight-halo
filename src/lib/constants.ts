@@ -243,9 +243,9 @@ export const MAX_CURRENCY_FRACTION_DIGITS = 4
 
 /**
  * How far back a payment `receivedAt` may be set.
- * Covers late booking within a leap fiscal year without reopening older GST filings.
+ * Same-month corrections only; older dates would rewrite closed report periods.
  */
-export const MAX_PAYMENT_BACKDATE_DAYS = 366
+export const MAX_PAYMENT_BACKDATE_DAYS = 30
 
 /**
  * How far ahead a payment `receivedAt` may be set.

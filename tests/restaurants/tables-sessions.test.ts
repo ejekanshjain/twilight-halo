@@ -399,6 +399,36 @@ describe('table sessions', () => {
     )
   })
 
+  test('staff cannot place orders after the table is deactivated', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '40.00' })
+
+    await asUser(ws.owner, () =>
+      upsertTableAction({
+        id: ops.table.id,
+        restaurantId: ws.restaurant.id,
+        name: ops.table.name,
+        capacity: ops.table.capacity ?? 2,
+        isActive: false
+      })
+    )
+
+    expectServerError(
+      await asUser(ws.staff, () =>
+        createSessionOrderAction({
+          restaurantId: ws.restaurant.id,
+          sessionId: ops.session.id,
+          customerName: 'Closed Table',
+          items: [{ menuItemId: ops.menuItem.id, quantity: 1 }]
+        })
+      ),
+      'inactive'
+    )
+  })
+
   test('session order calculates line totals and rejects inactive items', async () => {
     const ws = await fx.workspace({
       plan: 'pro',

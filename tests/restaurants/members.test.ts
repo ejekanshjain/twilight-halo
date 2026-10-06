@@ -10,6 +10,7 @@ import {
   getMembersAction,
   getTransferTargetsAction,
   inviteMemberAction,
+  leaveRestaurantAction,
   removeMemberAction,
   resendInvitationAction,
   transferOwnershipAction
@@ -1340,6 +1341,31 @@ describe('members invitation lifecycle and transfer targets', () => {
         `Expected wrong_account, got: ${JSON.stringify(stranger.data)}`
       )
     }
+  })
+
+  test('staff and admin can leave; owner must transfer first', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectData(
+      await asUser(ws.staff, () =>
+        leaveRestaurantAction({ restaurantId: ws.restaurant.id })
+      )
+    )
+    expect(await getMembership(ws.restaurant.id, ws.staff.id)).toBeFalsy()
+
+    expectData(
+      await asUser(ws.admin, () =>
+        leaveRestaurantAction({ restaurantId: ws.restaurant.id })
+      )
+    )
+    expect(await getMembership(ws.restaurant.id, ws.admin.id)).toBeFalsy()
+
+    expectServerError(
+      await asUser(ws.owner, () =>
+        leaveRestaurantAction({ restaurantId: ws.restaurant.id })
+      ),
+      'Transfer ownership'
+    )
   })
 
   test('admin can remove another admin; owner can too', async () => {

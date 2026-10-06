@@ -24,6 +24,10 @@ export const removeMemberSchema = z.object({
   membershipId: stringValidation
 })
 
+export const leaveRestaurantSchema = z.object({
+  restaurantId: stringValidation
+})
+
 export const invitationIdSchema = z.object({
   restaurantId: stringValidation,
   invitationId: stringValidation

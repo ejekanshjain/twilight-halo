@@ -306,7 +306,8 @@ export const createSessionOrderAction = authActionClient
             table: {
               columns: {
                 id: true,
-                name: true
+                name: true,
+                isActive: true
               }
             },
             restaurant: {
@@ -324,6 +325,13 @@ export const createSessionOrderAction = authActionClient
             AppErrorCode.NOT_FOUND,
             'Active session not found.'
           )
+
+        if (!session.table.isActive) {
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            'This table is inactive. End the session or reactivate the table before placing orders.'
+          )
+        }
 
         await assertOrderQuota(restaurantId)
 

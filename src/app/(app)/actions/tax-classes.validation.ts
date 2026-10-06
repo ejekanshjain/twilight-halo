@@ -32,6 +32,10 @@ export const upsertTaxClassSchema = z.object({
           .lte(MAX_TAX_RATE_PERCENT),
       `The rates in a class cannot add up to more than ${MAX_TAX_RATE_PERCENT}%`
     )
+    .refine(rates => {
+      const names = rates.map(rate => rate.name.trim().toLowerCase())
+      return new Set(names).size === names.length
+    }, 'Each tax rate in a class needs a unique name')
 })
 
 export type UpsertTaxClassForm = z.infer<typeof upsertTaxClassSchema>

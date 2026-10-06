@@ -200,6 +200,41 @@ describe('admin panel auth & RBAC', () => {
     await db.delete(usersTable).where(eq(usersTable.id, createdUser.id))
   })
 
+  test('the last superadmin cannot demote themselves', async () => {
+    const { db } = await import('~/db')
+    const { usersTable } = await import('~/db/schema')
+    const { eq } = await import('drizzle-orm')
+
+    // Clear any leftover platform superadmins so this account is truly last.
+    await db.delete(usersTable).where(eq(usersTable.role, 'superadmin'))
+
+    const only = await fx.platformUser('superadmin')
+
+    expectServerError(
+      await asUser(only, () =>
+        updateUser({
+          id: only.id,
+          name: only.name,
+          email: only.email,
+          role: 'admin'
+        })
+      ),
+      'Promote another superadmin'
+    )
+
+    const peer = await fx.platformUser('superadmin')
+    expectData(
+      await asUser(peer, () =>
+        updateUser({
+          id: only.id,
+          name: only.name,
+          email: only.email,
+          role: 'admin'
+        })
+      )
+    )
+  })
+
   test('admin can update support ticket status; regular user cannot', async () => {
     const { createSupportTicketAction } =
       await import('~/app/actions/support-tickets')

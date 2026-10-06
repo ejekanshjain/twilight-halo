@@ -422,6 +422,25 @@ describe('tax classes', () => {
     )
   })
 
+  test('rejects duplicate tax rate names in the same class', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        upsertTaxClassAction({
+          restaurantId: ws.restaurant.id,
+          name: 'Split GST',
+          isDefault: false,
+          includedInPrice: false,
+          rates: [
+            { name: 'GST', rate: 2.5 },
+            { name: 'gst', rate: 2.5 }
+          ]
+        })
+      )
+    )
+  })
+
   test('rejects tax rates above 100% before they reach the database', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
 

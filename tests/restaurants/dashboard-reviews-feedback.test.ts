@@ -70,6 +70,46 @@ describe('dashboard', () => {
     expectData(ownerDash)
   })
 
+  test('needsAttention keeps the oldest open orders when more than eight are active', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '10.00' })
+    const menuItem = {
+      id: ops.menuItem.id,
+      name: ops.menuItem.name,
+      price: '10.00'
+    }
+
+    const base = Date.now() - 60_000
+    const seeded: string[] = []
+    for (let i = 0; i < 10; i++) {
+      const order = await fx.seedOrder(ws.restaurant, {
+        menuItem,
+        total: '10.00',
+        status: 'pending'
+      })
+      await db
+        .update(salesOrdersTable)
+        .set({ createdAt: new Date(base + i * 1000) })
+        .where(eq(salesOrdersTable.id, order.id))
+      seeded.push(order.id)
+    }
+
+    const from = new Date(base - 24 * 60 * 60 * 1000)
+    const to = new Date(Date.now() + 24 * 60 * 60 * 1000)
+    const dash = await asUser(ws.owner, () =>
+      getRestaurantDashboard({
+        restaurantId: ws.restaurant.id,
+        from,
+        to
+      })
+    )
+    expectData(dash)
+
+    const attentionIds = dash.data.operational.needsAttention.map(o => o.id)
+    expect(attentionIds).toHaveLength(8)
+    expect(attentionIds).toEqual(seeded.slice(0, 8))
+  })
+
   test('staff redacts financials and needsAttention totals; managers see revenue', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
     const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
@@ -460,8 +500,9 @@ describe('dashboard', () => {
   })
 
   test('paymentsReceived counts by receivedAt, not createdAt', async () => {
-    // Payment is recorded in March but back-dated into January. The dashboard
-    // must put it in the month it was received, matching the receivedAt index.
+    // Payment is recorded in March but back-dated into late February (within
+    // the 30-day window). The dashboard must put it in the month it was
+    // received, matching the receivedAt index.
     setSystemTime(new Date('2026-03-15T12:00:00.000Z'))
     try {
       const ws = await fx.workspace({ plan: 'pro' })
@@ -491,20 +532,20 @@ describe('dashboard', () => {
           invoiceId: inv.data.id,
           method: 'cash',
           amount: '100.00',
-          receivedAt: new Date('2026-01-10T12:00:00.000Z')
+          receivedAt: new Date('2026-02-20T12:00:00.000Z')
         })
       )
       expectData(pay)
 
-      const january = await asUser(ws.owner, () =>
+      const february = await asUser(ws.owner, () =>
         getRestaurantDashboard({
           restaurantId: ws.restaurant.id,
-          from: new Date('2026-01-01T00:00:00.000Z'),
-          to: new Date('2026-02-01T00:00:00.000Z')
+          from: new Date('2026-02-01T00:00:00.000Z'),
+          to: new Date('2026-03-01T00:00:00.000Z')
         })
       )
-      expectData(january)
-      expect(january.data.financial?.paymentsReceived).toBe(100)
+      expectData(february)
+      expect(february.data.financial?.paymentsReceived).toBe(100)
 
       const march = await asUser(ws.owner, () =>
         getRestaurantDashboard({

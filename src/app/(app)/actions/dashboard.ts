@@ -2,6 +2,7 @@
 
 import {
   and,
+  asc,
   count,
   desc,
   eq,
@@ -195,7 +196,7 @@ export const getRestaurantDashboard = authActionClient
                 inArray(salesOrdersTable.status, [...ACTIVE_ORDER_STATUSES])
               )
             )
-            .orderBy(desc(salesOrdersTable.createdAt))
+            .orderBy(asc(salesOrdersTable.createdAt))
             .limit(8),
           db
             .select({
