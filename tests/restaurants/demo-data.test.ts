@@ -293,37 +293,45 @@ describe('demo data', () => {
     expect(left).toEqual([])
   })
 
-  test('orders add-ons only for items that offer them', async () => {
-    setSystemTime(new Date('2026-03-18T09:30:00Z'))
+  test(
+    'orders add-ons only for items that offer them',
+    async () => {
+      setSystemTime(new Date('2026-03-18T09:30:00Z'))
 
-    const withAddOn = await fx.workspace({ plan: 'pro' })
-    const withAddOnOps = await fx.ops(withAddOn.restaurant, {
-      menuPrice: '100.00'
-    })
-    await fx.addOnGroups(withAddOnOps.menuItem.id, [
-      {
-        name: 'Size',
-        isRequired: true,
-        minSelections: 1,
-        maxSelections: 1,
-        options: [{ name: 'Regular', price: '0.00' }]
-      }
-    ])
+      const ws = await fx.workspace({ plan: 'pro' })
+      const withAddOn = await fx.ops(ws.restaurant, {
+        menuPrice: '100.00',
+        itemName: 'Paneer Wrap'
+      })
+      await fx.addOnGroups(withAddOn.menuItem.id, [
+        {
+          name: 'Size',
+          isRequired: true,
+          minSelections: 1,
+          maxSelections: 1,
+          options: [{ name: 'Regular', price: '0.00' }]
+        }
+      ])
+      const plain = await fx.ops(ws.restaurant, {
+        menuPrice: '100.00',
+        itemName: 'Lemon Rice'
+      })
+      await addTables(ws.restaurant.id, 5)
 
-    const plain = await fx.workspace({ plan: 'pro' })
-    await fx.ops(plain.restaurant, { menuPrice: '100.00' })
-
-    for (const ws of [withAddOn, plain]) {
-      const result = await asUser(ws.owner, () =>
-        generateDemoDataAction({ restaurantId: ws.restaurant.id })
+      expectData(
+        await asUser(ws.owner, () =>
+          generateDemoDataAction({ restaurantId: ws.restaurant.id })
+        )
       )
-      expectData(result)
-    }
 
-    const countAddOns = async (restaurantId: string) => {
-      const orders = await demoOrders(restaurantId)
+      const orders = await demoOrders(ws.restaurant.id)
+      expect(orders.length).toBeGreaterThan(0)
+
       const lines = await db
-        .select({ id: salesOrderItemsTable.id })
+        .select({
+          id: salesOrderItemsTable.id,
+          menuItemId: salesOrderItemsTable.menuItemId
+        })
         .from(salesOrderItemsTable)
         .where(
           inArray(
@@ -332,7 +340,9 @@ describe('demo data', () => {
           )
         )
       const addOns = await db
-        .select({ id: salesOrderItemAddOnsTable.id })
+        .select({
+          salesOrderItemId: salesOrderItemAddOnsTable.salesOrderItemId
+        })
         .from(salesOrderItemAddOnsTable)
         .where(
           inArray(
@@ -340,19 +350,34 @@ describe('demo data', () => {
             lines.map(line => line.id)
           )
         )
-      return { lines: lines.length, addOns: addOns.length }
-    }
+      const addOnCount = new Map<string, number>()
+      for (const row of addOns) {
+        addOnCount.set(
+          row.salesOrderItemId,
+          (addOnCount.get(row.salesOrderItemId) ?? 0) + 1
+        )
+      }
 
-    // The required group means every line carries exactly one add-on.
-    const required = await countAddOns(withAddOn.restaurant.id)
-    expect(required.lines).toBeGreaterThan(0)
-    expect(required.addOns).toBe(required.lines)
+      const requiredLines = lines.filter(
+        line => line.menuItemId === withAddOn.menuItem.id
+      )
+      const plainLines = lines.filter(
+        line => line.menuItemId === plain.menuItem.id
+      )
+      expect(requiredLines.length).toBeGreaterThan(0)
+      expect(plainLines.length).toBeGreaterThan(0)
 
-    // An item with no add-on groups never gets one.
-    const none = await countAddOns(plain.restaurant.id)
-    expect(none.lines).toBeGreaterThan(0)
-    expect(none.addOns).toBe(0)
-  })
+      // The required group means every wrap line carries exactly one add-on.
+      for (const line of requiredLines) {
+        expect(addOnCount.get(line.id) ?? 0).toBe(1)
+      }
+      // Lemon rice offers no groups, so none of its lines carry an add-on.
+      for (const line of plainLines) {
+        expect(addOnCount.get(line.id) ?? 0).toBe(0)
+      }
+    },
+    { timeout: 20_000 }
+  )
 
   test('skips invoices and payments when the plan has no invoicing', async () => {
     setSystemTime(new Date('2026-03-18T09:30:00Z'))

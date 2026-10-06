@@ -32,7 +32,10 @@ import {
 
 describe('dashboard', () => {
   const fx = new Fixtures()
-  afterEach(() => fx.cleanup())
+  afterEach(() => {
+    setSystemTime()
+    return fx.cleanup()
+  })
 
   test('any member can load dashboard; staff may not see financials', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
@@ -111,6 +114,7 @@ describe('dashboard', () => {
   })
 
   test('staff redacts financials and needsAttention totals; managers see revenue', async () => {
+    setSystemTime(new Date('2026-03-15T12:00:00.000Z'))
     const ws = await fx.workspace({ plan: 'pro' })
     const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
     const menuItem = {
@@ -163,6 +167,7 @@ describe('dashboard', () => {
   })
 
   test('operational dashboard breaks orders down by source', async () => {
+    setSystemTime(new Date('2026-03-15T12:00:00.000Z'))
     const ws = await fx.workspace({ plan: 'pro' })
     const ops = await fx.ops(ws.restaurant, { menuPrice: '40.00' })
     const menuItem = {
@@ -202,6 +207,7 @@ describe('dashboard', () => {
   })
 
   test('revenue breakdowns only count completed orders, like the Revenue KPI', async () => {
+    setSystemTime(new Date('2026-03-15T12:00:00.000Z'))
     const ws = await fx.workspace({ plan: 'pro' })
     const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
 
@@ -253,6 +259,7 @@ describe('dashboard', () => {
   })
 
   test('revenue by category reads the order snapshot, not live menu data', async () => {
+    setSystemTime(new Date('2026-03-15T12:00:00.000Z'))
     const ws = await fx.workspace({ plan: 'pro' })
     const ops = await fx.ops(ws.restaurant, { menuPrice: '100.00' })
     await fx.seedOrder(ws.restaurant, {

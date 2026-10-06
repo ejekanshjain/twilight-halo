@@ -14,7 +14,10 @@ import {
 
 describe('admin dashboard', () => {
   const fx = new Fixtures()
-  afterEach(() => fx.cleanup())
+  afterEach(() => {
+    setSystemTime()
+    return fx.cleanup()
+  })
 
   test('admin can load dashboard metrics for a date range', async () => {
     const admin = await fx.platformUser('admin')
@@ -95,52 +98,46 @@ describe('admin dashboard', () => {
   })
 
   test('order charts exclude sample orders', async () => {
-    setSystemTime(new Date('2026-03-15T12:00:00.000Z'))
-    try {
-      const admin = await fx.platformUser('admin')
-      const realWs = await fx.workspace({ plan: 'pro' })
-      const demoWs = await fx.workspace({ plan: 'pro' })
-      const realOps = await fx.ops(realWs.restaurant)
-      const demoOps = await fx.ops(demoWs.restaurant)
+    // A date no other suite pins, so a shared Postgres run cannot pick up
+    // orders from a parallel file.
+    setSystemTime(new Date('2025-05-17T12:00:00.000Z'))
+    const admin = await fx.platformUser('admin')
+    const realWs = await fx.workspace({ plan: 'pro' })
+    const demoWs = await fx.workspace({ plan: 'pro' })
+    const realOps = await fx.ops(realWs.restaurant)
+    const demoOps = await fx.ops(demoWs.restaurant)
 
-      await fx.seedOrder(realWs.restaurant, { menuItem: realOps.menuItem })
-      await fx.seedOrder(realWs.restaurant, { menuItem: realOps.menuItem })
-      await fx.seedOrder(demoWs.restaurant, {
-        menuItem: demoOps.menuItem,
-        isDemo: true
+    await fx.seedOrder(realWs.restaurant, { menuItem: realOps.menuItem })
+    await fx.seedOrder(realWs.restaurant, { menuItem: realOps.menuItem })
+    await fx.seedOrder(demoWs.restaurant, {
+      menuItem: demoOps.menuItem,
+      isDemo: true
+    })
+    await fx.seedOrder(demoWs.restaurant, {
+      menuItem: demoOps.menuItem,
+      isDemo: true
+    })
+    await fx.seedOrder(demoWs.restaurant, {
+      menuItem: demoOps.menuItem,
+      isDemo: true
+    })
+
+    const dash = await asUser(admin, () =>
+      getAdminDashboard({
+        from: new Date('2025-05-01T00:00:00.000Z'),
+        to: new Date('2025-06-01T00:00:00.000Z')
       })
-      await fx.seedOrder(demoWs.restaurant, {
-        menuItem: demoOps.menuItem,
-        isDemo: true
-      })
-      await fx.seedOrder(demoWs.restaurant, {
-        menuItem: demoOps.menuItem,
-        isDemo: true
-      })
+    )
+    expectData(dash)
 
-      const dash = await asUser(admin, () =>
-        getAdminDashboard({
-          from: new Date('2026-03-01T00:00:00.000Z'),
-          to: new Date('2026-04-01T00:00:00.000Z')
-        })
-      )
-      expectData(dash)
+    const orderTotal = dash.data.charts.orderVolume.reduce(
+      (sum, bucket) => sum + bucket.value,
+      0
+    )
+    expect(orderTotal).toBe(2)
 
-      const orderTotal = dash.data.charts.orderVolume.reduce(
-        (sum, bucket) => sum + bucket.value,
-        0
-      )
-      expect(orderTotal).toBe(2)
-
-      const top = dash.data.charts.topRestaurants
-      expect(top.find(row => row.name === realWs.restaurant.name)?.orders).toBe(
-        2
-      )
-      expect(
-        top.find(row => row.name === demoWs.restaurant.name)
-      ).toBeUndefined()
-    } finally {
-      setSystemTime()
-    }
+    const top = dash.data.charts.topRestaurants
+    expect(top.find(row => row.name === realWs.restaurant.name)?.orders).toBe(2)
+    expect(top.find(row => row.name === demoWs.restaurant.name)).toBeUndefined()
   })
 })

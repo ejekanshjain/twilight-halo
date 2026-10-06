@@ -480,6 +480,9 @@ export class Fixtures {
         ? { tableId: options.tableId, sessionId: options.sessionId }
         : await this.orderPlacement(restaurant)
 
+    // Stamp from JS Date so bun:test setSystemTime is honoured. Postgres NOW()
+    // ignores the mock and would place the row outside a pinned dashboard range.
+    const placedAt = new Date()
     const [order] = await db
       .insert(salesOrdersTable)
       .values({
@@ -499,7 +502,9 @@ export class Fixtures {
         totalDiscount: '0',
         totalTax: '0',
         total,
-        isDemo: options.isDemo ?? false
+        isDemo: options.isDemo ?? false,
+        createdAt: placedAt,
+        updatedAt: placedAt
       })
       .returning()
     if (!order) throw new Error('Failed to create order')

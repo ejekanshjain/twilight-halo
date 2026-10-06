@@ -26,6 +26,7 @@ import {
   INVITATION_DAILY_WINDOW_MS,
   INVITATION_HOURLY_WINDOW_MS,
   INVITATION_RESEND_COOLDOWN_MINUTES,
+  INVITATION_RESEND_COOLDOWN_MS,
   MAX_INVITATION_RESENDS_PER_RESTAURANT_PER_HOUR,
   MAX_INVITATIONS_PER_RESTAURANT_PER_HOUR,
   MAX_INVITATIONS_PER_USER_PER_DAY
@@ -1599,8 +1600,13 @@ describe('members invitation lifecycle and transfer targets', () => {
     )
     expectData(invited)
 
+    // Postgres NOW() ignores bun:test setSystemTime. Backdate against the pinned clock
+    // so the cooldown has elapsed and the hourly cap is what blocks.
+    const lastSentAt = new Date(
+      now.getTime() - INVITATION_RESEND_COOLDOWN_MS - 60_000
+    )
     await db.execute(
-      sql`update restaurant_invitations set updated_at = now() - interval '16 minutes' where id = ${invited.data.id}`
+      sql`update restaurant_invitations set updated_at = ${lastSentAt.toISOString()}::timestamptz where id = ${invited.data.id}`
     )
 
     await db

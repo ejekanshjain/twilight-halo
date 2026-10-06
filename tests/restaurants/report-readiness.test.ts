@@ -373,6 +373,7 @@ describe('report readiness', () => {
   })
 
   test('revenue, payments received, and average order value reconcile at the currency scale', async () => {
+    setSystemTime(new Date('2026-03-01T10:00:00.000Z'))
     const ws = await fx.workspace({
       plan: 'pro',
       restaurant: {
