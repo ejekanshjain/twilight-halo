@@ -109,6 +109,10 @@ bun run db:reset     # Reset database
 bun test             # Bun tests against in-memory PGlite
 bun run test:real    # Same test suite against real Postgres (TEST_DATABASE=postgres)
 bun run email:dev    # React Email preview server (src/emails/)
+
+bun run video:data   # Refresh sample data before recording the product video
+bun run video        # Record and export the homepage product video
+bun run video:check  # Check the exported video for flashes
 ```
 
 Do not start the dev server or any other long-running process unless asked.
@@ -290,6 +294,18 @@ Query results are fresh object identities on every refetch, and TanStack refetch
 
 Templates are React Email components in `src/emails/`. Send via helpers in [src/lib/email-service.ts](src/lib/email-service.ts), which uses Nodemailer.
 
+### Product video
+
+`src/video/` records the homepage tour in `public/video/` from the running app. The README lists the commands. Keep these rules when you change it:
+
+- Record against a local database only. `prepare.ts` refuses to run when `APP_ENV` is `production`.
+- Each recording places a real order, invoice, and payment. Run `bun run video:data` first to clear them and refresh the sample data.
+- The dev server builds each page on first load. After starting it, rehearse with `bun run video -- --dry` before you record, then run `bun run video:data` again, since a rehearsal places a real order too.
+- The `bill` scene bills the order the `guest` scene places, so record `guest` first after a refresh.
+- A scene plays a line with `s.say(key)`, and the line's MP3 in `src/video/audio/` is named after that key.
+- The studio page frames the app in iframes. Only the recording browser drops the app's anti-framing headers and bypasses its service worker. Never loosen either in the app.
+- When a screen shown in the video changes visibly, prompt user to re-record the scenes that show it.
+
 ### Tests
 
 **Test-driven development (TDD):** For new features, bugs, or behavior changes, write or update focused tests (including edge cases).
@@ -335,9 +351,10 @@ The privacy policy and terms of service live in `src/app/(marketing)`. Read both
 
 <!-- BEGIN:nextjs-agent-rules -->
 
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
 <!-- END:nextjs-agent-rules -->

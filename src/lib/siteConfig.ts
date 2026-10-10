@@ -26,8 +26,7 @@ export const siteConfig = {
     cta: {
       primary: 'Get started for free',
       secondary: 'Watch demo'
-    },
-    demoVideo: '/demo.mp4'
+    }
   },
   features: [
     {
@@ -220,20 +219,26 @@ export const siteConfig = {
       }
     },
     demo: {
-      demoLabel: 'Guest ordering walkthrough',
-      pauseDemo: 'Pause demo',
-      playDemo: 'Play demo',
+      video: {
+        mp4: '/video/grubbitt-tour.mp4',
+        webm: '/video/grubbitt-tour.webm',
+        poster: '/video/grubbitt-tour-poster.jpg',
+        captions: '/video/grubbitt-tour.vtt'
+      },
+      demoLabel:
+        'Product tour: a guest orders from a table, then the team serves, bills, and reports on it',
+      captionsLabel: 'English',
       previewLead: 'See the',
       previewTitle: {
-        accent: 'Guest',
-        rest: 'Ordering Flow'
+        accent: 'Whole',
+        rest: 'Service Loop'
       },
       previewDescription:
-        'See how guests scan, browse, order, and pay from their phones.',
+        'Follow one order from the table QR code to the live board, the invoice, and your reports.',
       previewPoints: [
-        'No app required',
-        'Live kitchen updates',
-        'Digital payments'
+        'No app for guests',
+        'Live order board',
+        'Invoices and reports'
       ],
       previewCta: 'Try the menu ordering experience'
     },

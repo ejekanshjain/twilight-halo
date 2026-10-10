@@ -1,9 +1,8 @@
 'use client'
 
-import { ArrowRight, CheckCircle2, Pause, Play } from 'lucide-react'
-import { motion, useReducedMotion, type Variants } from 'motion/react'
+import { ArrowRight, CheckCircle2 } from 'lucide-react'
+import { motion, type Variants } from 'motion/react'
 import Link from 'next/link'
-import { useEffect, useRef, useState } from 'react'
 import { siteConfig } from '~/lib/siteConfig'
 import {
   marketingDelay,
@@ -43,23 +42,6 @@ const previewCopyVariants: Variants = {
 
 export function ProductDemo() {
   const copy = siteConfig.marketing.demo
-  const reduceMotion = useReducedMotion()
-  const videoRef = useRef<HTMLVideoElement>(null)
-  const [playing, setPlaying] = useState(false)
-
-  useEffect(() => {
-    if (reduceMotion) videoRef.current?.pause()
-  }, [reduceMotion])
-
-  const toggleDemo = () => {
-    const video = videoRef.current
-    if (!video) return
-    if (video.paused) {
-      void video.play()
-      return
-    }
-    video.pause()
-  }
 
   return (
     <section
@@ -87,33 +69,26 @@ export function ProductDemo() {
               aria-hidden="true"
             />
 
-            <div className="group border-border bg-foreground shadow-foreground/20 dark:border-border/50 relative overflow-hidden rounded-[2.5rem] border shadow-2xl">
+            <div className="border-border bg-foreground shadow-foreground/20 dark:border-border/50 relative overflow-hidden rounded-2xl border shadow-2xl">
+              {/* Narrated tour: nothing downloads until the visitor presses play */}
               <video
-                ref={videoRef}
-                src={siteConfig.hero.demoVideo}
-                autoPlay={reduceMotion !== true}
-                loop
-                muted
+                controls
                 playsInline
-                preload="metadata"
+                preload="none"
+                poster={copy.video.poster}
                 aria-label={copy.demoLabel}
                 aria-describedby="product-demo-description"
-                onPlaying={() => setPlaying(true)}
-                onPause={() => setPlaying(false)}
-                className="h-full w-full scale-110 object-cover opacity-90 transition-opacity group-hover:opacity-100"
-              />
-              <button
-                type="button"
-                onClick={toggleDemo}
-                aria-label={playing ? copy.pauseDemo : copy.playDemo}
-                className="bg-background/80 text-foreground focus-visible:ring-ring/50 absolute right-4 bottom-4 z-10 flex h-10 w-10 items-center justify-center rounded-full focus-visible:ring-3 focus-visible:outline-none"
+                className="aspect-video h-auto w-full"
               >
-                {playing ? (
-                  <Pause className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <Play className="h-4 w-4" aria-hidden="true" />
-                )}
-              </button>
+                <source src={copy.video.webm} type="video/webm" />
+                <source src={copy.video.mp4} type="video/mp4" />
+                <track
+                  kind="captions"
+                  src={copy.video.captions}
+                  srcLang="en"
+                  label={copy.captionsLabel}
+                />
+              </video>
             </div>
           </motion.div>
 

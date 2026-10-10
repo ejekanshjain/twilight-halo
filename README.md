@@ -92,6 +92,7 @@ Use these commands during development:
 | `bun run db:seed`    | Add starter data                    |
 | `bun run db:reset`   | Reset and reseed the database       |
 | `bun run email:dev`  | Preview email templates             |
+| `bun run video`      | Record the homepage product video   |
 
 Before opening a pull request, run:
 
@@ -103,6 +104,32 @@ bun run build
 ```
 
 Review the diff for secrets, unrelated changes, and customer-facing copy before requesting review.
+
+## Product video
+
+The homepage demo plays a narrated product tour of about 100 seconds. The recorder in `src/video` films the real app on your machine, then mixes in the voice clips and music from `src/video/audio`. It writes the finished files to `public/video`.
+
+Before you record, you need:
+
+- a local database seeded with `bun run db:seed`
+- the dev server running on `http://localhost:3000`
+- ffmpeg, and Chrome, Chromium, Brave, or Edge
+
+Run these commands in order:
+
+```bash
+bun run video:data      # Refresh the sample data and sign the recorder in
+bun run video -- --dry  # Rehearse every scene without recording
+bun run video:data      # Clear the order the rehearsal placed
+bun run video           # Record every scene and export the video
+bun run video:check     # Find flashes and write a contact sheet
+```
+
+The dev server builds each page the first time it opens, so a first recording shows pages still loading. Rehearse once after you start the dev server to build every page before you record. The rehearsal places and bills a real order, so refresh the data again afterwards. It also saves one screenshot per scene to the system temp folder, and one where a scene fails.
+
+A full recording takes about 20 minutes, including a 25s rest between scenes. To redo one scene, refresh the data and pass its key, such as `bun run video -- bill`.
+
+To change narration, edit the scene's lines in `src/video/tour.config.ts`. Record or generate the new clip in a voice that matches the others. Save it as MP3 under `src/video/audio`, named after the line's key, then record the video again. After each export, `src/video/grubbitt-tour.script.md` shows whether every line fits its scene.
 
 ## Implement a change
 

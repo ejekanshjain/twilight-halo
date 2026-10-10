@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Product Video Studio</title>
+    <link rel="stylesheet" href="/studio.css" />
+  </head>
+  <!--
+    The stage the product video records. Each scene opens this page with a
+    hash such as #guest, then drives it through window.studio (studio.js).
+    App screens load in the "phone" and "desk" iframes from the running app.
+  -->
+  <body>
+    <div id="world">
+      <div id="backdrop">
+        <div class="blob a"></div>
+        <div class="blob b"></div>
+        <div class="blob c"></div>
+      </div>
+
+      <div id="tent" class="piece">
+        <div class="tent-logo">
+          <img src="http://localhost:3000/logo.svg" alt="" />
+        </div>
+        <div class="tent-name">The Green Fork</div>
+        <div class="tent-table">Table 4</div>
+        <div class="tent-qr"><img src="/qr.svg" alt="" /></div>
+        <div class="tent-cta">Scan to Order</div>
+      </div>
+
+      <div id="paper" class="piece">
+        <div class="paper-name">Leaf &amp; Ladle</div>
+        <div class="paper-rule"></div>
+        <div class="paper-section">Starters</div>
+        <div class="paper-row">
+          <span>Tomato &amp; Basil Bruschetta</span><span>£6.00</span>
+        </div>
+        <div class="paper-row">
+          <span>Roasted Red Pepper Soup</span><span>£5.50</span>
+        </div>
+        <div class="paper-row">
+          <span>Crispy Halloumi Bites</span><span>£7.00</span>
+        </div>
+        <div class="paper-section">Mains</div>
+        <div class="paper-row">
+          <span>Chickpea &amp; Spinach Curry</span><span>£12.50</span>
+        </div>
+        <div class="paper-row">
+          <span>Pea &amp; Mint Risotto</span><span>£13.00</span>
+        </div>
+        <div class="paper-row">
+          <span>Margherita Pizza</span><span>£11.00</span>
+        </div>
+        <div class="paper-section">Puddings</div>
+        <div class="paper-row"><span>Lemon Sorbet</span><span>£5.00</span></div>
+        <div class="paper-row">
+          <span>Fresh Fruit Salad</span><span>£5.50</span>
+        </div>
+      </div>
+
+      <div id="desk" class="piece">
+        <div class="desk-bar">
+          <span class="dot"></span><span class="dot"></span
+          ><span class="dot"></span>
+          <div class="desk-url">
+            <span class="lock"></span><span id="desk-url">grubbitt.com</span>
+          </div>
+        </div>
+        <iframe name="desk" title="Restaurant dashboard"></iframe>
+      </div>
+
+      <div id="phone" class="piece">
+        <div class="phone-screen">
+          <div class="status">
+            <span class="time">9:41</span>
+            <span class="icons"
+              ><i class="signal"></i><i class="wifi"></i><i class="battery"></i
+            ></span>
+          </div>
+          <iframe name="phone" title="Guest menu"></iframe>
+          <div id="cam">
+            <div class="cam-table"></div>
+            <div class="cam-card"><img src="/qr.svg" alt="" /></div>
+            <div class="cam-brackets"><i></i><i></i><i></i><i></i></div>
+            <div class="cam-shutter"></div>
+            <div id="cam-banner">
+              <div class="banner-icon"></div>
+              <div>
+                <div class="banner-title">Website QR Code</div>
+                <div class="banner-text">Open grubbitt.com in browser</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="island"></div>
+      </div>
+
+      <div id="title"></div>
+      <div id="rings"></div>
+    </div>
+    <div id="chapter"><span class="num"></span><span class="label"></span></div>
+    <div id="iris"></div>
+    <script src="/studio.js"></script>
+  </body>
+</html>
