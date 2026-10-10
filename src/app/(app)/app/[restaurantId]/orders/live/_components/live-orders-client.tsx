@@ -1,27 +1,23 @@
 'use client'
 
-import { useQueryClient } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
-import {
-  getOrdersAction,
-  updateOrderStatusAction
-} from '~/app/(app)/actions/orders'
+import { useMemo } from 'react'
+import { getOrdersAction } from '~/app/(app)/actions/orders'
 import { useRestaurantContext } from '~/app/(app)/app/_components/restaurant-context'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { formatTime } from '~/lib/format-date'
+import { useSafeActionQuery } from '~/lib/safe-action-client'
 import {
-  useSafeActionMutation,
-  useSafeActionQuery
-} from '~/lib/safe-action-client'
-import { toastActionError, toastSuccessMessage } from '~/lib/toast-message'
-import { LiveOrderBoard } from '../../_components/live-order-board'
+  LiveOrderBoard,
+  useLiveOrderStatusUpdate
+} from '../../_components/live-order-board'
 
 export function LiveOrdersClient() {
   const { id: restaurantId, currencyCode, timezone } = useRestaurantContext()
-  const queryClient = useQueryClient()
-  const [pendingOrderId, setPendingOrderId] = useState<string | null>(null)
-
   const queryKey = `live-orders-${restaurantId}`
+  const { pendingOrderId, updateStatus } = useLiveOrderStatusUpdate(
+    restaurantId,
+    queryKey
+  )
 
   const params = useMemo(
     () => ({
@@ -47,26 +43,6 @@ export function LiveOrdersClient() {
     }
   )
 
-  const { mutate: updateStatus } = useSafeActionMutation(
-    updateOrderStatusAction,
-    {
-      onSuccess: data => {
-        if (data?.success) {
-          toastSuccessMessage('Order status updated')
-          queryClient.invalidateQueries({ queryKey: [queryKey] })
-          queryClient.invalidateQueries({
-            queryKey: [`orders-${restaurantId}`]
-          })
-        }
-        setPendingOrderId(null)
-      },
-      onError: err => {
-        toastActionError(err, 'Failed to update status')
-        setPendingOrderId(null)
-      }
-    }
-  )
-
   const orders = useMemo(() => data?.[0] ?? [], [data])
   const lastUpdated = dataUpdatedAt
     ? formatTime(dataUpdatedAt, { timeZone: timezone, seconds: true })
@@ -80,10 +56,7 @@ export function LiveOrdersClient() {
       restaurantId={restaurantId}
       currencyCode={currencyCode}
       pendingOrderId={pendingOrderId}
-      onStatusUpdate={(orderId, status) => {
-        setPendingOrderId(orderId)
-        updateStatus({ orderId, restaurantId, status })
-      }}
+      onStatusUpdate={updateStatus}
     />
   )
 }

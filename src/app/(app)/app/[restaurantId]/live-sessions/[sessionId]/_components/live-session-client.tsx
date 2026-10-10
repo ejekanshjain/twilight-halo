@@ -10,10 +10,7 @@ import {
   previewSessionCloseAction
 } from '~/app/(app)/actions/invoices'
 import { getLiveSessionAction } from '~/app/(app)/actions/live-sessions'
-import {
-  getOrdersAction,
-  updateOrderStatusAction
-} from '~/app/(app)/actions/orders'
+import { getOrdersAction } from '~/app/(app)/actions/orders'
 import { useRestaurantContext } from '~/app/(app)/app/_components/restaurant-context'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { PageHeading } from '~/components/page-heading'
@@ -44,7 +41,8 @@ import {
 } from '~/lib/toast-message'
 import {
   LiveOrderBoard,
-  LiveOrderStatus
+  type LiveOrderStatus,
+  useLiveOrderStatusUpdate
 } from '../../../orders/_components/live-order-board'
 import { PlaceSessionOrderDialog } from './place-session-order-dialog'
 
@@ -72,7 +70,6 @@ export function LiveSessionClient({
   const { currencyCode, timezone } = useRestaurantContext()
   const queryClient = useQueryClient()
   const router = useRouter()
-  const [pendingOrderId, setPendingOrderId] = useState<string | null>(null)
   const [placeOrderOpen, setPlaceOrderOpen] = useState(false)
   const [closeDialogOpen, setCloseDialogOpen] = useState(false)
 
@@ -83,6 +80,10 @@ export function LiveSessionClient({
   const [customerNotes, setCustomerNotes] = useState('')
 
   const ordersQueryKey = `live-session-orders-${sessionId}`
+  const { pendingOrderId, updateStatus } = useLiveOrderStatusUpdate(
+    restaurantId,
+    ordersQueryKey
+  )
 
   const { data: session } = useSafeActionQuery(
     `live-session-${sessionId}`,
@@ -147,29 +148,6 @@ export function LiveSessionClient({
     setCustomerNotes(c.customerNotes ?? '')
   }, [closeDialogOpen, closePreview?.suggestedCustomer])
 
-  const { mutate: updateStatus } = useSafeActionMutation(
-    updateOrderStatusAction,
-    {
-      onSuccess: data => {
-        if (data?.success) {
-          toastSuccessMessage('Order status updated')
-          queryClient.invalidateQueries({ queryKey: [ordersQueryKey] })
-          queryClient.invalidateQueries({
-            queryKey: [`orders-${restaurantId}`]
-          })
-          queryClient.invalidateQueries({
-            queryKey: [`live-orders-${restaurantId}`]
-          })
-        }
-        setPendingOrderId(null)
-      },
-      onError: err => {
-        toastActionError(err, 'Failed to update status')
-        setPendingOrderId(null)
-      }
-    }
-  )
-
   const { mutate: closeSession, isPending: isClosingSession } =
     useSafeActionMutation(closeTableSessionWithInvoiceAction, {
       onSuccess: result => {
@@ -181,7 +159,9 @@ export function LiveSessionClient({
             queryKey: [`invoices-${restaurantId}`]
           })
           setCloseDialogOpen(false)
-          router.push(`/app/${restaurantId}/invoices/${result.invoice.id}`)
+          router.push(
+            `/app/${restaurantId}/invoices/${result.invoice.id}?from=live-session`
+          )
         } else {
           toastSuccessMessage('Session closed')
           setCloseDialogOpen(false)
@@ -241,7 +221,7 @@ export function LiveSessionClient({
       <Button variant="ghost" size="sm" className="-ml-2" asChild>
         <Link href={`/app/${restaurantId}/live-sessions`}>
           <ArrowLeft className="mr-2 size-4" />
-          Back to live sessions
+          Back to Live Sessions
         </Link>
       </Button>
 
@@ -265,7 +245,7 @@ export function LiveSessionClient({
             <>
               <Button size="sm" onClick={() => setPlaceOrderOpen(true)}>
                 <Plus className="mr-2 size-4" />
-                Place order
+                Place Order
               </Button>
               <Button
                 size="sm"
@@ -273,7 +253,7 @@ export function LiveSessionClient({
                 onClick={() => setCloseDialogOpen(true)}
               >
                 <Square className="mr-2 size-4" />
-                Close session
+                Close Session
               </Button>
             </>
           )}
@@ -288,12 +268,9 @@ export function LiveSessionClient({
         currencyCode={currencyCode}
         pendingOrderId={pendingOrderId}
         statuses={SESSION_ORDER_STATUSES}
-        emptyTitle="No active orders in this session"
+        emptyTitle="No Active Orders in This Session"
         emptyDescription="Use Place Order or wait for guests to order from the table QR."
-        onStatusUpdate={(orderId, status) => {
-          setPendingOrderId(orderId)
-          updateStatus({ orderId, restaurantId, status })
-        }}
+        onStatusUpdate={updateStatus}
       />
 
       <PlaceSessionOrderDialog
@@ -318,10 +295,10 @@ export function LiveSessionClient({
           <DialogHeader className="border-border shrink-0 border-b px-6 pt-6 pb-4">
             <DialogTitle>Close this Session?</DialogTitle>
             <DialogDescription>
-              This will mark {session?.table?.name ?? 'this table'} as inactive.
+              This marks {session?.table?.name ?? 'this table'} as inactive.
               {billableCount > 0
-                ? ' A session-close invoice will be created for remaining completed orders.'
-                : ' A new order will start a new session for the table.'}
+                ? ' It creates one invoice for the remaining completed orders.'
+                : ' The next order from the table starts a new session.'}
             </DialogDescription>
           </DialogHeader>
 
@@ -468,7 +445,7 @@ export function LiveSessionClient({
               {isClosingSession && (
                 <Loader2 className="mr-2 size-4 animate-spin" />
               )}
-              {billableCount > 0 ? 'Close & invoice' : 'Close session'}
+              {billableCount > 0 ? 'Close & Invoice' : 'Close Session'}
             </Button>
           </DialogFooter>
         </DialogContent>

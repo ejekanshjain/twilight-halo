@@ -22,12 +22,12 @@ Every order moves through these statuses in order:
 | Status    | What it means                                    | Next step         |
 | --------- | ------------------------------------------------ | ----------------- |
 | Pending   | Just placed. The kitchen has not started.        | **Prepare**       |
-| Preparing | The kitchen is cooking.                          | **Mark ready**    |
+| Preparing | The kitchen is cooking.                          | **Mark Ready**    |
 | Ready     | Food is ready to serve.                          | **Complete**      |
 | Completed | Served. The order can now be invoiced.           | Create an invoice |
 | Cancelled | Not served. Cancelled orders cannot be invoiced. | None              |
 
-You can cancel an order while it is Pending or Preparing. Once an order is Completed or Cancelled, it cannot change again.
+You can cancel an order while it is Pending, Preparing, or Ready. Once an order is Completed or Cancelled, it cannot change again.
 
 ## Live Orders Board
 
@@ -45,11 +45,13 @@ A Pending order that has waited more than 10 minutes gets a yellow **Waiting ove
 Use the buttons at the bottom of each card:
 
 - **Prepare**: moves a Pending order to Preparing.
-- **Mark ready**: moves a Preparing order to Ready.
+- **Mark Ready**: moves a Preparing order to Ready.
 - **Complete**: moves a Ready order to Completed.
 - **X**: cancels a Pending, Preparing, or Ready order. It asks you to confirm first, because a cancelled order cannot be reopened.
 
 Select anywhere else on the card to open the full order.
+
+When a button moves an order to another section, the board scrolls to the card and its outline pulses twice, so you can see where it went.
 
 <Callout variant="tip">
   Live Orders shows orders from every table. To focus on one table, open its

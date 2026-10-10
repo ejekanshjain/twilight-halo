@@ -291,17 +291,20 @@ export function PlaceSessionOrderDialog({
           onOpenChange(nextOpen)
         }}
       >
-        <DialogContent className="sm:max-w-3xl">
-          <DialogHeader>
+        {/* Header and footer stay put while the body scrolls. On wide screens
+            the height is fixed, so searching the menu doesn't resize the
+            dialog, and each column scrolls on its own. */}
+        <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl lg:h-[min(90vh,48rem)]">
+          <DialogHeader className="border-border shrink-0 border-b px-6 pt-6 pb-4">
             <DialogTitle>Place Order for {tableName}</DialogTitle>
             <DialogDescription>
-              Add items for guests from the staff side. The order will appear in
-              this live session immediately.
+              Add items on behalf of guests. The order appears in this session
+              as soon as you place it.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-4 lg:grid-cols-[1fr_18rem]">
-            <div className="space-y-3">
+          <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto px-6 py-5 lg:grid-cols-[1fr_18rem] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
+            <div className="flex min-h-0 flex-col gap-3">
               <InputGroup>
                 <InputGroupAddon>
                   <Search className="size-4" />
@@ -313,7 +316,7 @@ export function PlaceSessionOrderDialog({
                 />
               </InputGroup>
 
-              <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
+              <div className="max-h-96 min-h-0 space-y-2 overflow-y-auto pr-1 lg:max-h-none lg:flex-1">
                 {isLoading ? (
                   <div className="flex items-center justify-center py-16">
                     <Loader2 className="text-muted-foreground size-5 animate-spin" />
@@ -413,9 +416,9 @@ export function PlaceSessionOrderDialog({
               </div>
             </div>
 
-            <div className="space-y-4 rounded-lg border p-4">
+            <div className="min-h-0 space-y-4 rounded-lg border p-4 lg:overflow-y-auto">
               <div>
-                <p className="text-sm font-semibold">Order summary</p>
+                <p className="text-sm font-semibold">Order Summary</p>
                 <p className="text-muted-foreground text-xs">
                   {lines.length} item{lines.length === 1 ? '' : 's'}
                 </p>
@@ -548,7 +551,7 @@ export function PlaceSessionOrderDialog({
             </div>
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="border-border bg-popover shrink-0 border-t px-6 py-4">
             <Button
               variant="outline"
               disabled={isPending}
@@ -596,7 +599,7 @@ export function PlaceSessionOrderDialog({
         item={customizeItem as AddOnDialogItem | null}
         currencyCode={currencyCode}
         busy={isPending}
-        confirmLabel="Add to order"
+        confirmLabel="Add to Order"
         maxQuantity={MAX_ORDER_ITEM_QUANTITY}
         onAdd={addCustomLine}
       />

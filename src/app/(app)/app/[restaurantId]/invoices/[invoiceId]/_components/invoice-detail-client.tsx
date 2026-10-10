@@ -11,7 +11,8 @@ import {
   Wallet
 } from 'lucide-react'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useEffect, useState } from 'react'
 import {
   getInvoiceByIdAction,
   recordPaymentAction,
@@ -73,10 +74,14 @@ function settlementClass(status: string) {
 
 export function InvoiceDetailClient({
   restaurantId,
-  invoiceId
+  invoiceId,
+  returnToLiveSessions
 }: {
   restaurantId: string
   invoiceId: string
+  // True when closing a table session opened this invoice. Paying it in full
+  // then counts down and returns you to Live Sessions.
+  returnToLiveSessions: boolean
 }) {
   const queryClient = useQueryClient()
   const queryKey = `invoice-${invoiceId}`
@@ -91,6 +96,7 @@ export function InvoiceDetailClient({
   )
 
   const [payOpen, setPayOpen] = useState(false)
+  const [isReturning, setIsReturning] = useState(false)
   const [voidInvoiceOpen, setVoidInvoiceOpen] = useState(false)
   const [voidPaymentId, setVoidPaymentId] = useState<string | null>(null)
   const [refundPaymentId, setRefundPaymentId] = useState<string | null>(null)
@@ -116,8 +122,11 @@ export function InvoiceDetailClient({
   const { mutate: recordPayment, isPending: isPaying } = useSafeActionMutation(
     recordPaymentAction,
     {
-      onSuccess: () => {
+      onSuccess: result => {
         toastSuccessMessage('Payment recorded')
+        if (returnToLiveSessions && result?.settlementStatus === 'paid') {
+          setIsReturning(true)
+        }
         setPayOpen(false)
         setPayAmount('')
         setPayRef('')
@@ -249,9 +258,16 @@ export function InvoiceDetailClient({
       <Button variant="ghost" size="sm" className="-ml-2" asChild>
         <Link href={`/app/${restaurantId}/invoices`}>
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to invoices
+          Back to Invoices
         </Link>
       </Button>
+
+      {isReturning && (
+        <ReturnCountdown
+          href={`/app/${restaurantId}/live-sessions`}
+          onStay={() => setIsReturning(false)}
+        />
+      )}
 
       <PageHeading
         title={`Invoice ${invoice.invoiceNumber}`}
@@ -296,7 +312,7 @@ export function InvoiceDetailClient({
               }}
             >
               <Wallet className="mr-2 h-4 w-4" />
-              Record payment
+              Record Payment
             </Button>
           )}
           {canVoidInvoice && (
@@ -952,6 +968,53 @@ export function InvoiceDetailClient({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  )
+}
+
+const RETURN_DELAY_SECONDS = 5
+
+/**
+ * Counts down from `RETURN_DELAY_SECONDS`, then opens Live Sessions.
+ * Unmounting it, through Stay Here or by leaving the page, stops the timer.
+ */
+function ReturnCountdown({
+  href,
+  onStay
+}: {
+  href: string
+  onStay: () => void
+}) {
+  const router = useRouter()
+  const [secondsLeft, setSecondsLeft] = useState(RETURN_DELAY_SECONDS)
+
+  useEffect(() => {
+    if (secondsLeft === 0) {
+      router.push(href)
+      return
+    }
+    const timer = setTimeout(() => setSecondsLeft(s => s - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [secondsLeft, href, router])
+
+  return (
+    <div className="border-success/25 bg-success/10 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
+      {/* Screen readers hear the sentence once, not every tick. */}
+      <p role="status" className="text-success text-sm font-medium">
+        Invoice paid in full. Returning to Live Sessions in{' '}
+        <span aria-hidden className="tabular-nums">
+          {secondsLeft}s
+        </span>
+        <span className="sr-only">{RETURN_DELAY_SECONDS} seconds</span>.
+      </p>
+      <div className="flex items-center gap-2">
+        <Button size="sm" variant="outline" onClick={onStay}>
+          Stay Here
+        </Button>
+        <Button size="sm" asChild>
+          <Link href={href}>Go Now</Link>
+        </Button>
+      </div>
     </div>
   )
 }

@@ -5,11 +5,14 @@ import { getRestaurantSettingsAction } from '../../../../actions/restaurants'
 import { InvoiceDetailClient } from './_components/invoice-detail-client'
 
 export default async function InvoiceDetailPage({
-  params
+  params,
+  searchParams
 }: {
   params: Promise<{ restaurantId: string; invoiceId: string }>
+  searchParams: Promise<{ from?: string | string[] }>
 }) {
   const { restaurantId, invoiceId } = await params
+  const { from } = await searchParams
   const settings = await getRestaurantSettingsAction(restaurantId)
 
   if (!settings?.data) return notFound()
@@ -25,6 +28,10 @@ export default async function InvoiceDetailPage({
   }
 
   return (
-    <InvoiceDetailClient restaurantId={restaurantId} invoiceId={invoiceId} />
+    <InvoiceDetailClient
+      restaurantId={restaurantId}
+      invoiceId={invoiceId}
+      returnToLiveSessions={from === 'live-session'}
+    />
   )
 }

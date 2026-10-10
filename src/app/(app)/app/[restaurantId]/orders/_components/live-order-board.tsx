@@ -1,5 +1,6 @@
 'use client'
 
+import { useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNow } from 'date-fns'
 import {
   AlertCircle,
@@ -14,7 +15,8 @@ import {
   X
 } from 'lucide-react'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { updateOrderStatusAction } from '~/app/(app)/actions/orders'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,10 +32,12 @@ import { Button } from '~/components/ui/button'
 import { Card } from '~/components/ui/card'
 import { Separator } from '~/components/ui/separator'
 import { formatCurrency } from '~/lib/format-currency'
+import { useSafeActionMutation } from '~/lib/safe-action-client'
 import {
   type SalesOrderSource,
   salesOrderSourceLabel
 } from '~/lib/sales-order-source'
+import { toastActionError, toastSuccessMessage } from '~/lib/toast-message'
 
 export type LiveOrderStatus =
   'pending' | 'preparing' | 'ready' | 'completed' | 'cancelled'
@@ -113,6 +117,45 @@ const ACTIVE_ORDER_STATUSES: LiveOrderStatus[] = [
   'ready'
 ]
 
+/**
+ * Moves an order to a new status from a live board. The returned promise
+ * resolves to true once the board's own query has refetched, so the card
+ * already sits in its new section when the board highlights it.
+ */
+export function useLiveOrderStatusUpdate(
+  restaurantId: string,
+  boardQueryKey: string
+) {
+  const queryClient = useQueryClient()
+  const [pendingOrderId, setPendingOrderId] = useState<string | null>(null)
+
+  const { mutateAsync } = useSafeActionMutation(updateOrderStatusAction, {
+    onSuccess: () => {
+      toastSuccessMessage('Order status updated')
+      const keys = new Set([
+        boardQueryKey,
+        `orders-${restaurantId}`,
+        `live-orders-${restaurantId}`
+      ])
+      return queryClient.invalidateQueries({
+        predicate: query => keys.has(query.queryKey[0] as string)
+      })
+    },
+    onError: err => toastActionError(err, 'Failed to update status'),
+    onSettled: () => setPendingOrderId(null)
+  })
+
+  const updateStatus = (orderId: string, status: LiveOrderStatus) => {
+    setPendingOrderId(orderId)
+    return mutateAsync({ orderId, restaurantId, status }).then(
+      () => true,
+      () => false
+    )
+  }
+
+  return { pendingOrderId, updateStatus }
+}
+
 export function LiveOrderBoard({
   orders,
   isLoading,
@@ -121,7 +164,7 @@ export function LiveOrderBoard({
   currencyCode,
   pendingOrderId,
   statuses = ACTIVE_STATUSES,
-  emptyTitle = 'No active orders',
+  emptyTitle = 'No Active Orders',
   emptyDescription = 'New orders will appear here automatically.',
   onStatusUpdate
 }: {
@@ -134,11 +177,40 @@ export function LiveOrderBoard({
   statuses?: LiveOrderStatus[]
   emptyTitle?: string
   emptyDescription?: string
-  onStatusUpdate: (orderId: string, status: LiveOrderStatus) => void
+  onStatusUpdate: (orderId: string, status: LiveOrderStatus) => Promise<boolean>
 }) {
   // Cancelling is one click away from Prepare on a busy pass, and it cannot be
   // undone, so it asks first.
   const [cancelTarget, setCancelTarget] = useState<LiveOrder | null>(null)
+  // A status change moves the card to another section. The board scrolls to
+  // it, focuses it, and pulses its outline so you can find it again.
+  const [highlightedOrderId, setHighlightedOrderId] = useState<string | null>(
+    null
+  )
+  const boardRef = useRef<HTMLDivElement>(null)
+
+  const updateStatus = async (orderId: string, status: LiveOrderStatus) => {
+    setHighlightedOrderId(null)
+    const updated = await onStatusUpdate(orderId, status)
+    if (updated && statuses.includes(status)) setHighlightedOrderId(orderId)
+  }
+
+  useEffect(() => {
+    if (!highlightedOrderId) return
+    const link = boardRef.current?.querySelector<HTMLElement>(
+      `[data-order-id="${CSS.escape(highlightedOrderId)}"]`
+    )
+    if (!link) return
+
+    const reduceMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)'
+    ).matches
+    link.scrollIntoView({
+      block: 'nearest',
+      behavior: reduceMotion ? 'auto' : 'smooth'
+    })
+    link.focus({ preventScroll: true })
+  }, [highlightedOrderId])
 
   const grouped = statuses.reduce(
     (acc, status) => {
@@ -173,7 +245,7 @@ export function LiveOrderBoard({
   )
 
   return (
-    <div className="space-y-6">
+    <div ref={boardRef} className="space-y-6">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span className="relative flex h-2.5 w-2.5">
@@ -233,16 +305,23 @@ export function LiveOrderBoard({
                       0
                     )
                     const isUpdating = pendingOrderId === order.id
+                    const isHighlighted = highlightedOrderId === order.id
 
                     return (
                       <div key={order.id} className="relative">
                         <Link
                           href={`/app/${restaurantId}/orders/${order.id}`}
-                          className="focus-visible:ring-ring absolute inset-0 z-0 rounded-xl focus-visible:ring-2 focus-visible:outline-none"
+                          data-order-id={order.id}
+                          className="focus-visible:ring-ring absolute inset-0 z-0 scroll-mt-20 scroll-mb-6 rounded-xl focus-visible:ring-2 focus-visible:outline-none"
                           aria-label={`View order #${order.orderNumber}`}
                         />
                         <Card
-                          className={`border-l-4 transition-shadow duration-150 hover:shadow-md ${meta.borderClass} h-full gap-0 py-0 ${isUrgent ? 'ring-warning/40 ring-1' : ''}`}
+                          className={`border-l-4 transition-shadow duration-150 hover:shadow-md ${meta.borderClass} h-full gap-0 py-0 ${isUrgent ? 'ring-warning/40 ring-1' : ''} ${isHighlighted ? 'animate-highlight-outline' : ''}`}
+                          onAnimationEnd={event => {
+                            if (event.target === event.currentTarget) {
+                              setHighlightedOrderId(null)
+                            }
+                          }}
                         >
                           {isUrgent && (
                             <div className="text-warning bg-warning/10 flex items-center gap-1.5 rounded-t-[calc(var(--radius)-2px)] px-4 py-1.5 text-xs font-medium">
@@ -376,7 +455,7 @@ export function LiveOrderBoard({
                                   size="sm"
                                   className="h-7 gap-1 px-2.5 text-xs"
                                   onClick={() =>
-                                    onStatusUpdate(order.id, 'preparing')
+                                    updateStatus(order.id, 'preparing')
                                   }
                                   disabled={isUpdating}
                                 >
@@ -395,7 +474,7 @@ export function LiveOrderBoard({
                                   size="sm"
                                   className="bg-success hover:bg-success/90 text-success-foreground h-7 gap-1 px-2.5 text-xs"
                                   onClick={() =>
-                                    onStatusUpdate(order.id, 'ready')
+                                    updateStatus(order.id, 'ready')
                                   }
                                   disabled={isUpdating}
                                 >
@@ -404,7 +483,7 @@ export function LiveOrderBoard({
                                   ) : (
                                     <>
                                       <CheckCircle2 className="size-3" />
-                                      Mark ready
+                                      Mark Ready
                                     </>
                                   )}
                                 </Button>
@@ -415,7 +494,7 @@ export function LiveOrderBoard({
                                   variant="outline"
                                   className="h-7 px-2.5 text-xs"
                                   onClick={() =>
-                                    onStatusUpdate(order.id, 'completed')
+                                    updateStatus(order.id, 'completed')
                                   }
                                   disabled={isUpdating}
                                 >
@@ -459,15 +538,15 @@ export function LiveOrderBoard({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep order</AlertDialogCancel>
+            <AlertDialogCancel>Keep Order</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
-                if (cancelTarget) onStatusUpdate(cancelTarget.id, 'cancelled')
+                if (cancelTarget) updateStatus(cancelTarget.id, 'cancelled')
                 setCancelTarget(null)
               }}
             >
-              Yes, cancel order
+              Yes, Cancel Order
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
