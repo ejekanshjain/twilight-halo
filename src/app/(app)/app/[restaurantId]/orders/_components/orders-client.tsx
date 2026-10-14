@@ -146,7 +146,9 @@ export function OrdersClient() {
             {row.original.customerName}
           </span>
           <span className="text-muted-foreground text-xs">
-            {row.original.customerPhone || 'No phone'}
+            {row.original.customerPhone ||
+              row.original.customerEmail ||
+              'No contact details'}
           </span>
         </div>
       )
@@ -227,7 +229,7 @@ export function OrdersClient() {
         totalCount={data?.[1]}
         enableSearch
         initialSearch={params.search}
-        searchPlaceholder="Search orders by number, customer, or phone…"
+        searchPlaceholder="Search orders by number, customer, phone, or email…"
         manualPagination
         manualSorting
         pageIndex={params.page - 1}

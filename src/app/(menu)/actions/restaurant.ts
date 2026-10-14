@@ -25,6 +25,8 @@ const getRestaurantBySlug = actionClient
           slug: true,
           enableOrdering: true,
           enablePayment: true,
+          guestPhoneMode: true,
+          guestEmailMode: true,
           currencyCode: true,
           timezone: true,
           theme: true,

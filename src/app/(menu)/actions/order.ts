@@ -14,6 +14,7 @@ import {
   salesOrdersTable
 } from '~/db/schema'
 import { AppError, AppErrorCode } from '~/lib/errors'
+import { guestContactIssues, guestContactValues } from '~/lib/guest-details'
 import { createOrder } from '~/lib/orders'
 import { recordWideEvent } from '~/lib/otel'
 import { assertOrderQuota, getRestaurantPlanCached } from '~/lib/plan-limits'
@@ -42,8 +43,8 @@ async function getOrCreateActiveTableSession(
     tableId: string
     guestSessionId: string
     customerName: string
-    customerPhone?: string
-    customerEmail?: string
+    customerPhone: string | null
+    customerEmail: string | null
   }
 ) {
   const [existing] = await tx
@@ -127,7 +128,7 @@ export const createOrderAction = actionClient
         if (!cartId)
           throw new AppError(AppErrorCode.NOT_FOUND, 'Cart session not found.')
 
-        const [restaurant, plan, cartItems, , tableExists] = await Promise.all([
+        const [restaurant, plan, cartItems, tableExists] = await Promise.all([
           db.query.restaurantsTable.findFirst({
             where: eq(restaurantsTable.id, restaurantId),
             columns: {
@@ -135,19 +136,13 @@ export const createOrderAction = actionClient
               enableOrdering: true,
               currencyCode: true,
               taxRounding: true,
-              roundingMode: true
+              roundingMode: true,
+              guestPhoneMode: true,
+              guestEmailMode: true
             }
           }),
           getRestaurantPlanCached(restaurantId),
           getCartItemsHelper(cartId, restaurantId),
-          db
-            .update(guestSessionsTable)
-            .set({
-              name: customerName,
-              phone: customerPhone,
-              email: customerEmail
-            })
-            .where(eq(guestSessionsTable.id, guestSessionId)),
           db.query.restaurantTablesTable.findFirst({
             where: and(
               eq(restaurantTablesTable.restaurantId, restaurantId),
@@ -166,6 +161,36 @@ export const createOrderAction = actionClient
         if (!tableExists) {
           throw new AppError(AppErrorCode.NOT_FOUND, 'Table not found.')
         }
+
+        // The form checks this too, but the restaurant may have changed its
+        // settings since the guest opened checkout.
+        const contactIssue = guestContactIssues(restaurant, {
+          customerPhone,
+          customerEmail
+        })[0]
+        if (contactIssue) {
+          throw new AppError(
+            AppErrorCode.BAD_REQUEST,
+            `${contactIssue.message} to place your order.`
+          )
+        }
+        const contact = guestContactValues(restaurant, {
+          customerPhone,
+          customerEmail
+        })
+
+        // Saved for the next checkout. A field this restaurant turned off
+        // keeps what the guest gave another restaurant.
+        await db
+          .update(guestSessionsTable)
+          .set({
+            name: customerName,
+            ...(restaurant.guestPhoneMode !== 'off' && {
+              phone: contact.phone
+            }),
+            ...(restaurant.guestEmailMode !== 'off' && { email: contact.email })
+          })
+          .where(eq(guestSessionsTable.id, guestSessionId))
 
         // The cart hides a line the guest can no longer order, and they cannot
         // remove it. Drop those lines and place the rest. When none remain,
@@ -205,8 +230,8 @@ export const createOrderAction = actionClient
             tableId,
             guestSessionId,
             customerName,
-            customerEmail,
-            customerPhone
+            customerEmail: contact.email,
+            customerPhone: contact.phone
           })
 
           const order = await createOrder(tx, {
@@ -218,8 +243,8 @@ export const createOrderAction = actionClient
             source: 'qr',
             customer: {
               name: customerName,
-              email: customerEmail,
-              phone: customerPhone,
+              email: contact.email,
+              phone: contact.phone,
               notes: customerNotes
             },
             pricing: {

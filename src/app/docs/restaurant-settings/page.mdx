@@ -6,7 +6,7 @@ import { DocsRestaurantLink } from '../_components/restaurant-link'
 export const metadata = {
   title: 'Restaurant Settings',
   description:
-    'Update your name, logo, address, tax numbers, timezone, rounding, and ordering options.'
+    'Update your name, logo, address, tax numbers, timezone, rounding, ordering options, and guest details.'
 }
 
 # Restaurant Settings
@@ -74,6 +74,16 @@ A change applies to new orders from that moment. Orders already placed keep the 
 - **Payments**: reserved for online payment by guests once a payment provider is connected to your restaurant. Today guests pay you directly and you record payments on invoices. See [Payments and Refunds](/docs/payments).
 
 A switch marked **Plan locked** is not included in your plan. See [Plans and Limits](/docs/plans-pricing).
+
+## Guest Details
+
+Choose what the checkout asks for when guests order from the table menu. The guest's name is always required.
+
+- **Phone number** and **Email**: each is **Required**, **Optional**, or **Off**. Off hides the field from the checkout.
+
+One of the two must stay **Required**, so your team can reach every guest who orders. To swap which one is required, first make the other one **Required**, then change the first. A new restaurant requires a phone number and offers email as optional.
+
+A change applies to the next checkout. Orders already placed keep the details the guest gave. Orders you place yourself from a live session, and invoices you create, keep every contact field optional.
 
 ## Sample Data
 

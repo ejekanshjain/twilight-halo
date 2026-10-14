@@ -32,6 +32,7 @@ import {
   chargeTypeEnum,
   discountApplyEnum,
   discountTypeEnum,
+  guestFieldModeEnum,
   invoiceRefundStatusEnum,
   invoiceSettlementStatusEnum,
   invoiceStatusEnum,
@@ -268,6 +269,13 @@ export const restaurantsTable = pgTable(
     enableOrdering: boolean('enable_ordering').notNull().default(false),
     enablePayment: boolean('enable_payment').notNull().default(false),
 
+    guestPhoneMode: guestFieldModeEnum('guest_phone_mode')
+      .notNull()
+      .default('required'),
+    guestEmailMode: guestFieldModeEnum('guest_email_mode')
+      .notNull()
+      .default('optional'),
+
     // India tax ids
     gstin: varchar('gstin'),
     pan: varchar('pan'),
@@ -285,7 +293,13 @@ export const restaurantsTable = pgTable(
 
     ...commonFieldDefs.dates
   },
-  table => [index().on(table.ownerId)]
+  table => [
+    index().on(table.ownerId),
+    check(
+      'restaurants_guest_contact_required',
+      sql`${table.guestPhoneMode} = 'required' OR ${table.guestEmailMode} = 'required'`
+    )
+  ]
 )
 
 export const restaurantThemeGenerationCountsTable = pgTable(

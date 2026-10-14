@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { eq } from 'drizzle-orm'
 import { updateRestaurantSettingsAction } from '~/app/(app)/actions/restaurants'
 import { db } from '~/db'
-import { fileUploadsTable } from '~/db/schema'
+import { fileUploadsTable, restaurantsTable } from '~/db/schema'
 import { isR2Configured } from '~/lib/storage'
 import {
   asUser,
@@ -314,5 +314,49 @@ describe('updateRestaurantSettingsAction', () => {
     expect((await getRestaurantById(ws.restaurant.id))?.timezone).toBe(
       'America/Los_Angeles'
     )
+  })
+
+  test('owner can collect email instead of phone at guest checkout', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    const result = await asUser(ws.owner, () =>
+      updateRestaurantSettingsAction(
+        restaurantSettingsInput(ws.restaurant, {
+          guestPhoneMode: 'off',
+          guestEmailMode: 'required'
+        })
+      )
+    )
+    expectData<NonNullable<(typeof result)['data']>>(result)
+
+    const persisted = await getRestaurantById(ws.restaurant.id)
+    expect(persisted?.guestPhoneMode).toBe('off')
+    expect(persisted?.guestEmailMode).toBe('required')
+  })
+
+  test('guest checkout keeps phone or email required', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        updateRestaurantSettingsAction(
+          restaurantSettingsInput(ws.restaurant, {
+            guestPhoneMode: 'optional',
+            guestEmailMode: 'off'
+          })
+        )
+      )
+    )
+
+    const persisted = await getRestaurantById(ws.restaurant.id)
+    expect(persisted?.guestPhoneMode).toBe('required')
+    expect(persisted?.guestEmailMode).toBe('optional')
+
+    // The database holds the same rule for writes outside the action.
+    const directWrite = db
+      .update(restaurantsTable)
+      .set({ guestPhoneMode: 'optional', guestEmailMode: 'optional' })
+      .where(eq(restaurantsTable.id, ws.restaurant.id))
+    await expect(directWrite.execute()).rejects.toThrow()
   })
 })

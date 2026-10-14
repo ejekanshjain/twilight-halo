@@ -29,6 +29,7 @@ type InvoiceRow = {
   refundStatus: 'none' | 'partially_refunded' | 'fully_refunded'
   customerName: string
   customerPhone: string | null
+  customerEmail: string | null
   tableName: string | null
   currencyCode: string
   total: string
@@ -161,7 +162,9 @@ export function InvoicesClient() {
             {row.original.customerName}
           </span>
           <span className="text-muted-foreground text-xs">
-            {row.original.customerPhone || 'No phone'}
+            {row.original.customerPhone ||
+              row.original.customerEmail ||
+              'No contact details'}
           </span>
         </div>
       )
@@ -258,7 +261,7 @@ export function InvoicesClient() {
         totalCount={data?.[1]}
         enableSearch
         initialSearch={params.search}
-        searchPlaceholder="Search by invoice #, customer, or phone…"
+        searchPlaceholder="Search by invoice #, customer, phone, or email…"
         manualPagination
         manualSorting
         pageIndex={params.page - 1}

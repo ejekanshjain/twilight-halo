@@ -12,7 +12,8 @@ import {
   ShieldCheck,
   ShoppingBag,
   Store,
-  Trash2
+  Trash2,
+  UserRound
 } from 'lucide-react'
 import { useAction } from 'next-safe-action/hooks'
 import { useRouter } from 'next/navigation'
@@ -57,6 +58,11 @@ import {
 } from '~/components/ui/select'
 import { Switch } from '~/components/ui/switch'
 import { getCountry, isCountryCode } from '~/lib/country'
+import {
+  GUEST_FIELD_MODE_LABELS,
+  GUEST_FIELD_MODES,
+  type GuestFieldMode
+} from '~/lib/guest-details'
 import { OWNERSHIP_DEMOTION_NOTICE } from '~/lib/rbac'
 import {
   toastActionError,
@@ -81,6 +87,11 @@ type PlanCapabilities = {
   enableOrdering: boolean
   enablePayments: boolean
 } | null
+
+const GUEST_FIELDS = [
+  { name: 'guestPhoneMode', other: 'guestEmailMode', label: 'Phone number' },
+  { name: 'guestEmailMode', other: 'guestPhoneMode', label: 'Email' }
+] as const
 
 const inputClass =
   'h-11 rounded-lg bg-background transition-colors hover:bg-accent/30 focus-visible:ring-1'
@@ -195,6 +206,8 @@ export function RestaurantSettingsForm({
       logoUrl: restaurant.logoUrl,
       enableOrdering: canEnableOrdering && restaurant.enableOrdering,
       enablePayment: canEnablePayment && restaurant.enablePayment,
+      guestPhoneMode: restaurant.guestPhoneMode,
+      guestEmailMode: restaurant.guestEmailMode,
       confirmSlugChange: false
     }
   })
@@ -205,6 +218,10 @@ export function RestaurantSettingsForm({
   const confirmSlugChange = useWatch({ control, name: 'confirmSlugChange' })
   const slugChanged =
     (watchedSlug ?? '').trim().toLowerCase() !== restaurant.slug
+  const guestModes = {
+    guestPhoneMode: useWatch({ control, name: 'guestPhoneMode' }),
+    guestEmailMode: useWatch({ control, name: 'guestEmailMode' })
+  }
 
   const { execute: executeDelete, isExecuting: isDeleting } = useAction(
     deleteRestaurantAction,
@@ -594,6 +611,61 @@ export function RestaurantSettingsForm({
             </Field>
           )}
         />
+      </Section>
+
+      <Section
+        icon={UserRound}
+        title="Guest Details"
+        description="What the checkout asks for when guests order from the table menu. Keep phone or email required, so your team can reach every guest."
+      >
+        {GUEST_FIELDS.map(guestField => (
+          <Controller
+            key={guestField.name}
+            control={control}
+            name={guestField.name}
+            render={({ field }) => (
+              <Field
+                orientation="vertical"
+                data-invalid={!!errors[guestField.name]}
+              >
+                <FieldContent>
+                  <FieldTitle className="mb-1.5 text-[13px] font-semibold">
+                    {guestField.label}
+                  </FieldTitle>
+                  <Select
+                    value={field.value}
+                    onValueChange={value =>
+                      field.onChange(value as GuestFieldMode)
+                    }
+                  >
+                    <SelectTrigger className={inputClass}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {GUEST_FIELD_MODES.map(mode => (
+                        <SelectItem
+                          key={mode}
+                          value={mode}
+                          // Only one field can stop being required at a time.
+                          disabled={
+                            mode !== 'required' &&
+                            guestModes[guestField.other] !== 'required'
+                          }
+                        >
+                          {GUEST_FIELD_MODE_LABELS[mode]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FieldError
+                    errors={[errors[guestField.name]]}
+                    className="text-[13px]"
+                  />
+                </FieldContent>
+              </Field>
+            )}
+          />
+        ))}
       </Section>
 
       {restaurant.isOwner ? (

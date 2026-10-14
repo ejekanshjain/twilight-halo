@@ -2,14 +2,14 @@ import { z } from 'zod'
 import { MAX_MESSAGE_LENGTH } from '~/lib/constants'
 import {
   emailValidation,
-  phoneValidation,
+  optionalPhoneValidation,
   stringValidation
 } from '~/lib/validations'
 
 export const contactFormSchema = z.object({
   name: stringValidation,
   email: emailValidation,
-  phone: phoneValidation.or(z.literal('')).optional(),
+  phone: optionalPhoneValidation,
   subject: stringValidation,
   message: z
     .string()

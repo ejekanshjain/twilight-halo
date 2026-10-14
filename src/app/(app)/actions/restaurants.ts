@@ -271,6 +271,8 @@ export const getRestaurantSettingsAction = authActionClient
             roundingMode: restaurantsTable.roundingMode,
             enableOrdering: restaurantsTable.enableOrdering,
             enablePayment: restaurantsTable.enablePayment,
+            guestPhoneMode: restaurantsTable.guestPhoneMode,
+            guestEmailMode: restaurantsTable.guestEmailMode,
             gstin: restaurantsTable.gstin,
             pan: restaurantsTable.pan,
             taxNumber: restaurantsTable.taxNumber,
@@ -470,6 +472,8 @@ export const updateRestaurantSettingsAction = authActionClient
             logoUrl: parsedInput.logoUrl || null,
             enableOrdering: parsedInput.enableOrdering,
             enablePayment: parsedInput.enablePayment,
+            guestPhoneMode: parsedInput.guestPhoneMode,
+            guestEmailMode: parsedInput.guestEmailMode,
             updatedAt: new Date()
           })
           .where(eq(restaurantsTable.id, parsedInput.id))

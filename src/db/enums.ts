@@ -27,6 +27,12 @@ export const restaurantInvitationStatusEnum = pgEnum(
   ['pending', 'accepted', 'revoked', 'expired', 'declined']
 )
 
+export const guestFieldModeEnum = pgEnum('guest_field_mode_enum', [
+  'required',
+  'optional',
+  'off'
+])
+
 // ─── Menu Item enums ────────────────────────────────────────────────────
 
 export const menuItemStatusEnum = pgEnum('menu_item_status_enum', [

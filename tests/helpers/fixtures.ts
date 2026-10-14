@@ -27,6 +27,7 @@ import {
   supportTicketsTable,
   usersTable
 } from '~/db/schema'
+import type { GuestFieldMode } from '~/lib/guest-details'
 import type { RestaurantRole } from '~/lib/rbac'
 import { deleteFile, isR2Configured } from '~/lib/storage'
 import {
@@ -664,6 +665,8 @@ export function restaurantSettingsInput(
     logoUrl: string
     enableOrdering: boolean
     enablePayment: boolean
+    guestPhoneMode: GuestFieldMode
+    guestEmailMode: GuestFieldMode
     confirmSlugChange: boolean
   }> = {}
 ) {
@@ -688,6 +691,8 @@ export function restaurantSettingsInput(
     logoUrl: '',
     enableOrdering: restaurant.enableOrdering,
     enablePayment: restaurant.enablePayment,
+    guestPhoneMode: restaurant.guestPhoneMode,
+    guestEmailMode: restaurant.guestEmailMode,
     ...patch
   }
 }

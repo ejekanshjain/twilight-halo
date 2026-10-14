@@ -166,7 +166,8 @@ export const getOrdersAction = authActionClient
           ? or(
               ilike(salesOrdersTable.orderNumber, likeContains(search)),
               ilike(salesOrdersTable.customerName, likeContains(search)),
-              ilike(salesOrdersTable.customerPhone, likeContains(search))
+              ilike(salesOrdersTable.customerPhone, likeContains(search)),
+              ilike(salesOrdersTable.customerEmail, likeContains(search))
             )
           : undefined,
         filters?.status && filters.status.length > 0

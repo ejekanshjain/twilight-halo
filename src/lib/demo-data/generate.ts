@@ -23,6 +23,11 @@ import { loadOrderCharges } from '~/lib/charges'
 import { currencyDigits } from '~/lib/currency'
 import { AppError, AppErrorCode } from '~/lib/errors'
 import {
+  guestContactValues,
+  type GuestDetailsSettings,
+  type GuestFieldMode
+} from '~/lib/guest-details'
+import {
   createInvoiceFromOrders,
   voidInvoice,
   type OrderForInvoice,
@@ -69,6 +74,7 @@ import {
   DEMO_REVIEW_COMMENTS,
   DEMO_REVIEW_SHARE,
   DEMO_SESSIONS_PER_DAY,
+  DEMO_SKIPPED_OPTIONAL_CONTACT_SHARE,
   type DemoInvoiceOutcome
 } from './content'
 import { createRandom, hashSeed, type Random } from './random'
@@ -132,6 +138,7 @@ type GenerationContext = {
     currencyCode: string
     taxRounding: 'line' | 'invoice'
     roundingMode: 'half_up' | 'down' | 'up'
+    guestDetails: GuestDetailsSettings
   }
 }
 
@@ -188,6 +195,8 @@ export async function generateDemoData(
       currencyCode: true,
       taxRounding: true,
       roundingMode: true,
+      guestPhoneMode: true,
+      guestEmailMode: true,
       timezone: true
     }
   })
@@ -306,7 +315,11 @@ export async function generateDemoData(
       id: restaurant.id,
       currencyCode: restaurant.currencyCode,
       taxRounding: restaurant.taxRounding,
-      roundingMode: restaurant.roundingMode
+      roundingMode: restaurant.roundingMode,
+      guestDetails: {
+        guestPhoneMode: restaurant.guestPhoneMode,
+        guestEmailMode: restaurant.guestEmailMode
+      }
     }
   }
 
@@ -391,18 +404,29 @@ function serviceInstant(day: Date, random: Random, now: Date): Date {
   return new Date(Math.min(at, latest))
 }
 
-/** Guest details for one party. Staff-opened tables carry no guest record. */
-function pickCustomer(random: Random, source: 'qr' | 'staff') {
+/**
+ * Guest details for one party. Staff-opened tables carry no guest record and
+ * no email. Guests give what the restaurant's checkout asks for, and some
+ * leave an optional field blank.
+ */
+function pickCustomer(context: GenerationContext, source: 'qr' | 'staff') {
+  const { random, restaurant } = context
   const name = random.pick(DEMO_GUEST_NAMES)
   const handle = name.toLowerCase().replace(/[^a-z]+/g, '.')
-  return {
-    name,
-    email: source === 'qr' ? `${handle}@example.com` : null,
-    // A plain 10-digit number reads sensibly in every country the platform
-    // supports and passes the phone validation the forms apply.
-    phone: String(random.int(7_000_000_000, 9_999_999_999)),
-    notes: random.chance(0.25) ? random.pick(DEMO_CUSTOMER_NOTES) : null
-  }
+  // A plain 10-digit number reads sensibly in every country the platform
+  // supports and passes the phone validation the forms apply.
+  const phone = String(random.int(7_000_000_000, 9_999_999_999))
+  const notes = random.chance(0.25) ? random.pick(DEMO_CUSTOMER_NOTES) : null
+  if (source === 'staff') return { name, email: null, phone, notes }
+
+  const { guestPhoneMode, guestEmailMode } = restaurant.guestDetails
+  const gives = (mode: GuestFieldMode) =>
+    mode !== 'optional' || !random.chance(DEMO_SKIPPED_OPTIONAL_CONTACT_SHARE)
+  const contact = guestContactValues(restaurant.guestDetails, {
+    customerPhone: gives(guestPhoneMode) ? phone : null,
+    customerEmail: gives(guestEmailMode) ? `${handle}@example.com` : null
+  })
+  return { name, ...contact, notes }
 }
 
 /**
@@ -419,7 +443,7 @@ async function runClosedSession(
   const { table, startedAt } = input
 
   const source = random.chance(DEMO_QR_SHARE) ? 'qr' : 'staff'
-  const customer = pickCustomer(random, source)
+  const customer = pickCustomer(context, source)
 
   // Plan the whole sitting first. The session is written with its end already
   // set, so a table that carries a real open session cannot collide with the
@@ -515,7 +539,7 @@ async function runLiveSession(
 
   const startedAt = new Date(now.getTime() - random.int(20, 90) * MINUTE_MS)
   const source = random.chance(DEMO_QR_SHARE) ? 'qr' : 'staff'
-  const customer = pickCustomer(random, source)
+  const customer = pickCustomer(context, source)
   const guestSessionId =
     source === 'qr'
       ? await insertGuestSession(context, customer, startedAt)
@@ -585,7 +609,7 @@ async function runLiveSession(
 
 async function insertGuestSession(
   context: GenerationContext,
-  customer: { name: string; email: string | null; phone: string },
+  customer: { name: string; email: string | null; phone: string | null },
   createdAt: Date
 ): Promise<string> {
   const [row] = await context.tx

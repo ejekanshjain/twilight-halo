@@ -7,6 +7,11 @@ import {
   TAX_ROUNDINGS
 } from '~/lib/country'
 import { currencyDigits } from '~/lib/currency'
+import {
+  GUEST_CONTACT_REQUIRED_MESSAGE,
+  GUEST_FIELD_MODES,
+  hasRequiredGuestContact
+} from '~/lib/guest-details'
 import { isAtScale, ROUNDING_MODES } from '~/lib/money'
 import { THEME_COLOR_KEYS } from '~/lib/theme'
 import {
@@ -41,6 +46,7 @@ export const taxNumberValidation = z
 
 const taxRoundingValidation = z.enum(TAX_ROUNDINGS)
 const roundingModeValidation = z.enum(ROUNDING_MODES)
+const guestFieldModeValidation = z.enum(GUEST_FIELD_MODES)
 
 /**
  * Country-dependent field rules (postal code, tax ids) come from the country
@@ -77,29 +83,36 @@ export const createRestaurantSchema = z
     }
   })
 
-export const updateRestaurantSettingsSchema = z.object({
-  id: stringValidation,
-  name: stringValidation,
-  slug: slugValidation,
-  phone: phoneValidation,
-  email: emailValidation,
-  addressLine1: addressFieldsValidation.addressLine1,
-  addressLine2: addressFieldsValidation.addressLine2,
-  city: addressFieldsValidation.city,
-  state: addressFieldsValidation.state,
-  postalCode: addressFieldsValidation.postalCode,
-  timezone: timezoneValidation,
-  gstin: gstinValidation,
-  pan: panValidation,
-  taxNumber: taxNumberValidation,
-  taxRounding: taxRoundingValidation,
-  roundingMode: roundingModeValidation,
-  billingEmail: optionalEmailValidation,
-  logoUrl: imageUrlValidation,
-  enableOrdering: z.boolean(),
-  enablePayment: z.boolean(),
-  confirmSlugChange: z.boolean().optional()
-})
+export const updateRestaurantSettingsSchema = z
+  .object({
+    id: stringValidation,
+    name: stringValidation,
+    slug: slugValidation,
+    phone: phoneValidation,
+    email: emailValidation,
+    addressLine1: addressFieldsValidation.addressLine1,
+    addressLine2: addressFieldsValidation.addressLine2,
+    city: addressFieldsValidation.city,
+    state: addressFieldsValidation.state,
+    postalCode: addressFieldsValidation.postalCode,
+    timezone: timezoneValidation,
+    gstin: gstinValidation,
+    pan: panValidation,
+    taxNumber: taxNumberValidation,
+    taxRounding: taxRoundingValidation,
+    roundingMode: roundingModeValidation,
+    billingEmail: optionalEmailValidation,
+    logoUrl: imageUrlValidation,
+    enableOrdering: z.boolean(),
+    enablePayment: z.boolean(),
+    guestPhoneMode: guestFieldModeValidation,
+    guestEmailMode: guestFieldModeValidation,
+    confirmSlugChange: z.boolean().optional()
+  })
+  .refine(hasRequiredGuestContact, {
+    path: ['guestPhoneMode'],
+    message: GUEST_CONTACT_REQUIRED_MESSAGE
+  })
 
 export const deleteRestaurantSchema = z.object({
   restaurantId: stringValidation,

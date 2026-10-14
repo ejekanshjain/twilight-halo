@@ -226,7 +226,8 @@ export const getInvoicesAction = authActionClient
             ? or(
                 ilike(invoicesTable.invoiceNumber, likeContains(search)),
                 ilike(invoicesTable.customerName, likeContains(search)),
-                ilike(invoicesTable.customerPhone, likeContains(search))
+                ilike(invoicesTable.customerPhone, likeContains(search)),
+                ilike(invoicesTable.customerEmail, likeContains(search))
               )
             : undefined,
           filters?.status && filters.status.length > 0
@@ -253,6 +254,7 @@ export const getInvoicesAction = authActionClient
               refundStatus: true,
               customerName: true,
               customerPhone: true,
+              customerEmail: true,
               tableName: true,
               currencyCode: true,
               total: true,

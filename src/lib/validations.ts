@@ -57,6 +57,14 @@ export const phoneValidation = z
   }, 'Enter a phone number with 7 to 15 digits')
 
 /**
+ * Optional phone: valid number, empty string, or omitted.
+ * Use when a form field may be left blank.
+ */
+export const optionalPhoneValidation = phoneValidation
+  .or(z.literal(''))
+  .optional()
+
+/**
  * Email validation schema
  * Accepts standard email formats
  */

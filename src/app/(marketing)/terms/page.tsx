@@ -136,12 +136,12 @@ export default function TermsPage() {
 
       <LegalSection title="7. Guest Data">
         <p>
-          Guests give your restaurant their name, phone number, optional email
-          address, and order notes when they order, and they may rate their
-          meal. You decide how you use that data and you are responsible for
-          using it lawfully. Use it to serve the guest, resolve issues with
-          their order, and keep your accounts. Do not use it for marketing
-          without the guest&apos;s consent, and do not sell it.
+          Guests give your restaurant their name, the phone number or email
+          address you ask for, and order notes when they order, and they may
+          rate their meal. You decide how you use that data and you are
+          responsible for using it lawfully. Use it to serve the guest, resolve
+          issues with their order, and keep your accounts. Do not use it for
+          marketing without the guest&apos;s consent, and do not sell it.
         </p>
         <p>
           We process guest data on your behalf, as described in our Privacy

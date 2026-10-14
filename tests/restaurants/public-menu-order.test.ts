@@ -18,6 +18,7 @@ import {
 import { db } from '~/db'
 import {
   cartItemsTable,
+  guestSessionsTable,
   menuItemsTable,
   restaurantTableSessionsTable,
   salesOrdersTable
@@ -941,5 +942,147 @@ describe('public menu ordering (guest checkout)', () => {
         )?.data ?? null
       ).toBeNull()
     })
+  })
+
+  test('checkout requires the fields the restaurant asks for and drops the ones it turned off', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: {
+        enableOrdering: true,
+        guestPhoneMode: 'off',
+        guestEmailMode: 'required'
+      }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '40.00' })
+
+    const order = await asAnonymous(async () => {
+      await addToCart({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        itemId: ops.menuItem.id,
+        quantity: 1
+      })
+      expectServerError(
+        await createOrderAction({
+          restaurantId: ws.restaurant.id,
+          tableId: ops.table.id,
+          customerName: 'Email Guest',
+          customerPhone: '9876543210'
+        }),
+        'Enter your email address'
+      )
+      return createOrderAction({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        customerName: 'Email Guest',
+        customerPhone: '9876543210',
+        customerEmail: 'email.guest@example.com'
+      })
+    })
+    expectData(order)
+
+    const detail = await asUser(ws.staff, () =>
+      getOrderByIdAction({
+        orderId: order.data.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(detail)
+    expect(detail.data.customerEmail).toBe('email.guest@example.com')
+    expect(detail.data.customerPhone).toBeNull()
+  })
+
+  test('blank optional fields are stored as no value', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant, { menuPrice: '40.00' })
+
+    const order = await asAnonymous(async () => {
+      await addToCart({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        itemId: ops.menuItem.id,
+        quantity: 1
+      })
+      return createOrderAction({
+        restaurantId: ws.restaurant.id,
+        tableId: ops.table.id,
+        customerName: 'Blank Guest',
+        customerPhone: '9876543210',
+        customerEmail: '',
+        customerNotes: ''
+      })
+    })
+    expectData(order)
+
+    const detail = await asUser(ws.staff, () =>
+      getOrderByIdAction({
+        orderId: order.data.id,
+        restaurantId: ws.restaurant.id
+      })
+    )
+    expectData(detail)
+    expect(detail.data.customerEmail).toBeNull()
+    expect(detail.data.customerNotes).toBeNull()
+  })
+
+  test('a field one restaurant turned off keeps what the guest gave another', async () => {
+    const a = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const b = await fx.workspace({
+      plan: 'pro',
+      restaurant: {
+        enableOrdering: true,
+        guestPhoneMode: 'off',
+        guestEmailMode: 'required'
+      }
+    })
+    const opsA = await fx.ops(a.restaurant, { menuPrice: '40.00' })
+    const opsB = await fx.ops(b.restaurant, { menuPrice: '40.00' })
+
+    const orderB = await asAnonymous(async () => {
+      await addToCart({
+        restaurantId: a.restaurant.id,
+        tableId: opsA.table.id,
+        itemId: opsA.menuItem.id,
+        quantity: 1
+      })
+      expectData(
+        await createOrderAction({
+          restaurantId: a.restaurant.id,
+          tableId: opsA.table.id,
+          customerName: 'Two Stops',
+          customerPhone: '9876543210'
+        })
+      )
+
+      await addToCart({
+        restaurantId: b.restaurant.id,
+        tableId: opsB.table.id,
+        itemId: opsB.menuItem.id,
+        quantity: 1
+      })
+      return createOrderAction({
+        restaurantId: b.restaurant.id,
+        tableId: opsB.table.id,
+        customerName: 'Two Stops',
+        customerEmail: 'two.stops@example.com'
+      })
+    })
+    expectData(orderB)
+
+    const [row] = await db
+      .select({ guestSessionId: salesOrdersTable.guestSessionId })
+      .from(salesOrdersTable)
+      .where(eq(salesOrdersTable.id, orderB.data.id))
+    const guest = await db.query.guestSessionsTable.findFirst({
+      where: eq(guestSessionsTable.id, row!.guestSessionId!)
+    })
+    expect(guest?.phone).toBe('9876543210')
+    expect(guest?.email).toBe('two.stops@example.com')
   })
 })

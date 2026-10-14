@@ -30,6 +30,9 @@ export const DEMO_LIVE_SESSIONS = 3
 /** Share of orders placed from the QR menu rather than by staff. */
 export const DEMO_QR_SHARE = 0.65
 
+/** Share of guests who leave an optional checkout contact field blank. */
+export const DEMO_SKIPPED_OPTIONAL_CONTACT_SHARE = 0.4
+
 /**
  * Share of staff orders where staff took one of the restaurant's default
  * charges off, as they would for a guest who declined a service charge.

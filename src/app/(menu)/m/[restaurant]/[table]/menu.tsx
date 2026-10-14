@@ -36,7 +36,7 @@ import {
 } from '~/app/(menu)/actions/order'
 import {
   CheckoutInput,
-  checkoutSchema
+  checkoutSchemaFor
 } from '~/app/(menu)/actions/order.validation'
 import { submitOrderReviewAction } from '~/app/(menu)/actions/review'
 import { AddOnDialog } from '~/components/add-on-dialog'
@@ -85,6 +85,7 @@ import { cn } from '~/lib/cn'
 import { MAX_ORDER_ITEM_QUANTITY } from '~/lib/constants'
 import { formatCurrency } from '~/lib/format-currency'
 import { formatDate } from '~/lib/format-date'
+import type { GuestFieldMode } from '~/lib/guest-details'
 import { money as toDecimal } from '~/lib/money'
 import {
   useSafeActionMutation,
@@ -1283,6 +1284,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
 
       <CheckoutDialog
         guestInfo={data.guestInfo}
+        guestDetails={data.restaurant.guestDetails}
         open={checkoutOpen}
         onOpenChange={setCheckoutOpen}
         restaurantId={data.restaurant.id}
@@ -2426,8 +2428,14 @@ function CartSummary({
   )
 }
 
+/** A checkout field label, marked when the guest may leave it blank. */
+function guestFieldLabel(label: string, mode: GuestFieldMode) {
+  return mode === 'optional' ? `${label} (optional)` : label
+}
+
 const CheckoutDialog: FC<{
   guestInfo: MenuData['guestInfo']
+  guestDetails: MenuData['restaurant']['guestDetails']
   open: boolean
   onOpenChange: (open: boolean) => void
   restaurantId: string
@@ -2439,6 +2447,7 @@ const CheckoutDialog: FC<{
   onSuccess: (order: { id: string; orderNumber: string }) => void
 }> = ({
   guestInfo,
+  guestDetails,
   open,
   onOpenChange,
   restaurantId,
@@ -2449,18 +2458,21 @@ const CheckoutDialog: FC<{
   notice,
   onSuccess
 }) => {
+  const showPhone = guestDetails.guestPhoneMode !== 'off'
+  const showEmail = guestDetails.guestEmailMode !== 'off'
   const {
     register,
     handleSubmit,
     formState: { errors }
   } = useForm<CheckoutInput>({
-    resolver: zodResolver(checkoutSchema),
+    resolver: zodResolver(checkoutSchemaFor(guestDetails)),
     defaultValues: {
       restaurantId,
       tableId,
-      customerEmail: guestInfo.email || undefined,
       customerName: guestInfo.name || undefined,
-      customerPhone: guestInfo.phone || undefined
+      // A field the restaurant turned off is never sent.
+      customerPhone: showPhone ? guestInfo.phone || undefined : undefined,
+      customerEmail: showEmail ? guestInfo.email || undefined : undefined
     }
   })
 
@@ -2511,34 +2523,42 @@ const CheckoutDialog: FC<{
             </FieldContent>
           </Field>
 
-          <Field>
-            <FieldLabel>Phone Number</FieldLabel>
-            <FieldContent>
-              <Input
-                {...register('customerPhone')}
-                placeholder="+1 555 0100"
-                type="tel"
-                autoComplete="tel"
-              />
-              <FieldError errors={[errors.customerPhone]} />
-            </FieldContent>
-          </Field>
+          {showPhone && (
+            <Field>
+              <FieldLabel>
+                {guestFieldLabel('Phone number', guestDetails.guestPhoneMode)}
+              </FieldLabel>
+              <FieldContent>
+                <Input
+                  {...register('customerPhone')}
+                  placeholder="+1 555 0100"
+                  type="tel"
+                  autoComplete="tel"
+                />
+                <FieldError errors={[errors.customerPhone]} />
+              </FieldContent>
+            </Field>
+          )}
+
+          {showEmail && (
+            <Field>
+              <FieldLabel>
+                {guestFieldLabel('Email', guestDetails.guestEmailMode)}
+              </FieldLabel>
+              <FieldContent>
+                <Input
+                  {...register('customerEmail')}
+                  placeholder="john@example.com"
+                  type="email"
+                  autoComplete="email"
+                />
+                <FieldError errors={[errors.customerEmail]} />
+              </FieldContent>
+            </Field>
+          )}
 
           <Field>
-            <FieldLabel>Email (Optional)</FieldLabel>
-            <FieldContent>
-              <Input
-                {...register('customerEmail')}
-                placeholder="john@example.com"
-                type="email"
-                autoComplete="email"
-              />
-              <FieldError errors={[errors.customerEmail]} />
-            </FieldContent>
-          </Field>
-
-          <Field>
-            <FieldLabel>Special Notes (Optional)</FieldLabel>
+            <FieldLabel>Special notes (optional)</FieldLabel>
             <FieldContent>
               <Input
                 {...register('customerNotes')}

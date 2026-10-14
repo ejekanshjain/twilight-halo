@@ -1,4 +1,5 @@
 import type { ChargeType } from '~/lib/charges-domain'
+import type { GuestDetailsSettings } from '~/lib/guest-details'
 import type { MenuItemType } from '~/lib/menu-item-type'
 import type { RestaurantTheme } from '~/lib/theme'
 
@@ -10,6 +11,8 @@ export type MenuData = {
     timezone: string
     enableOrdering: boolean
     enablePayment: boolean
+    /** Which contact details the checkout asks for. */
+    guestDetails: GuestDetailsSettings
     theme?: RestaurantTheme | null
     logoUrl?: string | null
     /** Charges every guest order carries, shown before the guest orders. */

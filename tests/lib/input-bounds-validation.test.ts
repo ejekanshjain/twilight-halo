@@ -226,6 +226,8 @@ describe('text and integer ceilings', () => {
       roundingMode: 'half_up',
       enableOrdering: false,
       enablePayment: false,
+      guestPhoneMode: 'required',
+      guestEmailMode: 'optional',
       confirmSlugChange: true
     })
     expect(result.success).toBe(true)
