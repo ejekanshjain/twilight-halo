@@ -100,12 +100,5 @@
     "react-email": "6.11.1",
     "tailwindcss": "4.3.3",
     "typescript": "6.0.3"
-  },
-  "trustedDependencies": [
-    "@swc/core",
-    "cbor-extract",
-    "esbuild",
-    "sharp",
-    "unrs-resolver"
-  ]
+  }
 }
