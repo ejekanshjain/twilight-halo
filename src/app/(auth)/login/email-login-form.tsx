@@ -82,7 +82,10 @@ export const EmailLoginForm = ({
         typeof err.message === 'string'
       )
         toastActionError(err)
-      else toastErrorMessage('Something went wrong. Please try again.')
+      else
+        toastErrorMessage(
+          'The magic link did not send. Check your email address and try again.'
+        )
     } finally {
       setIsLoading(false)
     }

@@ -158,6 +158,11 @@ export default function PrivacyPage() {
           invoices. Both features have a daily cap per account or restaurant,
           and the app tells you when you reach it.
         </p>
+        <p>
+          This section covers the AI features built into the platform. AI tools
+          you connect yourself, such as ChatGPT or Claude, are covered in
+          section 5.
+        </p>
       </LegalSection>
 
       <LegalSection title="5. Who Can See Your Information">
@@ -187,6 +192,15 @@ export default function PrivacyPage() {
           the AI features, and offer sign-in with Google and GitHub. Each
           provider receives only what it needs for its task and may not use it
           for anything else.
+        </p>
+        <p>
+          <strong>AI tools you connect.</strong> An owner or admin can connect
+          an AI tool such as ChatGPT or Claude to read their restaurants&apos;
+          reports, orders, invoices, menu, reviews, and team, including guest
+          names, phone numbers, and emails. The tool can only read: it cannot
+          change anything. Its provider receives what the tool reads and handles
+          it under its own terms and privacy policy, not this one. You can
+          disconnect a tool at any time from your profile.
         </p>
         <p>
           <strong>Legal reasons.</strong> We disclose information when the law
@@ -246,6 +260,11 @@ export default function PrivacyPage() {
           <li>
             <strong>Sign-in sessions</strong> expire on their own and end when
             you sign out.
+          </li>
+          <li>
+            <strong>AI tool connections</strong> stay until you disconnect the
+            tool. A connected tool stays signed in for up to 30 days without
+            use, then has to ask for access again.
           </li>
           <li>
             <strong>Uploaded photos and logos</strong> are deleted when you

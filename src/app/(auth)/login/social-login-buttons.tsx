@@ -61,7 +61,9 @@ export const SocialLoginButtons = ({
       ) {
         toastActionError(err)
       } else {
-        toastErrorMessage('Something went wrong. Please try again.')
+        toastErrorMessage(
+          'Sign-in did not start. Try again, or sign in with your email.'
+        )
       }
       setPendingProvider(null)
     }

@@ -322,7 +322,8 @@ export async function seedDatabase(
         enableTheme: false,
         enableOrdering: false,
         enableInvoicing: false,
-        enablePayments: false
+        enablePayments: false,
+        enableAiTools: false
       },
       {
         id: plan2Id,
@@ -339,7 +340,8 @@ export async function seedDatabase(
         enableTheme: true,
         enableOrdering: true,
         enableInvoicing: true,
-        enablePayments: true
+        enablePayments: true,
+        enableAiTools: true
       },
       {
         id: plan3Id,
@@ -355,7 +357,8 @@ export async function seedDatabase(
         enableTheme: true,
         enableOrdering: true,
         enableInvoicing: true,
-        enablePayments: true
+        enablePayments: true,
+        enableAiTools: true
       },
       {
         id: plan4Id,
@@ -373,7 +376,8 @@ export async function seedDatabase(
         enableTheme: true,
         enableOrdering: true,
         enableInvoicing: true,
-        enablePayments: true
+        enablePayments: true,
+        enableAiTools: true
       }
     ])
 

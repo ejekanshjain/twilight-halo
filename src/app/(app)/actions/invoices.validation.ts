@@ -5,7 +5,7 @@ import {
   INVOICE_STATUSES,
   PAYMENT_METHODS
 } from '~/lib/billing-domain'
-import { MAX_ORDER_ITEMS } from '~/lib/constants'
+import { MAX_FILTER_VALUES, MAX_ORDER_ITEMS } from '~/lib/constants'
 import {
   optionalNullableEmailValidation,
   optionalNullableNotesValidation,
@@ -85,8 +85,14 @@ export const voidInvoiceSchema = z.object({
 
 export const listInvoicesFiltersSchema = z
   .object({
-    status: z.array(z.enum(INVOICE_STATUSES)).optional(),
-    settlementStatus: z.array(z.enum(INVOICE_SETTLEMENT_STATUSES)).optional(),
-    refundStatus: z.array(z.enum(INVOICE_REFUND_STATUSES)).optional()
+    status: z.array(z.enum(INVOICE_STATUSES)).max(MAX_FILTER_VALUES).optional(),
+    settlementStatus: z
+      .array(z.enum(INVOICE_SETTLEMENT_STATUSES))
+      .max(MAX_FILTER_VALUES)
+      .optional(),
+    refundStatus: z
+      .array(z.enum(INVOICE_REFUND_STATUSES))
+      .max(MAX_FILTER_VALUES)
+      .optional()
   })
   .optional()

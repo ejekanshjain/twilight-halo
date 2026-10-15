@@ -47,7 +47,7 @@ export function ProfileForm() {
             You are not signed in.
           </p>
           <Button asChild className="mt-4">
-            <Link href="/login?callbackUrl=/profile">Sign in</Link>
+            <Link href="/login?callbackUrl=/profile">Sign In</Link>
           </Button>
         </CardContent>
       </Card>
@@ -107,7 +107,7 @@ function ProfileFormInner({
         typeof err.message === 'string'
       )
         toastActionError(err)
-      else toastErrorMessage('Failed to update profile')
+      else toastErrorMessage('Your name did not save. Try again.')
     }
   }
 
@@ -161,7 +161,7 @@ function ProfileFormInner({
 
       <Card>
         <CardHeader>
-          <CardTitle>Edit profile</CardTitle>
+          <CardTitle>Edit Profile</CardTitle>
           <CardDescription>Update your display name.</CardDescription>
         </CardHeader>
         <CardContent>

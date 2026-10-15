@@ -45,7 +45,7 @@ import {
 } from '~/lib/restaurant-access'
 import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { startOfDayInTimeZone } from '~/lib/timezone'
-import { withDashboardDateRange } from '~/lib/validations'
+import { stringValidation, withDashboardDateRange } from '~/lib/validations'
 
 const ACTIVE_ORDER_STATUSES = ['pending', 'preparing', 'ready'] as const
 
@@ -53,7 +53,7 @@ export const getRestaurantDashboard = authActionClient
   .inputSchema(
     withDashboardDateRange(
       z.object({
-        restaurantId: z.string(),
+        restaurantId: stringValidation,
         from: z.coerce.date(),
         to: z.coerce.date()
       })
@@ -440,7 +440,7 @@ export const getRestaurantDashboard = authActionClient
  * query because quotas describe the restaurant now, not the selected range.
  */
 export const getRestaurantQuotaUsage = authActionClient
-  .inputSchema(z.object({ restaurantId: z.string() }))
+  .inputSchema(z.object({ restaurantId: stringValidation }))
   .action(
     withWideEvent(
       'getRestaurantQuotaUsage',

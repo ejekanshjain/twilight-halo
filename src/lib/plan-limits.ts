@@ -294,6 +294,24 @@ export async function assertInvoicingEnabled(restaurantId: string) {
   return plan
 }
 
+/** Assert the restaurant's plan lets AI tools read its data over MCP. */
+export async function assertAiToolsEnabled(restaurantId: string) {
+  const plan = await getRestaurantPlanCached(restaurantId)
+  planRequired(plan)
+  if (!plan.enableAiTools) {
+    throw new AppError(
+      AppErrorCode.FEATURE_NOT_INCLUDED,
+      featureNotIncludedMessage(
+        plan,
+        'AI tool access',
+        'connect ChatGPT, Claude, and other AI tools'
+      ),
+      { feature: 'ai_tools' }
+    )
+  }
+  return plan
+}
+
 /**
  * Current usage against every quota the plan enforces.
  *

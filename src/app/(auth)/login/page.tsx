@@ -9,6 +9,7 @@
  * - Redirects to /admin for admin users
  * - Redirects to /app for regular authenticated users
  * - Shows login form for anonymous users
+ * - Resumes an AI tool's connection request after sign-in
  *
  * @module app/(auth)/login/page
  */
@@ -27,6 +28,7 @@ import {
 import { Separator } from '~/components/ui/separator'
 import { getAuthSession } from '~/lib/auth'
 import { sanitizeCallbackUrl } from '~/lib/callback-url'
+import { authorizeResumePath, verifiedOAuthQuery } from '~/lib/mcp/signed-query'
 import { EmailLoginForm } from './email-login-form'
 import { SocialLoginButtons } from './social-login-buttons'
 
@@ -45,7 +47,11 @@ export default async function LoginPage({
 }) {
   const authSession = await getAuthSession()
   const resolvedParams = (await searchParams) ?? {}
-  const callbackUrl = sanitizeCallbackUrl(resolvedParams.callbackUrl)
+  // An AI tool's sign-in arrives here with a signed authorize request.
+  const oauthQuery = await verifiedOAuthQuery(resolvedParams)
+  const callbackUrl = oauthQuery
+    ? authorizeResumePath(oauthQuery)
+    : sanitizeCallbackUrl(resolvedParams.callbackUrl)
 
   if (authSession?.isAdmin) {
     return redirect(callbackUrl ?? '/admin')
@@ -62,7 +68,9 @@ export default async function LoginPage({
           </Link>
           <CardTitle className="text-2xl font-bold">Welcome Back</CardTitle>
           <CardDescription className="text-muted-foreground text-sm">
-            Sign in to your account to continue
+            {oauthQuery
+              ? 'Sign in to connect an AI tool to your restaurant data'
+              : 'Sign in to your account to continue'}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

@@ -58,7 +58,8 @@ export async function getPublicPlans(): Promise<PublicPlan[]> {
         enable_theme: plan.enableTheme,
         enable_ordering: plan.enableOrdering,
         enable_invoice_generation: plan.enableInvoicing,
-        enable_payments: plan.enablePayments
+        enable_payments: plan.enablePayments,
+        enable_ai_tool_access: plan.enableAiTools
       },
       prices
     }

@@ -240,6 +240,15 @@ Every amount is a decimal string, never a JS number, from action input to the da
 
 Restaurant reports live in `src/lib/reports/` (server-only) with one action per report in `src/app/(app)/actions/reports.ts` and the tabbed UI under `src/app/(app)/app/[restaurantId]/reports/`. `loadReportContext` does the shared work: manager-only access, range validation, restaurant zone and currency, and the bucket keys. Add a report by writing one query module, one action, and one client view; declare its table columns once as `ReportColumn` so the CSV export reuses them.
 
+### AI tools (MCP)
+
+Owners and admins of a restaurant connect ChatGPT, Claude, and other AI tools at `/api/mcp`. The tools live in [src/app/api/mcp/server.ts](src/app/api/mcp/server.ts), and each one calls an existing dashboard read action as the approving user.
+
+- When you add or change a read action, report, or filter that owners or admins use, add or update the matching tool in the same change. Keep its input schema and description in step with the action.
+- Register tools with `restaurantTool`, which checks manager access and the plan's `enableAiTools`. Never expose a write action.
+- Date inputs are restaurant-local `YYYY-MM-DD` days. Convert them with the tool server's `range` helper.
+- Update [the AI tools docs page](src/app/docs/ai-tools/page.mdx) when what a tool reads changes, and add a case to `tests/restaurants/ai-tools.test.ts` for new access rules.
+
 ### Dates and timezones
 
 Every restaurant stores its own IANA zone in `restaurants.timezone`. **Restaurant-scoped data renders and aggregates in that zone, never the server's or the viewer's.** Account, profile, and platform-admin surfaces stay viewer-local. The admin dashboard is pinned to UTC to match its aggregation.

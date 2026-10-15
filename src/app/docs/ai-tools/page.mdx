@@ -1,0 +1,70 @@
+import { siteConfig } from '~/lib/siteConfig'
+import { Access } from '../_components/access'
+import { Callout } from '../_components/callout'
+
+export const metadata = {
+  title: 'Connect AI Tools',
+  description:
+    'Connect ChatGPT, Claude, or another AI tool so it can answer questions about your reports, orders, and menu.'
+}
+
+# Connect AI Tools
+
+Connect an AI tool such as ChatGPT or Claude to {siteConfig.name}, then ask it questions in plain words: "How did sales this month compare with last month?" or "Which dishes sold the least last week?" The AI tool reads your data to answer. It cannot change anything.
+
+<Access
+  roles={['owner', 'admin']}
+  note="Staff cannot connect AI tools. Your plan must include AI tool access."
+/>
+
+## What an AI Tool Can Read
+
+Once connected, an AI tool can read these for every restaurant where you are an owner or admin:
+
+- The dashboard summary and the five reports: sales, items, taxes, payments, and tables
+- Orders and invoices, including guest names, phone numbers, and emails
+- Menu items, categories, add-ons, service charges, and tax classes
+- Tables, live sessions, reviews, team members, and pending invitations
+
+It cannot place or update orders, issue invoices, record payments, edit your menu, or change any setting.
+
+Dates follow your restaurant's timezone, the same way they do on the [Dashboard](/docs/dashboard) and in [Reports](/docs/reports).
+
+<Callout variant="warning">
+  The AI tool's provider receives the data the tool reads, including guest
+  contact details. Their own terms and privacy policy cover what happens to it
+  next. Connect only tools you trust with your guests' details.
+</Callout>
+
+## Copy Your Connector Address
+
+1. Select your avatar in the top-right corner of any page, then select **Profile**.
+2. Find **Connected Apps** and select **Copy** next to **Connector address**.
+
+## Connect Claude
+
+1. In Claude, open **Settings** and go to **Connectors**.
+2. Select **Add custom connector**, paste your connector address, and save.
+3. Select **Connect**. A {siteConfig.name} page opens.
+4. Sign in if asked, check the list of restaurants, and select **Allow Access**.
+
+## Connect ChatGPT
+
+1. In ChatGPT, open **Settings** and go to **Apps**.
+2. Add a new app or connector, paste your connector address, and choose OAuth sign-in if asked.
+3. A {siteConfig.name} page opens. Sign in if asked, check the list of restaurants, and select **Allow Access**.
+
+The names of these menus change from time to time. If you can't find them, search the AI tool's help for "custom connector" or "MCP".
+
+## Disconnect an AI Tool
+
+1. Select your avatar, select **Profile**, and find **Connected Apps**.
+2. Select **Disconnect** next to the tool, then confirm.
+
+The tool loses access on its next request. To use it again, connect it from the AI tool.
+
+<Callout variant="tip">
+  Access follows your role. If you stop being an owner or admin of a restaurant,
+  or its plan no longer includes AI tool access, connected tools stop reading
+  that restaurant right away.
+</Callout>

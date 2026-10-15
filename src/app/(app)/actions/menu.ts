@@ -475,13 +475,16 @@ export const deleteMenuItemAction = authActionClient
 export const getMenuItemsAction = authActionClient
   .inputSchema(
     z.object({
-      restaurantId: z.string(),
+      restaurantId: stringValidation,
       ...getPaginationSchema(),
       ...getSortSchema(['name', 'price', 'sortOrder', 'createdAt']),
       search: optionalStringValidation,
       filters: z
         .object({
-          categoryId: z.array(z.string()).max(MAX_FILTER_VALUES).optional(),
+          categoryId: z
+            .array(stringValidation)
+            .max(MAX_FILTER_VALUES)
+            .optional(),
           type: z
             .array(z.enum(['veg', 'non_veg', 'egg', 'vegan']))
             .max(MAX_FILTER_VALUES)

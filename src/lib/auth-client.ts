@@ -7,7 +7,9 @@
  * - magicLinkClient: Enables magic link authentication
  * - adminClient: user management and impersonation calls
  * - lastLoginMethodClient: Tracks the last login method used
+ * - oauthProviderClient: approves or denies an AI tool's connection request
  */
+import { oauthProviderClient } from '@better-auth/oauth-provider/client'
 import {
   adminClient,
   inferAdditionalFields,
@@ -24,6 +26,7 @@ import { ac, roles } from './auth-permissions'
  * - signOut: sign out users
  * - getLastUsedLoginMethod: retrieve the last login method
  * - admin: admin-related functions
+ * - oauth2: answer an AI tool's connection request on the approval page
  */
 export const {
   signIn,
@@ -31,12 +34,14 @@ export const {
   getLastUsedLoginMethod,
   admin,
   useSession,
-  updateUser
+  updateUser,
+  oauth2
 } = createAuthClient({
   plugins: [
     inferAdditionalFields<typeof auth>(),
     magicLinkClient(),
     adminClient({ ac, roles }),
-    lastLoginMethodClient()
+    lastLoginMethodClient(),
+    oauthProviderClient()
   ]
 })

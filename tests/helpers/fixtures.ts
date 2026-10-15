@@ -84,6 +84,7 @@ const PLAN_FEATURES: Record<
     | 'enableOrdering'
     | 'enableInvoicing'
     | 'enablePayments'
+    | 'enableAiTools'
   >
 > = {
   essentials: {
@@ -95,7 +96,8 @@ const PLAN_FEATURES: Record<
     enableTheme: false,
     enableOrdering: false,
     enableInvoicing: false,
-    enablePayments: false
+    enablePayments: false,
+    enableAiTools: false
   },
   pro: {
     maxTables: 50,
@@ -106,7 +108,8 @@ const PLAN_FEATURES: Record<
     enableTheme: true,
     enableOrdering: true,
     enableInvoicing: true,
-    enablePayments: true
+    enablePayments: true,
+    enableAiTools: true
   },
   ultimate: {
     maxTables: 100,
@@ -117,7 +120,8 @@ const PLAN_FEATURES: Record<
     enableTheme: true,
     enableOrdering: true,
     enableInvoicing: true,
-    enablePayments: true
+    enablePayments: true,
+    enableAiTools: true
   }
 }
 

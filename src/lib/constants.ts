@@ -302,3 +302,19 @@ export const QR_CODE_DOWNLOAD_SIZE = 1000
 export const QR_CODE_LOGO_RATIO = 0.25
 
 export const QR_CODE_LOGO_SIZE = Math.round(QR_CODE_SIZE * QR_CODE_LOGO_RATIO)
+
+// ============================================
+// AI TOOL CONNECTIONS (MCP)
+// ============================================
+
+/** Path of the MCP endpoint that ChatGPT, Claude, and other AI tools call. */
+export const MCP_PATH = '/api/mcp'
+
+/** Page where you approve an AI tool's request to read restaurant data. */
+export const MCP_CONSENT_PATH = '/connect'
+
+/** The one OAuth scope AI tools receive: read-only restaurant data. */
+export const MCP_READ_SCOPE = 'restaurant:read'
+
+/** AI tools identify themselves with a metadata URL, so allow URL-length IDs. */
+export const MAX_OAUTH_CLIENT_ID_LENGTH = 2048

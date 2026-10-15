@@ -64,5 +64,10 @@ export const features: {
     key: 'enable_payments',
     description:
       'Enables the integration of payment gateways, allowing customers to make secure payments directly through the platform.'
+  },
+  {
+    key: 'enable_ai_tool_access',
+    description:
+      'Lets owners and admins connect ChatGPT, Claude, and other AI tools to read reports, orders, invoices, and menus.'
   }
 ]

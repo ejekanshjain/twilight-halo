@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { upsertCategoryAction } from '~/app/(app)/actions/categories'
+import { getRestaurantDashboard } from '~/app/(app)/actions/dashboard'
 import { createFeedbackAction } from '~/app/(app)/actions/feedbacks'
 import { getInvoicesAction } from '~/app/(app)/actions/invoices'
 import {
@@ -21,6 +22,7 @@ import {
 } from '~/app/(app)/actions/tables'
 import { addToCart } from '~/app/(menu)/actions/cart'
 import {
+  MAX_FILTER_VALUES,
   MAX_INITIAL_MENU_ITEMS,
   MAX_INITIAL_TABLES,
   MAX_LINE_ITEM_ADD_ONS,
@@ -182,6 +184,24 @@ describe('request array bounds', () => {
     expectValidationError(result)
   })
 
+  test('invoice list rejects more filter values than the cap', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const tooMany = <T>(value: T) =>
+      Array.from({ length: MAX_FILTER_VALUES + 1 }, () => value)
+
+    for (const filters of [
+      { status: tooMany('issued' as const) },
+      { settlementStatus: tooMany('paid' as const) },
+      { refundStatus: tooMany('none' as const) }
+    ]) {
+      expectValidationError(
+        await asUser(ws.staff, () =>
+          getInvoicesAction({ restaurantId: ws.restaurant.id, filters })
+        )
+      )
+    }
+  })
+
   test('guest cart rejects more add-ons than the cap', async () => {
     const ws = await fx.workspace({
       plan: 'pro',
@@ -329,6 +349,18 @@ describe('request pagination and identity validation', () => {
         deleteTableAction({
           id: longId,
           restaurantId: ws.restaurant.id
+        })
+      )
+    )
+    expectValidationError(
+      await asUser(ws.staff, () => getMenuItemsAction({ restaurantId: longId }))
+    )
+    expectValidationError(
+      await asUser(ws.owner, () =>
+        getRestaurantDashboard({
+          restaurantId: longId,
+          from: new Date('2026-03-01T00:00:00Z'),
+          to: new Date('2026-03-02T00:00:00Z')
         })
       )
     )

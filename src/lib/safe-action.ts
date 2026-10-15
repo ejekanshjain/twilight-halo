@@ -6,6 +6,7 @@ import {
 } from 'next-safe-action'
 import { getAuthSession } from './auth'
 import { AppError, AppErrorCode, isAppError } from './errors'
+import { getMcpActor } from './mcp/actor'
 import { flattenForWideEvent, recordError, recordWideEvent } from './otel'
 
 type ActionServerArgs = {
@@ -101,8 +102,9 @@ export const actionClient = createSafeActionClient({
     return DEFAULT_SERVER_ERROR_MESSAGE
   }
 }).use(async ({ next, ctx }) => {
-  // Retrieve current authentication session
-  const authSession = await getAuthSession()
+  // An AI tool's MCP call has no cookie session. It acts for the person who
+  // approved the tool, set by the MCP endpoint after verifying its token.
+  const authSession = getMcpActor() ?? (await getAuthSession())
 
   // Record user information in telemetry for all actions, if available
   if (authSession) {

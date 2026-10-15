@@ -44,7 +44,7 @@ export default async function AccountLayout({
             <Button asChild variant="ghost" size="sm">
               <Link href="/app">
                 <ArrowLeft className="size-4" />
-                Back to app
+                Back to App
               </Link>
             </Button>
             <UserMenu

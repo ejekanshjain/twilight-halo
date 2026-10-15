@@ -183,6 +183,14 @@ export default function TermsPage() {
           restaurant in any {AI_DAILY_WINDOW_HOURS}-hour window. Only upload
           photos you have the right to use.
         </p>
+        <p>
+          On plans that include AI tool access, owners and admins can connect an
+          AI tool such as ChatGPT or Claude to read their restaurants&apos;
+          data. You choose which tool to connect, and its provider&apos;s terms
+          apply to what it does with that data. Connect a tool only if you may
+          share your guests&apos; details with it. We are not responsible for
+          the answers an AI tool gives.
+        </p>
       </LegalSection>
 
       <LegalSection title="11. Acceptable Use">

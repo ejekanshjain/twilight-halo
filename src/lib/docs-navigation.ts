@@ -42,7 +42,8 @@ export const docsNavigation = [
     items: [
       { title: 'Team Access', href: '/docs/team-access' },
       { title: 'Restaurant Settings', href: '/docs/restaurant-settings' },
-      { title: 'Plans and Limits', href: '/docs/plans-pricing' }
+      { title: 'Plans and Limits', href: '/docs/plans-pricing' },
+      { title: 'Connect AI Tools', href: '/docs/ai-tools' }
     ]
   },
   {
