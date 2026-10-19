@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Download } from 'lucide-react'
 import { motion, useInView } from 'motion/react'
 import Link from 'next/link'
 import { useRef } from 'react'
@@ -11,6 +11,7 @@ export const ContactCTA = () => {
   const sectionRef = useRef<HTMLElement>(null)
   const isInView = useInView(sectionRef, marketingInView)
   const copy = siteConfig.marketing.contactCta
+  const guide = siteConfig.marketing.productGuide
 
   return (
     <section
@@ -37,7 +38,7 @@ export const ContactCTA = () => {
             {copy.description}
           </p>
 
-          <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
+          <div className="flex flex-col flex-wrap items-center justify-center gap-4 sm:flex-row">
             <Link
               href="/login"
               className="group bg-primary text-primary-foreground shadow-primary/20 focus-visible:ring-ring/50 inline-flex h-14 items-center justify-center rounded-full px-10 text-[15px] font-bold shadow-xl transition-[background-color,box-shadow,translate] hover:-translate-y-1 focus-visible:ring-3 focus-visible:outline-none"
@@ -54,6 +55,14 @@ export const ContactCTA = () => {
             >
               {siteConfig.hero.cta.secondary}
             </Link>
+            <a
+              href={guide.href}
+              download={guide.fileName}
+              className="text-foreground hover:bg-muted focus-visible:ring-ring/50 inline-flex h-14 items-center justify-center rounded-full px-6 text-[15px] font-bold transition-[background-color,translate] hover:-translate-y-1 focus-visible:ring-3 focus-visible:outline-none"
+            >
+              <Download className="mr-2 h-4 w-4" aria-hidden="true" />
+              {guide.downloadLabel}
+            </a>
           </div>
 
           <p className="text-muted-foreground mt-10 text-[13px] font-medium">

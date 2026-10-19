@@ -113,6 +113,8 @@ bun run email:dev    # React Email preview server (src/emails/)
 bun run video:data   # Refresh sample data before recording the product video
 bun run video        # Record and export the homepage product video
 bun run video:check  # Check the exported video for flashes
+
+bun run product-guide # Print the product guide PDF from the running app
 ```
 
 Do not start the dev server or any other long-running process unless asked.
@@ -314,6 +316,10 @@ Templates are React Email components in `src/emails/`. Send via helpers in [src/
 - A scene plays a line with `s.say(key)`, and the line's MP3 in `src/video/audio/` is named after that key.
 - The studio page frames the app in iframes. Only the recording browser drops the app's anti-framing headers and bypasses its service worker. Never loosen either in the app.
 - When a screen shown in the video changes visibly, prompt user to re-record the scenes that show it.
+
+### Product guide
+
+`/product-guide` is the printable source of the downloadable `public/product-guide.pdf`, linked from the marketing footer and the closing call to action. Its screenshots live in `public/product-guide/`.
 
 ### Tests
 

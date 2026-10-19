@@ -12,6 +12,7 @@
  */
 export const siteConfig = {
   name: 'Grubbitt',
+  url: 'https://www.grubbitt.com',
   logo: '/logo.svg',
   logoEmail: '/logo-email.png',
   logoDark: '/logo-dark.svg',
@@ -309,6 +310,12 @@ export const siteConfig = {
         'Start with a free account and explore digital menus, QR ordering, and billing. Contact us for a tailored setup.',
       primaryCta: 'Get started for free',
       emailPrefix: 'Talk to our team first. Email us at'
+    },
+    productGuide: {
+      label: 'Product Guide',
+      downloadLabel: 'Download Product Guide',
+      href: '/product-guide.pdf',
+      fileName: 'Grubbitt Product Guide.pdf'
     },
     footer: {
       copyright: 'All rights reserved.',
