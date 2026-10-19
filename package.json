@@ -24,7 +24,7 @@
     "video": "bun src/video/toolkit/make.ts src/video/tour.config.ts",
     "video:data": "bun --conditions=react-server src/video/prepare.ts --data",
     "video:check": "bun src/video/toolkit/check.ts public/video/grubbitt-tour.mp4",
-    "product-guide": "bun src/scripts/product-guide.ts",
+    "pdfs": "bun src/scripts/print-pdfs.ts",
     "gen:auth": "bunx auth@latest generate"
   },
   "dependencies": {

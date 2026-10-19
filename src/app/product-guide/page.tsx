@@ -35,9 +35,9 @@ import { privatePageRobots } from '~/lib/seo'
 import { siteConfig } from '~/lib/siteConfig'
 import { Feature, Sheet, SheetTitle, Shot } from './sheet'
 
-// The printable source of the downloadable product guide. `bun run
-// product-guide` prints this page to the PDF in `public/`, so search engines
-// index the PDF instead.
+// The printable source of the downloadable product guide. `bun run pdfs`
+// prints this page to the PDF in `public/`, so search engines index the PDF
+// instead.
 export const metadata: Metadata = {
   title: siteConfig.marketing.productGuide.label,
   robots: privatePageRobots

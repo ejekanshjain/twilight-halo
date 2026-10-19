@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { siteConfig } from '~/lib/siteConfig'
 
 export function SiteFooter({ name }: { name: string }) {
-  const { footer, productGuide } = siteConfig.marketing
+  const { footer, productGuide, brochure } = siteConfig.marketing
 
   return (
     <footer className="border-border border-t">
@@ -11,13 +11,16 @@ export function SiteFooter({ name }: { name: string }) {
           &copy; {new Date().getUTCFullYear()} {name}. {footer.copyright}
         </p>
         <div className="flex gap-4">
-          <a
-            href={productGuide.href}
-            download={productGuide.fileName}
-            className="hover:text-foreground focus-visible:ring-ring/50 rounded-sm focus-visible:ring-3 focus-visible:outline-none"
-          >
-            {productGuide.label}
-          </a>
+          {[productGuide, brochure].map(file => (
+            <a
+              key={file.href}
+              href={file.href}
+              download={file.fileName}
+              className="hover:text-foreground focus-visible:ring-ring/50 rounded-sm focus-visible:ring-3 focus-visible:outline-none"
+            >
+              {file.label}
+            </a>
+          ))}
           <nav aria-label={footer.legalNav} className="flex gap-4">
             <Link
               href="/terms"

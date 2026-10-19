@@ -313,9 +313,13 @@ export const siteConfig = {
     },
     productGuide: {
       label: 'Product Guide',
-      downloadLabel: 'Download Product Guide',
       href: '/product-guide.pdf',
       fileName: 'Grubbitt Product Guide.pdf'
+    },
+    brochure: {
+      label: 'Brochure',
+      href: '/brochure.pdf',
+      fileName: 'Grubbitt Brochure.pdf'
     },
     footer: {
       copyright: 'All rights reserved.',

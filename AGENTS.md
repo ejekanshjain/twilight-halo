@@ -114,7 +114,7 @@ bun run video:data   # Refresh sample data before recording the product video
 bun run video        # Record and export the homepage product video
 bun run video:check  # Check the exported video for flashes
 
-bun run product-guide # Print the product guide PDF from the running app
+bun run pdfs         # Print the product guide and brochure PDFs from the running app
 ```
 
 Do not start the dev server or any other long-running process unless asked.
@@ -317,9 +317,9 @@ Templates are React Email components in `src/emails/`. Send via helpers in [src/
 - The studio page frames the app in iframes. Only the recording browser drops the app's anti-framing headers and bypasses its service worker. Never loosen either in the app.
 - When a screen shown in the video changes visibly, prompt user to re-record the scenes that show it.
 
-### Product guide
+### Product guide and brochure
 
-`/product-guide` is the printable source of the downloadable `public/product-guide.pdf`, linked from the marketing footer and the closing call to action. Its screenshots live in `public/product-guide/`.
+`/product-guide` and `/brochure` are the printable sources of `public/product-guide.pdf` and `public/brochure.pdf`, both linked from the marketing footer. Their screenshots live in `public/product-guide/`. With the app running, `bun run pdfs` prints both.
 
 ### Tests
 
