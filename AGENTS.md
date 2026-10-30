@@ -301,6 +301,10 @@ Query results are fresh object identities on every refetch, and TanStack refetch
 
 `src/lib/demo-data/` generates the configured days of demo rows for one restaurant, marked with the `isDemo` column. Extend it whenever you add/change a feature or a table it should exercise.
 
+### Google Analytics
+
+Set the optional `GA_MEASUREMENT_ID` to turn it on. It loads only after a visitor accepts, on the pages listed in [src/lib/constants.ts](src/lib/constants.ts). Never add the guest menu, dashboard, admin, or sign-in pages. Keep Enhanced measurement off in Google Analytics, because automatic tracking would report dashboard addresses.
+
 ### Email
 
 Templates are React Email components in `src/emails/`. Send via helpers in [src/lib/email-service.ts](src/lib/email-service.ts), which uses Nodemailer.

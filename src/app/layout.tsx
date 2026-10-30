@@ -1,13 +1,11 @@
 /**
  * @fileoverview Root HTML Layout Component
  *
- * Provides the foundational layout structure for the entire application.
- * Wraps all pages and is responsible for:
+ * Sets up the root HTML document for every page:
  * - Setting up HTML document structure
  * - Configuring theme provider and dark mode
  * - Setting up providers for state management (React Query)
  * - Initializing toast notifications (Sonner)
- * - Loading debug utilities (screen size indicator in dev)
  * - Applying global CSS and font variables
  *
  * **Providers Configured:**
@@ -15,11 +13,13 @@
  * - ThemeProvider: Dark mode toggle and theme persistence
  * - Toaster: Sonner toast notifications
  * - Loader: Global loading indicator
+ * - Analytics: Google Analytics and the consent bar
  *
  * @module app/layout
  */
 
 import type { Metadata, Viewport } from 'next'
+import { Analytics } from '~/components/analytics/analytics'
 import { Loader } from '~/components/loader'
 import { ReactQueryProvider } from '~/components/react-query-provider'
 import { ThemeProvider } from '~/components/theme-provider'
@@ -81,13 +81,14 @@ export default function RootLayout({
       lang="en"
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable}`}
+      data-scroll-behavior="smooth"
     >
       <body>
         <ReactQueryProvider>
           <ThemeProvider>
             <TooltipProvider>
               <Loader />
-              {children}
+              <Analytics>{children}</Analytics>
               {/* {env.APP_ENV === 'development' ? <ScreenSize /> : null} */}
               <Toaster />
             </TooltipProvider>

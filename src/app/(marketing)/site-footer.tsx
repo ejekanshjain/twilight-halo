@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { CookieSettingsButton } from '~/components/analytics/cookie-settings-button'
 import { siteConfig } from '~/lib/siteConfig'
 
 export function SiteFooter({ name }: { name: string }) {
@@ -10,7 +11,7 @@ export function SiteFooter({ name }: { name: string }) {
         <p>
           &copy; {new Date().getUTCFullYear()} {name}. {footer.copyright}
         </p>
-        <div className="flex gap-4">
+        <div className="flex flex-wrap justify-center gap-4">
           {[productGuide, brochure].map(file => (
             <a
               key={file.href}
@@ -34,6 +35,7 @@ export function SiteFooter({ name }: { name: string }) {
             >
               {footer.privacy}
             </Link>
+            <CookieSettingsButton className="hover:text-foreground focus-visible:ring-ring/50 rounded-sm focus-visible:ring-3 focus-visible:outline-none" />
           </nav>
         </div>
       </div>

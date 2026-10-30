@@ -18,6 +18,8 @@ import { Button } from '~/components/ui/button'
 import { Field, FieldError, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { Textarea } from '~/components/ui/textarea'
+import { trackAnalyticsEvent } from '~/lib/analytics'
+import { ANALYTICS_EVENTS } from '~/lib/constants'
 import { useSafeActionMutation } from '~/lib/safe-action-client'
 import { siteConfig } from '~/lib/siteConfig'
 import { toastErrorMessage, toastSuccessMessage } from '~/lib/toast-message'
@@ -55,6 +57,7 @@ export function ContactForm() {
     {
       onSuccess: data => {
         if (data) {
+          trackAnalyticsEvent(ANALYTICS_EVENTS.generateLead)
           toastSuccessMessage(contact.successMessage)
           form.reset()
         } else {

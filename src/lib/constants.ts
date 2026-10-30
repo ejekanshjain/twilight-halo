@@ -318,3 +318,55 @@ export const MCP_READ_SCOPE = 'restaurant:read'
 
 /** AI tools identify themselves with a metadata URL, so allow URL-length IDs. */
 export const MAX_OAUTH_CLIENT_ID_LENGTH = 2048
+
+// ============================================
+// ANALYTICS CONFIGURATION
+// ============================================
+
+/** Cookie name for storing the visitor's analytics choice */
+export const ANALYTICS_CONSENT_COOKIE_NAME = 'analytics_consent'
+
+/** Months before a visitor is asked for their analytics choice again */
+export const ANALYTICS_CONSENT_MONTHS = 6
+
+/** Analytics consent cookie expiration time in seconds */
+export const ANALYTICS_CONSENT_COOKIE_MAX_AGE =
+  60 * 60 * 24 * 30 * ANALYTICS_CONSENT_MONTHS
+
+/** Pages Google Analytics may run on. Every other page stays untracked. */
+export const ANALYTICS_TRACKED_PATHS = [
+  '/',
+  '/pricing',
+  '/contact-us',
+  '/privacy',
+  '/terms'
+] as const
+
+/** Sections Google Analytics may run on, including every page below them */
+export const ANALYTICS_TRACKED_SECTIONS = ['/docs'] as const
+
+/** Query parameters sent to Google. Every other parameter is removed. */
+export const ANALYTICS_ALLOWED_QUERY_PARAMS = [
+  'utm_source',
+  'utm_medium',
+  'utm_campaign',
+  'utm_term',
+  'utm_content',
+  'utm_id',
+  'gclid'
+] as const
+
+/** Page depth, in percent, that counts as a visitor reading to the end */
+export const ANALYTICS_SCROLL_DEPTH_PERCENT = 90
+
+/** Wait before reading the page title, which updates after the address does */
+export const ANALYTICS_PAGE_VIEW_DELAY_MS = 100
+
+/** Event names, matching Google's own so reports read the same */
+export const ANALYTICS_EVENTS = {
+  pageView: 'page_view',
+  scroll: 'scroll',
+  fileDownload: 'file_download',
+  videoStart: 'video_start',
+  generateLead: 'generate_lead'
+} as const

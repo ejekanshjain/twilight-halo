@@ -2,10 +2,12 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { CookieSettingsButton } from '~/components/analytics/cookie-settings-button'
 import { Logo } from '~/components/logo'
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -80,6 +82,12 @@ export function DocsSidebar() {
           </SidebarGroup>
         ))}
       </SidebarContent>
+      <SidebarFooter>
+        <CookieSettingsButton
+          onOpen={closeMobileSidebar}
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 rounded-sm px-2 text-left text-xs focus-visible:ring-3 focus-visible:outline-none"
+        />
+      </SidebarFooter>
     </Sidebar>
   )
 }

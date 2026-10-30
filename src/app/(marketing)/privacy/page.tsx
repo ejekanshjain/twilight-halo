@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import {
+  ANALYTICS_CONSENT_MONTHS,
   CART_COOKIE_MAX_AGE,
   GUEST_SESSION_COOKIE_MAX_AGE
 } from '~/lib/constants'
@@ -105,14 +106,14 @@ export default function PrivacyPage() {
         </p>
         <p>
           <strong>Cookies.</strong> We set the cookies the platform needs to
-          work and none for advertising or third-party analytics:
+          work and none for advertising:
         </p>
         <LegalList>
           <li>A sign-in cookie that keeps restaurant users signed in.</li>
           <li>
             A guest cookie that lets a guest see their own orders and ratings on
-            the menu. It is set when a guest places their first order and lasts
-            up to {guestCookieDays} days.
+            the menu. We set it when a guest places their first order, and it
+            lasts up to {guestCookieDays} days.
           </li>
           <li>
             A cart cookie that keeps a guest&apos;s cart for one table. It lasts{' '}
@@ -122,7 +123,39 @@ export default function PrivacyPage() {
             Preference cookies and browser storage that remember your light or
             dark mode and sidebar layout.
           </li>
+          <li>
+            A consent cookie that remembers your analytics choice for{' '}
+            {ANALYTICS_CONSENT_MONTHS} months.
+          </li>
         </LegalList>
+        <p>
+          <strong>Analytics.</strong> We ask on our website and help pages
+          whether you accept Google Analytics cookies. They stay off unless you
+          select <strong>Accept</strong>, and they last up to 2 years. If you
+          accept, they show us:
+        </p>
+        <LegalList>
+          <li>Which of these pages people visit</li>
+          <li>How far people scroll</li>
+          <li>Which files people download</li>
+          <li>Whether people play our product video</li>
+          <li>Whether people send the contact form</li>
+        </LegalList>
+        <p>Google also receives:</p>
+        <LegalList>
+          <li>Your IP address, which it uses to estimate your location</li>
+          <li>The page you came from</li>
+          <li>Any campaign tags in the link you followed</li>
+          <li>Your device and browser type</li>
+        </LegalList>
+        <p>
+          We do not measure the guest menu, the restaurant dashboard, or sign-in
+          pages. We do not send Google your name, email address, orders, or
+          restaurant details. To change your choice, select{' '}
+          <strong>Cookie Settings</strong> in the website footer or the help
+          page menu. If you reject analytics after accepting, we delete the
+          cookies.
+        </p>
       </LegalSection>
 
       <LegalSection title="3. How We Use Information">
@@ -139,6 +172,9 @@ export default function PrivacyPage() {
           <li>Send the emails described in section 6</li>
           <li>Answer support tickets, feedback, and contact form messages</li>
           <li>Apply the limits of the plan a restaurant is on</li>
+          <li>
+            See which website and help pages people use, if you accept analytics
+          </li>
           <li>Diagnose faults, prevent abuse, and improve the platform</li>
           <li>Meet legal obligations</li>
         </LegalList>
@@ -159,9 +195,8 @@ export default function PrivacyPage() {
           and the app tells you when you reach it.
         </p>
         <p>
-          This section covers the AI features built into the platform. AI tools
-          you connect yourself, such as ChatGPT or Claude, are covered in
-          section 5.
+          This section covers the AI features built into the platform. Section 5
+          covers AI tools you connect yourself, such as ChatGPT or Claude.
         </p>
       </LegalSection>
 
@@ -176,9 +211,9 @@ export default function PrivacyPage() {
         </p>
         <p>
           <strong>Guests.</strong> Anyone with a restaurant&apos;s menu link can
-          see its name, logo, menu, and menu photos. Guest names, phone numbers,
-          and ratings are shown only to the restaurant&apos;s team, never to
-          other guests.
+          see its name, logo, menu, and menu photos. Only the restaurant&apos;s
+          team sees guest names, phone numbers, and ratings. Other guests never
+          do.
         </p>
         <p>
           <strong>Our support team.</strong> To answer a ticket, our team can
@@ -188,8 +223,9 @@ export default function PrivacyPage() {
         </p>
         <p>
           <strong>Service providers.</strong> We use providers to host the
-          platform and its database, store uploaded files, deliver email, run
-          the AI features, and offer sign-in with Google and GitHub. Each
+          platform and its database, store uploaded files, and deliver email.
+          Providers also run the AI features, offer sign-in with Google and
+          GitHub, and measure website visits if you accept analytics. Each
           provider receives only what it needs for its task and may not use it
           for anything else.
         </p>
@@ -221,9 +257,9 @@ export default function PrivacyPage() {
           <li>Tell you about changes to your plan or these policies</li>
         </LegalList>
         <p>
-          We do not send marketing email, and we do not email guests. A
-          guest&apos;s email address is kept only so the restaurant can put it
-          on an invoice.
+          We do not send marketing email, and we do not email guests. We keep a
+          guest&apos;s email address only so the restaurant can put it on an
+          invoice.
         </p>
       </LegalSection>
 
@@ -255,11 +291,15 @@ export default function PrivacyPage() {
             you own and then <ContactLink />.
           </li>
           <li>
-            <strong>Invitations</strong> expire 7 days after they are sent.
+            <strong>Invitations</strong> expire 7 days after we send them.
           </li>
           <li>
             <strong>Sign-in sessions</strong> expire on their own and end when
             you sign out.
+          </li>
+          <li>
+            <strong>Analytics data</strong> tied to your browser stays with
+            Google for up to 14 months after your last visit.
           </li>
           <li>
             <strong>AI tool connections</strong> stay until you disconnect the
@@ -267,7 +307,7 @@ export default function PrivacyPage() {
             use, then has to ask for access again.
           </li>
           <li>
-            <strong>Uploaded photos and logos</strong> are deleted when you
+            We delete <strong>uploaded photos and logos</strong> when you
             replace them or delete the item or restaurant they belong to.
           </li>
           <li>
@@ -297,9 +337,10 @@ export default function PrivacyPage() {
 
       <LegalSection title="10. Where Your Information Is Stored">
         <p>
-          We store and process information on servers run by our hosting
-          providers, which may be outside the country you or your restaurant are
-          in. By using {siteConfig.name} you agree to this transfer.
+          We store and process information on servers run by our hosting and
+          analytics providers, which may be outside the country you or your
+          restaurant are in. By using {siteConfig.name} you agree to this
+          transfer.
         </p>
       </LegalSection>
 

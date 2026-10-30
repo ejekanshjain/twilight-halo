@@ -22,7 +22,11 @@ export const env = createEnv({
     R2_ACCESS_KEY_ID: z.string().optional(),
     R2_SECRET_ACCESS_KEY: z.string().optional(),
     R2_BUCKET_NAME: z.string().optional(),
-    R2_PUBLIC_URL: z.url().optional()
+    R2_PUBLIC_URL: z.url().optional(),
+    GA_MEASUREMENT_ID: z
+      .string()
+      .regex(/^G-[A-Z0-9]+$/)
+      .optional()
   },
 
   client: {},
@@ -47,7 +51,8 @@ export const env = createEnv({
     R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID,
     R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY,
     R2_BUCKET_NAME: process.env.R2_BUCKET_NAME,
-    R2_PUBLIC_URL: process.env.R2_PUBLIC_URL
+    R2_PUBLIC_URL: process.env.R2_PUBLIC_URL,
+    GA_MEASUREMENT_ID: process.env.GA_MEASUREMENT_ID
   },
 
   emptyStringAsUndefined: true

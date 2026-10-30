@@ -3,6 +3,9 @@
 import { ArrowRight, CheckCircle2 } from 'lucide-react'
 import { motion, type Variants } from 'motion/react'
 import Link from 'next/link'
+import { useRef } from 'react'
+import { trackAnalyticsEvent } from '~/lib/analytics'
+import { ANALYTICS_EVENTS } from '~/lib/constants'
 import { siteConfig } from '~/lib/siteConfig'
 import {
   marketingDelay,
@@ -42,6 +45,17 @@ const previewCopyVariants: Variants = {
 
 export function ProductDemo() {
   const copy = siteConfig.marketing.demo
+  const playTracked = useRef(false)
+
+  // The browser fires play again on every resume, so count the first one only
+  const onVideoPlay = () => {
+    if (playTracked.current) return
+
+    playTracked.current = true
+    trackAnalyticsEvent(ANALYTICS_EVENTS.videoStart, {
+      video_title: copy.video.title
+    })
+  }
 
   return (
     <section
@@ -75,6 +89,7 @@ export function ProductDemo() {
                 controls
                 playsInline
                 preload="none"
+                onPlay={onVideoPlay}
                 poster={copy.video.poster}
                 aria-label={copy.demoLabel}
                 aria-describedby="product-demo-description"

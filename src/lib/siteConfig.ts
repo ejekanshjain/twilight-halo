@@ -25,8 +25,8 @@ export const siteConfig = {
     heroScreen: '/hero-screen-light.png',
     heroScreenDark: '/hero-screen-dark.png',
     cta: {
-      primary: 'Get started for free',
-      secondary: 'Watch demo'
+      primary: 'Get Started for Free',
+      secondary: 'Watch Demo'
     }
   },
   features: [
@@ -130,7 +130,7 @@ export const siteConfig = {
       subjectPlaceholder: 'What is this about…',
       messageLabel: 'Message',
       messagePlaceholder: 'How can we help…',
-      submitLabel: 'Send message',
+      submitLabel: 'Send Message',
       submitPending: 'Sending…'
     }
   },
@@ -182,7 +182,7 @@ export const siteConfig = {
       mobileLogin: 'Log In to Dashboard',
       openMenu: 'Open navigation menu',
       closeMenu: 'Close navigation menu',
-      primaryCta: 'Start for free'
+      primaryCta: 'Start for Free'
     },
     hero: {
       description:
@@ -221,6 +221,7 @@ export const siteConfig = {
     },
     demo: {
       video: {
+        title: 'Product Tour',
         mp4: '/video/grubbitt-tour.mp4',
         webm: '/video/grubbitt-tour.webm',
         poster: '/video/grubbitt-tour-poster.jpg',
@@ -241,7 +242,7 @@ export const siteConfig = {
         'Live order board',
         'Invoices and reports'
       ],
-      previewCta: 'Try the menu ordering experience'
+      previewCta: 'Try the Menu Ordering Experience'
     },
     howItWorks: {
       title: {
@@ -269,8 +270,8 @@ export const siteConfig = {
       currencyLabel: 'Currency',
       popular: 'Most Popular',
       customPrice: 'Custom',
-      getStarted: 'Get started',
-      comparisonCta: 'Compare all plan features',
+      getStarted: 'Get Started',
+      comparisonCta: 'Compare All Plan Features',
       includes: 'Includes',
       unlimited: 'Unlimited',
       includedSuffix: 'included',
@@ -308,7 +309,7 @@ export const siteConfig = {
       titlePrefix: 'Grow With',
       description:
         'Start with a free account and explore digital menus, QR ordering, and billing. Contact us for a tailored setup.',
-      primaryCta: 'Get started for free',
+      primaryCta: 'Get Started for Free',
       emailPrefix: 'Talk to our team first. Email us at'
     },
     productGuide: {
@@ -328,7 +329,20 @@ export const siteConfig = {
       privacy: 'Privacy'
     }
   },
+  cookieConsent: {
+    label: 'Cookie choice',
+    description:
+      'We use Google Analytics cookies to see how people use these pages. They stay off unless you accept.',
+    accepted:
+      'You accepted Google Analytics cookies. Select Reject to delete them.',
+    rejected:
+      'You rejected Google Analytics cookies. Select Accept to turn them on.',
+    privacy: 'Privacy Policy',
+    accept: 'Accept',
+    reject: 'Reject',
+    settings: 'Cookie Settings'
+  },
   legal: {
-    lastUpdated: 'October 15, 2026'
+    lastUpdated: 'October 31, 2026'
   }
 }
