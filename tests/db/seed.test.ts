@@ -137,6 +137,10 @@ describe('seed script', () => {
     )
     expect((await db.select().from(schema.seedRunsTable)).length).toBe(1)
 
+    // An open instance keeps its timers armed. Suites that pin the clock later
+    // turn those timers into a TimeoutOverflowWarning loop.
+    await client.close()
+
     if (process.exitCode === 99) {
       process.exitCode =
         exitCodeBeforePglite !== undefined && exitCodeBeforePglite !== 99
