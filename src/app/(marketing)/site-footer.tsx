@@ -7,37 +7,42 @@ export function SiteFooter({ name }: { name: string }) {
 
   return (
     <footer className="border-border border-t">
-      <div className="text-muted-foreground container flex flex-col items-center justify-between gap-4 py-6 text-sm sm:flex-row">
-        <p>
-          &copy; {new Date().getUTCFullYear()} {name}. {footer.copyright}
-        </p>
-        <div className="flex flex-wrap justify-center gap-4">
-          {[productGuide, brochure].map(file => (
-            <a
-              key={file.href}
-              href={file.href}
-              download={file.fileName}
-              className="hover:text-foreground focus-visible:ring-ring/50 rounded-sm focus-visible:ring-3 focus-visible:outline-none"
-            >
-              {file.label}
-            </a>
-          ))}
-          <nav aria-label={footer.legalNav} className="flex gap-4">
-            <Link
-              href="/terms"
-              className="hover:text-foreground focus-visible:ring-ring/50 rounded-sm focus-visible:ring-3 focus-visible:outline-none"
-            >
-              {footer.terms}
-            </Link>
-            <Link
-              href="/privacy"
-              className="hover:text-foreground focus-visible:ring-ring/50 rounded-sm focus-visible:ring-3 focus-visible:outline-none"
-            >
-              {footer.privacy}
-            </Link>
-            <CookieSettingsButton className="hover:text-foreground focus-visible:ring-ring/50 rounded-sm focus-visible:ring-3 focus-visible:outline-none" />
-          </nav>
+      <div className="text-muted-foreground container flex flex-col gap-4 py-6 text-sm">
+        <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
+          <p>
+            &copy; {new Date().getUTCFullYear()} {name}. {footer.copyright}
+          </p>
+          <div className="flex flex-wrap justify-center gap-4">
+            {[productGuide, brochure].map(file => (
+              <a
+                key={file.href}
+                href={file.href}
+                download={file.fileName}
+                className="hover:text-foreground focus-visible:ring-ring/50 rounded-sm focus-visible:ring-3 focus-visible:outline-none"
+              >
+                {file.label}
+              </a>
+            ))}
+            <nav aria-label={footer.legalNav} className="flex gap-4">
+              <Link
+                href="/terms"
+                className="hover:text-foreground focus-visible:ring-ring/50 rounded-sm focus-visible:ring-3 focus-visible:outline-none"
+              >
+                {footer.terms}
+              </Link>
+              <Link
+                href="/privacy"
+                className="hover:text-foreground focus-visible:ring-ring/50 rounded-sm focus-visible:ring-3 focus-visible:outline-none"
+              >
+                {footer.privacy}
+              </Link>
+              <CookieSettingsButton className="hover:text-foreground focus-visible:ring-ring/50 rounded-sm focus-visible:ring-3 focus-visible:outline-none" />
+            </nav>
+          </div>
         </div>
+        <p className="text-center text-xs text-pretty sm:text-left">
+          {name} {footer.personalProject}
+        </p>
       </div>
     </footer>
   )
