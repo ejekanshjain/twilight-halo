@@ -324,8 +324,6 @@ export const siteConfig = {
     },
     footer: {
       copyright: 'All rights reserved.',
-      personalProject:
-        'is a personal project by Ekansh Jain. It is not a commercial service and does not accept customers or payments.',
       legalNav: 'Legal',
       terms: 'Terms',
       privacy: 'Privacy'
