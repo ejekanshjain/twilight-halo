@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, FileDown } from 'lucide-react'
 import { motion, useInView } from 'motion/react'
 import Link from 'next/link'
 import { useRef } from 'react'
@@ -11,6 +11,7 @@ export const ContactCTA = () => {
   const sectionRef = useRef<HTMLElement>(null)
   const isInView = useInView(sectionRef, marketingInView)
   const copy = siteConfig.marketing.contactCta
+  const { productGuide, brochure } = siteConfig.marketing
 
   return (
     <section
@@ -56,7 +57,28 @@ export const ContactCTA = () => {
             </Link>
           </div>
 
-          <p className="text-muted-foreground mt-10 text-[13px] font-medium">
+          <ul
+            aria-label={copy.downloadsLabel}
+            className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-8"
+          >
+            {[productGuide, brochure].map(file => (
+              <li key={file.href}>
+                <a
+                  href={file.href}
+                  download={file.fileName}
+                  className="text-foreground hover:text-primary focus-visible:ring-ring/50 inline-flex min-h-11 items-center gap-2 rounded-sm text-[14px] font-semibold transition-colors focus-visible:ring-3 focus-visible:outline-none"
+                >
+                  <FileDown className="h-4 w-4" aria-hidden="true" />
+                  {file.label}
+                  <span className="text-muted-foreground font-medium">
+                    ({copy.downloadFormat})
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+
+          <p className="text-muted-foreground mt-8 text-[13px] font-medium">
             {copy.emailPrefix}{' '}
             <a
               href={`mailto:${siteConfig.contact.email}`}

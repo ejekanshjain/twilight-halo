@@ -323,7 +323,7 @@ Templates are React Email components in `src/emails/`. Send via helpers in [src/
 
 ### Product guide and brochure
 
-`/product-guide` and `/brochure` are the printable sources of `public/product-guide.pdf` and `public/brochure.pdf`, both linked from the marketing footer. Their screenshots live in `public/product-guide/`. With the app running, `bun run pdfs` prints both.
+`/product-guide` and `/brochure` are the printable sources of `public/product-guide.pdf` and `public/brochure.pdf`, both linked from the closing section of the homepage. Their screenshots live in `public/product-guide/`. With the app running, `bun run pdfs` prints both.
 
 ### Tests
 

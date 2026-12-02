@@ -180,7 +180,8 @@ export const siteConfig = {
         { label: 'How It Works', href: '/#how-it-works' },
         { label: 'Reviews', href: '/#testimonials' },
         { label: 'Pricing', href: '/pricing' },
-        { label: 'Contact', href: '/contact-us' }
+        { label: 'Contact', href: '/contact-us' },
+        { label: 'Docs', href: '/docs' }
       ],
       login: 'Log In',
       mobileLogin: 'Log In to Dashboard',
@@ -314,7 +315,9 @@ export const siteConfig = {
       description:
         'Start with a free account and explore digital menus, QR ordering, and billing. Contact us for a tailored setup.',
       primaryCta: 'Get Started for Free',
-      emailPrefix: 'Talk to our team first. Email us at'
+      emailPrefix: 'Talk to our team first. Email us at',
+      downloadsLabel: 'Downloads',
+      downloadFormat: 'PDF'
     },
     productGuide: {
       label: 'Product Guide',
@@ -328,7 +331,7 @@ export const siteConfig = {
     },
     footer: {
       copyright: 'All rights reserved.',
-      legalNav: 'Legal',
+      navLabel: 'Footer',
       terms: 'Terms',
       privacy: 'Privacy'
     }

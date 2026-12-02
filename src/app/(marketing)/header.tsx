@@ -78,7 +78,7 @@ export function MarketingHeader() {
 
         <nav
           aria-label={header.primaryNavigationLabel}
-          className="hidden items-center gap-10 lg:flex"
+          className="hidden items-center gap-6 lg:flex xl:gap-10"
         >
           {header.navigation.map(link => (
             <Link
@@ -142,7 +142,7 @@ export function MarketingHeader() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
             transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-            className="bg-background fixed inset-0 z-40 flex flex-col items-center justify-center gap-8 overscroll-contain p-12 text-center lg:hidden"
+            className="bg-background fixed inset-0 z-40 flex flex-col items-center justify-center-safe gap-8 overflow-y-auto overscroll-contain p-12 text-center lg:hidden"
           >
             <button
               type="button"
