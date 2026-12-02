@@ -37,6 +37,14 @@ export function SiteFooter({ name }: { name: string }) {
             </Link>
             <CookieSettingsButton className="hover:text-foreground focus-visible:ring-ring/50 rounded-sm focus-visible:ring-3 focus-visible:outline-none" />
           </nav>
+          <a
+            href={siteConfig.sourceCode.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-foreground focus-visible:ring-ring/50 rounded-sm focus-visible:ring-3 focus-visible:outline-none"
+          >
+            {siteConfig.sourceCode.label}
+          </a>
         </div>
       </div>
     </footer>

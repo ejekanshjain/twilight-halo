@@ -13,6 +13,10 @@
 export const siteConfig = {
   name: 'Grubbitt',
   url: 'https://www.grubbitt.com',
+  sourceCode: {
+    label: 'Source Code',
+    href: 'https://github.com/ejekanshjain/twilight-halo'
+  },
   logo: '/logo.svg',
   logoEmail: '/logo-email.png',
   logoDark: '/logo-dark.svg',
@@ -343,6 +347,6 @@ export const siteConfig = {
     settings: 'Cookie Settings'
   },
   legal: {
-    lastUpdated: 'October 31, 2026'
+    lastUpdated: 'December 2, 2026'
   }
 }

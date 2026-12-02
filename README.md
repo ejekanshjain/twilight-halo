@@ -4,6 +4,8 @@ Grubbitt is a multi-tenant restaurant operations platform. Guests scan table QR 
 
 This repository contains the customer menu, restaurant dashboard, platform admin panel, documentation, emails, and supporting services.
 
+The source code lives at [github.com/ejekanshjain/twilight-halo](https://github.com/ejekanshjain/twilight-halo). It is source available, not open source. See [License](#license) before you use it.
+
 ## Technology
 
 The application uses:
@@ -158,3 +160,15 @@ Keep these rules in mind while you work:
 - Add an indexed foreign key and an explicit delete action for every relationship
 - Use `src/lib/toast-message.ts` for customer-facing toasts
 - Use vegetarian dishes in fixtures, placeholders, previews, and documentation
+
+## License
+
+Grubbitt is source available under the [PolyForm Shield License 1.0.0](LICENSE.md). You may:
+
+- read, run, and modify the code
+- run it for your own restaurant or business
+- share copies, as long as you include the license and its `Required Notice` line
+
+You may not sell Grubbitt or offer any product that competes with it. That includes a hosted or managed version, a resold copy, and a free alternative built from this code.
+
+Copyright 2026 Ekansh Jain.

@@ -83,6 +83,14 @@ export function DocsSidebar() {
         ))}
       </SidebarContent>
       <SidebarFooter>
+        <a
+          href={siteConfig.sourceCode.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 rounded-sm px-2 text-xs focus-visible:ring-3 focus-visible:outline-none"
+        >
+          {siteConfig.sourceCode.label}
+        </a>
         <CookieSettingsButton
           onOpen={closeMobileSidebar}
           className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 rounded-sm px-2 text-left text-xs focus-visible:ring-3 focus-visible:outline-none"

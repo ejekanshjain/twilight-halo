@@ -2,6 +2,11 @@
   "name": "twilight-halo",
   "version": "1.0.0",
   "private": true,
+  "license": "PolyForm-Shield-1.0.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ejekanshjain/twilight-halo.git"
+  },
   "scripts": {
     "dev": "next dev",
     "email:dev": "email dev --dir src/emails",

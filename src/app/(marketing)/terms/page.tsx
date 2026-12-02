@@ -219,6 +219,13 @@ export default function TermsPage() {
           We may suspend or close an account that breaks these rules. Where
           practical, we tell you first and give you a chance to fix the problem.
         </p>
+        <p>
+          The {siteConfig.name} source code is available on{' '}
+          <LegalLink href={siteConfig.sourceCode.href}>GitHub</LegalLink> under
+          the PolyForm Shield License 1.0.0. That license, not these terms,
+          covers your use of the code. These terms cover your use of the
+          service.
+        </p>
       </LegalSection>
 
       <LegalSection title="12. Support">
