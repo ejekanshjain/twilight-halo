@@ -356,6 +356,11 @@ export class Browser {
     }
     this.on('Fetch.requestPaused', (event: Paused) => {
       const headers = (event.responseHeaders ?? []).flatMap(h => {
+        // The rebuilt body below arrives decoded and whole
+        if (
+          /^(content-encoding|content-length|transfer-encoding)$/i.test(h.name)
+        )
+          return []
         if (/^x-frame-options$/i.test(h.name)) return []
         if (!/^content-security-policy$/i.test(h.name)) return [h]
         const value = h.value
@@ -365,13 +370,24 @@ export class Browser {
           .trim()
         return value ? [{ ...h, value }] : []
       })
-      // Chromium only accepts new headers together with the status code
-      this.send('Fetch.continueResponse', {
-        requestId: event.requestId,
-        responseCode: event.responseStatusCode ?? 200,
-        responsePhrase: event.responseStatusText || 'OK',
-        responseHeaders: headers
-      }).catch(() => {})
+      // Chrome 158 still enforces the original framing headers after
+      // Fetch.continueResponse, so the response is rebuilt in full instead.
+      // Under `next dev` a rebuilt page never hydrates, so record against
+      // `next build` and `next start`.
+      this.send<{ body: string; base64Encoded: boolean }>(
+        'Fetch.getResponseBody',
+        { requestId: event.requestId }
+      )
+        .then(({ body, base64Encoded }) =>
+          this.send('Fetch.fulfillRequest', {
+            requestId: event.requestId,
+            responseCode: event.responseStatusCode ?? 200,
+            responsePhrase: event.responseStatusText || 'OK',
+            responseHeaders: headers,
+            body: base64Encoded ? body : Buffer.from(body).toString('base64')
+          })
+        )
+        .catch(() => {})
     })
     // Cached pages and service worker responses skip interception and would
     // keep their headers
