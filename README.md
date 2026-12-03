@@ -113,11 +113,17 @@ The homepage demo plays a narrated product tour of about 100 seconds. The record
 
 Before you record, you need:
 
-- a local database seeded with `bun run db:seed`
-- the dev server running on `http://localhost:3000`
+- a local database seeded with `bun run db:seed`, with `APP_ENV` left at `development`
 - ffmpeg, and Chrome, Chromium, Brave, or Edge
 
-Run these commands in order:
+Record against a production build, not the dev server. The recorder rebuilds each page to show it inside the video frame, and a dev server page then never becomes interactive. Build and start the app in one terminal:
+
+```bash
+bun run build
+bun run start           # Serves the app on http://localhost:3000
+```
+
+Then run these commands in order in a second terminal:
 
 ```bash
 bun run video:data      # Refresh the sample data and sign the recorder in
@@ -127,7 +133,7 @@ bun run video           # Record every scene and export the video
 bun run video:check     # Find flashes and write a contact sheet
 ```
 
-The dev server builds each page the first time it opens, so a first recording shows pages still loading. Rehearse once after you start the dev server to build every page before you record. The rehearsal places and bills a real order, so refresh the data again afterwards. It also saves one screenshot per scene to the system temp folder, and one where a scene fails.
+The rehearsal runs every scene once and catches a broken scene before the 20-minute recording. It saves one screenshot per scene to the system temp folder, and one where a scene fails. It also places and bills a real order, so refresh the data again afterwards. Rebuild and restart the app after any code change, since the production build doesn't reload.
 
 A full recording takes about 20 minutes, including a 25s rest between scenes. To redo one scene, refresh the data and pass its key, such as `bun run video -- bill`.
 

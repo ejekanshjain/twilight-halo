@@ -315,7 +315,8 @@ Templates are React Email components in `src/emails/`. Send via helpers in [src/
 
 - Record against a local database only. `prepare.ts` refuses to run when `APP_ENV` is `production`.
 - Each recording places a real order, invoice, and payment. Run `bun run video:data` first to clear them and refresh the sample data.
-- The dev server builds each page on first load. After starting it, rehearse with `bun run video -- --dry` before you record, then run `bun run video:data` again, since a rehearsal places a real order too.
+- Record against `bun run build` then `bun run start`, never `next dev`. Chrome 158 ignores the recorder's header overrides, so it rebuilds each framed page in full, and a dev server page rebuilt that way never hydrates. Keep `APP_ENV` at `development`.
+- Rehearse with `bun run video -- --dry` before you record, then run `bun run video:data` again, since a rehearsal places a real order too.
 - The `bill` scene bills the order the `guest` scene places, so record `guest` first after a refresh.
 - A scene plays a line with `s.say(key)`, and the line's MP3 in `src/video/audio/` is named after that key.
 - The studio page frames the app in iframes. Only the recording browser drops the app's anti-framing headers and bypasses its service worker. Never loosen either in the app.
