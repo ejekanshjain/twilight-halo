@@ -28,7 +28,9 @@ import {
   MAX_TAX_RATE_PERCENT,
   MAX_THEME_PROMPT_LENGTH,
   MIN_RATING,
-  MIN_SORT_ORDER
+  MIN_SORT_ORDER,
+  TABLE_CODE_ALPHABET,
+  TABLE_CODE_LENGTH
 } from '~/lib/constants'
 import { COUNTRY_CODES } from '~/lib/country'
 import { getCurrency } from '~/lib/currency'
@@ -285,19 +287,13 @@ export const slugValidation = z
     'Slug can only contain lowercase letters, numbers, and hyphens'
   )
 
-/**
- * Optional table slug. Empty means derive from the table name on the server.
- */
-export const optionalSlugValidation = z
+/** A table's menu link code, as `generateTableCode` makes it. */
+export const tableCodeValidation = z
   .string()
-  .trim()
-  .toLowerCase()
-  .max(MAX_SLUG_LENGTH)
   .regex(
-    /^$|^[a-z0-9]+(?:-[a-z0-9]+)*$/,
-    'Slug can only contain lowercase letters, numbers, and hyphens'
+    new RegExp(`^[${TABLE_CODE_ALPHABET}]{${TABLE_CODE_LENGTH}}$`),
+    'Table link code is invalid'
   )
-  .optional()
 
 /**
  * Build a URL slug from a display name.

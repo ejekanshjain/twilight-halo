@@ -98,14 +98,14 @@ async function taxItem(
 
 async function guestCheckout(
   ws: Workspace,
-  tableId: string,
+  tableCode: string,
   lines: { itemId: string; quantity: number; addOnIds?: string[] }[]
 ) {
   return asAnonymous(async () => {
     for (const line of lines) {
       const added = await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId,
+        tableCode,
         itemId: line.itemId,
         quantity: line.quantity,
         addOnIds: line.addOnIds
@@ -114,7 +114,7 @@ async function guestCheckout(
     }
     return createOrderAction({
       restaurantId: ws.restaurant.id,
-      tableId,
+      tableCode,
       customerName: 'Guest',
       customerPhone: '9876543210'
     })
@@ -142,7 +142,7 @@ describe('order totals at the currency scale', () => {
       rates: [{ name: 'Sales', rate: 8.25 }]
     })
 
-    const order = await guestCheckout(ws, ops.table.id, [
+    const order = await guestCheckout(ws, ops.table.code, [
       { itemId: ops.menuItem.id, quantity: 1 }
     ])
     expectData(order)
@@ -175,7 +175,7 @@ describe('order totals at the currency scale', () => {
       ]
     })
 
-    const order = await guestCheckout(ws, ops.table.id, [
+    const order = await guestCheckout(ws, ops.table.code, [
       { itemId: ops.menuItem.id, quantity: 1 }
     ])
     expectData(order)
@@ -200,7 +200,7 @@ describe('order totals at the currency scale', () => {
       ]
     })
 
-    const order = await guestCheckout(ws, ops.table.id, [
+    const order = await guestCheckout(ws, ops.table.code, [
       { itemId: ops.menuItem.id, quantity: 1 }
     ])
     expectData(order)
@@ -297,7 +297,7 @@ describe('order totals at the currency scale', () => {
     })
     const ids = group!.options.map(o => o.id)
 
-    const order = await guestCheckout(ws, ops.table.id, [
+    const order = await guestCheckout(ws, ops.table.code, [
       { itemId: ops.menuItem.id, quantity: 3, addOnIds: ids }
     ])
     expectData(order)
@@ -336,7 +336,7 @@ describe('order totals at the currency scale', () => {
     const cart = await asAnonymous(async () => {
       const added = await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1,
         addOnIds: group!.options.map(o => o.id)
@@ -344,7 +344,7 @@ describe('order totals at the currency scale', () => {
       expectData(added)
       return getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
     })
     expectData(cart)
@@ -365,7 +365,7 @@ describe('order totals at the currency scale', () => {
     const order = await asAnonymous(async () => {
       const added = await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1,
         addOnIds: [optionId]
@@ -377,19 +377,19 @@ describe('order totals at the currency scale', () => {
         .where(eq(menuItemAddOnsTable.id, optionId))
       const cart = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(cart)
       expect(cart.data![0]!.error).toBe(true)
       const placed = await createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Guest',
         customerPhone: '9876543210'
       })
       const after = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(after)
       expect(after.data).toEqual([])
@@ -401,7 +401,7 @@ describe('order totals at the currency scale', () => {
     const added = await asAnonymous(() =>
       addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1,
         addOnIds: [optionId]
@@ -433,7 +433,7 @@ describe('order totals at the currency scale', () => {
     const added = await asAnonymous(() =>
       addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1,
         addOnIds
@@ -463,7 +463,7 @@ describe('order totals at the currency scale', () => {
       includedInPrice: false,
       rates: [{ name: 'Sales', rate: 8.25 }]
     })
-    const order = await guestCheckout(ws, ops.table.id, [
+    const order = await guestCheckout(ws, ops.table.code, [
       { itemId: ops.menuItem.id, quantity: 1 }
     ])
     expectData(order)
@@ -508,7 +508,7 @@ describe('order totals at the currency scale', () => {
       includedInPrice: false,
       rates: [{ name: 'Sales', rate: 8.25 }]
     })
-    const order = await guestCheckout(ws, ops.table.id, [
+    const order = await guestCheckout(ws, ops.table.code, [
       { itemId: ops.menuItem.id, quantity: 1 }
     ])
     expectData(order)
@@ -540,7 +540,7 @@ describe('order totals at the currency scale', () => {
       includedInPrice: false,
       rates: [{ name: 'Sales', rate: 8.25 }]
     })
-    const order = await guestCheckout(ws, ops.table.id, [
+    const order = await guestCheckout(ws, ops.table.code, [
       { itemId: ops.menuItem.id, quantity: 1 }
     ])
     expectData(order)

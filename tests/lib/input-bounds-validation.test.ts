@@ -189,16 +189,7 @@ describe('text and integer ceilings', () => {
     ).toBe(false)
   })
 
-  test('table schema rejects invalid slugs and huge capacity', () => {
-    expect(
-      upsertTableSchema.safeParse({
-        restaurantId: 'restaurant_x',
-        name: 'Patio',
-        slug: '../../admin',
-        capacity: 4
-      }).success
-    ).toBe(false)
-
+  test('table schema rejects huge capacity', () => {
     expect(
       upsertTableSchema.safeParse({
         restaurantId: 'restaurant_x',

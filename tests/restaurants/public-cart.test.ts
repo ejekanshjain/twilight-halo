@@ -23,7 +23,7 @@ describe('cart session creation', () => {
     await asAnonymous(async () => {
       const result = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expect(result?.data ?? null).toBeNull()
 
@@ -45,7 +45,7 @@ describe('cart session creation', () => {
     await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
@@ -58,7 +58,7 @@ describe('cart session creation', () => {
 
       const cart = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(cart)
       expect(cart.data).toHaveLength(1)
@@ -87,11 +87,11 @@ describe('cart guestSessionId claim', () => {
     await asAnonymous(async () => {
       await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
@@ -105,7 +105,7 @@ describe('cart guestSessionId claim', () => {
 
       const order = await createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Claim Guest',
         customerPhone: '9876543210'
       })
@@ -127,17 +127,19 @@ describe('cart guestSessionId claim', () => {
     const ops = await fx.ops(ws.restaurant, { menuPrice: '50.00' })
 
     await asAnonymous(async () => {
-      const cartId = await handleCartSession({
-        restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
-        create: true
-      })
+      const cartId = (
+        await handleCartSession({
+          restaurantId: ws.restaurant.id,
+          tableCode: ops.table.code,
+          create: true
+        })
+      )?.id
       expect(cartId).toBeTruthy()
 
       const guestId = await handleGuestSession(true)
       await handleCartSession({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         guestSessionId: guestId,
         create: false
       })
@@ -159,12 +161,14 @@ describe('cart guestSessionId claim', () => {
 
     await asAnonymous(async () => {
       const firstGuest = await handleGuestSession(true)
-      const cartId = await handleCartSession({
-        restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
-        guestSessionId: firstGuest,
-        create: true
-      })
+      const cartId = (
+        await handleCartSession({
+          restaurantId: ws.restaurant.id,
+          tableCode: ops.table.code,
+          guestSessionId: firstGuest,
+          create: true
+        })
+      )?.id
       expect(cartId).toBeTruthy()
 
       // A distinct guest row (not the cookie-backed session) must not steal the cart
@@ -177,7 +181,7 @@ describe('cart guestSessionId claim', () => {
 
       await handleCartSession({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         guestSessionId: secondGuest!.id,
         create: false
       })
@@ -205,18 +209,18 @@ describe('cart guestSessionId claim', () => {
 
       await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
 
       const order = await createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Recovered Guest',
         customerPhone: '9876543210'
       })

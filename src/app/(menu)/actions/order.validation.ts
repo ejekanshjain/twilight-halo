@@ -7,7 +7,8 @@ import {
   optionalCheckoutNotesValidation,
   optionalEmailValidation,
   optionalPhoneValidation,
-  stringValidation
+  stringValidation,
+  tableCodeValidation
 } from '~/lib/validations'
 
 /**
@@ -16,7 +17,7 @@ import {
  */
 export const checkoutSchema = z.object({
   restaurantId: stringValidation,
-  tableId: stringValidation,
+  tableCode: tableCodeValidation,
   customerName: stringValidation,
   customerPhone: optionalPhoneValidation,
   customerEmail: optionalEmailValidation,

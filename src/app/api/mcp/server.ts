@@ -439,7 +439,7 @@ function buildServer(actor: McpActor) {
     'list_tables',
     {
       title: 'List Tables',
-      description: 'Search tables with their capacity and status.',
+      description: 'Search tables by name, with their capacity and status.',
       input: z.object({
         restaurantId,
         page,
@@ -450,11 +450,28 @@ function buildServer(actor: McpActor) {
         sortOrder
       })
     },
-    ({ isActive, ...input }) =>
-      getTablesAction({
+    async ({ isActive, ...input }) => {
+      const result = await getTablesAction({
         ...input,
         filters: { isActive: isActive === undefined ? undefined : [isActive] }
       })
+      if (!result.data) return result
+
+      const [tables, total] = result.data
+      return {
+        ...result,
+        data: [
+          tables.map(table => ({
+            id: table.id,
+            name: table.name,
+            capacity: table.capacity,
+            isActive: table.isActive,
+            createdAt: table.createdAt
+          })),
+          total
+        ]
+      }
+    }
   )
 
   restaurantTool(

@@ -5,8 +5,9 @@ import { motion, type Variants } from 'motion/react'
 import Link from 'next/link'
 import { useRef } from 'react'
 import { trackAnalyticsEvent } from '~/lib/analytics'
-import { ANALYTICS_EVENTS } from '~/lib/constants'
+import { ANALYTICS_EVENTS, DEMO_TABLE } from '~/lib/constants'
 import { siteConfig } from '~/lib/siteConfig'
+import { tableMenuPath } from '~/lib/table-code'
 import {
   marketingDelay,
   marketingDuration,
@@ -142,7 +143,7 @@ export function ProductDemo() {
             </ul>
 
             <Link
-              href="/m/the-green-fork/table-1"
+              href={tableMenuPath(DEMO_TABLE.restaurantSlug, DEMO_TABLE.code)}
               className="group text-primary focus-visible:ring-ring/50 inline-flex items-center gap-2 rounded-sm text-[12px] font-black tracking-widest uppercase transition-[gap] hover:gap-3 focus-visible:ring-3 focus-visible:outline-none"
             >
               {copy.previewCta}

@@ -23,6 +23,7 @@ import {
   GUEST_SESSION_COOKIE_NAME
 } from '~/lib/constants'
 import { currencyDigits } from '~/lib/currency'
+import { AppError, AppErrorCode } from '~/lib/errors'
 import { isAtScale, money, moneyString } from '~/lib/money'
 import {
   loadTaxRatesByClass,
@@ -76,18 +77,55 @@ export async function handleGuestSession(create = false) {
   return guestSessionId
 }
 
+/**
+ * The active table behind a guest menu link. Returns undefined once staff
+ * give the table a new link or turn it off, so old links stop working.
+ */
+export async function findGuestTable(restaurantId: string, tableCode: string) {
+  return await db.query.restaurantTablesTable.findFirst({
+    where: and(
+      eq(restaurantTablesTable.restaurantId, restaurantId),
+      eq(restaurantTablesTable.code, tableCode),
+      eq(restaurantTablesTable.isActive, true)
+    ),
+    columns: { id: true }
+  })
+}
+
+/**
+ * Like `findGuestTable`, but tells the guest to rescan when the link no
+ * longer works. Cart and checkout actions call it when they find no cart.
+ */
+export async function assertGuestTable(
+  restaurantId: string,
+  tableCode: string
+) {
+  const table = await findGuestTable(restaurantId, tableCode)
+  if (!table) {
+    throw new AppError(
+      AppErrorCode.NOT_FOUND,
+      'This table link no longer works. Scan the QR code on your table again.'
+    )
+  }
+  return table
+}
+
+/**
+ * The guest's cart for one table link, or undefined when there is none, the
+ * link no longer works, or ordering is off. Pass `create` to start a cart.
+ */
 export async function handleCartSession({
   restaurantId,
-  tableId,
+  tableCode,
   guestSessionId,
   create = false
 }: {
   restaurantId: string
-  tableId: string
+  tableCode: string
   guestSessionId?: string
   create?: boolean
 }) {
-  const cookieName = `${CART_SESSION_COOKIE_NAME}_${restaurantId}_${tableId}`
+  const cookieName = `${CART_SESSION_COOKIE_NAME}_${restaurantId}_${tableCode}`
   const cookieStore = await cookies()
 
   let cartSessionId = cookieStore.get(cookieName)?.value
@@ -104,17 +142,12 @@ export async function handleCartSession({
         enableOrdering: true
       }
     }),
-    db.query.restaurantTablesTable.findFirst({
-      where: and(
-        eq(restaurantTablesTable.id, tableId),
-        eq(restaurantTablesTable.restaurantId, restaurantId),
-        eq(restaurantTablesTable.isActive, true)
-      ),
-      columns: { id: true }
-    })
+    findGuestTable(restaurantId, tableCode)
   ])
 
   if (!restaurant?.enableOrdering || !table) return
+
+  const tableId = table.id
 
   if (cartSessionId) {
     // A cookie value that doesn't resolve to a cart owned by this
@@ -175,7 +208,7 @@ export async function handleCartSession({
     path: '/'
   })
 
-  return cartSessionId
+  return { id: cartSessionId, tableId }
 }
 
 /** Cart line as the customer menu renders it. Money fields are decimal strings. */

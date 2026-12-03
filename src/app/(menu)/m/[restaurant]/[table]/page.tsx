@@ -33,7 +33,7 @@ export default async function MenuPage({
   const [table, menuItems, guestInfo] = await Promise.all([
     getTableCached({
       restaurantId,
-      slug: params.table
+      code: params.table
     }),
     getMenuItemsCached({
       restaurantId
@@ -89,7 +89,7 @@ export default async function MenuPage({
       )
     },
     table: {
-      id: table.data.id,
+      code: table.data.code,
       name: table.data.name
     },
     guestInfo: guestInfo.data || {},

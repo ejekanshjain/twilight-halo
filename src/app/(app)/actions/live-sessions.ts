@@ -55,6 +55,7 @@ export const getLiveSessionsOverviewAction = authActionClient
         const [tables, sessions] = await Promise.all([
           db.query.restaurantTablesTable.findMany({
             where: eq(restaurantTablesTable.restaurantId, restaurantId),
+            columns: { id: true, name: true, capacity: true, isActive: true },
             orderBy: asc(restaurantTablesTable.name)
           }),
           db.query.restaurantTableSessionsTable.findMany({

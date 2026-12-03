@@ -272,7 +272,6 @@ export class Fixtures {
         restaurantId: restaurant.id,
         name: `T-${s.slice(-4)}`,
         capacity: 4,
-        slug: `t-${s}`,
         isActive: true
       })
       .returning()
@@ -434,8 +433,7 @@ export class Fixtures {
         id: `restaurant_table_${createId()}`,
         restaurantId: restaurant.id,
         name: `T-${s.slice(-4)}`,
-        capacity: 4,
-        slug: `t-${s}`
+        capacity: 4
       })
       .returning({ id: restaurantTablesTable.id })
     if (!table) throw new Error('Failed to create table')

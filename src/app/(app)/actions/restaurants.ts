@@ -131,7 +131,6 @@ export const createRestaurantAction = authActionClient
           const tableInserts = Array.from({ length: tableCount }, (_, i) => ({
             restaurantId,
             name: `Table ${i + 1}`,
-            slug: `table-${i + 1}`,
             capacity: 4,
             isActive: true
           }))

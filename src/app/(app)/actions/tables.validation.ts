@@ -1,6 +1,5 @@
 import { z } from 'zod'
 import {
-  optionalSlugValidation,
   optionalStringValidation,
   stringValidation,
   tableCapacityValidation
@@ -14,7 +13,6 @@ export const upsertTableSchema = z.object({
   restaurantId: stringValidation,
   name: stringValidation,
   capacity: tableCapacityValidation,
-  slug: optionalSlugValidation,
   isActive: z.boolean().default(true)
 })
 

@@ -6,23 +6,23 @@ import { z } from 'zod'
 import { db } from '~/db'
 import { restaurantTablesTable } from '~/db/schema'
 import { actionClient, withWideEvent } from '~/lib/safe-action'
-import { stringValidation } from '~/lib/validations'
+import { stringValidation, tableCodeValidation } from '~/lib/validations'
 
 const getTable = actionClient
   .inputSchema(
     z.object({
       restaurantId: stringValidation,
-      slug: stringValidation
+      code: tableCodeValidation
     })
   )
   .action(
     withWideEvent(
       'getTable',
-      async ({ parsedInput: { restaurantId, slug } }) => {
+      async ({ parsedInput: { restaurantId, code } }) => {
         return await db.query.restaurantTablesTable.findFirst({
           where: and(
             eq(restaurantTablesTable.restaurantId, restaurantId),
-            eq(restaurantTablesTable.slug, slug),
+            eq(restaurantTablesTable.code, code),
             eq(restaurantTablesTable.isActive, true)
           )
         })

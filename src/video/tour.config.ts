@@ -12,7 +12,10 @@ import path from 'node:path'
 import { QRCodeSVG } from 'qrcode.react'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { GUEST, RESTAURANT_SLUG, TABLE_SLUG } from './cast'
+import { DEMO_TABLE } from '~/lib/constants'
+import { siteConfig } from '~/lib/siteConfig'
+import { tableMenuPath } from '~/lib/table-code'
+import { GUEST, RESTAURANT_SLUG } from './cast'
 import { director } from './director'
 import { sleep } from './toolkit/browser'
 import type { VideoConfig } from './toolkit/types'
@@ -24,10 +27,12 @@ const STUDIO = 'http://localhost:3999'
 const PAPER_MENU = path.join(os.tmpdir(), 'product-video-paper-menu.jpg')
 
 /** Where the printed QR code on screen leads, if a viewer scans it. */
-const QR_TARGET = 'https://www.grubbitt.com/m/the-green-fork/table-1'
+const QR_TARGET =
+  siteConfig.url + tableMenuPath(DEMO_TABLE.restaurantSlug, DEMO_TABLE.code)
 
-/** Set at sign-in from the setup script, for dashboard URLs. */
+/** Set at sign-in from the setup script, for dashboard and menu URLs. */
 let restaurantId = ''
+let tableCode = ''
 const dash = (page: string) => `${APP}/app/${restaurantId}/${page}`
 
 /** Waits until a desk or phone page shows `text` and no skeleton or spinner. */
@@ -88,6 +93,7 @@ export default {
       throw new Error(`The video setup script failed: ${result.stderr.trim()}`)
     const prepared = JSON.parse(result.stdout.trim().split('\n').at(-1) ?? '{}')
     restaurantId = prepared.restaurantId
+    tableCode = prepared.tableCode
     // Start every take as a first-time guest: no remembered name, cart or orders
     await page.send('Storage.clearDataForOrigin', {
       origin: APP,
@@ -129,7 +135,7 @@ export default {
       path: '/?guest#guest',
       setup: async page => {
         await page.eval(
-          `studio.load('phone', '${APP}/m/${RESTAURANT_SLUG}/${TABLE_SLUG}')`
+          `studio.load('phone', '${APP}${tableMenuPath(RESTAURANT_SLUG, tableCode)}')`
         )
         await page.eval(`studio.load('desk', '${dash('orders/live')}')`)
         const d = director(null as never, page)

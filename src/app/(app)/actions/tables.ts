@@ -1,6 +1,6 @@
 'use server'
 
-import { and, asc, count, desc, eq, ilike, inArray, ne, or } from 'drizzle-orm'
+import { and, asc, count, desc, eq, ilike, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { db } from '~/db'
@@ -12,7 +12,7 @@ import {
 } from '~/db/schema'
 import { getPaginationSchema, getSortSchema } from '~/lib/actions'
 import { MAX_FILTER_VALUES } from '~/lib/constants'
-import { AppError, AppErrorCode, rethrowUniqueViolation } from '~/lib/errors'
+import { AppError, AppErrorCode } from '~/lib/errors'
 import { assertTableQuota } from '~/lib/plan-limits'
 import {
   assertCanManageRestaurant,
@@ -20,12 +20,8 @@ import {
 } from '~/lib/restaurant-access'
 import { authActionClient, withWideEvent } from '~/lib/safe-action'
 import { likeContains } from '~/lib/search'
-import {
-  optionalStringValidation,
-  slugifyName,
-  slugValidation,
-  stringValidation
-} from '~/lib/validations'
+import { generateTableCode } from '~/lib/table-code'
+import { optionalStringValidation, stringValidation } from '~/lib/validations'
 import { upsertTableSchema } from './tables.validation'
 
 export const upsertTableAction = authActionClient
@@ -37,33 +33,6 @@ export const upsertTableAction = authActionClient
         const { id, ...data } = parsedInput
 
         await assertCanManageRestaurant(data.restaurantId, user.id)
-
-        const rawSlug = data.slug?.trim() || slugifyName(data.name)
-        const parsedSlug = slugValidation.safeParse(rawSlug)
-        if (!parsedSlug.success) {
-          throw new AppError(
-            AppErrorCode.BAD_REQUEST,
-            rawSlug
-              ? 'Slug can only contain lowercase letters, numbers, and hyphens.'
-              : 'Could not build a URL slug from that table name. Enter a slug with lowercase letters, numbers, or hyphens.'
-          )
-        }
-        const slug = parsedSlug.data
-
-        const slugTaken = await db.query.restaurantTablesTable.findFirst({
-          where: and(
-            eq(restaurantTablesTable.restaurantId, data.restaurantId),
-            eq(restaurantTablesTable.slug, slug),
-            id ? ne(restaurantTablesTable.id, id) : undefined
-          ),
-          columns: { id: true }
-        })
-        if (slugTaken) {
-          throw new AppError(
-            AppErrorCode.CONFLICT,
-            'A table with this slug already exists. Choose a different slug.'
-          )
-        }
 
         if (id) {
           const existing = await db.query.restaurantTablesTable.findFirst({
@@ -84,64 +53,84 @@ export const upsertTableAction = authActionClient
             await assertTableQuota(data.restaurantId)
           }
 
-          try {
-            const [updated] = await db
-              .update(restaurantTablesTable)
-              .set({
-                ...data,
-                slug
-              })
-              .where(
-                and(
-                  eq(restaurantTablesTable.id, id),
-                  eq(restaurantTablesTable.restaurantId, data.restaurantId)
-                )
+          const [updated] = await db
+            .update(restaurantTablesTable)
+            .set(data)
+            .where(
+              and(
+                eq(restaurantTablesTable.id, id),
+                eq(restaurantTablesTable.restaurantId, data.restaurantId)
               )
-              .returning()
+            )
+            .returning()
 
-            if (!updated) {
-              throw new AppError(
-                AppErrorCode.NOT_FOUND,
-                'Table not found or failed to update.'
-              )
-            }
-
-            return updated
-          } catch (error) {
-            rethrowUniqueViolation(
-              error,
-              'A table with this slug already exists. Choose a different slug.'
+          if (!updated) {
+            throw new AppError(
+              AppErrorCode.NOT_FOUND,
+              'Table not found or failed to update.'
             )
           }
+
+          return updated
         }
 
         if (data.isActive) {
           await assertTableQuota(data.restaurantId)
         }
 
-        try {
-          const [inserted] = await db
-            .insert(restaurantTablesTable)
-            .values({
-              ...data,
-              slug
-            })
-            .returning()
+        const [inserted] = await db
+          .insert(restaurantTablesTable)
+          .values(data)
+          .returning()
 
-          if (!inserted) {
-            throw new AppError(
-              AppErrorCode.INTERNAL,
-              'Failed to create table record.'
-            )
-          }
-
-          return inserted
-        } catch (error) {
-          rethrowUniqueViolation(
-            error,
-            'A table with this slug already exists. Choose a different slug.'
+        if (!inserted) {
+          throw new AppError(
+            AppErrorCode.INTERNAL,
+            'Failed to create table record.'
           )
         }
+
+        return inserted
+      }
+    )
+  )
+
+/**
+ * Gives a table a new menu link code. The old link and its printed QR code
+ * stop working at once, including for guests who already have the menu open.
+ */
+export const regenerateTableCodeAction = authActionClient
+  .inputSchema(
+    z.object({ id: stringValidation, restaurantId: stringValidation })
+  )
+  .action(
+    withWideEvent(
+      'regenerateTableCodeAction',
+      async ({ parsedInput: { id, restaurantId }, ctx: { user } }) => {
+        await assertCanManageRestaurant(restaurantId, user.id)
+
+        const [updated] = await db
+          .update(restaurantTablesTable)
+          .set({ code: generateTableCode() })
+          .where(
+            and(
+              eq(restaurantTablesTable.id, id),
+              eq(restaurantTablesTable.restaurantId, restaurantId)
+            )
+          )
+          .returning({
+            id: restaurantTablesTable.id,
+            code: restaurantTablesTable.code
+          })
+
+        if (!updated) {
+          throw new AppError(
+            AppErrorCode.NOT_FOUND,
+            'Table not found. Refresh the page and try again.'
+          )
+        }
+
+        return updated
       }
     )
   )
@@ -243,10 +232,7 @@ export const getTablesAction = authActionClient
       const where = and(
         eq(restaurantTablesTable.restaurantId, restaurantId),
         search
-          ? or(
-              ilike(restaurantTablesTable.name, likeContains(search)),
-              ilike(restaurantTablesTable.slug, likeContains(search))
-            )
+          ? ilike(restaurantTablesTable.name, likeContains(search))
           : undefined,
         filters?.isActive && filters.isActive.length > 0
           ? inArray(restaurantTablesTable.isActive, filters.isActive)

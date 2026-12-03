@@ -85,7 +85,7 @@ describe('public menu add-ons (cart + checkout)', () => {
       expectServerError(
         await addToCart({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           itemId: ops.menuItem.id,
           quantity: 1
         }),
@@ -94,7 +94,7 @@ describe('public menu add-ons (cart + checkout)', () => {
 
       const added = await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 2,
         addOnIds: [large.id]
@@ -103,7 +103,7 @@ describe('public menu add-ons (cart + checkout)', () => {
 
       const cart = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(cart)
       expect(cart.data).toHaveLength(1)
@@ -152,7 +152,7 @@ describe('public menu add-ons (cart + checkout)', () => {
       expectServerError(
         await addToCart({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           itemId: ops.menuItem.id,
           quantity: 1,
           addOnIds: [steal.id]
@@ -163,7 +163,7 @@ describe('public menu add-ons (cart + checkout)', () => {
       expectServerError(
         await addToCart({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           itemId: ops.menuItem.id,
           quantity: 1,
           addOnIds: [soldOut.id]
@@ -174,7 +174,7 @@ describe('public menu add-ons (cart + checkout)', () => {
       expectServerError(
         await addToCart({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           itemId: ops.menuItem.id,
           quantity: 1,
           addOnIds: [sauce.id, 'menu_item_add_on_forged']
@@ -184,7 +184,7 @@ describe('public menu add-ons (cart + checkout)', () => {
 
       const ok = await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1,
         addOnIds: [sauce.id]
@@ -215,21 +215,21 @@ describe('public menu add-ons (cart + checkout)', () => {
     await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1,
         addOnIds: [cheese.id]
       })
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 2,
         addOnIds: [cheese.id]
       })
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1,
         addOnIds: [olives.id]
@@ -237,7 +237,7 @@ describe('public menu add-ons (cart + checkout)', () => {
 
       const cart = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(cart)
       expect(cart.data).toHaveLength(2)
@@ -272,7 +272,7 @@ describe('public menu add-ons (cart + checkout)', () => {
     await asAnonymous(async () => {
       const added = await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1,
         addOnIds: [fries.id, fries.id, fries.id]
@@ -281,7 +281,7 @@ describe('public menu add-ons (cart + checkout)', () => {
 
       const cart = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(cart)
       expect(cart.data![0]!.priceWithAddOns).toBe('75.00')
@@ -326,14 +326,14 @@ describe('public menu add-ons (cart + checkout)', () => {
     const order = await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 2,
         addOnIds: [large.id, corn.id]
       })
       return createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Add-On Guest',
         customerPhone: '9876543210'
       })
@@ -396,14 +396,14 @@ describe('public menu add-ons (cart + checkout)', () => {
     const order = await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1,
         addOnIds: [premium.id]
       })
       return createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Taxed Add-On',
         customerPhone: '9876543210'
       })
@@ -442,7 +442,7 @@ describe('public menu add-ons (cart + checkout)', () => {
     await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1,
         addOnIds: [ranch.id]
@@ -455,7 +455,7 @@ describe('public menu add-ons (cart + checkout)', () => {
 
       const cart = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(cart)
       expect(cart.data![0]!.error).toBe(true)
@@ -463,7 +463,7 @@ describe('public menu add-ons (cart + checkout)', () => {
       expectServerError(
         await createOrderAction({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           customerName: 'Stale Add-On',
           customerPhone: '9876543210'
         }),
@@ -472,7 +472,7 @@ describe('public menu add-ons (cart + checkout)', () => {
 
       const after = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(after)
       expect(after.data).toEqual([])
@@ -500,7 +500,7 @@ describe('public menu add-ons (cart + checkout)', () => {
       await asAnonymous(() =>
         addToCart({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           itemId: ops.menuItem.id,
           quantity: 1,
           addOnIds: group!.options.map(o => o.id)
@@ -520,14 +520,14 @@ describe('public menu add-ons (cart + checkout)', () => {
     await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: MAX_ORDER_ITEM_QUANTITY
       })
       expectServerError(
         await addToCart({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           itemId: ops.menuItem.id,
           quantity: 1
         }),
@@ -536,7 +536,7 @@ describe('public menu add-ons (cart + checkout)', () => {
 
       const cart = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(cart)
       expect(cart.data![0]!.quantity).toBe(MAX_ORDER_ITEM_QUANTITY)
@@ -570,7 +570,7 @@ describe('public menu add-ons (cart + checkout)', () => {
       for (let i = 0; i < MAX_CART_TOTAL_ITEMS; i++) {
         const added = await addToCart({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           itemId: ops.menuItem.id,
           quantity: 1,
           addOnIds: [group!.options[i]!.id]
@@ -581,7 +581,7 @@ describe('public menu add-ons (cart + checkout)', () => {
       expectServerError(
         await addToCart({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           itemId: ops.menuItem.id,
           quantity: 1,
           addOnIds: [group!.options[MAX_CART_TOTAL_ITEMS]!.id]
@@ -591,7 +591,7 @@ describe('public menu add-ons (cart + checkout)', () => {
 
       const cart = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(cart)
       expect(cart.data).toHaveLength(MAX_CART_TOTAL_ITEMS)
@@ -614,28 +614,28 @@ describe('public menu add-ons (cart + checkout)', () => {
     await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1,
         addOnIds: [group!.options[0]!.id]
       })
       const cart = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(cart)
       const cartItemId = cart.data![0]!.id
 
       await updateCartItemQuantity({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         cartItemId,
         quantity: 0
       })
 
       const after = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(after)
       expect(after.data).toEqual([])

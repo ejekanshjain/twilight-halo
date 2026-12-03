@@ -140,14 +140,14 @@ describe('charges on orders', () => {
       expectData(
         await addToCart({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           itemId: ops.menuItem.id,
           quantity: 2
         })
       )
       return createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Asha',
         customerPhone: '9876543210'
       })

@@ -15,7 +15,9 @@ import {
 import { Input } from '~/components/ui/input'
 import { QR_CODE_DOWNLOAD_SIZE, QR_CODE_SIZE } from '~/lib/constants'
 import { qrCodeImageSettings, qrSvgWithEmbeddedImages } from '~/lib/qr-code'
+import { tableMenuPath } from '~/lib/table-code'
 import { toastErrorMessage, toastSuccessMessage } from '~/lib/toast-message'
+import { slugifyName } from '~/lib/validations'
 
 const QR_DOWNLOAD_FAILED = 'The QR code could not be downloaded. Try again.'
 const QR_PRINT_FAILED = 'The QR code could not be printed. Try again.'
@@ -59,7 +61,7 @@ const PRINT_STYLES = `
 
 interface QRCodeDialogProps {
   restaurant: { slug: string; name: string } | undefined
-  table: { slug: string; name: string }
+  table: { code: string; name: string }
   appOrigin: string
   children: React.ReactNode
 }
@@ -75,7 +77,7 @@ export function QRCodeDialog({
 
   if (!restaurant) return <>{children}</>
 
-  const menuUrl = `${appOrigin}/m/${encodeURIComponent(restaurant.slug)}/${encodeURIComponent(table.slug)}`
+  const menuUrl = appOrigin + tableMenuPath(restaurant.slug, table.code)
 
   const handleCopy = async () => {
     await navigator.clipboard.writeText(menuUrl)
@@ -93,7 +95,7 @@ export function QRCodeDialog({
       const svgData = new XMLSerializer().serializeToString(branded)
       const pngFile = await pngDataUrlFromSvg(svgData, QR_CODE_DOWNLOAD_SIZE)
       const downloadLink = document.createElement('a')
-      downloadLink.download = `${restaurant.slug}-${table.slug}-qr.png`
+      downloadLink.download = `${restaurant.slug}-${slugifyName(table.name) || table.code}-qr.png`
       downloadLink.href = pngFile
       downloadLink.click()
     } catch {

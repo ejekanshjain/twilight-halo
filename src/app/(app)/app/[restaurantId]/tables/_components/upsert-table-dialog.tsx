@@ -61,7 +61,6 @@ export function UpsertTableDialog({
       restaurantId: restaurantId,
       name: table?.name || '',
       capacity: table?.capacity ?? 4,
-      slug: table?.slug || '',
       isActive: table?.isActive ?? true
     }
   })
@@ -83,7 +82,6 @@ export function UpsertTableDialog({
       restaurantId: restaurantId,
       name: table?.name || '',
       capacity: table?.capacity ?? 4,
-      slug: table?.slug || '',
       isActive: table?.isActive ?? true
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -114,7 +112,7 @@ export function UpsertTableDialog({
           <DialogDescription>
             {table
               ? 'Update the physical details and availability of this table.'
-              : 'Register a new table in your restaurant system.'}
+              : 'Add a table. It gets its own QR code and menu link.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -122,7 +120,7 @@ export function UpsertTableDialog({
           <Field orientation="vertical">
             <FieldContent>
               <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
-                Table Name / Identifier
+                Table name
               </FieldTitle>
               <Input
                 placeholder="e.g. Table 1 or Corner Table"
@@ -136,44 +134,22 @@ export function UpsertTableDialog({
             </FieldContent>
           </Field>
 
-          <div className="grid grid-cols-2 gap-4">
-            <Field orientation="vertical">
-              <FieldContent>
-                <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
-                  Capacity (Persons)
-                </FieldTitle>
-                <Input
-                  type="number"
-                  {...register('capacity', { valueAsNumber: true })}
-                  aria-invalid={!!errors.capacity}
-                />
-                <FieldError
-                  errors={[errors.capacity]}
-                  className="mt-1.5 text-[13px]"
-                />
-              </FieldContent>
-            </Field>
-
-            <Field orientation="vertical">
-              <FieldContent>
-                <FieldTitle className="text-foreground mb-1.5 flex justify-between text-[13px] font-semibold">
-                  <span>Slug</span>
-                  <span className="text-muted-foreground font-normal">
-                    Optional
-                  </span>
-                </FieldTitle>
-                <Input
-                  placeholder="e.g. table-1"
-                  {...register('slug')}
-                  aria-invalid={!!errors.slug}
-                />
-                <FieldError
-                  errors={[errors.slug]}
-                  className="mt-1.5 text-[13px]"
-                />
-              </FieldContent>
-            </Field>
-          </div>
+          <Field orientation="vertical">
+            <FieldContent>
+              <FieldTitle className="text-foreground mb-1.5 text-[13px] font-semibold">
+                Capacity
+              </FieldTitle>
+              <Input
+                type="number"
+                {...register('capacity', { valueAsNumber: true })}
+                aria-invalid={!!errors.capacity}
+              />
+              <FieldError
+                errors={[errors.capacity]}
+                className="mt-1.5 text-[13px]"
+              />
+            </FieldContent>
+          </Field>
 
           <Field
             orientation="horizontal"
@@ -181,7 +157,7 @@ export function UpsertTableDialog({
           >
             <div className="space-y-0.5">
               <FieldTitle className="text-sm font-medium">
-                Active Status
+                Active status
               </FieldTitle>
               <p className="text-muted-foreground text-[12px]">
                 Turn this table on or off for guest ordering.

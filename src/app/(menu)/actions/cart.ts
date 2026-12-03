@@ -22,24 +22,28 @@ import { AppError, AppErrorCode } from '~/lib/errors'
 import { money, moneyString, sumMoney } from '~/lib/money'
 import { calculateOrder } from '~/lib/orders'
 import { actionClient, withWideEvent } from '~/lib/safe-action'
-import { stringValidation } from '~/lib/validations'
-import { buildCartOrder, getCartItemsHelper, handleCartSession } from './lib'
+import { stringValidation, tableCodeValidation } from '~/lib/validations'
+import {
+  assertGuestTable,
+  buildCartOrder,
+  getCartItemsHelper,
+  handleCartSession
+} from './lib'
 
 export const getCartItems = actionClient
   .inputSchema(
     z.object({
       restaurantId: stringValidation,
-      tableId: stringValidation
+      tableCode: tableCodeValidation
     })
   )
   .action(
     withWideEvent(
       'getCartItems',
-      async ({ parsedInput: { restaurantId, tableId } }) => {
-        const cartSessionId = await handleCartSession({
-          restaurantId,
-          tableId
-        })
+      async ({ parsedInput: { restaurantId, tableCode } }) => {
+        const cartSessionId = (
+          await handleCartSession({ restaurantId, tableCode })
+        )?.id
         if (!cartSessionId) return null
 
         return await getCartItemsHelper(cartSessionId, restaurantId)
@@ -59,16 +63,17 @@ export const getCartTotalsAction = actionClient
   .inputSchema(
     z.object({
       restaurantId: stringValidation,
-      tableId: stringValidation
+      tableCode: tableCodeValidation
     })
   )
   .action(
     withWideEvent(
       'getCartTotalsAction',
-      async ({ parsedInput: { restaurantId, tableId } }) => {
+      async ({ parsedInput: { restaurantId, tableCode } }) => {
         // Only the cart this browser owns for this table, the same scoping
         // every cart action uses.
-        const cartId = await handleCartSession({ restaurantId, tableId })
+        const cartId = (await handleCartSession({ restaurantId, tableCode }))
+          ?.id
         if (!cartId) return null
 
         const [restaurant, cartItems] = await Promise.all([
@@ -132,7 +137,7 @@ export const addToCart = actionClient
   .inputSchema(
     z.object({
       restaurantId: stringValidation,
-      tableId: stringValidation,
+      tableCode: tableCodeValidation,
       itemId: stringValidation,
       quantity: z.int().positive().min(1).max(MAX_ORDER_ITEM_QUANTITY),
       addOnIds: z.array(stringValidation).max(MAX_LINE_ITEM_ADD_ONS).nullish()
@@ -142,10 +147,12 @@ export const addToCart = actionClient
     withWideEvent(
       'addToCart',
       async ({
-        parsedInput: { restaurantId, tableId, itemId, quantity, addOnIds }
+        parsedInput: { restaurantId, tableCode, itemId, quantity, addOnIds }
       }) => {
         const [cartSessionId, item, restaurant] = await Promise.all([
-          handleCartSession({ restaurantId, tableId, create: true }),
+          handleCartSession({ restaurantId, tableCode, create: true }).then(
+            cart => cart?.id
+          ),
           db.query.menuItemsTable.findFirst({
             where: and(
               eq(menuItemsTable.id, itemId),
@@ -188,6 +195,7 @@ export const addToCart = actionClient
         ])
 
         if (!cartSessionId || !restaurant) {
+          await assertGuestTable(restaurantId, tableCode)
           throw new AppError(
             AppErrorCode.BAD_REQUEST,
             'Could not start a cart session. Reload the page and try again.'
@@ -317,7 +325,7 @@ export const updateCartItemQuantity = actionClient
   .inputSchema(
     z.object({
       restaurantId: stringValidation,
-      tableId: stringValidation,
+      tableCode: tableCodeValidation,
       cartItemId: stringValidation,
       quantity: z.int().gte(0).max(MAX_ORDER_ITEM_QUANTITY)
     })
@@ -326,13 +334,13 @@ export const updateCartItemQuantity = actionClient
     withWideEvent(
       'updateCartItemQuantity',
       async ({
-        parsedInput: { restaurantId, tableId, cartItemId, quantity }
+        parsedInput: { restaurantId, tableCode, cartItemId, quantity }
       }) => {
-        const cartSessionId = await handleCartSession({
-          restaurantId,
-          tableId
-        })
+        const cartSessionId = (
+          await handleCartSession({ restaurantId, tableCode })
+        )?.id
         if (!cartSessionId) {
+          await assertGuestTable(restaurantId, tableCode)
           throw new AppError(
             AppErrorCode.BAD_REQUEST,
             'Your cart session expired. Reload the page and try again.'
@@ -369,19 +377,19 @@ export const removeCartItem = actionClient
   .inputSchema(
     z.object({
       restaurantId: stringValidation,
-      tableId: stringValidation,
+      tableCode: tableCodeValidation,
       cartItemId: stringValidation
     })
   )
   .action(
     withWideEvent(
       'removeCartItem',
-      async ({ parsedInput: { restaurantId, tableId, cartItemId } }) => {
-        const cartSessionId = await handleCartSession({
-          restaurantId,
-          tableId
-        })
+      async ({ parsedInput: { restaurantId, tableCode, cartItemId } }) => {
+        const cartSessionId = (
+          await handleCartSession({ restaurantId, tableCode })
+        )?.id
         if (!cartSessionId) {
+          await assertGuestTable(restaurantId, tableCode)
           throw new AppError(
             AppErrorCode.BAD_REQUEST,
             'Your cart session expired. Reload the page and try again.'

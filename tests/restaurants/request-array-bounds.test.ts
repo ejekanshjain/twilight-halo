@@ -214,7 +214,7 @@ describe('request array bounds', () => {
     const result = await asAnonymous(() =>
       addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1,
         addOnIds: Array.from(

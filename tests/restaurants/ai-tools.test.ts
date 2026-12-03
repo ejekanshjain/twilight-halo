@@ -203,6 +203,36 @@ describe('AI tool access over MCP', () => {
     })
   })
 
+  test('table lists leave out the table link codes', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const { table } = await fx.ops(ws.restaurant)
+    const { clientId } = await connect(ws.owner)
+
+    const call = await callTool(ws.owner, clientId, 'list_tables', {
+      restaurantId: ws.restaurant.id
+    })
+    expect(call.isError).toBe(false)
+    expect(json(call)[0]).toEqual([
+      expect.objectContaining({ id: table.id, name: table.name })
+    ])
+    expect(call.text).not.toContain(table.code)
+  })
+
+  test('the live sessions overview leaves out the table link codes', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const { table } = await fx.ops(ws.restaurant)
+    const { clientId } = await connect(ws.owner)
+
+    const call = await callTool(ws.owner, clientId, 'get_live_sessions', {
+      restaurantId: ws.restaurant.id
+    })
+    expect(call.isError).toBe(false)
+    expect(json(call)).toEqual([
+      expect.objectContaining({ id: table.id, name: table.name })
+    ])
+    expect(call.text).not.toContain(table.code)
+  })
+
   test('date ranges are whole days in the restaurant time zone', async () => {
     // The plan assignment starts at creation, so create before the orders.
     setSystemTime(new Date('2026-02-01T00:00:00Z'))

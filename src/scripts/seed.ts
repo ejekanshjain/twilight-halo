@@ -42,6 +42,7 @@ import {
   usersTable
 } from '~/db/schema'
 import {
+  DEMO_TABLE,
   MAX_FILE_SIZE_BYTES,
   R2_UPLOAD_EXTENSION_BY_MIME_TYPE,
   type R2UploadMimeType
@@ -572,7 +573,7 @@ export async function seedDatabase(
       {
         id: restaurant3Id,
         name: 'The Green Fork',
-        slug: 'the-green-fork',
+        slug: DEMO_TABLE.restaurantSlug,
         phone: '020 7946 0123',
         email: 'greenfork@example.com',
         addressLine1: '12 Camden High Street',
@@ -661,15 +662,18 @@ export async function seedDatabase(
 
     // Seed a dining room per restaurant. Six tables give the sample data
     // generator room to spread sittings and still leave tables free for the
-    // live sessions it opens on today's date.
+    // live sessions it opens on today's date. The Green Fork's first table
+    // keeps the public demo code that the homepage menu link opens.
     const tableCapacities = [4, 2, 6, 4, 2, 8]
     await tx.insert(restaurantTablesTable).values(
       [restaurant1Id, restaurant2Id, restaurant3Id].flatMap(restaurantId =>
         tableCapacities.map((capacity, index) => ({
           restaurantId,
           name: `Table ${index + 1}`,
-          slug: `table-${index + 1}`,
-          capacity
+          capacity,
+          ...(restaurantId === restaurant3Id && index === 0
+            ? { code: DEMO_TABLE.code }
+            : {})
         }))
       )
     )

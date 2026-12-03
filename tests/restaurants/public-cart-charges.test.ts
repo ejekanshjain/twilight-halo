@@ -102,7 +102,7 @@ describe('charges guests see before ordering', () => {
         options: [{ name: 'Extra paneer', price: '1.25' }]
       }
     ])
-    const cart = { restaurantId: ws.restaurant.id, tableId: ops.table.id }
+    const cart = { restaurantId: ws.restaurant.id, tableCode: ops.table.code }
 
     await asAnonymous(async () => {
       expectData(
@@ -161,7 +161,7 @@ describe('charges guests see before ordering', () => {
     const ws = await fx.workspace({ plan: 'pro', restaurant: US })
     const ops = await fx.ops(ws.restaurant, { menuPrice: '9.99' })
     await charges(ws)
-    const cart = { restaurantId: ws.restaurant.id, tableId: ops.table.id }
+    const cart = { restaurantId: ws.restaurant.id, tableCode: ops.table.code }
 
     await asAnonymous(async () => {
       expectData(
@@ -211,7 +211,7 @@ describe('charges guests see before ordering', () => {
       taxClassId: vat.data.id,
       autoApplyQr: true
     })
-    const cart = { restaurantId: ws.restaurant.id, tableId: ops.table.id }
+    const cart = { restaurantId: ws.restaurant.id, tableCode: ops.table.code }
 
     await asAnonymous(async () => {
       expectData(

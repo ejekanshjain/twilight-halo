@@ -182,8 +182,21 @@ export const MAX_GSTIN_LENGTH = 15
 /** Indian PAN is 10 characters */
 export const MAX_PAN_LENGTH = 10
 
-/** URL slug for restaurants and tables */
+/** URL slug for restaurants */
 export const MAX_SLUG_LENGTH = 64
+
+/** Characters and length of the random code in each table's menu link */
+export const TABLE_CODE_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789'
+export const TABLE_CODE_LENGTH = 12
+
+/**
+ * The seeded sample table that the homepage menu link and the product video
+ * open. Its code is public on purpose, unlike every other table's.
+ */
+export const DEMO_TABLE = {
+  restaurantSlug: 'the-green-fork',
+  code: 'k7p2xq9m4tz8'
+} as const
 
 /**
  * Seats at one table. Far below int4 max; catches paste typos such as 9999999999.

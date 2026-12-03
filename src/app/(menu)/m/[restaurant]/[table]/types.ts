@@ -25,7 +25,7 @@ export type MenuData = {
     }[]
   }
   table: {
-    id: string
+    code: string
     name: string
   }
   guestInfo: {

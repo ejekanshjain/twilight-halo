@@ -1,3 +1,4 @@
+import { TABLE_CODE_LENGTH } from '~/lib/constants'
 import { Access } from '../_components/access'
 import { Callout } from '../_components/callout'
 import { DocsRestaurantLink } from '../_components/restaurant-link'
@@ -12,6 +13,8 @@ export const metadata = {
 
 Every table has its own QR code. When a guest scans it, the menu opens with that table already selected, so every order shows which table it came from.
 
+Each table's menu link ends in its own random code of {TABLE_CODE_LENGTH} letters and numbers. Guests can't guess another table's link from yours.
+
 <Access
   roles={['owner', 'admin']}
   note="Staff can view tables and open QR codes."
@@ -21,12 +24,13 @@ Open <DocsRestaurantLink href="/app/[restaurantId]/tables">Tables</DocsRestauran
 
 ## Add a Table
 
-1. Select **Add table**.
-2. Enter a **Table Name / Identifier**. Use the name printed on or near the table, such as `Table 4` or `Patio 2`.
+1. Select **Add Table**.
+2. Enter a **Table name**. Use the name printed on or near the table, such as `Table 4` or `Patio 2`.
 3. Enter the **Capacity** in persons.
-4. Leave **Slug** empty unless you want a specific short name in the menu link. It fills in from the table name.
-5. Keep **Active Status** on so the table accepts orders.
-6. Select **Save**.
+4. Keep **Active status** on so the table accepts orders.
+5. Select **Save**.
+
+The table gets its link code when you save. It appears in the **Link Code** column.
 
 Repeat for every table. You can also create many tables at once when you set up the restaurant. See [Set Up Your Restaurant](/docs/getting-started).
 
@@ -41,7 +45,7 @@ Repeat for every table. You can also create many tables at once when you set up 
 2. The QR code appears with the menu link under it. Choose one of these:
    - **Print**: opens your browser's print dialog with the QR code, your restaurant name, the table name, and the words `Scan to view Menu & Order`.
    - **Download**: saves the code as a PNG image. Use it in your own table card or menu design.
-   - **Copy** (the icon next to the link): copies the menu link. Useful for testing or for sharing the menu of one table.
+   - **Copy** (the icon next to the link): copies the menu link. Use it to test the menu on your phone.
 3. Print one code per table and place it where guests can see it.
 
 <Callout variant="tip" title="Test before you place">
@@ -54,14 +58,28 @@ Repeat for every table. You can also create many tables at once when you set up 
 Set a table to inactive when it is closed for repairs or not in use:
 
 1. Open the three-dot menu, then **Edit**.
-2. Turn off **Active Status** and select **Save**.
+2. Turn off **Active status** and select **Save**.
 
-An inactive table's QR code stops opening the menu, the table cannot start a live session, and staff cannot place new orders on an open session at that table. End the session or turn the table back on before taking more orders. Inactive tables do not count toward your plan's table limit, so you can free a slot by turning one off before you add a replacement. Turn **Active Status** back on to restore it. Use the **Status** filter to see active or inactive tables.
+An inactive table's QR code stops opening the menu, the table cannot start a live session, and staff cannot place new orders on an open session at that table. End the session or turn the table back on before taking more orders. Inactive tables do not count toward your plan's table limit, so you can free a slot by turning one off before you add a replacement. Turn **Active status** back on to restore it. Use the **Status** filter to see active or inactive tables.
 
 ## Edit or Delete a Table
 
-- **Edit**: open the three-dot menu and select **Edit** to change the name, capacity, slug, or status. Changing the slug changes the menu link, so reprint that table's QR code afterwards.
+- **Edit**: open the three-dot menu and select **Edit** to change the name, capacity, or status. The menu link stays the same, so the printed QR code keeps working.
 - **Delete**: open the three-dot menu and select **Delete**. Its QR code stops working at once. A table that has had orders cannot be deleted, to keep your sales history complete. Set it to inactive instead.
+
+## Give a Table a New Link
+
+Give a table a new link when its QR code leaves the restaurant, for example when a guest photographs it and orders from home.
+
+1. Open the three-dot menu and select **Generate New Link**.
+2. Select **Generate New Link** again to confirm.
+3. Print the new QR code and replace the old one on the table.
+
+<Callout variant="warning" title="The old QR code stops working at once">
+  Guests who scan the old code see a not-found page. Guests who still have the
+  menu open cannot add items or order. Print the new code before guests sit at
+  that table.
+</Callout>
 
 ## Renamed Your Restaurant Link?
 

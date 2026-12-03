@@ -9,7 +9,6 @@ import {
   guestSessionsTable,
   restaurantsTable,
   restaurantTableSessionsTable,
-  restaurantTablesTable,
   salesOrderChargesTable,
   salesOrdersTable
 } from '~/db/schema'
@@ -19,9 +18,11 @@ import { createOrder } from '~/lib/orders'
 import { recordWideEvent } from '~/lib/otel'
 import { assertOrderQuota, getRestaurantPlanCached } from '~/lib/plan-limits'
 import { actionClient, withWideEvent } from '~/lib/safe-action'
-import { stringValidation } from '~/lib/validations'
+import { stringValidation, tableCodeValidation } from '~/lib/validations'
 import {
+  assertGuestTable,
   buildCartOrder,
+  findGuestTable,
   getCartItemsHelper,
   handleCartSession,
   handleGuestSession
@@ -111,7 +112,7 @@ export const createOrderAction = actionClient
       async ({
         parsedInput: {
           restaurantId,
-          tableId,
+          tableCode,
           customerName,
           customerPhone,
           customerEmail,
@@ -119,16 +120,22 @@ export const createOrderAction = actionClient
         }
       }) => {
         const guestSessionId = await handleGuestSession(true)
-        const cartId = await handleCartSession({
+        const cart = await handleCartSession({
           restaurantId,
-          tableId,
+          tableCode,
           guestSessionId,
           create: false
         })
-        if (!cartId)
-          throw new AppError(AppErrorCode.NOT_FOUND, 'Cart session not found.')
+        if (!cart) {
+          await assertGuestTable(restaurantId, tableCode)
+          throw new AppError(
+            AppErrorCode.NOT_FOUND,
+            'Your cart expired. Add your items again to place the order.'
+          )
+        }
+        const { id: cartId, tableId } = cart
 
-        const [restaurant, plan, cartItems, tableExists] = await Promise.all([
+        const [restaurant, plan, cartItems] = await Promise.all([
           db.query.restaurantsTable.findFirst({
             where: eq(restaurantsTable.id, restaurantId),
             columns: {
@@ -142,13 +149,7 @@ export const createOrderAction = actionClient
             }
           }),
           getRestaurantPlanCached(restaurantId),
-          getCartItemsHelper(cartId, restaurantId),
-          db.query.restaurantTablesTable.findFirst({
-            where: and(
-              eq(restaurantTablesTable.restaurantId, restaurantId),
-              eq(restaurantTablesTable.id, tableId)
-            )
-          })
+          getCartItemsHelper(cartId, restaurantId)
         ])
 
         if (!plan?.enableOrdering || !restaurant?.enableOrdering) {
@@ -156,10 +157,6 @@ export const createOrderAction = actionClient
             AppErrorCode.BAD_REQUEST,
             'Ordering is currently disabled for this restaurant.'
           )
-        }
-
-        if (!tableExists) {
-          throw new AppError(AppErrorCode.NOT_FOUND, 'Table not found.')
         }
 
         // The form checks this too, but the restaurant may have changed its
@@ -289,17 +286,23 @@ export const createOrderAction = actionClient
 
 export const getRecentGuestOrdersAction = actionClient
   .inputSchema(
-    z.object({ restaurantId: stringValidation, tableId: stringValidation })
+    z.object({
+      restaurantId: stringValidation,
+      tableCode: tableCodeValidation
+    })
   )
   .action(
     withWideEvent(
       'getRecentGuestOrdersAction',
-      async ({ parsedInput: { restaurantId, tableId } }) => {
+      async ({ parsedInput: { restaurantId, tableCode } }) => {
+        const table = await findGuestTable(restaurantId, tableCode)
+        if (!table) return []
+
         const activeSession =
           await db.query.restaurantTableSessionsTable.findFirst({
             where: and(
               eq(restaurantTableSessionsTable.restaurantId, restaurantId),
-              eq(restaurantTableSessionsTable.tableId, tableId),
+              eq(restaurantTableSessionsTable.tableId, table.id),
               isNull(restaurantTableSessionsTable.endedAt)
             ),
             columns: {

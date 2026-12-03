@@ -31,7 +31,7 @@ describe('public menu reads (guest QR surface)', () => {
     const table = await asAnonymous(() =>
       getTableCached({
         restaurantId: ws.restaurant.id,
-        slug: ops.table.slug
+        code: ops.table.code
       })
     )
     expectData(table)
@@ -46,7 +46,7 @@ describe('public menu reads (guest QR surface)', () => {
     const missingTable = await asAnonymous(() =>
       getTableCached({
         restaurantId: ws.restaurant.id,
-        slug: 'no-such-table'
+        code: 'nosuchtable1'
       })
     )
     expect(missingTable?.data ?? null).toBeFalsy()
@@ -134,13 +134,13 @@ describe('public menu reads (guest QR surface)', () => {
     await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
       const order = await createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Guest Info',
         customerPhone: '9123456780',
         customerEmail: 'guestinfo@example.com'
@@ -156,7 +156,7 @@ describe('public menu reads (guest QR surface)', () => {
       // Cart still readable after order (empty)
       const cart = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(cart)
       expect(cart.data).toEqual([])

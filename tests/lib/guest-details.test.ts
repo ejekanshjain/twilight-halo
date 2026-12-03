@@ -9,7 +9,11 @@ describe('guest details', () => {
   })
 
   test('the checkout form flags each required field the guest left blank', () => {
-    const base = { restaurantId: 'r', tableId: 't', customerName: 'Asha' }
+    const base = {
+      restaurantId: 'r',
+      tableCode: 'abcdef123456',
+      customerName: 'Asha'
+    }
 
     const emailOnly = checkoutSchemaFor({
       guestPhoneMode: 'off',

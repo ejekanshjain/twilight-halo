@@ -115,7 +115,7 @@ type CartItem = {
 
 type MenuItem = MenuData['menuItems'][number]['items'][number]
 type MenuCategory = MenuData['menuItems'][number]
-type CartInput = { restaurantId: string; tableId: string }
+type CartInput = { restaurantId: string; tableCode: string }
 type RecentGuestOrder = {
   id: string
   orderNumber: string
@@ -299,8 +299,8 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
   const enableCart = data.restaurant.enableOrdering
   const queryClient = useQueryClient()
   const cartInput = useMemo(
-    () => ({ restaurantId: data.restaurant.id, tableId: data.table.id }),
-    [data.restaurant.id, data.table.id]
+    () => ({ restaurantId: data.restaurant.id, tableCode: data.table.code }),
+    [data.restaurant.id, data.table.code]
   )
 
   const { trigger: triggerHaptic } = useWebHaptics()
@@ -591,7 +591,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
   const { data: recentOrders } = useSafeActionQuery(
     RECENT_ORDERS_QUERY_KEY,
     getRecentGuestOrdersAction,
-    { restaurantId: data.restaurant.id, tableId: data.table.id },
+    { restaurantId: data.restaurant.id, tableCode: data.table.code },
     {
       enabled: enableCart,
       staleTime: 0,
@@ -1288,7 +1288,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
         open={checkoutOpen}
         onOpenChange={setCheckoutOpen}
         restaurantId={data.restaurant.id}
-        tableId={data.table.id}
+        tableCode={data.table.code}
         haptics={haptics}
         currencyCode={data.restaurant.currencyCode}
         preview={cartPreview ?? null}
@@ -1303,7 +1303,7 @@ export const Menu: FC<{ data: MenuData }> = ({ data }) => {
           queryClient.invalidateQueries({
             queryKey: [
               RECENT_ORDERS_QUERY_KEY,
-              { restaurantId: data.restaurant.id, tableId: data.table.id }
+              { restaurantId: data.restaurant.id, tableCode: data.table.code }
             ]
           })
         }}
@@ -2439,7 +2439,7 @@ const CheckoutDialog: FC<{
   open: boolean
   onOpenChange: (open: boolean) => void
   restaurantId: string
-  tableId: string
+  tableCode: string
   haptics: Haptics
   currencyCode: string
   preview: CartPreview
@@ -2451,7 +2451,7 @@ const CheckoutDialog: FC<{
   open,
   onOpenChange,
   restaurantId,
-  tableId,
+  tableCode,
   haptics,
   currencyCode,
   preview,
@@ -2468,7 +2468,7 @@ const CheckoutDialog: FC<{
     resolver: zodResolver(checkoutSchemaFor(guestDetails)),
     defaultValues: {
       restaurantId,
-      tableId,
+      tableCode,
       customerName: guestInfo.name || undefined,
       // A field the restaurant turned off is never sent.
       customerPhone: showPhone ? guestInfo.phone || undefined : undefined,

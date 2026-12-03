@@ -46,7 +46,7 @@ describe('public menu ordering (guest checkout)', () => {
     const order = await asAnonymous(async () => {
       const added = await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 2
       })
@@ -55,7 +55,7 @@ describe('public menu ordering (guest checkout)', () => {
 
       const cart = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(cart)
       expect(cart.data!.length).toBeGreaterThanOrEqual(1)
@@ -63,7 +63,7 @@ describe('public menu ordering (guest checkout)', () => {
 
       return createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Guest Diner',
         customerPhone: '9876543210',
         customerEmail: 'guest@example.com'
@@ -94,13 +94,13 @@ describe('public menu ordering (guest checkout)', () => {
     await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
       const order = await createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Clear Cart',
         customerPhone: '9876543210'
       })
@@ -108,7 +108,7 @@ describe('public menu ordering (guest checkout)', () => {
 
       const cart = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(cart)
       expect(cart.data).toEqual([])
@@ -125,13 +125,13 @@ describe('public menu ordering (guest checkout)', () => {
     await asAnonymous(async () => {
       const cart = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expect(cart?.data ?? null).toBeNull()
 
       const order = await createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Guest',
         customerPhone: '9876543210'
       })
@@ -151,14 +151,14 @@ describe('public menu ordering (guest checkout)', () => {
     await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
 
       const order = await createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Guest',
         customerPhone: '9876543210'
       })
@@ -176,7 +176,7 @@ describe('public menu ordering (guest checkout)', () => {
     const result = await asAnonymous(() =>
       addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: 'menu_item_not_real',
         quantity: 1
       })
@@ -194,7 +194,7 @@ describe('public menu ordering (guest checkout)', () => {
     await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
@@ -206,7 +206,7 @@ describe('public menu ordering (guest checkout)', () => {
 
       const cart = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(cart)
       expect(cart.data!.some(i => i.error)).toBe(true)
@@ -214,7 +214,7 @@ describe('public menu ordering (guest checkout)', () => {
       expectServerError(
         await createOrderAction({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           customerName: 'Stale Cart',
           customerPhone: '9876543210'
         }),
@@ -223,7 +223,7 @@ describe('public menu ordering (guest checkout)', () => {
 
       const after = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(after)
       expect(after.data).toEqual([])
@@ -264,13 +264,13 @@ describe('public menu ordering (guest checkout)', () => {
     const order = await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: side.id,
         quantity: 2
       })
@@ -282,7 +282,7 @@ describe('public menu ordering (guest checkout)', () => {
 
       const placed = await createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Partial Cart',
         customerPhone: '9876543210'
       })
@@ -290,7 +290,7 @@ describe('public menu ordering (guest checkout)', () => {
 
       const cart = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(cart)
       expect(cart.data).toEqual([])
@@ -319,13 +319,13 @@ describe('public menu ordering (guest checkout)', () => {
     const first = await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
       return createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'First',
         customerPhone: '9876543210'
       })
@@ -335,13 +335,13 @@ describe('public menu ordering (guest checkout)', () => {
     const second = await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
       return createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Second',
         customerPhone: '9876543211'
       })
@@ -360,34 +360,34 @@ describe('public menu ordering (guest checkout)', () => {
     const missing = await asAnonymous(() =>
       createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Empty',
         customerPhone: '9876543210'
       })
     )
-    expectServerError(missing, 'cart session')
+    expectServerError(missing, 'cart expired')
 
     // Cart exists but has no lines after remove.
     const order = await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
       const cart = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(cart)
       await removeCartItem({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         cartItemId: cart.data![0]!.id
       })
       return createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Empty',
         customerPhone: '9876543210'
       })
@@ -405,13 +405,13 @@ describe('public menu ordering (guest checkout)', () => {
     const order = await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
       return createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: 'restaurant_table_doesnotexist',
+        tableCode: 'doesnotexist',
         customerName: 'Lost',
         customerPhone: '9876543210'
       })
@@ -429,21 +429,21 @@ describe('public menu ordering (guest checkout)', () => {
     await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
       // Same item without add-ons merges quantity in the cart transaction
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 2
       })
 
       let cart = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(cart)
       expect(cart.data).toHaveLength(1)
@@ -452,7 +452,7 @@ describe('public menu ordering (guest checkout)', () => {
 
       const updated = await updateCartItemQuantity({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         cartItemId,
         quantity: 1
       })
@@ -460,21 +460,21 @@ describe('public menu ordering (guest checkout)', () => {
 
       cart = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(cart)
       expect(cart.data![0]!.quantity).toBe(1)
 
       const removed = await removeCartItem({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         cartItemId
       })
       expect(removed?.data).toBe(true)
 
       cart = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(cart)
       expect(cart.data).toEqual([])
@@ -493,13 +493,13 @@ describe('public menu ordering (guest checkout)', () => {
     const order = await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
       return createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Join Session',
         customerPhone: '9876543210'
       })
@@ -553,13 +553,13 @@ describe('public menu ordering (guest checkout)', () => {
     const order = await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
       return createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Taxed Guest',
         customerPhone: '9876543210'
       })
@@ -592,13 +592,13 @@ describe('public menu ordering (guest checkout)', () => {
     const mine = await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
       const order = await createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Mine',
         customerPhone: '9111111111'
       })
@@ -606,7 +606,7 @@ describe('public menu ordering (guest checkout)', () => {
 
       const recent = await getRecentGuestOrdersAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(recent)
       expect(recent.data.some(o => o.id === order.data.id)).toBe(true)
@@ -617,7 +617,7 @@ describe('public menu ordering (guest checkout)', () => {
     await asAnonymous(async () => {
       const recent = await getRecentGuestOrdersAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(recent)
       expect(recent.data.some(o => o.id === mine)).toBe(false)
@@ -639,7 +639,7 @@ describe('public menu ordering (guest checkout)', () => {
     const result = await asAnonymous(() =>
       addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: otherOps.menuItem.id,
         quantity: 1
       })
@@ -664,19 +664,19 @@ describe('public menu ordering (guest checkout)', () => {
     const stolenCartId = await asAnonymous(async () => {
       await addToCart({
         restaurantId: a.restaurant.id,
-        tableId: opsA.table.id,
+        tableCode: opsA.table.code,
         itemId: opsA.menuItem.id,
         quantity: 1
       })
       const jar = await cookies()
-      return jar.get(`cart_session_id_${a.restaurant.id}_${opsA.table.id}`)!
+      return jar.get(`cart_session_id_${a.restaurant.id}_${opsA.table.code}`)!
         .value
     })
 
     await asAnonymous(async () => {
       const jar = await cookies()
       jar.set(
-        `cart_session_id_${b.restaurant.id}_${opsB.table.id}`,
+        `cart_session_id_${b.restaurant.id}_${opsB.table.code}`,
         stolenCartId
       )
 
@@ -684,20 +684,20 @@ describe('public menu ordering (guest checkout)', () => {
       // Read path discards it without minting a replacement cart.
       const cart = await getCartItems({
         restaurantId: b.restaurant.id,
-        tableId: opsB.table.id
+        tableCode: opsB.table.code
       })
       expect(cart?.data ?? null).toBeNull()
 
       // Checking out from B must only ever charge for B's own items.
       await addToCart({
         restaurantId: b.restaurant.id,
-        tableId: opsB.table.id,
+        tableCode: opsB.table.code,
         itemId: opsB.menuItem.id,
         quantity: 1
       })
       const order = await createOrderAction({
         restaurantId: b.restaurant.id,
-        tableId: opsB.table.id,
+        tableCode: opsB.table.code,
         customerName: 'Forged Cookie',
         customerPhone: '9876543210'
       })
@@ -728,12 +728,15 @@ describe('public menu ordering (guest checkout)', () => {
     const opsA = await fx.ops(a.restaurant)
     const opsB = await fx.ops(b.restaurant)
 
-    const cartId = await asAnonymous(() =>
-      handleCartSession({
-        restaurantId: b.restaurant.id,
-        tableId: opsB.table.id,
-        create: true
-      })
+    const cartId = await asAnonymous(
+      async () =>
+        (
+          await handleCartSession({
+            restaurantId: b.restaurant.id,
+            tableCode: opsB.table.code,
+            create: true
+          })
+        )?.id
     )
     expect(cartId).toBeTruthy()
 
@@ -761,7 +764,7 @@ describe('public menu ordering (guest checkout)', () => {
     const order = await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 2
       })
@@ -773,7 +776,7 @@ describe('public menu ordering (guest checkout)', () => {
 
       const cart = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(cart)
       expect(cart.data![0]!.price).toBe('50.00')
@@ -781,7 +784,7 @@ describe('public menu ordering (guest checkout)', () => {
 
       return createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Price Integrity',
         customerPhone: '9876543210'
       })
@@ -819,13 +822,13 @@ describe('public menu ordering (guest checkout)', () => {
     const order = await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
       return createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'After Close',
         customerPhone: '9876543210'
       })
@@ -864,13 +867,13 @@ describe('public menu ordering (guest checkout)', () => {
     const order = await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
       return createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Notes Guest',
         customerPhone: '9876543210',
         customerEmail: 'notes@example.com',
@@ -924,7 +927,7 @@ describe('public menu ordering (guest checkout)', () => {
         (
           await addToCart({
             restaurantId: ws.restaurant.id,
-            tableId: draft.table.id,
+            tableCode: draft.table.code,
             itemId: draft.menuItem.id,
             quantity: 1
           })
@@ -935,7 +938,7 @@ describe('public menu ordering (guest checkout)', () => {
         (
           await addToCart({
             restaurantId: ws.restaurant.id,
-            tableId: archived.table.id,
+            tableCode: archived.table.code,
             itemId: archived.menuItem.id,
             quantity: 1
           })
@@ -958,14 +961,14 @@ describe('public menu ordering (guest checkout)', () => {
     const order = await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
       expectServerError(
         await createOrderAction({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           customerName: 'Email Guest',
           customerPhone: '9876543210'
         }),
@@ -973,7 +976,7 @@ describe('public menu ordering (guest checkout)', () => {
       )
       return createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Email Guest',
         customerPhone: '9876543210',
         customerEmail: 'email.guest@example.com'
@@ -1002,13 +1005,13 @@ describe('public menu ordering (guest checkout)', () => {
     const order = await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
       return createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Blank Guest',
         customerPhone: '9876543210',
         customerEmail: '',
@@ -1047,14 +1050,14 @@ describe('public menu ordering (guest checkout)', () => {
     const orderB = await asAnonymous(async () => {
       await addToCart({
         restaurantId: a.restaurant.id,
-        tableId: opsA.table.id,
+        tableCode: opsA.table.code,
         itemId: opsA.menuItem.id,
         quantity: 1
       })
       expectData(
         await createOrderAction({
           restaurantId: a.restaurant.id,
-          tableId: opsA.table.id,
+          tableCode: opsA.table.code,
           customerName: 'Two Stops',
           customerPhone: '9876543210'
         })
@@ -1062,13 +1065,13 @@ describe('public menu ordering (guest checkout)', () => {
 
       await addToCart({
         restaurantId: b.restaurant.id,
-        tableId: opsB.table.id,
+        tableCode: opsB.table.code,
         itemId: opsB.menuItem.id,
         quantity: 1
       })
       return createOrderAction({
         restaurantId: b.restaurant.id,
-        tableId: opsB.table.id,
+        tableCode: opsB.table.code,
         customerName: 'Two Stops',
         customerEmail: 'two.stops@example.com'
       })

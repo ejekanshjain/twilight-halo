@@ -5,6 +5,7 @@ import {
   getOrderByIdAction,
   updateOrderStatusAction
 } from '~/app/(app)/actions/orders'
+import { regenerateTableCodeAction } from '~/app/(app)/actions/tables'
 import {
   addToCart,
   getCartItems,
@@ -95,21 +96,21 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
     const b = await fx.workspace({ plan: 'pro' })
     const opsA = await fx.ops(a.restaurant)
 
-    // Correct restaurant + slug
+    // Correct restaurant + code
     const ok = await asAnonymous(() =>
       getTableCached({
         restaurantId: a.restaurant.id,
-        slug: opsA.table.slug
+        code: opsA.table.code
       })
     )
     expectData(ok)
     expect(ok.data!.id).toBe(opsA.table.id)
 
-    // Same slug under a foreign restaurant id must not resolve
+    // The same code under a foreign restaurant id must not resolve
     const cross = await asAnonymous(() =>
       getTableCached({
         restaurantId: b.restaurant.id,
-        slug: opsA.table.slug
+        code: opsA.table.code
       })
     )
     expect(cross?.data ?? null).toBeFalsy()
@@ -122,10 +123,79 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
     const inactive = await asAnonymous(() =>
       getTableCached({
         restaurantId: a.restaurant.id,
-        slug: opsA.table.slug
+        code: opsA.table.code
       })
     )
     expect(inactive?.data ?? null).toBeFalsy()
+  })
+
+  test('a new link code cuts off guests who still hold the old one', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant)
+    const oldLink = {
+      restaurantId: ws.restaurant.id,
+      tableCode: ops.table.code
+    }
+
+    await asAnonymous(async () => {
+      expectData(
+        await addToCart({ ...oldLink, itemId: ops.menuItem.id, quantity: 1 })
+      )
+      const cart = await getCartItems(oldLink)
+      expectData(cart)
+      const cartItemId = cart.data![0]!.id
+
+      const regenerated = await asUser(ws.owner, () =>
+        regenerateTableCodeAction({
+          id: ops.table.id,
+          restaurantId: ws.restaurant.id
+        })
+      )
+      expectData(regenerated)
+
+      // The same browser, with its cart cookie, keeps the stale menu open
+      expect((await getCartItems(oldLink))?.data ?? null).toBeNull()
+      expectServerError(
+        await addToCart({ ...oldLink, itemId: ops.menuItem.id, quantity: 1 }),
+        'link no longer works'
+      )
+      expectServerError(
+        await updateCartItemQuantity({ ...oldLink, cartItemId, quantity: 2 }),
+        'link no longer works'
+      )
+      expectServerError(
+        await removeCartItem({ ...oldLink, cartItemId }),
+        'link no longer works'
+      )
+      expectServerError(
+        await createOrderAction({
+          ...oldLink,
+          customerName: 'Old Link',
+          customerPhone: '9876543210'
+        }),
+        'link no longer works'
+      )
+      expect(
+        (
+          await getTableCached({
+            restaurantId: ws.restaurant.id,
+            code: ops.table.code
+          })
+        )?.data ?? null
+      ).toBeFalsy()
+
+      expectData(
+        await addToCart({
+          restaurantId: ws.restaurant.id,
+          tableCode: regenerated.data.code,
+          itemId: ops.menuItem.id,
+          quantity: 1
+        })
+      )
+    })
   })
 
   test('cart and checkout reject a table that does not belong to the restaurant', async () => {
@@ -141,12 +211,12 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
     const opsB = await fx.ops(b.restaurant)
 
     await asAnonymous(async () => {
-      // Mismatched restaurantId + tableId must not create a cart session
+      // A table code from another restaurant must not create a cart session
       expect(
         (
           await addToCart({
             restaurantId: a.restaurant.id,
-            tableId: opsB.table.id,
+            tableCode: opsB.table.code,
             itemId: opsA.menuItem.id,
             quantity: 1
           })
@@ -157,7 +227,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
         (
           await getCartItems({
             restaurantId: a.restaurant.id,
-            tableId: opsB.table.id
+            tableCode: opsB.table.code
           })
         )?.data ?? null
       ).toBeNull()
@@ -165,7 +235,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
       expectServerError(
         await createOrderAction({
           restaurantId: a.restaurant.id,
-          tableId: opsB.table.id,
+          tableCode: opsB.table.code,
           customerName: 'Cross Table',
           customerPhone: '9876543210'
         })
@@ -183,13 +253,13 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
     const victimCartItemId = await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 3
       })
       const cart = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(cart)
       return cart.data![0]!.id
@@ -199,17 +269,17 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
       // Attacker has a different cart cookie; using victim's cartItemId must no-op
       await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       await updateCartItemQuantity({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         cartItemId: victimCartItemId,
         quantity: 1
       })
       await removeCartItem({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         cartItemId: victimCartItemId
       })
     })
@@ -238,39 +308,39 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
     const stolenCartId = await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: t1.table.id,
+        tableCode: t1.table.code,
         itemId: t1.menuItem.id,
         quantity: 1
       })
       const jar = await cookies()
       return jar.get(
-        `${CART_SESSION_COOKIE_NAME}_${ws.restaurant.id}_${t1.table.id}`
+        `${CART_SESSION_COOKIE_NAME}_${ws.restaurant.id}_${t1.table.code}`
       )!.value
     })
 
     await asAnonymous(async () => {
       const jar = await cookies()
       jar.set(
-        `${CART_SESSION_COOKIE_NAME}_${ws.restaurant.id}_${t2.table.id}`,
+        `${CART_SESSION_COOKIE_NAME}_${ws.restaurant.id}_${t2.table.code}`,
         stolenCartId
       )
 
       // Forged cookie for another table is discarded; read path does not mint a cart.
       const cart = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: t2.table.id
+        tableCode: t2.table.code
       })
       expect(cart?.data ?? null).toBeNull()
 
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: t2.table.id,
+        tableCode: t2.table.code,
         itemId: t2.menuItem.id,
         quantity: 1
       })
       const order = await createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: t2.table.id,
+        tableCode: t2.table.code,
         customerName: 'Table Bound',
         customerPhone: '9876543210'
       })
@@ -299,13 +369,13 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
     const { orderId, guestId } = await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
       const order = await createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Owner Guest',
         customerPhone: '9111111111',
         customerEmail: 'owner-guest@example.com'
@@ -328,7 +398,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
 
       const recent = await getRecentGuestOrdersAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(recent)
       expect(recent.data.some(o => o.id === orderId)).toBe(true)
@@ -341,7 +411,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
 
       const recent = await getRecentGuestOrdersAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(recent)
       expect(recent.data).toEqual([])
@@ -386,13 +456,13 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
     const orderId = await asAnonymous(async () => {
       await addToCart({
         restaurantId: a.restaurant.id,
-        tableId: opsA.table.id,
+        tableCode: opsA.table.code,
         itemId: opsA.menuItem.id,
         quantity: 1
       })
       const order = await createOrderAction({
         restaurantId: a.restaurant.id,
-        tableId: opsA.table.id,
+        tableCode: opsA.table.code,
         customerName: 'Scoped Guest',
         customerPhone: '9222222222'
       })
@@ -404,7 +474,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
       // Re-use no cookie: empty
       const wrongRest = await getRecentGuestOrdersAction({
         restaurantId: b.restaurant.id,
-        tableId: opsB.table.id
+        tableCode: opsB.table.code
       })
       expectData(wrongRest)
       expect(wrongRest.data.some(o => o.id === orderId)).toBe(false)
@@ -423,21 +493,21 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
 
       const wrongRest = await getRecentGuestOrdersAction({
         restaurantId: b.restaurant.id,
-        tableId: opsB.table.id
+        tableCode: opsB.table.code
       })
       expectData(wrongRest)
       expect(wrongRest.data.some(o => o.id === orderId)).toBe(false)
 
       const wrongTable = await getRecentGuestOrdersAction({
         restaurantId: a.restaurant.id,
-        tableId: opsB.table.id
+        tableCode: opsB.table.code
       })
       expectData(wrongTable)
       expect(wrongTable.data.some(o => o.id === orderId)).toBe(false)
 
       const ok = await getRecentGuestOrdersAction({
         restaurantId: a.restaurant.id,
-        tableId: opsA.table.id
+        tableCode: opsA.table.code
       })
       expectData(ok)
       expect(ok.data.some(o => o.id === orderId)).toBe(true)
@@ -454,7 +524,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
     await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
@@ -462,7 +532,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
       expectValidationError(
         await createOrderAction({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           customerName: 'Bad Phone',
           customerPhone: 'not-a-phone'
         })
@@ -471,7 +541,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
       expectValidationError(
         await createOrderAction({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           customerName: 'Bad Email',
           customerPhone: '9876543210',
           customerEmail: 'not-an-email'
@@ -481,7 +551,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
       expectValidationError(
         await createOrderAction({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           customerName: 'Long Notes',
           customerPhone: '9876543210',
           customerNotes: 'x'.repeat(501)
@@ -501,7 +571,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
       expectValidationError(
         await addToCart({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           itemId: ops.menuItem.id,
           quantity: 0
         })
@@ -509,7 +579,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
       expectValidationError(
         await addToCart({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           itemId: ops.menuItem.id,
           quantity: MAX_ORDER_ITEM_QUANTITY + 1
         })
@@ -517,7 +587,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
       expectValidationError(
         await updateCartItemQuantity({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           cartItemId: 'cart_item_x',
           quantity: MAX_ORDER_ITEM_QUANTITY + 1
         })
@@ -540,13 +610,13 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
 
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
       const order = await createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Recovered',
         customerPhone: '9333333333'
       })
@@ -573,13 +643,13 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
     await asAnonymous(async () => {
       const cart = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expect(cart?.data ?? null).toBeNull()
 
       const added = await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
@@ -588,7 +658,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
       const jar = await cookies()
       expect(
         jar.get(
-          `${CART_SESSION_COOKIE_NAME}_${ws.restaurant.id}_${ops.table.id}`
+          `${CART_SESSION_COOKIE_NAME}_${ws.restaurant.id}_${ops.table.code}`
         )
       ).toBeUndefined()
     })
@@ -637,7 +707,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
         (
           await getCartItems({
             restaurantId: ws.restaurant.id,
-            tableId: ops.table.id
+            tableCode: ops.table.code
           })
         )?.data ?? null
       ).toBeNull()
@@ -646,7 +716,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
         (
           await addToCart({
             restaurantId: ws.restaurant.id,
-            tableId: ops.table.id,
+            tableCode: ops.table.code,
             itemId: ops.menuItem.id,
             quantity: 1
           })
@@ -656,7 +726,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
       expectServerError(
         await createOrderAction({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           customerName: 'Inactive Table',
           customerPhone: '9876543210'
         })
@@ -674,7 +744,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
     await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
@@ -688,7 +758,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
         (
           await getCartItems({
             restaurantId: ws.restaurant.id,
-            tableId: ops.table.id
+            tableCode: ops.table.code
           })
         )?.data ?? null
       ).toBeNull()
@@ -696,7 +766,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
       expectServerError(
         await createOrderAction({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           customerName: 'Table Closed',
           customerPhone: '9876543210'
         })
@@ -714,7 +784,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
     await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
@@ -726,7 +796,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
 
       const cart = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(cart)
       expect(cart.data!.some(i => i.error)).toBe(true)
@@ -734,7 +804,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
       expectServerError(
         await createOrderAction({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           customerName: 'Draft Item',
           customerPhone: '9876543210'
         }),
@@ -743,7 +813,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
 
       const after = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(after)
       expect(after.data).toEqual([])
@@ -758,7 +828,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
     await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
@@ -770,7 +840,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
 
       const cart = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(cart)
       expect(cart.data!.some(i => i.error)).toBe(true)
@@ -778,7 +848,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
       expectServerError(
         await createOrderAction({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           customerName: 'Archived Item',
           customerPhone: '9876543210'
         }),
@@ -787,7 +857,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
 
       const after = await getCartItems({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(after)
       expect(after.data).toEqual([])
@@ -804,13 +874,13 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
     const orderId = await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
       const order = await createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Review Bounds',
         customerPhone: '9444444444'
       })
@@ -851,13 +921,13 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
     await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
       const order = await createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Cancelled Review',
         customerPhone: '9555555555'
       })
@@ -894,14 +964,14 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
     await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
       expectData(
         await createOrderAction({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           customerName: 'Review Guest',
           customerPhone: '9666666666'
         })
@@ -927,13 +997,13 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
     await asAnonymous(async () => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
       const order = await createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Session End',
         customerPhone: '9666666666'
       })
@@ -941,7 +1011,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
 
       const before = await getRecentGuestOrdersAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(before)
       expect(before.data.some(o => o.id === order.data.id)).toBe(true)
@@ -964,7 +1034,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
 
       const after = await getRecentGuestOrdersAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id
+        tableCode: ops.table.code
       })
       expectData(after)
       expect(after.data).toEqual([])
@@ -982,7 +1052,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
       expectValidationError(
         await addToCart({
           restaurantId: '',
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           itemId: ops.menuItem.id,
           quantity: 1
         })
@@ -990,7 +1060,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
       expectValidationError(
         await addToCart({
           restaurantId: ws.restaurant.id,
-          tableId: '',
+          tableCode: '',
           itemId: ops.menuItem.id,
           quantity: 1
         })
@@ -998,7 +1068,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
       expectValidationError(
         await updateCartItemQuantity({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           cartItemId: 'cart_item_x',
           quantity: -1
         })
@@ -1006,7 +1076,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
       expectValidationError(
         await createOrderAction({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           customerName: '',
           customerPhone: '9876543210'
         })
@@ -1014,7 +1084,7 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
       expectValidationError(
         await createOrderAction({
           restaurantId: ws.restaurant.id,
-          tableId: ops.table.id,
+          tableCode: ops.table.code,
           customerName: 'x'.repeat(256),
           customerPhone: '9876543210'
         })

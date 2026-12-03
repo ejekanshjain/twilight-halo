@@ -17,10 +17,12 @@ import { getOrderByIdAction } from '~/app/(app)/actions/orders'
 import {
   deleteTableAction,
   getTablesAction,
+  regenerateTableCodeAction,
   upsertTableAction
 } from '~/app/(app)/actions/tables'
 import { db } from '~/db'
 import { menuItemsTable, salesOrdersTable } from '~/db/schema'
+import { TABLE_CODE_ALPHABET, TABLE_CODE_LENGTH } from '~/lib/constants'
 import {
   asAnonymous,
   asUser,
@@ -29,6 +31,10 @@ import {
   expectValidationError,
   Fixtures
 } from '../helpers'
+
+const TABLE_CODE_PATTERN = new RegExp(
+  `^[${TABLE_CODE_ALPHABET}]{${TABLE_CODE_LENGTH}}$`
+)
 
 describe('tables', () => {
   const fx = new Fixtures()
@@ -1151,79 +1157,70 @@ describe('tables validation and uniqueness', () => {
     )
   })
 
-  test('slug is derived from the name when omitted', async () => {
+  test('new tables get a random link code that edits keep', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
 
-    const created = await asUser(ws.owner, () =>
-      upsertTableAction({
-        restaurantId: ws.restaurant.id,
-        name: 'Patio North!',
-        capacity: 4,
-        isActive: true
-      })
-    )
-    expectData(created)
-    expect(created.data.slug).toBe('patio-north')
-  })
-
-  test('duplicate slug within a restaurant is rejected', async () => {
-    const ws = await fx.workspace({ plan: 'pro' })
-
-    expectData(
-      await asUser(ws.owner, () =>
+    const create = (name: string) =>
+      asUser(ws.owner, () =>
         upsertTableAction({
           restaurantId: ws.restaurant.id,
-          name: 'Booth 1',
-          slug: 'booth-1',
+          name,
           capacity: 4,
           isActive: true
         })
       )
-    )
+    const first = await create('Patio 1')
+    const second = await create('Patio 2')
+    expectData(first)
+    expectData(second)
+    expect(first.data.code).toMatch(TABLE_CODE_PATTERN)
+    expect(second.data.code).toMatch(TABLE_CODE_PATTERN)
+    expect(first.data.code).not.toBe(second.data.code)
 
-    expectServerError(
-      await asUser(ws.owner, () =>
-        upsertTableAction({
-          restaurantId: ws.restaurant.id,
-          name: 'Booth 1 Copy',
-          slug: 'booth-1',
-          capacity: 2,
-          isActive: true
-        })
-      ),
-      'slug already exists'
+    const renamed = await asUser(ws.owner, () =>
+      upsertTableAction({
+        id: first.data.id,
+        restaurantId: ws.restaurant.id,
+        name: 'Patio North',
+        capacity: 6,
+        isActive: true
+      })
     )
+    expectData(renamed)
+    expect(renamed.data.code).toBe(first.data.code)
   })
 
-  test('emoji-only table name without slug is rejected', async () => {
+  test('owners and admins can give a table a new link code', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
+    const other = await fx.workspace({ plan: 'pro' })
+    const ops = await fx.ops(ws.restaurant)
+    const input = { id: ops.table.id, restaurantId: ws.restaurant.id }
+
+    const byOwner = await asUser(ws.owner, () =>
+      regenerateTableCodeAction(input)
+    )
+    expectData(byOwner)
+    expect(byOwner.data.code).toMatch(TABLE_CODE_PATTERN)
+    expect(byOwner.data.code).not.toBe(ops.table.code)
+
+    const byAdmin = await asUser(ws.admin, () =>
+      regenerateTableCodeAction(input)
+    )
+    expectData(byAdmin)
+    expect(byAdmin.data.code).not.toBe(byOwner.data.code)
 
     expectServerError(
-      await asUser(ws.owner, () =>
-        upsertTableAction({
-          restaurantId: ws.restaurant.id,
-          name: '🍕🍕',
-          capacity: 2,
-          isActive: true
+      await asUser(ws.staff, () => regenerateTableCodeAction(input))
+    )
+    // Another restaurant's owner cannot reach this table, even with its id
+    expectServerError(
+      await asUser(other.owner, () =>
+        regenerateTableCodeAction({
+          id: ops.table.id,
+          restaurantId: other.restaurant.id
         })
       ),
-      'slug'
-    )
-  })
-
-  test('path-like table slug is rejected at validation', async () => {
-    const ws = await fx.workspace({ plan: 'pro' })
-
-    expectValidationError(
-      await asUser(ws.owner, () =>
-        upsertTableAction({
-          restaurantId: ws.restaurant.id,
-          name: 'Patio',
-          slug: '../../admin?x=1 y',
-          capacity: 2,
-          isActive: true
-        })
-      )
+      'not found'
     )
   })
 
@@ -1236,34 +1233,6 @@ describe('tables validation and uniqueness', () => {
           restaurantId: ws.restaurant.id,
           name: 'Huge',
           capacity: 9_999_999_999,
-          isActive: true
-        })
-      )
-    )
-  })
-
-  test('same slug is allowed across restaurants', async () => {
-    const a = await fx.workspace({ plan: 'pro' })
-    const b = await fx.workspace({ plan: 'pro' })
-
-    expectData(
-      await asUser(a.owner, () =>
-        upsertTableAction({
-          restaurantId: a.restaurant.id,
-          name: 'Shared Slug',
-          slug: 'shared-slug',
-          capacity: 2,
-          isActive: true
-        })
-      )
-    )
-    expectData(
-      await asUser(b.owner, () =>
-        upsertTableAction({
-          restaurantId: b.restaurant.id,
-          name: 'Shared Slug',
-          slug: 'shared-slug',
-          capacity: 2,
           isActive: true
         })
       )

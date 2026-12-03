@@ -20,6 +20,8 @@ import {
   uniqueIndex,
   varchar
 } from 'drizzle-orm/pg-core'
+import { TABLE_CODE_LENGTH } from '~/lib/constants'
+import { generateTableCode } from '~/lib/table-code'
 import type { RestaurantTheme } from '~/lib/theme'
 import {
   atLeastCheck,
@@ -699,13 +701,15 @@ export const restaurantTablesTable = pgTable(
       .references(() => restaurantsTable.id, { onDelete: 'cascade' }),
     name: varchar('name').notNull(),
     capacity: integer('capacity'),
-    slug: varchar('slug').notNull(),
+    code: varchar('code', { length: TABLE_CODE_LENGTH })
+      .notNull()
+      .$defaultFn(generateTableCode),
     isActive: commonFieldDefs.isActive,
     ...commonFieldDefs.dates
   },
   table => [
     index().on(table.restaurantId),
-    unique().on(table.restaurantId, table.slug),
+    unique().on(table.restaurantId, table.code),
     check('restaurant_tables_capacity_positive', sql`${table.capacity} > 0`)
   ]
 )

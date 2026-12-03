@@ -625,13 +625,13 @@ describe('reviews', () => {
     const orderId = await asAnonymous(async (): Promise<string> => {
       await addToCart({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         itemId: ops.menuItem.id,
         quantity: 1
       })
       const order = await createOrderAction({
         restaurantId: ws.restaurant.id,
-        tableId: ops.table.id,
+        tableCode: ops.table.code,
         customerName: 'Reviewer',
         customerPhone: '9000000001'
       })

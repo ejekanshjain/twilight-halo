@@ -5,6 +5,7 @@ import {
   MoreHorizontal,
   Plus,
   QrCode,
+  RefreshCw,
   TableProperties,
   Trash2
 } from 'lucide-react'
@@ -41,7 +42,11 @@ import { isManagerRole } from '~/lib/rbac'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { toastIfActionFailed, toastSuccessMessage } from '~/lib/toast-message'
 import { getRestaurantById } from '../../../actions/restaurants'
-import { deleteTableAction, getTablesAction } from '../../../actions/tables'
+import {
+  deleteTableAction,
+  getTablesAction,
+  regenerateTableCodeAction
+} from '../../../actions/tables'
 import { useRestaurantContext } from '../../_components/restaurant-context'
 import { QRCodeDialog } from './_components/qr-code-dialog'
 import { UpsertTableDialog } from './_components/upsert-table-dialog'
@@ -57,7 +62,7 @@ type Table = {
   id: string
   restaurantId: string
   name: string
-  slug: string
+  code: string
   capacity: number | null
   isActive: boolean
   createdAt: Date
@@ -74,6 +79,11 @@ export default function TablesPage() {
     name: string
   } | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [regenerateTarget, setRegenerateTarget] = useState<{
+    id: string
+    name: string
+  } | null>(null)
+  const [isRegenerating, setIsRegenerating] = useState(false)
 
   const [queryState, setQueryState] = useQueryStates({
     page: parseAsInteger.withDefault(1),
@@ -127,6 +137,28 @@ export default function TablesPage() {
     }
   }
 
+  const handleConfirmRegenerate = async () => {
+    if (!regenerateTarget) return
+
+    setIsRegenerating(true)
+    try {
+      const result = await regenerateTableCodeAction({
+        id: regenerateTarget.id,
+        restaurantId
+      })
+
+      if (toastIfActionFailed(result)) return
+
+      toastSuccessMessage(
+        `${regenerateTarget.name} has a new link. Reprint its QR code.`
+      )
+      setRegenerateTarget(null)
+      void refetch()
+    } finally {
+      setIsRegenerating(false)
+    }
+  }
+
   const filters: DataTableFilter[] = [
     {
       id: 'isActive',
@@ -165,12 +197,12 @@ export default function TablesPage() {
       cell: ({ row }) => `${row.original.capacity ?? '-'} persons`
     },
     {
-      accessorKey: 'slug',
-      header: 'Slug',
+      accessorKey: 'code',
+      header: 'Link Code',
       enableSorting: false,
       cell: ({ row }) => (
         <code className="bg-muted rounded px-1.5 py-0.5 text-xs">
-          {row.original.slug}
+          {row.original.code}
         </code>
       )
     },
@@ -228,6 +260,19 @@ export default function TablesPage() {
             </QRCodeDialog>
             {canManage ? (
               <DropdownMenuItem
+                onClick={() =>
+                  setRegenerateTarget({
+                    id: row.original.id,
+                    name: row.original.name
+                  })
+                }
+              >
+                <RefreshCw className="mr-2 h-4 w-4" />
+                Generate New Link
+              </DropdownMenuItem>
+            ) : null}
+            {canManage ? (
+              <DropdownMenuItem
                 className="text-destructive"
                 onClick={() =>
                   setDeleteTarget({
@@ -261,7 +306,7 @@ export default function TablesPage() {
           <UpsertTableDialog restaurantId={restaurantId}>
             <Button size="sm">
               <Plus className="mr-2 h-4 w-4" />
-              Add table
+              Add Table
             </Button>
           </UpsertTableDialog>
         ) : null}
@@ -274,7 +319,7 @@ export default function TablesPage() {
         totalCount={data?.[1]}
         enableSearch
         initialSearch={params.search}
-        searchPlaceholder="Search tables by name or slug…"
+        searchPlaceholder="Search tables by name…"
         manualPagination
         manualSorting
         pageIndex={params.page - 1}
@@ -320,7 +365,41 @@ export default function TablesPage() {
                 disabled={isDeleting}
                 onClick={() => void handleConfirmDelete()}
               >
-                {isDeleting ? 'Deleting…' : 'Delete table'}
+                {isDeleting ? 'Deleting…' : 'Delete Table'}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
+
+      {canManage ? (
+        <AlertDialog
+          open={regenerateTarget !== null}
+          onOpenChange={open => {
+            if (!open && !isRegenerating) setRegenerateTarget(null)
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Generate New Link</AlertDialogTitle>
+              <AlertDialogDescription>
+                <span className="text-foreground font-medium">
+                  {regenerateTarget?.name}
+                </span>{' '}
+                gets a new menu link. The printed QR code stops working at once,
+                including for guests who have the menu open. Print the new QR
+                code before guests sit at this table.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={isRegenerating}>
+                Cancel
+              </AlertDialogCancel>
+              <Button
+                disabled={isRegenerating}
+                onClick={() => void handleConfirmRegenerate()}
+              >
+                {isRegenerating ? 'Generating…' : 'Generate New Link'}
               </Button>
             </AlertDialogFooter>
           </AlertDialogContent>

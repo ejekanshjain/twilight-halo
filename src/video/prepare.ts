@@ -16,6 +16,7 @@ import {
   invoicesTable,
   restaurantsTable,
   restaurantTableSessionsTable,
+  restaurantTablesTable,
   restaurantUsersTable,
   salesOrdersTable
 } from '~/db/schema'
@@ -23,7 +24,7 @@ import { env } from '~/env'
 import { auth } from '~/lib/auth'
 import { generateDemoData } from '~/lib/demo-data/generate'
 import { deleteDemoData } from '~/lib/demo-data/remove'
-import { GUEST, RESTAURANT_SLUG } from './cast'
+import { GUEST, RESTAURANT_SLUG, TABLE_NAME } from './cast'
 
 /**
  * Marks the rows a recording created as sample data, so the sample data
@@ -68,9 +69,18 @@ async function prepare(refreshData: boolean) {
         columns: { userId: true }
       })
     : undefined
-  if (!restaurant || !owner) {
+  const table = restaurant
+    ? await db.query.restaurantTablesTable.findFirst({
+        where: and(
+          eq(restaurantTablesTable.restaurantId, restaurant.id),
+          eq(restaurantTablesTable.name, TABLE_NAME)
+        ),
+        columns: { code: true }
+      })
+    : undefined
+  if (!restaurant || !owner || !table) {
     throw new Error(
-      `No ${RESTAURANT_SLUG} restaurant with an owner exists. Run bun run db:seed first.`
+      `No ${RESTAURANT_SLUG} restaurant with an owner and ${TABLE_NAME} exists. Run bun run db:seed first.`
     )
   }
 
@@ -90,6 +100,7 @@ async function prepare(refreshData: boolean) {
   const signature = await makeSignature(session.token, env.BETTER_AUTH_SECRET)
   return {
     restaurantId: restaurant.id,
+    tableCode: table.code,
     cookie: {
       name: context.authCookies.sessionToken.name,
       value: encodeURIComponent(`${session.token}.${signature}`)
