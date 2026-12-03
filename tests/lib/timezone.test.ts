@@ -95,12 +95,13 @@ describe('daylight saving', () => {
   })
 
   test('a day whose midnight happens twice starts at the first one', () => {
-    // Havana rewinds 01:00 to 00:00 on 1 November, so the hour repeats.
-    const instant = new Date('2026-11-01T12:00:00.000Z')
+    // Havana rewinds 01:00 to 00:00 on 2 November 2025, so the hour repeats.
+    // Cuba skips the change in November 2026, so this uses the year before.
+    const instant = new Date('2025-11-02T12:00:00.000Z')
     const start = startOfDayInTimeZone(instant, 'America/Havana')
 
-    expect(start.toISOString()).toBe('2026-11-01T04:00:00.000Z')
-    expect(localTime(start, 'America/Havana')).toBe('01/11/2026, 00:00')
+    expect(start.toISOString()).toBe('2025-11-02T04:00:00.000Z')
+    expect(localTime(start, 'America/Havana')).toBe('02/11/2025, 00:00')
   })
 
   test('a transition at midnight does not skip the first valid hour', () => {
@@ -138,7 +139,7 @@ describe('daylight saving', () => {
       dayLengthHours(new Date('2026-03-08T12:00:00.000Z'), 'America/Havana')
     ).toBe(23)
     expect(
-      dayLengthHours(new Date('2026-11-01T12:00:00.000Z'), 'America/Havana')
+      dayLengthHours(new Date('2025-11-02T12:00:00.000Z'), 'America/Havana')
     ).toBe(25)
     // Lord Howe shifts by half an hour, not a whole one.
     expect(
