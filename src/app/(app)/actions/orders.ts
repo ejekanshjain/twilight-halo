@@ -57,6 +57,12 @@ const TERMINAL_ORDER_STATUSES: ReadonlySet<OrderStatus> = new Set([
   'cancelled'
 ])
 
+/**
+ * Guest cookie values stored on an order. Anyone holding them can act as that
+ * guest on the public menu, so no dashboard or AI tool read returns them.
+ */
+const withoutGuestCookies = { guestSessionId: false, cartId: false } as const
+
 async function assertNotActivelyInvoiced(
   orderId: string,
   orderNumber?: string
@@ -183,6 +189,7 @@ export const getOrdersAction = authActionClient
       const [orders, total] = await Promise.all([
         db.query.salesOrdersTable.findMany({
           where,
+          columns: withoutGuestCookies,
           with: {
             table: {
               columns: {
@@ -314,6 +321,7 @@ export const getOrderByIdAction = authActionClient
             eq(salesOrdersTable.id, orderId),
             eq(salesOrdersTable.restaurantId, restaurantId)
           ),
+          columns: withoutGuestCookies,
           with: {
             table: { columns: { name: true } },
             review: {

@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { eq } from 'drizzle-orm'
 import { cookies } from 'next/headers'
+import { getLiveSessionAction } from '~/app/(app)/actions/live-sessions'
 import {
   getOrderByIdAction,
+  getOrdersAction,
   updateOrderStatusAction
 } from '~/app/(app)/actions/orders'
 import { regenerateTableCodeAction } from '~/app/(app)/actions/tables'
@@ -357,6 +359,57 @@ describe('public menu security (IDOR, leakage, tampering)', () => {
       expect(detail.data.items[0]!.menuItemId).toBe(t2.menuItem.id)
       expect(Number(detail.data.total)).toBe(10)
     })
+  })
+
+  test('staff reads leave out the ids that identify a guest browser', async () => {
+    const ws = await fx.workspace({
+      plan: 'pro',
+      restaurant: { enableOrdering: true }
+    })
+    const ops = await fx.ops(ws.restaurant)
+    const restaurantId = ws.restaurant.id
+
+    const { orderId, guestId, cartId } = await asAnonymous(async () => {
+      await addToCart({
+        restaurantId,
+        tableCode: ops.table.code,
+        itemId: ops.menuItem.id,
+        quantity: 1
+      })
+      const order = await createOrderAction({
+        restaurantId,
+        tableCode: ops.table.code,
+        customerName: 'Asha Rao',
+        customerPhone: '9876543210'
+      })
+      expectData(order)
+      const jar = await cookies()
+      return {
+        orderId: order.data.id,
+        guestId: jar.get(GUEST_SESSION_COOKIE_NAME)!.value,
+        cartId: jar.get(
+          `${CART_SESSION_COOKIE_NAME}_${restaurantId}_${ops.table.code}`
+        )!.value
+      }
+    })
+
+    const reads = await asUser(ws.staff, async () => ({
+      list: await getOrdersAction({ restaurantId, page: 1, limit: 10 }),
+      detail: await getOrderByIdAction({ restaurantId, orderId }),
+      session: await getLiveSessionAction({
+        restaurantId,
+        sessionId: ops.session.id
+      })
+    }))
+
+    expectData(reads.list)
+    expect(reads.list.data[0].map(order => order.id)).toEqual([orderId])
+    for (const read of Object.values(reads)) {
+      expectData<unknown>(read)
+      const payload = JSON.stringify(read.data)
+      expect(payload).not.toContain(guestId)
+      expect(payload).not.toContain(cartId)
+    }
   })
 
   test('guest cannot read or review another guest session orders', async () => {

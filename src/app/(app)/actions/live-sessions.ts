@@ -179,6 +179,8 @@ export const getLiveSessionAction = authActionClient
             eq(restaurantTableSessionsTable.id, sessionId),
             eq(restaurantTableSessionsTable.restaurantId, restaurantId)
           ),
+          // A guest cookie value: whoever holds it can act as that guest.
+          columns: { guestSessionId: false },
           with: {
             table: true
           }
