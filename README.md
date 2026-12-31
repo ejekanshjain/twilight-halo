@@ -139,6 +139,19 @@ The app sends its emails as background jobs. `WORKFLOW_TARGET_WORLD` stores thos
 
 Block `/.well-known/workflow/v1/flow` at your reverse proxy for HTTP and HTTPS. The app calls it from inside the container, so the block doesn't affect your emails. Return `403` or `404` for that exact path, and leave the rest of `/.well-known/` open: HTTPS certificates and AI tool sign-in use it.
 
+If your domain is proxied through Cloudflare, you can add the block there:
+
+1. Go to **Security > Security rules** and create a custom rule.
+2. Select **Edit expression** and paste the expression below.
+3. Set the action to **Block** and deploy the rule.
+4. Leave **Normalize incoming URLs** on, so encoded spellings of the path match the rule. Cloudflare turns it on by default, under **Rules > Settings > URL Normalization**.
+
+```text
+http.request.uri.path contains "/.well-known/workflow/v1/flow"
+```
+
+The rule covers only traffic that passes through Cloudflare. In your server's firewall, allow ports `80` and `443` only from [Cloudflare's IP ranges](https://www.cloudflare.com/ips/).
+
 ### 4. Deploy and check
 
 Point your proxy at port `3000`, and don't publish that port on the server: direct traffic skips the block. Deploy from Git or a clean clone, because the build copies files such as `.env.local` into the image. The container creates the job tables, then starts the app.
