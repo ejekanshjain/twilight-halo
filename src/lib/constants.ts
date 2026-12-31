@@ -383,3 +383,8 @@ export const ANALYTICS_EVENTS = {
   videoStart: 'video_start',
   generateLead: 'generate_lead'
 } as const
+
+/** Social sign-in options, in the order the sign-in page shows them */
+export const SOCIAL_PROVIDERS = ['google', 'github'] as const
+
+export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number]

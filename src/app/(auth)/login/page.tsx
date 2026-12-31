@@ -3,7 +3,7 @@
  *
  * Authentication entry point supporting multiple sign-in methods:
  * - Email with magic link (passwordless)
- * - OAuth (Google, GitHub)
+ * - OAuth (Google, GitHub), each shown only when its credentials are set
  *
  * **Behavior:**
  * - Redirects to /admin for admin users
@@ -29,6 +29,7 @@ import { Separator } from '~/components/ui/separator'
 import { getAuthSession } from '~/lib/auth'
 import { sanitizeCallbackUrl } from '~/lib/callback-url'
 import { authorizeResumePath, verifiedOAuthQuery } from '~/lib/mcp/signed-query'
+import { enabledSocialProviders } from '~/lib/social-providers'
 import { EmailLoginForm } from './email-login-form'
 import { SocialLoginButtons } from './social-login-buttons'
 
@@ -59,6 +60,8 @@ export default async function LoginPage({
     return redirect(callbackUrl ?? '/app')
   }
 
+  const hasSocialLogin = enabledSocialProviders.length > 0
+
   return (
     <div className="flex min-h-screen items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
       <Card className="w-full max-w-md">
@@ -77,24 +80,34 @@ export default async function LoginPage({
           <div className="border-muted-foreground/50 bg-muted/50 rounded-lg border border-dashed p-4">
             <p className="text-muted-foreground text-sm">
               <strong>New to our site?</strong> No need to create a separate
-              account. Use either option below to sign up and log in.
+              account.{' '}
+              {hasSocialLogin
+                ? 'Use any option below to sign up and log in.'
+                : 'Enter your email below to sign up and log in.'}
             </p>
           </div>
 
           <EmailLoginForm callbackUrl={callbackUrl} />
 
-          <div className="relative">
-            <div className="absolute inset-0 flex items-center">
-              <span className="w-full border-t" />
-            </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-background text-muted-foreground px-2">
-                Or continue with
-              </span>
-            </div>
-          </div>
+          {hasSocialLogin && (
+            <>
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <span className="w-full border-t" />
+                </div>
+                <div className="relative flex justify-center text-xs uppercase">
+                  <span className="bg-background text-muted-foreground px-2">
+                    Or continue with
+                  </span>
+                </div>
+              </div>
 
-          <SocialLoginButtons callbackUrl={callbackUrl} />
+              <SocialLoginButtons
+                providers={enabledSocialProviders}
+                callbackUrl={callbackUrl}
+              />
+            </>
+          )}
         </CardContent>
         <CardFooter className="flex flex-col space-y-4">
           <Separator className="my-2" />

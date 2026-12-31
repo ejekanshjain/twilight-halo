@@ -47,7 +47,7 @@ Install these prerequisites:
 
 - [Bun](https://bun.sh/)
 - [PostgreSQL](https://www.postgresql.org/) with an empty local database, such as [Postgres.app](https://postgresapp.com/) on macOS
-- OAuth credentials for GitHub and Google
+- OAuth credentials for GitHub and Google (optional)
 - SMTP credentials and a Google Generative AI API key
 
 Then prepare the application:
@@ -110,8 +110,8 @@ Add these to the container in your hosting dashboard:
 | `DATABASE_URL`                                       | Your PostgreSQL connection string                                 |
 | `BETTER_AUTH_URL`                                    | Your public address, such as `https://menu.example.com`           |
 | `BETTER_AUTH_SECRET`                                 | A random value from `openssl rand -base64 32`                     |
-| `BETTER_AUTH_GITHUB_ID`, `BETTER_AUTH_GITHUB_SECRET` | GitHub OAuth app credentials                                      |
-| `BETTER_AUTH_GOOGLE_ID`, `BETTER_AUTH_GOOGLE_SECRET` | Google OAuth client credentials                                   |
+| `BETTER_AUTH_GITHUB_ID`, `BETTER_AUTH_GITHUB_SECRET` | Optional. GitHub OAuth app credentials                            |
+| `BETTER_AUTH_GOOGLE_ID`, `BETTER_AUTH_GOOGLE_SECRET` | Optional. Google OAuth client credentials                         |
 | `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT`             | SMTP server                                                       |
 | `EMAIL_SERVER_USER`, `EMAIL_SERVER_PASSWORD`         | SMTP login                                                        |
 | `EMAIL_FROM`                                         | The address your emails come from                                 |
@@ -124,7 +124,9 @@ Add these to the container in your hosting dashboard:
 
 The build writes `APP_ENV`, `BETTER_AUTH_URL`, `R2_PUBLIC_URL`, and `GA_MEASUREMENT_ID` into prebuilt pages. Make these four available at build time too, and rebuild after you change one.
 
-Register these OAuth callback addresses with GitHub and Google:
+The sign-in page shows GitHub or Google only when you set both its ID and secret. Without them, people sign in by email.
+
+Register the callback address of each one you use:
 
 ```text
 https://your_domain_here/api/auth/callback/github

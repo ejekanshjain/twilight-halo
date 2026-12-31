@@ -27,12 +27,12 @@ import {
   usersTable,
   verificationsTable
 } from '~/db/schema'
-import { env } from '~/env'
 import { ac, adminRoles, roles } from './auth-permissions'
 import { MCP_CONSENT_PATH, MCP_READ_SCOPE } from './constants'
 import { sendMagicLinkEmail, sendWelcomeEmail } from './email-service'
 import { mcpServerUrl } from './mcp/url'
 import { siteConfig } from './siteConfig'
+import { socialProviders } from './social-providers'
 
 // Steps of an AI tool's connection flow that can issue it a sign-in code.
 const OAUTH_FLOW_PATHS = new Set([
@@ -45,7 +45,7 @@ const OAUTH_FLOW_PATHS = new Set([
  * Better Auth configuration for authentication and authorization
  *
  * Features:
- * - OAuth (GitHub, Google)
+ * - OAuth (GitHub, Google), each on only when its credentials are set
  * - Magic link email authentication
  * - Admin role management
  * - OAuth sign-in for AI tools that read restaurant data over MCP
@@ -93,18 +93,7 @@ export const auth = betterAuth({
       enabled: true
     }
   },
-  socialProviders: {
-    github: {
-      prompt: 'select_account',
-      clientId: env.BETTER_AUTH_GITHUB_ID,
-      clientSecret: env.BETTER_AUTH_GITHUB_SECRET
-    },
-    google: {
-      prompt: 'select_account',
-      clientId: env.BETTER_AUTH_GOOGLE_ID,
-      clientSecret: env.BETTER_AUTH_GOOGLE_SECRET
-    }
-  },
+  socialProviders,
   databaseHooks: {
     user: {
       create: {
