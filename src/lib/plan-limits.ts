@@ -225,12 +225,15 @@ export async function assertMenuCategoriesQuota(
   }
 }
 
-export async function assertStaffQuota(restaurantId: string, adding = 1) {
+const assertStaffSeatFree = async (
+  restaurantId: string,
+  getUsedSeats: (restaurantId: string) => Promise<number>
+) => {
   const plan = await getRestaurantPlanCached(restaurantId)
   planRequired(plan)
   if (plan.maxStaffUsers < 0) return
-  const current = await getStaffSeatUsage(restaurantId)
-  if (current + adding > plan.maxStaffUsers) {
+  const used = await getUsedSeats(restaurantId)
+  if (used + 1 > plan.maxStaffUsers) {
     throw new AppError(
       AppErrorCode.QUOTA_EXCEEDED,
       quotaExceededMessage(plan, plan.maxStaffUsers, 'staff users'),
@@ -238,6 +241,17 @@ export async function assertStaffQuota(restaurantId: string, adding = 1) {
     )
   }
 }
+
+/** Call before inviting: pending invitations reserve seats. */
+export const assertStaffQuota = (restaurantId: string) =>
+  assertStaffSeatFree(restaurantId, getStaffSeatUsage)
+
+/**
+ * Call before accepting an invitation. Counts joined staff only, because the
+ * invitation already reserved the seat it is about to fill.
+ */
+export const assertCanJoinStaff = (restaurantId: string) =>
+  assertStaffSeatFree(restaurantId, getStaffCount)
 
 export async function assertOrderQuota(restaurantId: string, adding = 1) {
   const plan = await getRestaurantPlanCached(restaurantId)

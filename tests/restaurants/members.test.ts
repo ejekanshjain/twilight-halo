@@ -1111,6 +1111,62 @@ describe('members', () => {
     }
   })
 
+  test('accepting an invitation fills the last staff seat', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    // admin+staff already use 2, so one seat is left for the invitee
+    await fx.updatePlan(ws.plan.id, { maxStaffUsers: 3 })
+    const invitee = (await fx.workspace()).owner
+
+    const invited = await asUser(ws.owner, () =>
+      inviteMemberAction({
+        restaurantId: ws.restaurant.id,
+        email: invitee.email,
+        role: 'staff'
+      })
+    )
+    expectData(invited)
+
+    const invitation = await db.query.restaurantInvitationsTable.findFirst({
+      where: eq(restaurantInvitationsTable.email, invitee.email)
+    })
+    const accepted = await asUser(invitee, () =>
+      acceptInvitationAction({ token: invitation!.token })
+    )
+    expectData(accepted)
+  })
+
+  test('after a downgrade, pending invitations fill the free seats and no more', async () => {
+    const ws = await fx.workspace({ plan: 'pro' })
+    const first = (await fx.workspace()).owner
+    const second = (await fx.workspace()).owner
+
+    for (const invitee of [first, second]) {
+      expectData(
+        await asUser(ws.owner, () =>
+          inviteMemberAction({
+            restaurantId: ws.restaurant.id,
+            email: invitee.email,
+            role: 'staff'
+          })
+        )
+      )
+    }
+    // admin+staff use 2, so the new limit leaves one seat for two invitations
+    await fx.updatePlan(ws.plan.id, { maxStaffUsers: 3 })
+
+    const accept = async (invitee: typeof first) => {
+      const invitation = await db.query.restaurantInvitationsTable.findFirst({
+        where: eq(restaurantInvitationsTable.email, invitee.email)
+      })
+      return asUser(invitee, () =>
+        acceptInvitationAction({ token: invitation!.token })
+      )
+    }
+
+    expectData(await accept(first))
+    expectServerError(await accept(second), 'staff users')
+  })
+
   test('accept fails when staff quota is full after invite was created', async () => {
     const ws = await fx.workspace({ plan: 'pro' })
     const inviteeWs = await fx.workspace({ plan: 'pro' })

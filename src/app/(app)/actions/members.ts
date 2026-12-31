@@ -39,7 +39,7 @@ import {
   claimRestaurantInvitationSlot,
   claimUserInvitationSlot
 } from '~/lib/invitation-limits'
-import { assertStaffQuota } from '~/lib/plan-limits'
+import { assertCanJoinStaff, assertStaffQuota } from '~/lib/plan-limits'
 import {
   assertCanManageRestaurant,
   assertMember
@@ -873,7 +873,7 @@ export const acceptInvitationAction = authActionClient
           )
         }
 
-        await assertStaffQuota(invitation.restaurantId)
+        await assertCanJoinStaff(invitation.restaurantId)
 
         const result = await db.transaction(async tx => {
           const existing = await tx.query.restaurantUsersTable.findFirst({
