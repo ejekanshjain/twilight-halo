@@ -121,7 +121,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             Preference cookies and browser storage that remember your light or
-            dark mode and sidebar layout.
+            dark mode, sidebar layout, and keyboard shortcut choice.
           </li>
           <li>
             A consent cookie that remembers your analytics choice for{' '}

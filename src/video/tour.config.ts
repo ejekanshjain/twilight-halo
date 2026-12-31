@@ -337,13 +337,11 @@ export default {
         await d.tidy('desk')
         await sleep(800)
         await d.tap('desk', { text: 'Record Payment' }, 800)
-        await d.waitIn('desk', ready('Save payment'))
+        await d.waitIn('desk', ready('Save Payment'))
         await sleep(600)
-        await d.tap('desk', { selector: '#pay-method' }, 600)
-        await sleep(300)
-        await d.tap('desk', { text: 'Card', selector: '[role=option]' }, 500)
+        await d.tap('desk', { text: 'Card', selector: 'label' }, 500)
         await sleep(400)
-        await d.tap('desk', { text: 'Save payment', selector: 'button' }, 700)
+        await d.tap('desk', { text: 'Save Payment', selector: 'button' }, 700)
         await sleep(1200)
       }
     },

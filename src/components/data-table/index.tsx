@@ -14,6 +14,7 @@
 'use client'
 
 import {
+  type Cell,
   type ColumnVisibilityState,
   type RowData,
   type SortingState,
@@ -43,6 +44,12 @@ import React, {
   useRef,
   useState
 } from 'react'
+import {
+  focusFirstArrowItem,
+  useArrowKeys,
+  useShortcut
+} from '~/components/keyboard'
+import { useHasKeyboard } from '~/components/keyboard-context'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import {
@@ -87,6 +94,7 @@ import {
   TooltipTrigger
 } from '~/components/ui/tooltip'
 import { cn } from '~/lib/cn'
+import { isComposing, isOverlayOpen } from '~/lib/keyboard-events'
 import { useSafeActionQuery } from '~/lib/safe-action-client'
 import { Skeleton } from '../ui/skeleton'
 import { SortOrderEnum } from './enum'
@@ -301,6 +309,20 @@ const AsyncFilterSubContent = memo(function AsyncFilterSubContent({
 })
 
 /**
+ * Draws one cell. `FlexRender` treats an inline `cell` function as a new
+ * component on every render, which rebuilds the cell and drops keyboard focus
+ * and open menus. Calling it from a stable component keeps them.
+ */
+function CellContent<TData extends RowData>({
+  cell
+}: {
+  cell: Cell<typeof dataTableFeatures, TData, unknown>
+}) {
+  const content = cell.column.columnDef.cell
+  return typeof content === 'function' ? content(cell.getContext()) : content
+}
+
+/**
  * Generic DataTable component with toolbar, filters, sorting and pagination.
  *
  * @template TData  Row data shape
@@ -333,6 +355,8 @@ export function DataTable<TData extends RowData>({
   /** Cache for async filter labels so pills display correctly after data refetch. */
   const [labelCache, setLabelCache] = useState<Record<string, string>>({})
   const searchInputId = useId()
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const tableBodyRef = useRef<HTMLTableSectionElement>(null)
   /**
    * Last positive totalCount. Used while loading so a transient 0 does not
    * collapse the pagination footer (e.g. "Page 1 of 1" mid-refetch).
@@ -396,6 +420,9 @@ export function DataTable<TData extends RowData>({
     features: dataTableFeatures,
     data,
     columns,
+    // Tie each row to its record, so a menu or window opened from a row stays
+    // with that record when a refetch reorders the list.
+    getRowId: (row, index) => (row as { id?: string }).id ?? String(index),
     manualPagination,
     manualSorting,
     ...(manualPagination && {
@@ -518,8 +545,38 @@ export function DataTable<TData extends RowData>({
     [activeFilters, buildParams, onParamsChange]
   )
 
+  const hasKeyboard = useHasKeyboard()
+  useShortcut('/', () => searchInputRef.current?.focus(), enableSearch)
+  // The rows on screen when an arrow key changed the page. Once the new page
+  // replaces them, its first row is selected, so the arrows carry on.
+  const pagedFrom = useRef<{ data: TData[]; pageIndex: number } | null>(null)
+  useArrowKeys(tableBodyRef, step => {
+    const canStep =
+      step === 1 ? table.getCanNextPage() : table.getCanPreviousPage()
+    if (!canStep) return
+    pagedFrom.current = { data, pageIndex: pagination.pageIndex }
+    if (step === 1) table.nextPage()
+    else table.previousPage()
+  })
+  useEffect(() => {
+    const from = pagedFrom.current
+    if (!from) return
+    // The page change did not go through, so stay where you are.
+    if (pagination.pageIndex === from.pageIndex) {
+      pagedFrom.current = null
+      return
+    }
+    const isWaiting = isLoading || data === from.data
+    if (manualPagination && isWaiting) return
+    pagedFrom.current = null
+    const focused = document.activeElement
+    const isFree =
+      focused === document.body || !!tableBodyRef.current?.contains(focused)
+    if (isFree && !isOverlayOpen()) focusFirstArrowItem(tableBodyRef.current)
+  }, [data, isLoading, manualPagination, pagination.pageIndex])
+
   return (
-    <div className="space-y-4">
+    <div data-arrow-list className="space-y-4">
       {/* ── Toolbar: search, filter dropdown, column visibility toggle ── */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-1 items-center gap-2">
@@ -534,6 +591,7 @@ export function DataTable<TData extends RowData>({
               </label>
               <Input
                 id={searchInputId}
+                ref={searchInputRef}
                 type="search"
                 placeholder={searchPlaceholder}
                 value={searchValue}
@@ -541,6 +599,13 @@ export function DataTable<TData extends RowData>({
                   setSearchValue(event.target.value)
                   // Reset to first page when search query changes
                   setPagination(prev => ({ ...prev, pageIndex: 0 }))
+                }}
+                onKeyDown={event => {
+                  if (!hasKeyboard || event.key !== 'ArrowDown') return
+                  // An input method uses the arrows to pick characters.
+                  if (isComposing(event.nativeEvent)) return
+                  event.preventDefault()
+                  focusFirstArrowItem(tableBodyRef.current)
                 }}
                 className="pl-8"
                 aria-label={searchPlaceholder}
@@ -826,13 +891,20 @@ export function DataTable<TData extends RowData>({
               </TableRow>
             ))}
           </TableHeader>
-          <TableBody>
+          <TableBody ref={tableBodyRef}>
             {table.getRowModel().rows.length ? (
               table.getRowModel().rows.map(row => (
-                <TableRow key={row.id}>
+                <TableRow
+                  key={row.id}
+                  data-arrow-item
+                  className={cn(
+                    hasKeyboard &&
+                      'has-focus-visible:bg-muted scroll-mt-20 scroll-mb-6'
+                  )}
+                >
                   {row.getVisibleCells().map(cell => (
                     <TableCell key={cell.id}>
-                      <table.FlexRender cell={cell} />
+                      <CellContent cell={cell} />
                     </TableCell>
                   ))}
                 </TableRow>

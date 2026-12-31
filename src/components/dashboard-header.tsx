@@ -1,6 +1,7 @@
 'use client'
 
 import { ReactNode } from 'react'
+import { Kbd } from '~/components/ui/kbd'
 import { Separator } from '~/components/ui/separator'
 import { SidebarTrigger } from '~/components/ui/sidebar'
 import {
@@ -40,10 +41,7 @@ export function DashboardHeader({
           <SidebarTrigger className="-ml-1 hidden sm:inline-flex" />
         </TooltipTrigger>
         <TooltipContent side="right">
-          Toggle Sidebar{' '}
-          <kbd className="bg-muted text-muted-foreground pointer-events-none inline-flex h-5 items-center gap-1 rounded border px-1.5 font-mono text-[10px] font-medium opacity-100 select-none">
-            <span className="text-xs">⌘</span>B
-          </kbd>
+          Toggle Sidebar <Kbd>mod</Kbd> <Kbd>B</Kbd>
         </TooltipContent>
       </Tooltip>
       <SidebarTrigger className="-ml-1 sm:hidden" />

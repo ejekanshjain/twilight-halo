@@ -18,26 +18,8 @@
 
 import { ThemeProvider as NextThemesProvider, useTheme } from 'next-themes'
 import { FC, useEffect } from 'react'
-
-/**
- * Determines if the target element is a text input field.
- * Used to avoid triggering theme hotkey when typing in inputs.
- *
- * @param target - DOM event target to check
- * @returns true if target is a contenteditable, input, textarea, or select element
- */
-function isTypingTarget(target: EventTarget | null) {
-  if (!(target instanceof HTMLElement)) {
-    return false
-  }
-
-  return (
-    target.isContentEditable ||
-    target.tagName === 'INPUT' ||
-    target.tagName === 'TEXTAREA' ||
-    target.tagName === 'SELECT'
-  )
-}
+import { areShortcutsEnabled } from '~/hooks/use-shortcuts-enabled'
+import { isTypingTarget } from '~/lib/keyboard-events'
 
 /**
  * Theme Hotkey Component
@@ -48,6 +30,7 @@ function isTypingTarget(target: EventTarget | null) {
  * **Behavior:**
  * - Press 'D' anywhere to toggle light ↔ dark
  * - No effect if typing in input, textarea, or contenteditable element
+ * - No effect after someone turns single-key shortcuts off
  * - Requires modifier keys (Ctrl, Cmd, Alt) to NOT be pressed
  *
  * @returns {null} Does not render any elements
@@ -73,7 +56,7 @@ function ThemeHotkey() {
         return
       }
 
-      if (isTypingTarget(event.target)) {
+      if (isTypingTarget(event.target) || !areShortcutsEnabled()) {
         return
       }
 

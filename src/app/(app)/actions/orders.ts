@@ -16,6 +16,7 @@ import { SortOrderEnum } from '~/components/data-table/enum'
 import { db, type DbTx } from '~/db'
 import {
   invoiceOrdersTable,
+  restaurantTableSessionsTable,
   salesOrderChargesTable,
   salesOrderItemsTable,
   salesOrderSourceEnum,
@@ -43,6 +44,10 @@ import {
   assertMember
 } from '~/lib/restaurant-access'
 import { authActionClient, withWideEvent } from '~/lib/safe-action'
+import {
+  PREVIOUS_ORDER_STATUS,
+  REVERTIBLE_ORDER_STATUSES
+} from '~/lib/sales-order-status'
 import { likeContains } from '~/lib/search'
 import { optionalStringValidation, stringValidation } from '~/lib/validations'
 
@@ -50,7 +55,8 @@ type OrderStatus = (typeof salesOrderStatusEnum.enumValues)[number]
 
 /**
  * Terminal order statuses. Once an order reaches one of these, it can no
- * longer be edited or transitioned to another status.
+ * longer be edited or moved forward. Only `revertOrderStatusAction` reopens a
+ * completed order; nothing reopens a cancelled one.
  */
 const TERMINAL_ORDER_STATUSES: ReadonlySet<OrderStatus> = new Set([
   'completed',
@@ -65,9 +71,10 @@ const withoutGuestCookies = { guestSessionId: false, cartId: false } as const
 
 async function assertNotActivelyInvoiced(
   orderId: string,
-  orderNumber?: string
+  orderNumber?: string,
+  client: typeof db | DbTx = db
 ) {
-  const active = await db.query.invoiceOrdersTable.findFirst({
+  const active = await client.query.invoiceOrdersTable.findFirst({
     where: and(
       eq(invoiceOrdersTable.salesOrderId, orderId),
       isNull(invoiceOrdersTable.releasedAt)
@@ -200,7 +207,12 @@ export const getOrdersAction = authActionClient
               with: withOrderedOrderItemRows,
               orderBy: orderedOrderItems
             },
-            charges: withOrderedOrderCharges
+            charges: withOrderedOrderCharges,
+            // At most one row: the active invoice that locks the order.
+            invoiceOrders: {
+              columns: { invoiceId: true },
+              where: isNull(invoiceOrdersTable.releasedAt)
+            }
           },
           limit,
           offset: (page - 1) * limit,
@@ -247,8 +259,9 @@ export const updateOrderStatusAction = authActionClient
           throw new AppError(AppErrorCode.NOT_FOUND, 'Order not found.')
         }
 
+        // Someone else already made this move, so it is not the caller's to undo.
         if (order.status === status) {
-          return { success: true }
+          return { success: true, changed: false }
         }
 
         if (TERMINAL_ORDER_STATUSES.has(order.status)) {
@@ -298,7 +311,93 @@ export const updateOrderStatusAction = authActionClient
           )
         }
 
-        return { success: true }
+        return { success: true, changed: true }
+      }
+    )
+  )
+
+/**
+ * Undoes the last status step of an order that is not on an active invoice.
+ * `from` is the status the caller saw, so a stale screen cannot step an order
+ * back twice.
+ */
+export const revertOrderStatusAction = authActionClient
+  .inputSchema(
+    z.object({
+      orderId: stringValidation,
+      restaurantId: stringValidation,
+      from: z.enum(REVERTIBLE_ORDER_STATUSES)
+    })
+  )
+  .action(
+    withWideEvent(
+      'revertOrderStatusAction',
+      async ({
+        parsedInput: { orderId, restaurantId, from },
+        ctx: { user }
+      }) => {
+        await assertCanOperateRestaurant(restaurantId, user.id)
+
+        return db.transaction(async tx => {
+          const ownOrder = and(
+            eq(salesOrdersTable.id, orderId),
+            eq(salesOrdersTable.restaurantId, restaurantId)
+          )
+
+          // Lock the session before the order, the same order closing a
+          // session uses, so neither can slip past the other's check.
+          const [session] = await tx
+            .select({ endedAt: restaurantTableSessionsTable.endedAt })
+            .from(restaurantTableSessionsTable)
+            .where(
+              inArray(
+                restaurantTableSessionsTable.id,
+                tx
+                  .select({ id: salesOrdersTable.sessionId })
+                  .from(salesOrdersTable)
+                  .where(ownOrder)
+              )
+            )
+            .for('update')
+
+          const [order] = await tx
+            .select({
+              status: salesOrdersTable.status,
+              orderNumber: salesOrdersTable.orderNumber
+            })
+            .from(salesOrdersTable)
+            .where(ownOrder)
+            .for('update')
+
+          if (!session || !order) {
+            throw new AppError(AppErrorCode.NOT_FOUND, 'Order not found.')
+          }
+
+          if (order.status !== from) {
+            throw new AppError(
+              AppErrorCode.BAD_REQUEST,
+              `Order #${order.orderNumber} is now ${order.status}, so it did not move back.`
+            )
+          }
+
+          await assertNotActivelyInvoiced(orderId, order.orderNumber, tx)
+
+          // A closed session has no active orders, so its orders stay final.
+          if (session.endedAt) {
+            throw new AppError(
+              AppErrorCode.BAD_REQUEST,
+              `The table session for order #${order.orderNumber} is closed, so its status can no longer change.`
+            )
+          }
+
+          const status = PREVIOUS_ORDER_STATUS[from]
+          await tx
+            .update(salesOrdersTable)
+            .set({ status, updatedAt: new Date() })
+            .where(ownOrder)
+
+          return { status }
+        })
       }
     )
   )
@@ -324,6 +423,7 @@ export const getOrderByIdAction = authActionClient
           columns: withoutGuestCookies,
           with: {
             table: { columns: { name: true } },
+            session: { columns: { endedAt: true } },
             review: {
               columns: { rating: true, comment: true, createdAt: true }
             },

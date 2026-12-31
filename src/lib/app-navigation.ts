@@ -32,16 +32,19 @@ export function getAppNavigation(
         {
           title: 'Dashboard',
           url: `/app/${restaurantId}/dashboard`,
+          shortcut: 'd',
           icon: Home
         },
         {
           title: 'Live Sessions',
           url: `/app/${restaurantId}/live-sessions`,
+          shortcut: 's',
           icon: Activity
         },
         {
           title: 'Live Orders',
           url: `/app/${restaurantId}/orders/live`,
+          shortcut: 'l',
           icon: Zap,
           exact: true
         }
@@ -58,6 +61,7 @@ export function getAppNavigation(
         {
           title: 'Menu',
           url: `/app/${restaurantId}/menu`,
+          shortcut: 'm',
           icon: UtensilsCrossed
         }
       ]
@@ -68,16 +72,19 @@ export function getAppNavigation(
         {
           title: 'Tables',
           url: `/app/${restaurantId}/tables`,
+          shortcut: 't',
           icon: TableProperties
         },
         {
           title: 'Orders',
           url: `/app/${restaurantId}/orders`,
+          shortcut: 'o',
           icon: ShoppingBag
         },
         {
           title: 'Invoices',
           url: `/app/${restaurantId}/invoices`,
+          shortcut: 'i',
           icon: FileText
         },
         ...(canManage
@@ -90,6 +97,7 @@ export function getAppNavigation(
               {
                 title: 'Reports',
                 url: `/app/${restaurantId}/reports`,
+                shortcut: 'r',
                 icon: BarChart3
               }
             ]

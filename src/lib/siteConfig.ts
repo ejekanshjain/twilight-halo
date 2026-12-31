@@ -350,6 +350,6 @@ export const siteConfig = {
     settings: 'Cookie Settings'
   },
   legal: {
-    lastUpdated: 'December 2, 2026'
+    lastUpdated: 'January 1, 2027'
   }
 }

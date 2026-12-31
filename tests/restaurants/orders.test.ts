@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 import { eq } from 'drizzle-orm'
 import {
+  closeTableSessionWithInvoiceAction,
   createInvoiceFromOrdersAction,
   voidInvoiceAction
 } from '~/app/(app)/actions/invoices'
@@ -11,6 +12,7 @@ import {
 import {
   getOrderByIdAction,
   getOrdersAction,
+  revertOrderStatusAction,
   updateOrderItemsAction,
   updateOrderStatusAction
 } from '~/app/(app)/actions/orders'
@@ -95,6 +97,205 @@ describe('orders', () => {
       })
     )
     expectServerError(back, 'already completed')
+  })
+
+  describe('undoing a status change', () => {
+    /** One order in an open session, plus a shorthand that undoes a step. */
+    async function setup(
+      status: 'pending' | 'preparing' | 'ready' | 'completed' | 'cancelled'
+    ) {
+      const ws = await fx.workspace({ plan: 'pro' })
+      const ops = await fx.ops(ws.restaurant)
+      const order = await fx.seedOrder(ws.restaurant, {
+        menuItem: ops.menuItem,
+        tableId: ops.table.id,
+        sessionId: ops.session.id,
+        status
+      })
+      const revert = (
+        from: 'preparing' | 'ready' | 'completed',
+        user = ws.staff
+      ) =>
+        asUser(user, () =>
+          revertOrderStatusAction({
+            orderId: order.id,
+            restaurantId: ws.restaurant.id,
+            from
+          })
+        )
+      const currentStatus = async () => {
+        const [row] = await db
+          .select({ status: salesOrdersTable.status })
+          .from(salesOrdersTable)
+          .where(eq(salesOrdersTable.id, order.id))
+        return row?.status
+      }
+      return { ws, ops, order, revert, currentStatus }
+    }
+
+    test('steps back one status at a time, down to pending', async () => {
+      const { revert, currentStatus } = await setup('completed')
+
+      expectData(await revert('completed'))
+      expect(await currentStatus()).toBe('ready')
+      expectData(await revert('ready'))
+      expect(await currentStatus()).toBe('preparing')
+      expectData(await revert('preparing'))
+      expect(await currentStatus()).toBe('pending')
+    })
+
+    test('an order moves forward again after a step back', async () => {
+      const { ws, order, revert, currentStatus } = await setup('completed')
+      expectData(await revert('completed'))
+
+      const completed = await asUser(ws.staff, () =>
+        updateOrderStatusAction({
+          orderId: order.id,
+          restaurantId: ws.restaurant.id,
+          status: 'completed'
+        })
+      )
+      expectData(completed)
+      expect(completed.data.changed).toBe(true)
+      expect(await currentStatus()).toBe('completed')
+    })
+
+    test('a repeated undo from a stale screen steps back once', async () => {
+      const { revert, currentStatus } = await setup('completed')
+
+      expectData(await revert('completed'))
+      expectServerError(await revert('completed'), 'is now ready')
+      expect(await currentStatus()).toBe('ready')
+    })
+
+    test('does not reopen a cancelled order', async () => {
+      const { revert, currentStatus } = await setup('cancelled')
+
+      expectServerError(await revert('ready'), 'is now cancelled')
+      expect(await currentStatus()).toBe('cancelled')
+    })
+
+    test('waits for the invoice to be voided', async () => {
+      const { ws, order, revert, currentStatus } = await setup('completed')
+      const invoice = await asUser(ws.owner, () =>
+        createInvoiceFromOrdersAction({
+          restaurantId: ws.restaurant.id,
+          salesOrderIds: [order.id],
+          customer: { customerName: 'Test Guest' }
+        })
+      )
+      expectData(invoice)
+
+      expectServerError(await revert('completed'), 'active invoice')
+      expect(await currentStatus()).toBe('completed')
+
+      expectData(
+        await asUser(ws.owner, () =>
+          voidInvoiceAction({
+            restaurantId: ws.restaurant.id,
+            invoiceId: invoice.data.id,
+            voidReason: 'Wrong order'
+          })
+        )
+      )
+      expectData(await revert('completed'))
+      expect(await currentStatus()).toBe('ready')
+    })
+
+    test('a move someone else already made is not reported as yours', async () => {
+      const { ws, order } = await setup('pending')
+      const prepare = () =>
+        asUser(ws.staff, () =>
+          updateOrderStatusAction({
+            orderId: order.id,
+            restaurantId: ws.restaurant.id,
+            status: 'preparing'
+          })
+        )
+
+      const first = await prepare()
+      const second = await prepare()
+      expectData(first)
+      expectData(second)
+      expect(first.data.changed).toBe(true)
+      expect(second.data.changed).toBe(false)
+    })
+
+    test('the board learns about an active invoice, not a voided one', async () => {
+      const { ws, order } = await setup('completed')
+      const invoiceLinks = async () => {
+        const result = await asUser(ws.staff, () =>
+          getOrdersAction({
+            restaurantId: ws.restaurant.id,
+            page: 1,
+            limit: 10
+          })
+        )
+        expectData(result)
+        return result.data[0][0]?.invoiceOrders
+      }
+      expect(await invoiceLinks()).toEqual([])
+
+      const invoice = await asUser(ws.owner, () =>
+        createInvoiceFromOrdersAction({
+          restaurantId: ws.restaurant.id,
+          salesOrderIds: [order.id],
+          customer: { customerName: 'Test Guest' }
+        })
+      )
+      expectData(invoice)
+      expect(await invoiceLinks()).toEqual([{ invoiceId: invoice.data.id }])
+
+      expectData(
+        await asUser(ws.owner, () =>
+          voidInvoiceAction({
+            restaurantId: ws.restaurant.id,
+            invoiceId: invoice.data.id,
+            voidReason: 'Wrong order'
+          })
+        )
+      )
+      expect(await invoiceLinks()).toEqual([])
+    })
+
+    test('does not put an active order back in a closed session', async () => {
+      const { ws, ops, order, revert, currentStatus } = await setup('completed')
+      const closed = await asUser(ws.staff, () =>
+        closeTableSessionWithInvoiceAction({
+          restaurantId: ws.restaurant.id,
+          sessionId: ops.session.id,
+          customer: { customerName: 'Test Guest' }
+        })
+      )
+      expectData(closed)
+      // Release the order, so the closed session is the only thing in the way.
+      await db
+        .update(invoiceOrdersTable)
+        .set({ releasedAt: new Date() })
+        .where(eq(invoiceOrdersTable.salesOrderId, order.id))
+
+      expectServerError(await revert('completed'), 'session')
+      expect(await currentStatus()).toBe('completed')
+    })
+
+    test('rejects someone from another restaurant', async () => {
+      const { order, revert, currentStatus } = await setup('ready')
+      const other = await fx.workspace({ plan: 'pro' })
+
+      expectServerError(await revert('ready', other.owner))
+      // Their own restaurant passes the access check, but not with this order.
+      expectServerError(
+        await asUser(other.owner, () =>
+          revertOrderStatusAction({
+            orderId: order.id,
+            restaurantId: other.restaurant.id,
+            from: 'ready'
+          })
+        ),
+        'Order not found'
+      )
+      expect(await currentStatus()).toBe('ready')
+    })
   })
 
   test('can cancel pending order but not after completion', async () => {

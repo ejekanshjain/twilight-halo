@@ -3,12 +3,18 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   createInvoiceFromOrdersAction,
   getUninvoicedOrdersAction,
   previewInvoiceFromOrdersAction
 } from '~/app/(app)/actions/invoices'
+import {
+  focusWindow,
+  moveBetweenCheckboxes,
+  ShortcutHint,
+  useShortcut
+} from '~/components/keyboard'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
 import {
@@ -24,6 +30,7 @@ import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { Textarea } from '~/components/ui/textarea'
 import { formatCurrency } from '~/lib/format-currency'
+import { isConfirmPress } from '~/lib/keyboard-events'
 import { money } from '~/lib/money'
 import {
   useSafeActionMutation,
@@ -36,6 +43,14 @@ import {
   toastSuccessMessage
 } from '~/lib/toast-message'
 import { useRestaurantContext } from '../../../_components/restaurant-context'
+
+const EMPTY_CUSTOMER = {
+  customerName: '',
+  customerPhone: '',
+  customerEmail: '',
+  customerTaxNumber: '',
+  customerNotes: ''
+}
 
 export function CreateInvoiceDialog({
   restaurantId,
@@ -51,18 +66,34 @@ export function CreateInvoiceDialog({
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
-  const [customerName, setCustomerName] = useState('')
-  const [customerPhone, setCustomerPhone] = useState('')
-  const [customerEmail, setCustomerEmail] = useState('')
-  const [customerTaxNumber, setCustomerTaxNumber] = useState('')
-  const [customerNotes, setCustomerNotes] = useState('')
+  const [customer, setCustomer] = useState(EMPTY_CUSTOMER)
+  // Details typed before ticking any order stay. Otherwise they come from the
+  // first ticked order, and unticking it replaces them, edits included, so its
+  // guest never ends up on another guest's bill.
+  const [isTypedFirst, setIsTypedFirst] = useState(false)
+  const [wasUnticked, setWasUnticked] = useState(false)
 
   const { data: orders, isLoading } = useSafeActionQuery(
     `uninvoiced-orders-${restaurantId}`,
     getUninvoicedOrdersAction,
     { restaurantId, limit: 50 },
-    { enabled: open }
+    // An order completed a moment ago must be here to bill.
+    { enabled: open, staleTime: 0 }
   )
+
+  useShortcut('n', () => setOpen(true))
+
+  // Once the orders load, select the first so the arrows and Space work. Leave
+  // focus alone if you already moved into a field.
+  const contentRef = useRef<HTMLDivElement>(null)
+  const hasOrders = !!orders?.length
+  const focusFirstOrder = () => {
+    if (document.activeElement !== contentRef.current) return
+    contentRef.current?.querySelector<HTMLElement>('[role=checkbox]')?.focus()
+  }
+  useEffect(() => {
+    if (open && hasOrders) focusFirstOrder()
+  }, [open, hasOrders])
 
   const { mutate: createInvoice, isPending } = useSafeActionMutation(
     createInvoiceFromOrdersAction,
@@ -77,7 +108,7 @@ export function CreateInvoiceDialog({
           queryKey: [`uninvoiced-orders-${restaurantId}`]
         })
         onCreated?.()
-        setOpen(false)
+        handleOpenChange(false)
         router.push(`/app/${restaurantId}/invoices/${data.id}`)
       },
       onError: err => toastActionError(err, 'Failed to create invoice')
@@ -87,11 +118,9 @@ export function CreateInvoiceDialog({
   function handleOpenChange(next: boolean) {
     if (!next) {
       setSelected(new Set())
-      setCustomerName('')
-      setCustomerPhone('')
-      setCustomerEmail('')
-      setCustomerTaxNumber('')
-      setCustomerNotes('')
+      setCustomer(EMPTY_CUSTOMER)
+      setIsTypedFirst(false)
+      setWasUnticked(false)
     }
     setOpen(next)
   }
@@ -119,37 +148,56 @@ export function CreateInvoiceDialog({
     [selectedOrders]
   )
 
-  const prefillCustomerFromOrder = (orderId: string) => {
-    if (customerName || !orders?.length) return
-    const order = orders.find(o => o.id === orderId)
-    if (!order) return
-    setCustomerName(order.customerName)
-    setCustomerPhone(order.customerPhone ?? '')
-    setCustomerEmail(order.customerEmail ?? '')
-    setCustomerTaxNumber(order.customerTaxNumber ?? '')
-    setCustomerNotes(order.customerNotes ?? '')
+  const applySelection = (next: Set<string>) => {
+    setSelected(next)
+
+    const [previousFirstId] = selected
+    const [firstId] = next
+    if (isTypedFirst || firstId === previousFirstId) return
+    const first = orders?.find(order => order.id === firstId)
+    setCustomer(
+      first
+        ? {
+            customerName: first.customerName,
+            customerPhone: first.customerPhone ?? '',
+            customerEmail: first.customerEmail ?? '',
+            customerTaxNumber: first.customerTaxNumber ?? '',
+            customerNotes: first.customerNotes ?? ''
+          }
+        : EMPTY_CUSTOMER
+    )
   }
 
   const toggle = (id: string) => {
-    const adding = !selected.has(id)
-    const isFirstSelection = selected.size === 0
-    setSelected(prev => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
-    if (adding && isFirstSelection) {
-      prefillCustomerFromOrder(id)
+    const next = new Set(selected)
+    if (!next.delete(id)) next.add(id)
+    setWasUnticked(false)
+    applySelection(next)
+  }
+
+  // Someone else can invoice a ticked order or move it back. Untick it, since
+  // you could no longer see it to untick it yourself.
+  const listed = [...selected].filter(id => orders?.some(o => o.id === id))
+  if (orders && listed.length < selected.size) {
+    setWasUnticked(true)
+    applySelection(new Set(listed))
+  }
+
+  const editCustomer = (field: keyof typeof EMPTY_CUSTOMER, value: string) => {
+    const next = { ...customer, [field]: value }
+    setCustomer(next)
+    if (selected.size === 0) {
+      setIsTypedFirst(Object.values(next).some(text => text.trim() !== ''))
     }
   }
 
   const handleSubmit = () => {
+    if (!open || isPending) return
     if (selected.size === 0) {
       toastErrorMessage('Select at least one completed order')
       return
     }
-    if (!customerName.trim()) {
+    if (!customer.customerName.trim()) {
       toastErrorMessage('Customer name is required')
       return
     }
@@ -157,11 +205,11 @@ export function CreateInvoiceDialog({
       restaurantId,
       salesOrderIds: [...selected],
       customer: {
-        customerName: customerName.trim(),
-        customerPhone: customerPhone.trim() || null,
-        customerEmail: customerEmail.trim() || null,
-        customerTaxNumber: customerTaxNumber.trim() || null,
-        customerNotes: customerNotes.trim() || null
+        customerName: customer.customerName.trim(),
+        customerPhone: customer.customerPhone.trim() || null,
+        customerEmail: customer.customerEmail.trim() || null,
+        customerTaxNumber: customer.customerTaxNumber.trim() || null,
+        customerNotes: customer.customerNotes.trim() || null
       }
     })
   }
@@ -169,7 +217,19 @@ export function CreateInvoiceDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+      <DialogContent
+        ref={contentRef}
+        className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg"
+        onOpenAutoFocus={event => {
+          focusWindow(event)
+          focusFirstOrder()
+        }}
+        onKeyDown={event => {
+          if (!isConfirmPress(event)) return
+          event.preventDefault()
+          handleSubmit()
+        }}
+      >
         <DialogHeader className="border-border shrink-0 border-b px-6 pt-6 pb-4">
           <DialogTitle>Create Invoice</DialogTitle>
           <DialogDescription>
@@ -190,11 +250,14 @@ export function CreateInvoiceDialog({
                 No uninvoiced completed orders.
               </p>
             ) : (
-              <div className="max-h-48 space-y-2 overflow-y-auto rounded-lg border p-2">
+              <div
+                className="max-h-48 space-y-2 overflow-y-auto rounded-lg border p-2"
+                onKeyDown={moveBetweenCheckboxes}
+              >
                 {orders.map(order => (
                   <label
                     key={order.id}
-                    className="hover:bg-muted/50 flex cursor-pointer items-start gap-3 rounded-md px-2 py-2"
+                    className="hover:bg-muted/50 has-focus-visible:bg-muted flex cursor-pointer items-start gap-3 rounded-md px-2 py-2"
                   >
                     <Checkbox
                       checked={selected.has(order.id)}
@@ -223,6 +286,11 @@ export function CreateInvoiceDialog({
                 ))}
               </div>
             )}
+            <p role="status" className="text-warning text-xs empty:hidden">
+              {wasUnticked
+                ? 'Someone changed an order you ticked, so it left this list. Check the customer details before you create the invoice.'
+                : null}
+            </p>
             {selected.size > 0 && (
               <p className="text-muted-foreground text-xs">
                 {selected.size} order{selected.size === 1 ? '' : 's'} ·{' '}
@@ -245,8 +313,8 @@ export function CreateInvoiceDialog({
               <Label htmlFor="inv-customer-name">Customer name *</Label>
               <Input
                 id="inv-customer-name"
-                value={customerName}
-                onChange={e => setCustomerName(e.target.value)}
+                value={customer.customerName}
+                onChange={e => editCustomer('customerName', e.target.value)}
                 placeholder="Guest name"
               />
             </div>
@@ -254,8 +322,8 @@ export function CreateInvoiceDialog({
               <Label htmlFor="inv-customer-phone">Phone</Label>
               <Input
                 id="inv-customer-phone"
-                value={customerPhone}
-                onChange={e => setCustomerPhone(e.target.value)}
+                value={customer.customerPhone}
+                onChange={e => editCustomer('customerPhone', e.target.value)}
               />
             </div>
             <div className="space-y-1.5">
@@ -263,24 +331,26 @@ export function CreateInvoiceDialog({
               <Input
                 id="inv-customer-email"
                 type="email"
-                value={customerEmail}
-                onChange={e => setCustomerEmail(e.target.value)}
+                value={customer.customerEmail}
+                onChange={e => editCustomer('customerEmail', e.target.value)}
               />
             </div>
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="inv-customer-tax">Tax number</Label>
               <Input
                 id="inv-customer-tax"
-                value={customerTaxNumber}
-                onChange={e => setCustomerTaxNumber(e.target.value)}
+                value={customer.customerTaxNumber}
+                onChange={e =>
+                  editCustomer('customerTaxNumber', e.target.value)
+                }
               />
             </div>
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="inv-customer-notes">Notes</Label>
               <Textarea
                 id="inv-customer-notes"
-                value={customerNotes}
-                onChange={e => setCustomerNotes(e.target.value)}
+                value={customer.customerNotes}
+                onChange={e => editCustomer('customerNotes', e.target.value)}
                 rows={2}
               />
             </div>
@@ -291,7 +361,7 @@ export function CreateInvoiceDialog({
           <Button
             variant="outline"
             disabled={isPending}
-            onClick={() => setOpen(false)}
+            onClick={() => handleOpenChange(false)}
           >
             Cancel
           </Button>
@@ -300,7 +370,8 @@ export function CreateInvoiceDialog({
             onClick={handleSubmit}
           >
             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Create invoice
+            Create Invoice
+            <ShortcutHint keys={['mod', 'Enter']} />
           </Button>
         </DialogFooter>
       </DialogContent>

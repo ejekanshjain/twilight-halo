@@ -24,7 +24,7 @@ type ActionData<T extends AnyAction> = Awaited<ReturnType<T>>['data']
  * Carries the user-facing `serverError` string (including unmasked AppError
  * messages) and optional Zod validation errors.
  */
-class SafeActionError extends Error {
+export class SafeActionError extends Error {
   constructor(
     public message: string,
     public validationErrors?: Record<string, string[] | undefined>

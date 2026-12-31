@@ -24,6 +24,7 @@ export const docsNavigation = [
       { title: 'Tables and QR Codes', href: '/docs/tables' },
       { title: 'Live Sessions', href: '/docs/live-sessions' },
       { title: 'Orders', href: '/docs/order-management' },
+      { title: 'Keyboard Shortcuts', href: '/docs/keyboard-shortcuts' },
       { title: 'Dashboard', href: '/docs/dashboard' },
       { title: 'Reports', href: '/docs/reports' }
     ]

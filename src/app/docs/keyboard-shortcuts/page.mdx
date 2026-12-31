@@ -1,0 +1,54 @@
+import { UNDO_MAX_AGE_MS } from '~/lib/constants'
+import { Access } from '../_components/access'
+import { Callout } from '../_components/callout'
+import { ShortcutTables } from '../_components/shortcut-tables'
+
+export const metadata = {
+  title: 'Keyboard Shortcuts',
+  description:
+    'Seat tables, place orders, run the kitchen board, and take payments without a mouse.'
+}
+
+# Keyboard Shortcuts
+
+You can run a full service from the keyboard, from seating a table to recording the payment. This suits a billing counter with a computer.
+
+<Access roles={['owner', 'admin', 'staff']} />
+
+Press **?** on any dashboard page to see the list, or select the keyboard icon in the header. Buttons with a shortcut show their key on a computer screen.
+
+## Serve a Table From Start to Finish
+
+1. Press **G**, then **S** to open Live Sessions.
+2. Type the table number and press **Enter**. If no one is seated yet, press **Enter** again to start the session.
+3. Press **N** to place an order. Type part of a dish name and press **Enter** to add one. Press **Enter** again to add another, or type the next dish.
+4. Press **⌘ Enter** on Mac or **Ctrl Enter** on Windows to place the order.
+5. The new order is already selected. Press **Space** each time it moves a step: Preparing, Ready, then Completed.
+6. Press **B** to bill the table, check the customer, and press **⌘ Enter** or **Ctrl Enter**.
+7. Press **P** to record the payment. It starts with **Cash** and the full balance. Use the left and right arrow keys to change the method, then press **Enter**.
+
+## Undo an Order Step
+
+Press **Z** to undo your last move on the order board. **⌘ Z** on Mac and **Ctrl Z** on Windows do the same. Press it again to undo the move before that. Undo reaches back {UNDO_MAX_AGE_MS / 60_000} minutes.
+
+**Shift Space** moves the selected order back one step, whoever moved it. On an order's own page, **Z** does this instead.
+
+Undo stops once the order is on an invoice or its table session is closed. A cancelled order cannot be reopened. See [Orders](/docs/order-management).
+
+## All Shortcuts
+
+<ShortcutTables />
+
+You only have shortcuts for the pages your role can open. See [Team Access](/docs/team-access).
+
+<Callout variant="note" title="When shortcuts pause">
+  Shortcuts pause while you type in a box or have a window open. Press Escape to
+  leave the box or close the window.
+</Callout>
+
+## Turn Shortcuts Off
+
+1. Select the keyboard icon in the header.
+2. Turn off **Single-key shortcuts**.
+
+This turns off every shortcut that uses one key, such as **N**, **Space**, **?**, or **D**, and the page shortcuts that start with **G**. It applies to the browser you are using. The arrow keys, **Enter**, and shortcuts with **⌘** or **Ctrl** keep working.

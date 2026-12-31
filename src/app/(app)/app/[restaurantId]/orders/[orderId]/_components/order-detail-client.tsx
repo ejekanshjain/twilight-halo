@@ -12,6 +12,7 @@ import {
   ShoppingBag,
   Star,
   Trash2,
+  Undo2,
   X
 } from 'lucide-react'
 import Link from 'next/link'
@@ -19,10 +20,16 @@ import { useState } from 'react'
 import { getOrderableChargesAction } from '~/app/(app)/actions/charges'
 import {
   getOrderByIdAction,
+  revertOrderStatusAction,
   updateOrderItemsAction,
   updateOrderStatusAction
 } from '~/app/(app)/actions/orders'
 import { useRestaurantContext } from '~/app/(app)/app/_components/restaurant-context'
+import {
+  ShortcutHint,
+  useAriaShortcut,
+  useShortcut
+} from '~/components/keyboard'
 import { PageHeading } from '~/components/page-heading'
 import {
   AlertDialog,
@@ -48,7 +55,13 @@ import {
   useSafeActionQuery
 } from '~/lib/safe-action-client'
 import { salesOrderSourceLabel } from '~/lib/sales-order-source'
-import type { SalesOrderStatus } from '~/lib/sales-order-status'
+import {
+  ACTIVE_ORDER_STATUSES,
+  isRevertibleStatus,
+  PREVIOUS_ORDER_STATUS,
+  SALES_ORDER_STATUS_LABELS,
+  type SalesOrderStatus
+} from '~/lib/sales-order-status'
 import {
   toastActionError,
   toastErrorMessage,
@@ -114,19 +127,29 @@ export function OrderDetailClient({
     { enabled: isEditing, staleTime: 60_000 }
   )
 
-  const { mutate: updateStatus, isPending: isUpdatingStatus } =
+  const showStatus = (direction: string, status: SalesOrderStatus) =>
+    toastSuccessMessage(
+      `Order #${order?.orderNumber} moved ${direction} ${SALES_ORDER_STATUS_LABELS[status]}`
+    )
+  const statusOptions = {
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: [queryKey] })
+      queryClient.invalidateQueries({ queryKey: [`orders-${restaurantId}`] })
+    },
+    onError: (err: Error) => toastActionError(err, 'Failed to update status')
+  }
+  const { mutate: updateStatus, isPending: isMovingForward } =
     useSafeActionMutation(updateOrderStatusAction, {
-      onSuccess: data => {
-        if (data?.success) {
-          toastSuccessMessage('Order status updated')
-          queryClient.invalidateQueries({ queryKey: [queryKey] })
-          queryClient.invalidateQueries({
-            queryKey: [`orders-${restaurantId}`]
-          })
-        }
-      },
-      onError: err => toastActionError(err, 'Failed to update status')
+      ...statusOptions,
+      onSuccess: (_, { status }) => showStatus('to', status)
     })
+  const { mutate: revertStatus, isPending: isMovingBack } =
+    useSafeActionMutation(revertOrderStatusAction, {
+      ...statusOptions,
+      onSuccess: (_, { from }) =>
+        showStatus('back to', PREVIOUS_ORDER_STATUS[from])
+    })
+  const isUpdatingStatus = isMovingForward || isMovingBack
 
   const { mutate: updateItems, isPending: isUpdatingItems } =
     useSafeActionMutation(updateOrderItemsAction, {
@@ -189,6 +212,26 @@ export function OrderDetailClient({
     updateStatus({ orderId: order.id, restaurantId, status })
   }
 
+  // Undo stops once the order is on an invoice or its table session closed.
+  const revertFrom =
+    order &&
+    isRevertibleStatus(order.status) &&
+    !order.activeInvoice &&
+    !order.session.endedAt
+      ? order.status
+      : null
+
+  const moveBack = () => {
+    if (!revertFrom || isUpdatingStatus) return
+    revertStatus({ orderId, restaurantId, from: revertFrom })
+  }
+
+  const ariaShortcut = useAriaShortcut()
+  // Off while editing, when Z would sound like undoing a quantity. Ctrl Z and
+  // Cmd Z stay with the boards, which know the moves you made.
+  const canPressUndo = revertFrom !== null && !isEditing
+  useShortcut('z', moveBack, canPressUndo)
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-24">
@@ -204,7 +247,7 @@ export function OrderDetailClient({
         <Button variant="outline" size="sm" className="mt-4" asChild>
           <Link href={`/app/${restaurantId}/orders`}>
             <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to orders
+            Back to Orders
           </Link>
         </Button>
       </div>
@@ -264,7 +307,7 @@ export function OrderDetailClient({
       <Button variant="ghost" size="sm" className="-ml-2" asChild>
         <Link href={`/app/${restaurantId}/orders`}>
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to orders
+          Back to Orders
         </Link>
       </Button>
 
@@ -307,7 +350,7 @@ export function OrderDetailClient({
       )}
 
       {/* Status action bar */}
-      {!isTerminal && (
+      {(!isTerminal || revertFrom) && (
         <div className="bg-muted/20 rounded-lg border px-4 py-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-muted-foreground text-sm font-medium">
@@ -322,7 +365,7 @@ export function OrderDetailClient({
                 {isUpdatingStatus && (
                   <Loader2 className="mr-1 h-4 w-4 animate-spin" />
                 )}
-                Start preparing
+                Start Preparing
               </Button>
             )}
             {order.status === 'preparing' && (
@@ -335,7 +378,7 @@ export function OrderDetailClient({
                 {isUpdatingStatus && (
                   <Loader2 className="mr-1 h-4 w-4 animate-spin" />
                 )}
-                Mark ready
+                Mark Ready
               </Button>
             )}
             {order.status === 'ready' && (
@@ -347,10 +390,24 @@ export function OrderDetailClient({
                 {isUpdatingStatus && (
                   <Loader2 className="mr-1 h-4 w-4 animate-spin" />
                 )}
-                Complete order
+                Complete Order
               </Button>
             )}
-            {['pending', 'preparing', 'ready'].includes(order.status) && (
+            {revertFrom && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={moveBack}
+                aria-keyshortcuts={canPressUndo ? ariaShortcut('Z') : undefined}
+                disabled={isUpdatingStatus}
+              >
+                <Undo2 className="mr-1 h-4 w-4" />
+                Move Back to{' '}
+                {SALES_ORDER_STATUS_LABELS[PREVIOUS_ORDER_STATUS[revertFrom]]}
+                {canPressUndo ? <ShortcutHint keys={['Z']} /> : null}
+              </Button>
+            )}
+            {ACTIVE_ORDER_STATUSES.includes(order.status) && (
               <>
                 <Button
                   size="sm"
@@ -359,7 +416,7 @@ export function OrderDetailClient({
                   onClick={() => setCancelOpen(true)}
                   disabled={isUpdatingStatus}
                 >
-                  Cancel order
+                  Cancel Order
                 </Button>
                 <AlertDialog open={cancelOpen} onOpenChange={setCancelOpen}>
                   <AlertDialogContent>
@@ -376,7 +433,7 @@ export function OrderDetailClient({
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                      <AlertDialogCancel>Keep order</AlertDialogCancel>
+                      <AlertDialogCancel>Keep Order</AlertDialogCancel>
                       <AlertDialogAction
                         variant="destructive"
                         onClick={() => {
@@ -384,7 +441,7 @@ export function OrderDetailClient({
                           handleStatusUpdate('cancelled')
                         }}
                       >
-                        Yes, cancel order
+                        Yes, Cancel Order
                       </AlertDialogAction>
                     </AlertDialogFooter>
                   </AlertDialogContent>
@@ -434,7 +491,7 @@ export function OrderDetailClient({
               {!isTerminal && !isEditing && (
                 <Button size="sm" variant="outline" onClick={startEditing}>
                   <Edit2 className="mr-2 h-4 w-4" />
-                  Edit items
+                  Edit Items
                 </Button>
               )}
               {isEditing && (

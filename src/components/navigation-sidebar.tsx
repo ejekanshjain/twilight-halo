@@ -53,6 +53,8 @@ export type SidebarNavItem = {
   icon?: SidebarNavIcon
   exact?: boolean
   items?: SidebarNavSubItem[]
+  /** Letter that opens the page after `G`. */
+  shortcut?: string
 }
 
 export type SidebarNavGroup = {

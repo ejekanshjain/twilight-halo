@@ -14,10 +14,8 @@ import {
 export function LiveOrdersClient() {
   const { id: restaurantId, currencyCode, timezone } = useRestaurantContext()
   const queryKey = `live-orders-${restaurantId}`
-  const { pendingOrderId, updateStatus } = useLiveOrderStatusUpdate(
-    restaurantId,
-    queryKey
-  )
+  const { pendingOrderId, updateStatus, revertStatus } =
+    useLiveOrderStatusUpdate(restaurantId, queryKey)
 
   const params = useMemo(
     () => ({
@@ -57,6 +55,7 @@ export function LiveOrdersClient() {
       currencyCode={currencyCode}
       pendingOrderId={pendingOrderId}
       onStatusUpdate={updateStatus}
+      onStatusRevert={revertStatus}
     />
   )
 }

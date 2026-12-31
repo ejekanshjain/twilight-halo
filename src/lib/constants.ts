@@ -388,3 +388,15 @@ export const ANALYTICS_EVENTS = {
 export const SOCIAL_PROVIDERS = ['google', 'github'] as const
 
 export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number]
+
+/** How long `G` waits for the letter that names a page */
+export const GO_TO_TIMEOUT_MS = 1500
+
+/** Digits typed closer together than this form one table number */
+export const TABLE_NUMBER_TIMEOUT_MS = 1000
+
+/** How long the Undo button stays on screen after an order moves */
+export const UNDO_TOAST_MS = 8000
+
+/** Moves older than this no longer answer to Undo, so a stray Z is harmless */
+export const UNDO_MAX_AGE_MS = 5 * 60 * 1000

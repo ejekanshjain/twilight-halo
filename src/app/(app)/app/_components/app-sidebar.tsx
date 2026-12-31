@@ -1,9 +1,8 @@
 'use client'
 
-import { useParams } from 'next/navigation'
 import { NavigationSidebar } from '~/components/navigation-sidebar'
-import { getAppNavigation } from '~/lib/app-navigation'
 import { RestaurantSwitcher } from './restaurant-switcher'
+import { useAppNavigation } from './use-app-navigation'
 
 type Restaurant = {
   id: string
@@ -13,18 +12,15 @@ type Restaurant = {
 }
 
 export function AppSidebar({ restaurants }: { restaurants: Restaurant[] }) {
-  const params = useParams()
-  const restaurantId = params?.restaurantId as string | undefined
+  const groups = useAppNavigation(restaurants)
 
-  if (!restaurantId) {
+  if (!groups.length) {
     return null
   }
 
-  const role = restaurants.find(r => r.id === restaurantId)?.role ?? 'member'
-
   return (
     <NavigationSidebar
-      groups={getAppNavigation(restaurantId, role)}
+      groups={groups}
       header={<RestaurantSwitcher restaurants={restaurants} />}
     />
   )

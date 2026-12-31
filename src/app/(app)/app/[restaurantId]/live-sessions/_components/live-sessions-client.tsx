@@ -4,11 +4,17 @@ import { useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNow } from 'date-fns'
 import { Armchair, ArrowRight, Clock, Loader2, Play, Users } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   getLiveSessionsOverviewAction,
   startTableSessionAction
 } from '~/app/(app)/actions/live-sessions'
+import {
+  focusArrowItem,
+  KeyEcho,
+  useArrowKeys,
+  useShortcut
+} from '~/components/keyboard'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Card } from '~/components/ui/card'
@@ -20,10 +26,12 @@ import {
   DialogHeader,
   DialogTitle
 } from '~/components/ui/dialog'
+import { TABLE_NUMBER_TIMEOUT_MS } from '~/lib/constants'
 import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
+import { findTableByNumber, shortcutKey } from '~/lib/shortcuts'
 import { toastActionError, toastSuccessMessage } from '~/lib/toast-message'
 import { useRestaurantContext } from '../../../_components/restaurant-context'
 
@@ -39,14 +47,29 @@ type TableCard = {
   } | null
 }
 
+const DIGITS = [...'0123456789']
+
 export function LiveSessionsClient() {
   const { id: restaurantId } = useRestaurantContext()
   const router = useRouter()
   const queryClient = useQueryClient()
   const [selectedTable, setSelectedTable] = useState<TableCard | null>(null)
 
+  const floorRef = useRef<HTMLDivElement>(null)
+  const startButtonRef = useRef<HTMLButtonElement>(null)
+  const [typed, setTyped] = useState<{ digits: string; echo: string } | null>(
+    null
+  )
+
+  // Digits typed close together form one number.
+  useEffect(() => {
+    if (!typed) return
+    const timer = setTimeout(() => setTyped(null), TABLE_NUMBER_TIMEOUT_MS)
+    return () => clearTimeout(timer)
+  }, [typed])
+
   const queryKey = `live-sessions-${restaurantId}`
-  const { data: tables, isLoading } = useSafeActionQuery(
+  const { data, isLoading } = useSafeActionQuery(
     queryKey,
     getLiveSessionsOverviewAction,
     { restaurantId },
@@ -54,6 +77,15 @@ export function LiveSessionsClient() {
       staleTime: 0,
       refetchInterval: 10_000
     }
+  )
+
+  // Count up through table numbers: 2 comes before 10.
+  const tables = useMemo(
+    () =>
+      data?.toSorted((a, b) =>
+        a.name.localeCompare(b.name, undefined, { numeric: true })
+      ) ?? [],
+    [data]
   )
 
   const { mutate: startSession, isPending } = useSafeActionMutation(
@@ -68,6 +100,41 @@ export function LiveSessionsClient() {
       onError: err => toastActionError(err, 'Failed to start session')
     }
   )
+
+  useArrowKeys(floorRef)
+  useShortcut(DIGITS, event => {
+    const key = shortcutKey(event)
+    const digits = typed ? typed.digits + key : key
+    const cards = Array.from(
+      floorRef.current?.querySelectorAll<HTMLButtonElement>(
+        '[data-arrow-item]:not(:disabled)'
+      ) ?? []
+    )
+    const selected = cards.findIndex(card => card === document.activeElement)
+    const match = findTableByNumber(
+      cards.map(card => card.dataset.tableName ?? ''),
+      digits,
+      typed ? -1 : selected
+    )
+    const inactive = tables.filter(table => !table.isActive)
+    const closed =
+      inactive[
+        findTableByNumber(
+          inactive.map(table => table.name),
+          digits
+        )
+      ]
+    const echo =
+      match !== -1
+        ? `Table number ${digits}`
+        : closed
+          ? `${closed.name} is inactive`
+          : `No table ${digits}`
+    setTyped({ digits, echo })
+    // Leave nothing selected, or Enter would open the table from before.
+    if (match === -1) cards[selected]?.blur()
+    else focusArrowItem(cards[match])
+  })
 
   if (isLoading) {
     return (
@@ -84,8 +151,9 @@ export function LiveSessionsClient() {
 
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {(tables ?? []).map(table => {
+      <KeyEcho text={typed?.echo ?? null} />
+      <div ref={floorRef} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {tables.map(table => {
           const active = !!table.activeSession
           const disabled = !table.isActive
 
@@ -93,6 +161,8 @@ export function LiveSessionsClient() {
             <button
               key={table.id}
               type="button"
+              data-arrow-item
+              data-table-name={table.name}
               disabled={disabled}
               onClick={() => {
                 if (table.activeSession) {
@@ -103,7 +173,7 @@ export function LiveSessionsClient() {
                 }
                 setSelectedTable(table)
               }}
-              className="text-left disabled:cursor-not-allowed disabled:opacity-50"
+              className="focus-visible:ring-ring scroll-mt-20 scroll-mb-6 rounded-xl text-left outline-none focus-visible:ring-3 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Card
                 className={`h-full gap-0 overflow-hidden p-0 transition-all hover:shadow-md ${
@@ -187,7 +257,13 @@ export function LiveSessionsClient() {
           if (!open) setSelectedTable(null)
         }}
       >
-        <DialogContent>
+        <DialogContent
+          onOpenAutoFocus={event => {
+            // Enter starts the session, instead of pressing Cancel.
+            event.preventDefault()
+            startButtonRef.current?.focus()
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Start Table Session?</DialogTitle>
             <DialogDescription>
@@ -200,6 +276,7 @@ export function LiveSessionsClient() {
               Cancel
             </Button>
             <Button
+              ref={startButtonRef}
               disabled={isPending || !selectedTable}
               onClick={() => {
                 if (!selectedTable) return

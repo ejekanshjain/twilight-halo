@@ -13,6 +13,12 @@ import { getLiveSessionAction } from '~/app/(app)/actions/live-sessions'
 import { getOrdersAction } from '~/app/(app)/actions/orders'
 import { useRestaurantContext } from '~/app/(app)/app/_components/restaurant-context'
 import { SortOrderEnum } from '~/components/data-table/enum'
+import {
+  focusWindow,
+  ShortcutHint,
+  useAriaShortcut,
+  useShortcut
+} from '~/components/keyboard'
 import { PageHeading } from '~/components/page-heading'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
@@ -29,16 +35,14 @@ import { Label } from '~/components/ui/label'
 import { Textarea } from '~/components/ui/textarea'
 import { formatCurrency } from '~/lib/format-currency'
 import { formatTime } from '~/lib/format-date'
+import { isConfirmPress } from '~/lib/keyboard-events'
 import { money } from '~/lib/money'
 import {
   useSafeActionMutation,
   useSafeActionQuery
 } from '~/lib/safe-action-client'
-import {
-  toastActionError,
-  toastErrorMessage,
-  toastSuccessMessage
-} from '~/lib/toast-message'
+import { ACTIVE_ORDER_STATUSES } from '~/lib/sales-order-status'
+import { toastActionError, toastSuccessMessage } from '~/lib/toast-message'
 import {
   LiveOrderBoard,
   type LiveOrderStatus,
@@ -54,12 +58,6 @@ const SESSION_ORDER_STATUSES: LiveOrderStatus[] = [
   'cancelled'
 ]
 
-const ACTIVE_ORDER_STATUSES: LiveOrderStatus[] = [
-  'pending',
-  'preparing',
-  'ready'
-]
-
 export function LiveSessionClient({
   restaurantId,
   sessionId
@@ -72,6 +70,7 @@ export function LiveSessionClient({
   const router = useRouter()
   const [placeOrderOpen, setPlaceOrderOpen] = useState(false)
   const [closeDialogOpen, setCloseDialogOpen] = useState(false)
+  const [newOrderId, setNewOrderId] = useState<string | null>(null)
 
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
@@ -80,10 +79,8 @@ export function LiveSessionClient({
   const [customerNotes, setCustomerNotes] = useState('')
 
   const ordersQueryKey = `live-session-orders-${sessionId}`
-  const { pendingOrderId, updateStatus } = useLiveOrderStatusUpdate(
-    restaurantId,
-    ordersQueryKey
-  )
+  const { pendingOrderId, updateStatus, revertStatus } =
+    useLiveOrderStatusUpdate(restaurantId, ordersQueryKey)
 
   const { data: session } = useSafeActionQuery(
     `live-session-${sessionId}`,
@@ -118,13 +115,22 @@ export function LiveSessionClient({
     }
   )
 
-  const { data: closePreview, isLoading: isPreviewLoading } =
-    useSafeActionQuery(
-      `session-close-preview-${sessionId}`,
-      previewSessionCloseAction,
-      { restaurantId, sessionId },
-      { enabled: closeDialogOpen }
-    )
+  const closePreviewKey = `session-close-preview-${sessionId}`
+  const {
+    data: closePreview,
+    isFetching: isPreviewLoading,
+    refetch: refetchPreview
+  } = useSafeActionQuery(
+    closePreviewKey,
+    previewSessionCloseAction,
+    { restaurantId, sessionId },
+    // A refetch while the window is open would hide the fields mid-typing.
+    {
+      enabled: closeDialogOpen,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false
+    }
+  )
 
   // The suggestion seeds the billing fields once per open. A refetch while the
   // dialog is up must not overwrite the details the operator has typed, since
@@ -191,14 +197,29 @@ export function LiveSessionClient({
     billableCount > 0 &&
     (closePreview?.customerDetailsDiffer || billableCount > 0)
 
+  // Orders may have moved since the last check, so never bill from a saved one.
+  const openCloseDialog = () => {
+    queryClient.removeQueries({ queryKey: [closePreviewKey] })
+    setCloseDialogOpen(true)
+  }
+
+  // Without the check, the window could promise "no invoice" and create one.
+  const canClose =
+    closeDialogOpen &&
+    !!closePreview &&
+    !isClosingSession &&
+    !isPreviewLoading &&
+    activeOrderCount === 0 &&
+    (billableCount === 0 || customerName.trim() !== '')
+
+  const ariaShortcut = useAriaShortcut()
+  useShortcut('n', () => setPlaceOrderOpen(true), !isSessionClosed)
+  useShortcut('b', openCloseDialog, !isSessionClosed)
+
   const handleClose = () => {
-    if (activeOrderCount > 0) return
+    if (!canClose) return
 
     if (billableCount > 0) {
-      if (!customerName.trim()) {
-        toastErrorMessage('Customer name is required for the invoice')
-        return
-      }
       closeSession({
         restaurantId,
         sessionId,
@@ -243,17 +264,24 @@ export function LiveSessionClient({
           </Badge>
           {!isSessionClosed && (
             <>
-              <Button size="sm" onClick={() => setPlaceOrderOpen(true)}>
+              <Button
+                size="sm"
+                onClick={() => setPlaceOrderOpen(true)}
+                aria-keyshortcuts={ariaShortcut('N')}
+              >
                 <Plus className="mr-2 size-4" />
                 Place Order
+                <ShortcutHint keys={['N']} />
               </Button>
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => setCloseDialogOpen(true)}
+                onClick={openCloseDialog}
+                aria-keyshortcuts={ariaShortcut('B')}
               >
                 <Square className="mr-2 size-4" />
                 Close Session
+                <ShortcutHint keys={['B']} />
               </Button>
             </>
           )}
@@ -270,7 +298,10 @@ export function LiveSessionClient({
         statuses={SESSION_ORDER_STATUSES}
         emptyTitle="No Active Orders in This Session"
         emptyDescription="Use Place Order or wait for guests to order from the table QR."
+        isSessionClosed={isSessionClosed}
+        newOrderId={newOrderId}
         onStatusUpdate={updateStatus}
+        onStatusRevert={revertStatus}
       />
 
       <PlaceSessionOrderDialog
@@ -279,7 +310,8 @@ export function LiveSessionClient({
         restaurantId={restaurantId}
         sessionId={sessionId}
         tableName={session?.table?.name ?? 'Table'}
-        onSuccess={() => {
+        onSuccess={orderId => {
+          setNewOrderId(orderId)
           queryClient.invalidateQueries({ queryKey: [ordersQueryKey] })
           queryClient.invalidateQueries({
             queryKey: [`live-sessions-${restaurantId}`]
@@ -291,7 +323,15 @@ export function LiveSessionClient({
       />
 
       <Dialog open={closeDialogOpen} onOpenChange={setCloseDialogOpen}>
-        <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-md">
+        <DialogContent
+          className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-md"
+          onOpenAutoFocus={focusWindow}
+          onKeyDown={event => {
+            if (!isConfirmPress(event)) return
+            event.preventDefault()
+            handleClose()
+          }}
+        >
           <DialogHeader className="border-border shrink-0 border-b px-6 pt-6 pb-4">
             <DialogTitle>Close this Session?</DialogTitle>
             <DialogDescription>
@@ -307,6 +347,20 @@ export function LiveSessionClient({
               <div className="text-muted-foreground flex items-center gap-2 text-sm">
                 <Loader2 className="size-4 animate-spin" />
                 Checking orders…
+              </div>
+            ) : !closePreview ? (
+              <div className="space-y-3">
+                <p className="text-destructive text-sm">
+                  The orders for this table could not be checked, so the session
+                  stays open. Check your connection and try again.
+                </p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => refetchPreview()}
+                >
+                  Check Again
+                </Button>
               </div>
             ) : (
               <div className="space-y-3">
@@ -434,18 +488,14 @@ export function LiveSessionClient({
             </Button>
             <Button
               variant="destructive"
-              disabled={
-                isClosingSession ||
-                isPreviewLoading ||
-                activeOrderCount > 0 ||
-                (billableCount > 0 && !customerName.trim())
-              }
+              disabled={!canClose}
               onClick={handleClose}
             >
               {isClosingSession && (
                 <Loader2 className="mr-2 size-4 animate-spin" />
               )}
               {billableCount > 0 ? 'Close & Invoice' : 'Close Session'}
+              <ShortcutHint keys={['mod', 'Enter']} />
             </Button>
           </DialogFooter>
         </DialogContent>

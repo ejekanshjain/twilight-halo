@@ -27,7 +27,9 @@ Every order moves through these statuses in order:
 | Completed | Served. The order can now be invoiced.           | Create an invoice |
 | Cancelled | Not served. Cancelled orders cannot be invoiced. | None              |
 
-You can cancel an order while it is Pending, Preparing, or Ready. Once an order is Completed or Cancelled, it cannot change again.
+You can cancel an order while it is Pending, Preparing, or Ready. A cancelled order cannot change again.
+
+You can also move an order back one step if someone pressed a button too early. This works from Preparing, Ready, and Completed, until the order is on an invoice or its table session is closed.
 
 ## Live Orders Board
 
@@ -47,11 +49,14 @@ Use the buttons at the bottom of each card:
 - **Prepare**: moves a Pending order to Preparing.
 - **Mark Ready**: moves a Preparing order to Ready.
 - **Complete**: moves a Ready order to Completed.
+- **Back arrow**: moves the order back one step. It appears on Preparing and Ready orders, and on Completed orders inside an open session.
 - **X**: cancels a Pending, Preparing, or Ready order. It asks you to confirm first, because a cancelled order cannot be reopened.
 
 Select anywhere else on the card to open the full order.
 
-When a button moves an order to another section, the board scrolls to the card and its outline pulses twice, so you can see where it went.
+When a button moves an order to another section, the board scrolls to the card and its outline pulses twice, so you can see where it went. A message offers **Undo** for a few seconds after each move.
+
+You can also run the board from the keyboard. See [Keyboard Shortcuts](/docs/keyboard-shortcuts).
 
 <Callout variant="tip">
   Live Orders shows orders from every table. To focus on one table, open its
@@ -63,7 +68,7 @@ When a button moves an order to another section, the board scrolls to the card a
 
 Open an order from any board or list to see everything about it:
 
-- **Status bar**: the same buttons as the live board, plus **Cancel order**, which asks you to confirm.
+- **Status bar**: the same steps as the live board, **Move Back** to undo the last one, and **Cancel Order**, which asks you to confirm.
 - **Customer Details**: name, phone, email, and notes.
 - **Order Items**: each item with quantity, extra options, and price.
 - **Order Summary**: subtotal, each charge such as a service charge, tax split by rate, discount, and total.
@@ -74,7 +79,7 @@ Open an order from any board or list to see everything about it:
 
 Fix a mistake before the food is served:
 
-1. Select **Edit items**.
+1. Select **Edit Items**.
 2. Use the plus and minus buttons next to each item, or the trash icon to remove it. You can set up to {MAX_ORDER_ITEM_QUANTITY} of one item. A removed item is greyed out with **Will be removed on save**. Select the undo arrow to restore it.
 3. Under **Charges**, tick or untick each charge the order should carry, for example to remove a service charge a guest declined.
 4. Select **Save Changes**.

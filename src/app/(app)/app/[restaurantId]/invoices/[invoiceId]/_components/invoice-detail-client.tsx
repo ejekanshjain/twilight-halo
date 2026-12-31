@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   getInvoiceByIdAction,
   recordPaymentAction,
@@ -20,6 +20,11 @@ import {
   voidInvoiceAction,
   voidPaymentAction
 } from '~/app/(app)/actions/invoices'
+import {
+  ShortcutHint,
+  useAriaShortcut,
+  useShortcut
+} from '~/components/keyboard'
 import { PageHeading } from '~/components/page-heading'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
@@ -49,6 +54,7 @@ import { getCountry, isCountryCode } from '~/lib/country'
 import { moneyInputStep } from '~/lib/currency'
 import { formatCurrency } from '~/lib/format-currency'
 import { formatDate, formatDateTime } from '~/lib/format-date'
+import { isConfirmPress } from '~/lib/keyboard-events'
 import { money } from '~/lib/money'
 import { canManageBilling } from '~/lib/rbac'
 import {
@@ -123,14 +129,15 @@ export function InvoiceDetailClient({
     recordPaymentAction,
     {
       onSuccess: result => {
-        toastSuccessMessage('Payment recorded')
+        toastSuccessMessage(
+          invoice && result?.settlementStatus === 'partially_paid'
+            ? `Payment recorded. ${formatCurrency(invoice.currencyCode, result.balanceDue)} still due`
+            : 'Payment recorded'
+        )
         if (returnToLiveSessions && result?.settlementStatus === 'paid') {
           setIsReturning(true)
         }
         setPayOpen(false)
-        setPayAmount('')
-        setPayRef('')
-        setPayNotes('')
         invalidate()
       },
       onError: err => toastActionError(err, 'Failed to record payment')
@@ -171,6 +178,21 @@ export function InvoiceDetailClient({
       },
       onError: err => toastActionError(err, 'Failed to void invoice')
     })
+
+  const canPay =
+    invoice?.status === 'issued' && invoice.settlementStatus !== 'paid'
+
+  const openPayment = () => {
+    if (!invoice) return
+    setPayMethod('cash')
+    setPayAmount(invoice.balanceDue)
+    setPayRef('')
+    setPayNotes('')
+    setPayOpen(true)
+  }
+
+  const ariaShortcut = useAriaShortcut()
+  useShortcut('p', openPayment, canPay)
 
   if (isLoading) {
     return (
@@ -239,10 +261,6 @@ export function InvoiceDetailClient({
         )?.label
       : undefined) ?? 'Tax number'
   const isIssued = invoice.status === 'issued'
-  const canPay =
-    isIssued &&
-    (invoice.settlementStatus === 'unpaid' ||
-      invoice.settlementStatus === 'partially_paid')
   const canVoidInvoice =
     canReverse &&
     isIssued &&
@@ -250,6 +268,20 @@ export function InvoiceDetailClient({
     invoice.payments.every(
       p => p.status === 'voided' || p.status === 'refunded'
     )
+
+  const savePayment = () => {
+    // The window keeps focus while it fades out, so a late Enter still runs
+    // this and would record a part payment twice.
+    if (isPaying || !payOpen) return
+    recordPayment({
+      restaurantId,
+      invoiceId,
+      method: payMethod,
+      amount: payAmount,
+      paymentReference: payRef || null,
+      notes: payNotes || null
+    })
+  }
 
   const refundTarget = invoice.payments.find(p => p.id === refundPaymentId)
 
@@ -306,13 +338,12 @@ export function InvoiceDetailClient({
           {canPay && (
             <Button
               size="sm"
-              onClick={() => {
-                setPayAmount(invoice.balanceDue)
-                setPayOpen(true)
-              }}
+              onClick={openPayment}
+              aria-keyshortcuts={ariaShortcut('P')}
             >
               <Wallet className="mr-2 h-4 w-4" />
               Record Payment
+              <ShortcutHint keys={['P']} />
             </Button>
           )}
           {canVoidInvoice && (
@@ -680,7 +711,13 @@ export function InvoiceDetailClient({
 
       {/* Record payment */}
       <Dialog open={payOpen} onOpenChange={setPayOpen}>
-        <DialogContent>
+        <DialogContent
+          onKeyDown={event => {
+            if (!isConfirmPress(event)) return
+            event.preventDefault()
+            savePayment()
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Record Payment</DialogTitle>
             <DialogDescription>
@@ -688,25 +725,35 @@ export function InvoiceDetailClient({
               Overpayment is not allowed.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="pay-method">Method</Label>
-              <Select
-                value={payMethod}
-                onValueChange={v => setPayMethod(v as PaymentMethod)}
-              >
-                <SelectTrigger id="pay-method">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {METHODS.map(m => (
-                    <SelectItem key={m} value={m}>
-                      {PAYMENT_METHOD_LABELS[m]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+          <form
+            id="record-payment"
+            className="grid gap-3"
+            onSubmit={event => {
+              event.preventDefault()
+              savePayment()
+            }}
+          >
+            <fieldset className="space-y-1.5">
+              <legend className="text-sm font-medium">Method</legend>
+              <div className="flex flex-wrap gap-2">
+                {METHODS.map(m => (
+                  <label
+                    key={m}
+                    className="border-input has-checked:border-primary has-checked:bg-primary/10 has-focus-visible:ring-ring/50 has-checked:text-primary hover:bg-muted cursor-pointer rounded-md border px-3 py-1.5 text-sm font-medium has-focus-visible:ring-3"
+                  >
+                    <input
+                      type="radio"
+                      name="pay-method"
+                      value={m}
+                      checked={payMethod === m}
+                      onChange={() => setPayMethod(m)}
+                      className="sr-only"
+                    />
+                    {PAYMENT_METHOD_LABELS[m]}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <div className="space-y-1.5">
               <Label htmlFor="pay-amount">Amount</Label>
               <Input
@@ -736,7 +783,7 @@ export function InvoiceDetailClient({
                 rows={2}
               />
             </div>
-          </div>
+          </form>
           <DialogFooter>
             <Button
               variant="outline"
@@ -745,21 +792,10 @@ export function InvoiceDetailClient({
             >
               Cancel
             </Button>
-            <Button
-              disabled={isPaying}
-              onClick={() =>
-                recordPayment({
-                  restaurantId,
-                  invoiceId,
-                  method: payMethod,
-                  amount: payAmount,
-                  paymentReference: payRef || null,
-                  notes: payNotes || null
-                })
-              }
-            >
+            <Button type="submit" form="record-payment" disabled={isPaying}>
               {isPaying && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Save payment
+              Save Payment
+              <ShortcutHint keys={['Enter']} />
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -987,6 +1023,10 @@ function ReturnCountdown({
 }) {
   const router = useRouter()
   const [secondsLeft, setSecondsLeft] = useState(RETURN_DELAY_SECONDS)
+  const goNowRef = useRef<HTMLAnchorElement>(null)
+
+  // Closing the payment window drops focus, so put it where Enter leaves now.
+  useEffect(() => goNowRef.current?.focus(), [])
 
   useEffect(() => {
     if (secondsLeft === 0) {
@@ -1012,7 +1052,9 @@ function ReturnCountdown({
           Stay Here
         </Button>
         <Button size="sm" asChild>
-          <Link href={href}>Go Now</Link>
+          <Link href={href} ref={goNowRef}>
+            Go Now
+          </Link>
         </Button>
       </div>
     </div>

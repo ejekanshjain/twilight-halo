@@ -1,5 +1,6 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 
 const DEFAULT_ERROR = 'Something went wrong. Please try again later.'
@@ -10,21 +11,41 @@ type ActionResultLike = {
 }
 
 /**
- * Displays a success toast notification to the user.
+ * Displays a success toast. `action` adds a button, such as Undo, and
+ * `duration` keeps it on screen long enough to use. A toast with the same `id`
+ * replaces the last one, so an outdated button does not linger.
  */
-export const toastSuccessMessage = (message: string) =>
+export const toastSuccessMessage = (
+  message: string,
+  options?: {
+    id: string
+    action?: { label: ReactNode; onClick: () => void }
+    duration?: number
+  }
+) =>
   toast.success(message, {
     richColors: true,
-    position: 'top-center'
+    position: 'top-center',
+    ...options
   })
 
+/** Removes a toast that no longer applies, by the `id` it was shown with. */
+export const dismissToast = (id: string): void => {
+  toast.dismiss(id)
+}
+
 /**
- * Displays an informational toast (neutral, non-error feedback).
+ * Displays an informational toast (neutral, non-error feedback). A toast with
+ * the same `id` replaces the last one.
  */
-export const toastInfoMessage = (message: string) =>
+export const toastInfoMessage = (message: string, id?: string) =>
   toast.info(message, {
     richColors: true,
-    position: 'top-center'
+    position: 'top-center',
+    id,
+    // A replaced toast keeps its old button and time unless these clear them.
+    action: undefined,
+    duration: undefined
   })
 
 /**

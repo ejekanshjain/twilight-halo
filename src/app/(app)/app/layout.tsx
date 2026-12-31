@@ -10,6 +10,7 @@ import { privatePageRobots } from '~/lib/seo'
 import { siteConfig } from '~/lib/siteConfig'
 import { getRestaurantsCached } from '../actions/restaurants'
 import { AppHeader } from './_components/app-header'
+import { AppKeyboard } from './_components/app-keyboard'
 import { AppSidebar } from './_components/app-sidebar'
 import { RegisterServiceWorker } from './_components/register-sw'
 
@@ -56,16 +57,18 @@ export default async function AppLayout({
     <NuqsAdapter>
       <RegisterServiceWorker />
       <SidebarProvider defaultOpen={defaultOpen}>
-        <AppSidebar restaurants={restaurants.data} />
-        <SidebarInset>
-          <AppHeader
-            user={authSession.user}
-            restaurants={restaurants.data}
-            isAdmin={authSession.isAdmin}
-            isImpersonating={!!authSession.session.impersonatedBy}
-          />
-          <div className="flex flex-1 flex-col gap-4 p-4">{children}</div>
-        </SidebarInset>
+        <AppKeyboard restaurants={restaurants.data}>
+          <AppSidebar restaurants={restaurants.data} />
+          <SidebarInset>
+            <AppHeader
+              user={authSession.user}
+              restaurants={restaurants.data}
+              isAdmin={authSession.isAdmin}
+              isImpersonating={!!authSession.session.impersonatedBy}
+            />
+            <div className="flex flex-1 flex-col gap-4 p-4">{children}</div>
+          </SidebarInset>
+        </AppKeyboard>
       </SidebarProvider>
     </NuqsAdapter>
   )

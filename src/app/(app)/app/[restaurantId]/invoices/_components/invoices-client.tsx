@@ -11,6 +11,7 @@ import {
 import { DataTable, type DataTableColumnDef } from '~/components/data-table'
 import { SortOrderEnum } from '~/components/data-table/enum'
 import { DataTableFilter } from '~/components/data-table/types'
+import { ShortcutHint, useAriaShortcut } from '~/components/keyboard'
 import { PageHeading } from '~/components/page-heading'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
@@ -72,6 +73,7 @@ function formatStatusLabel(value: string) {
 }
 
 export function InvoicesClient() {
+  const ariaShortcut = useAriaShortcut()
   const { id: restaurantId, currencyCode, timezone } = useRestaurantContext()
 
   const [queryState, setQueryState] = useQueryStates({
@@ -247,9 +249,10 @@ export function InvoicesClient() {
           restaurantId={restaurantId}
           onCreated={() => refetch()}
         >
-          <Button size="sm">
+          <Button size="sm" aria-keyshortcuts={ariaShortcut('N')}>
             <Plus className="mr-2 h-4 w-4" />
-            Create invoice
+            Create Invoice
+            <ShortcutHint keys={['N']} />
           </Button>
         </CreateInvoiceDialog>
       </PageHeading>

@@ -268,7 +268,7 @@ function buildServer(actor: McpActor) {
     {
       title: 'List Orders',
       description:
-        'Search orders, newest first by default. Search matches order number and guest name, phone, or email. Each order includes its table, items, and charges.',
+        'Search orders, newest first by default. Search matches order number and guest name, phone, or email. Each order includes its table, items, charges, and the ID of the active invoice that bills it.',
       input: z.object({
         restaurantId,
         page,
@@ -290,7 +290,7 @@ function buildServer(actor: McpActor) {
     {
       title: 'Get Order',
       description:
-        'One order with its items, charges, review, guest details, and the invoice that bills it.',
+        'One order with its items, charges, review, guest details, the invoice that bills it, and when its table session ended.',
       input: z.object({ restaurantId, orderId: z.string().min(1).max(255) })
     },
     getOrderByIdAction

@@ -10,7 +10,7 @@ import {
   ShoppingBag,
   Trash2
 } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { getOrderableChargesAction } from '~/app/(app)/actions/charges'
 import {
   createSessionOrderAction,
@@ -19,6 +19,17 @@ import {
 import { ChargePicker } from '~/app/(app)/app/[restaurantId]/orders/_components/charge-picker'
 import { useRestaurantContext } from '~/app/(app)/app/_components/restaurant-context'
 import { AddOnDialog, AddOnDialogItem } from '~/components/add-on-dialog'
+import { ShortcutHint } from '~/components/keyboard'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from '~/components/ui/alert-dialog'
 import { Button } from '~/components/ui/button'
 import {
   Dialog,
@@ -37,9 +48,12 @@ import {
 } from '~/components/ui/input-group'
 import { Textarea } from '~/components/ui/textarea'
 import { resolveAddOnSelection } from '~/lib/add-ons'
+import { cn } from '~/lib/cn'
 import { MAX_ORDER_ITEM_QUANTITY } from '~/lib/constants'
 import { currencyDigits } from '~/lib/currency'
+import { searchDishes } from '~/lib/dish-search'
 import { formatCurrency } from '~/lib/format-currency'
+import { isComposing, isConfirmPress } from '~/lib/keyboard-events'
 import { money } from '~/lib/money'
 import {
   useSafeActionMutation,
@@ -91,11 +105,16 @@ export function PlaceSessionOrderDialog({
   restaurantId: string
   sessionId: string
   tableName: string
-  onSuccess: () => void
+  onSuccess: (orderId: string | null) => void
 }) {
   const { currencyCode } = useRestaurantContext()
   const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
+  // The dish Enter adds. Nothing is selected until you type or press an arrow,
+  // so a stray Enter in an empty search adds nothing.
+  const [selectedIndex, setSelectedIndex] = useState(-1)
+  const [discardOpen, setDiscardOpen] = useState(false)
+  const listRef = useRef<HTMLDivElement>(null)
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
   const [customerNotes, setCustomerNotes] = useState('')
@@ -127,16 +146,10 @@ export function PlaceSessionOrderDialog({
       .filter(charge => charge.autoApplyStaff)
       .map(charge => charge.id)
 
-  const filteredItems = useMemo(() => {
-    const needle = search.trim().toLowerCase()
-    if (!needle) return menuItems ?? []
-    return (menuItems ?? []).filter(item => {
-      return (
-        item.name.toLowerCase().includes(needle) ||
-        (item.categoryName ?? '').toLowerCase().includes(needle)
-      )
-    })
-  }, [menuItems, search])
+  const filteredItems = useMemo(
+    () => searchDishes(menuItems ?? [], search),
+    [menuItems, search]
+  )
 
   const total = lines
     .reduce(
@@ -147,6 +160,7 @@ export function PlaceSessionOrderDialog({
 
   const reset = () => {
     setSearch('')
+    setSelectedIndex(-1)
     setCustomerName('')
     setCustomerPhone('')
     setCustomerNotes('')
@@ -165,7 +179,7 @@ export function PlaceSessionOrderDialog({
         })
         reset()
         onOpenChange(false)
-        onSuccess()
+        onSuccess(order?.id ?? null)
       },
       onError: err => toastActionError(err, 'Failed to place order')
     }
@@ -282,19 +296,103 @@ export function PlaceSessionOrderDialog({
     )
   }
 
+  const quantityOf = (item: OrderableItem) =>
+    lines
+      .filter(line => line.menuItemId === item.id)
+      .reduce((sum, line) => sum + line.quantity, 0)
+
+  const addOne = (item: OrderableItem) => {
+    if (isCustomizable(item)) setCustomizeItem(item)
+    else setSimpleQuantity(item, simpleQuantity(item.id) + 1)
+  }
+
+  /** Takes one off the dish's latest line, whichever options it has. */
+  const removeOne = (item: OrderableItem) => {
+    const line = lines.findLast(entry => entry.menuItemId === item.id)
+    if (line) setLineQuantity(line.id, line.quantity - 1)
+  }
+
+  const selectItem = (index: number) => {
+    setSelectedIndex(index)
+    listRef.current?.children[index]?.scrollIntoView({ block: 'nearest' })
+  }
+
+  const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // An input method uses Enter and the arrows to pick characters.
+    if (isComposing(event.nativeEvent) || isConfirmPress(event)) return
+
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      const step = event.key === 'ArrowDown' ? 1 : -1
+      const last = filteredItems.length - 1
+      selectItem(Math.max(0, Math.min(last, selectedIndex + step)))
+      return
+    }
+
+    const item = filteredItems[selectedIndex]
+    if (event.key !== 'Enter' || !item) return
+    event.preventDefault()
+    if (event.shiftKey) removeOne(item)
+    else addOne(item)
+    // Typing now replaces the search, ready for the next dish.
+    event.currentTarget.select()
+  }
+
+  const placeOrder = () => {
+    if (!open || isPending || lines.length === 0) return
+    createOrder({
+      restaurantId,
+      sessionId,
+      customerName,
+      customerPhone,
+      customerNotes,
+      items: lines.map(line => ({
+        menuItemId: line.menuItemId,
+        quantity: line.quantity,
+        addOnIds: line.addOns.length
+          ? line.addOns.map(addOn => addOn.addOnId)
+          : null
+      })),
+      // Until the list loads, leave it to the server's defaults.
+      chargeIds: charges ? chargeIds : undefined
+    })
+  }
+
+  const discard = () => {
+    setDiscardOpen(false)
+    reset()
+    onOpenChange(false)
+  }
+
+  /** Escape, Cancel, and a click outside all ask before dropping dishes. */
+  const requestClose = () => {
+    if (isPending) return
+    if (lines.length > 0) setDiscardOpen(true)
+    else discard()
+  }
+
+  const selectedItem = filteredItems[selectedIndex]
+
   return (
     <>
       <Dialog
         open={open}
         onOpenChange={nextOpen => {
-          if (!nextOpen && !isPending) reset()
-          onOpenChange(nextOpen)
+          if (nextOpen) onOpenChange(true)
+          else requestClose()
         }}
       >
         {/* Header and footer stay put while the body scrolls. On wide screens
             the height is fixed, so searching the menu doesn't resize the
             dialog, and each column scrolls on its own. */}
-        <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl lg:h-[min(90vh,48rem)]">
+        <DialogContent
+          className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl lg:h-[min(90vh,48rem)]"
+          onKeyDown={event => {
+            if (!isConfirmPress(event)) return
+            event.preventDefault()
+            placeOrder()
+          }}
+        >
           <DialogHeader className="border-border shrink-0 border-b px-6 pt-6 pb-4">
             <DialogTitle>Place Order for {tableName}</DialogTitle>
             <DialogDescription>
@@ -312,11 +410,24 @@ export function PlaceSessionOrderDialog({
                 <InputGroupInput
                   placeholder="Search menu items…"
                   value={search}
-                  onChange={event => setSearch(event.target.value)}
+                  onChange={event => {
+                    setSearch(event.target.value)
+                    setSelectedIndex(event.target.value.trim() ? 0 : -1)
+                    listRef.current?.scrollTo({ top: 0 })
+                  }}
+                  onKeyDown={handleSearchKeyDown}
                 />
               </InputGroup>
+              <p role="status" className="sr-only">
+                {selectedItem
+                  ? `${selectedItem.name}, ${quantityOf(selectedItem)} in order`
+                  : ''}
+              </p>
 
-              <div className="max-h-96 min-h-0 space-y-2 overflow-y-auto pr-1 lg:max-h-none lg:flex-1">
+              <div
+                ref={listRef}
+                className="max-h-96 min-h-0 space-y-2 overflow-y-auto pr-1 lg:max-h-none lg:flex-1"
+              >
                 {isLoading ? (
                   <div className="flex items-center justify-center py-16">
                     <Loader2 className="text-muted-foreground size-5 animate-spin" />
@@ -327,13 +438,17 @@ export function PlaceSessionOrderDialog({
                     No available items found.
                   </div>
                 ) : (
-                  filteredItems.map(item => {
+                  filteredItems.map((item, index) => {
                     const customizable = isCustomizable(item)
                     const quantity = simpleQuantity(item.id)
                     return (
                       <div
                         key={item.id}
-                        className="border-input flex items-center justify-between gap-3 rounded-lg border p-3"
+                        className={cn(
+                          'border-input flex items-center justify-between gap-3 rounded-lg border p-3',
+                          index === selectedIndex &&
+                            'pointer-fine:border-ring pointer-fine:bg-muted/50'
+                        )}
                       >
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium">
@@ -555,41 +670,39 @@ export function PlaceSessionOrderDialog({
             <Button
               variant="outline"
               disabled={isPending}
-              onClick={() => {
-                // Same as closing with Escape: a cancelled draft starts over.
-                reset()
-                onOpenChange(false)
-              }}
+              onClick={requestClose}
             >
               Cancel
             </Button>
             <Button
               disabled={isPending || lines.length === 0}
-              onClick={() =>
-                createOrder({
-                  restaurantId,
-                  sessionId,
-                  customerName,
-                  customerPhone,
-                  customerNotes,
-                  items: lines.map(line => ({
-                    menuItemId: line.menuItemId,
-                    quantity: line.quantity,
-                    addOnIds: line.addOns.length
-                      ? line.addOns.map(addOn => addOn.addOnId)
-                      : null
-                  })),
-                  // Until the list loads, leave it to the server's defaults.
-                  chargeIds: charges ? chargeIds : undefined
-                })
-              }
+              onClick={placeOrder}
             >
               {isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
               Place Order
+              <ShortcutHint keys={['mod', 'Enter']} />
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Discard This Order?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The dishes you added for {tableName} are not placed yet.
+              Discarding removes them.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep Editing</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={discard}>
+              Discard Order
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AddOnDialog
         open={!!customizeItem}

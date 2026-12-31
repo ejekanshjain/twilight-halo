@@ -4,12 +4,39 @@ import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui'
 import * as React from 'react'
 
 import { CheckIcon, ChevronRightIcon } from 'lucide-react'
+import { MenuCloseContext } from '~/components/keyboard-context'
 import { cn } from '~/lib/cn'
 
 function DropdownMenu({
+  open: controlledOpen,
+  defaultOpen = false,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
+  const [openState, setOpenState] = React.useState(defaultOpen)
+
+  const handleOpenChange = React.useCallback(
+    (open: boolean) => {
+      setOpenState(open)
+      onOpenChange?.(open)
+    },
+    [onOpenChange]
+  )
+  const close = React.useCallback(
+    () => handleOpenChange(false),
+    [handleOpenChange]
+  )
+
+  return (
+    <MenuCloseContext.Provider value={close}>
+      <DropdownMenuPrimitive.Root
+        data-slot="dropdown-menu"
+        open={controlledOpen ?? openState}
+        onOpenChange={handleOpenChange}
+        {...props}
+      />
+    </MenuCloseContext.Provider>
+  )
 }
 
 function DropdownMenuPortal({

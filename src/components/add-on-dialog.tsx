@@ -2,6 +2,8 @@
 
 import { Check, Minus, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { moveBetweenCheckboxes, ShortcutHint } from '~/components/keyboard'
+import { useHasKeyboard } from '~/components/keyboard-context'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
 import {
@@ -18,6 +20,7 @@ import { cn } from '~/lib/cn'
 import { MAX_ORDER_ITEM_QUANTITY } from '~/lib/constants'
 import { currencyDigits } from '~/lib/currency'
 import { formatCurrency } from '~/lib/format-currency'
+import { isConfirmPress } from '~/lib/keyboard-events'
 import { money } from '~/lib/money'
 
 export type AddOnDialogItem = {
@@ -76,6 +79,7 @@ export function AddOnDialog({
   maxQuantity?: number
 }) {
   const groups = item?.addOnGroups ?? EMPTY_GROUPS
+  const hasKeyboard = useHasKeyboard()
 
   const [selected, setSelected] = useState<Record<string, Set<string>>>({})
   const [quantity, setQuantity] = useState(1)
@@ -143,9 +147,26 @@ export function AddOnDialog({
     )
   }
 
+  const confirm = () => {
+    if (!open || busy) return
+    if (!validation.valid) {
+      haptics.error()
+      return
+    }
+    haptics.nudge()
+    onAdd(item.id, quantity, allSelectedIds.length ? allSelectedIds : null)
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85dvh] overflow-hidden p-0">
+      <DialogContent
+        className="max-h-[85dvh] overflow-hidden p-0"
+        onKeyDown={event => {
+          if (!hasKeyboard || !isConfirmPress(event)) return
+          event.preventDefault()
+          confirm()
+        }}
+      >
         <div className="p-6 pb-0">
           <DialogHeader>
             <DialogTitle>
@@ -167,7 +188,10 @@ export function AddOnDialog({
           <Separator className="my-4" />
         </div>
 
-        <div className="max-h-[55dvh] overflow-auto px-6">
+        <div
+          className="max-h-[55dvh] overflow-auto px-6"
+          onKeyDown={hasKeyboard ? moveBetweenCheckboxes : undefined}
+        >
           <div className="space-y-6">
             {groups.map(group => {
               const chosen = selected[group.id]?.size || 0
@@ -310,22 +334,12 @@ export function AddOnDialog({
 
               <Button
                 type="button"
-                onClick={() => {
-                  if (!validation.valid) {
-                    haptics.error()
-                    return
-                  }
-                  haptics.nudge()
-                  onAdd(
-                    item.id,
-                    quantity,
-                    allSelectedIds.length ? allSelectedIds : null
-                  )
-                }}
+                onClick={confirm}
                 disabled={busy || !validation.valid}
                 className="w-full sm:w-auto"
               >
                 {confirmLabel} · {formatCurrency(currencyCode, total)}
+                <ShortcutHint keys={['mod', 'Enter']} />
               </Button>
             </DialogFooter>
           </div>
