@@ -12,4 +12,5 @@ COPY .env.example .env
 
 RUN bun run build
 
-ENTRYPOINT ["bun", "start"]
+# With the Postgres World selected, create or update its job tables first
+ENTRYPOINT ["sh", "-c", "if [ \"$WORKFLOW_TARGET_WORLD\" = '@workflow/world-postgres' ]; then bun run workflow:setup || exit 1; fi; exec bun start"]

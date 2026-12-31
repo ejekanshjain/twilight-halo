@@ -35,9 +35,20 @@ class SmartSamplingSpanProcessor extends SimpleSpanProcessor {
  * This function should be exported as `register` from `src/instrumentation.ts`
  * to be automatically picked up by Next.js.
  */
-export function register() {
+export async function register() {
   registerOTel({
     serviceName: 'twilight-halo',
     spanProcessors: [new SmartSamplingSpanProcessor(new ConsoleSpanExporter())]
   })
+
+  // The Postgres World runs its job worker inside this process, so the worker
+  // has to start with the server. Vercel and local development need no start.
+  if (
+    process.env.NEXT_RUNTIME !== 'edge' &&
+    process.env.WORKFLOW_TARGET_WORLD === '@workflow/world-postgres'
+  ) {
+    const { getWorld } = await import('workflow/runtime')
+    const world = await getWorld()
+    await world.start?.()
+  }
 }

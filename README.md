@@ -76,6 +76,87 @@ bun run dev
 
 Open [http://localhost:3000](http://localhost:3000). Use `bun run db:seed:demo` when you need the configured days of sample restaurant data.
 
+## Self-hosting with Docker
+
+This guide deploys the `Dockerfile` in this repository behind a reverse proxy. To use Vercel, see [Deploy on Vercel instead](#deploy-on-vercel-instead). Read the [license](#license) first: you may run Grubbitt for your own business, but not sell it or offer it as a competing service.
+
+You need:
+
+- a server that builds Docker images, with a reverse proxy that serves your domain over HTTPS
+- an empty PostgreSQL database that the container and your computer can both reach
+- an SMTP account, because sign-in links arrive by email
+- [Bun](https://bun.sh/) on your computer, to set up the database
+
+### 1. Set up the database
+
+Clone the repository on your computer, run `bun install`, and copy `.env.example` to `.env`. Set `DATABASE_URL` in `.env` to your server's database.
+
+**Before you seed, open `src/scripts/seed.ts` and replace both `superadmin` email addresses with addresses you control.** Whoever owns those addresses gets full control of your installation. The seed is the only step that creates plans, and new restaurants need a plan.
+
+```bash
+bun run db:push   # Create the tables
+bun run db:seed   # Add plans, your superadmins, and three sample restaurants
+```
+
+Sign in as a superadmin later to delete the sample restaurants.
+
+### 2. Set the environment variables
+
+Add these to the container in your hosting dashboard:
+
+| Variable                                             | Value                                                             |
+| ---------------------------------------------------- | ----------------------------------------------------------------- |
+| `APP_ENV`                                            | `production`                                                      |
+| `DATABASE_URL`                                       | Your PostgreSQL connection string                                 |
+| `BETTER_AUTH_URL`                                    | Your public address, such as `https://menu.example.com`           |
+| `BETTER_AUTH_SECRET`                                 | A random value from `openssl rand -base64 32`                     |
+| `BETTER_AUTH_GITHUB_ID`, `BETTER_AUTH_GITHUB_SECRET` | GitHub OAuth app credentials                                      |
+| `BETTER_AUTH_GOOGLE_ID`, `BETTER_AUTH_GOOGLE_SECRET` | Google OAuth client credentials                                   |
+| `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT`             | SMTP server                                                       |
+| `EMAIL_SERVER_USER`, `EMAIL_SERVER_PASSWORD`         | SMTP login                                                        |
+| `EMAIL_FROM`                                         | The address your emails come from                                 |
+| `GOOGLE_GENERATIVE_AI_API_KEY`                       | Key for menu import and theme generation                          |
+| `WORKFLOW_TARGET_WORLD`                              | `@workflow/world-postgres`                                        |
+| `R2_*` (optional)                                    | All five Cloudflare R2 values, to keep images out of the database |
+| `GA_MEASUREMENT_ID` (optional)                       | Google Analytics ID                                               |
+
+**Set every required variable.** The image falls back to the public placeholders in `.env.example`, so a missing `BETTER_AUTH_SECRET` lets anyone forge a sign-in.
+
+The build writes `APP_ENV`, `BETTER_AUTH_URL`, `R2_PUBLIC_URL`, and `GA_MEASUREMENT_ID` into prebuilt pages. Make these four available at build time too, and rebuild after you change one.
+
+Register these OAuth callback addresses with GitHub and Google:
+
+```text
+https://your_domain_here/api/auth/callback/github
+https://your_domain_here/api/auth/callback/google
+```
+
+### 3. Block the job address
+
+The app sends its emails as background jobs. `WORKFLOW_TARGET_WORLD` stores those jobs in your database, so they survive restarts. Its job address has no authentication: anyone who reaches it can send email from your address.
+
+Block `/.well-known/workflow/v1/flow` at your reverse proxy for HTTP and HTTPS. The app calls it from inside the container, so the block doesn't affect your emails. Return `403` or `404` for that exact path, and leave the rest of `/.well-known/` open: HTTPS certificates and AI tool sign-in use it.
+
+### 4. Deploy and check
+
+Point your proxy at port `3000`, and don't publish that port on the server: direct traffic skips the block. Deploy from Git or a clean clone, because the build copies files such as `.env.local` into the image. The container creates the job tables, then starts the app.
+
+Confirm that the job address returns the `403` or `404` you set:
+
+```bash
+curl -i -X POST https://your_domain_here/.well-known/workflow/v1/flow
+```
+
+Then request a sign-in link with your superadmin email and open `/admin`.
+
+### Update
+
+Back up the database first. Pull the new version on your computer, run `bun run db:push`, and review any data loss it warns about. Then redeploy. Check the job address again after you change your domain or proxy settings.
+
+### Deploy on Vercel instead
+
+Set the same variables, but leave out `WORKFLOW_TARGET_WORLD` and skip step 3. Vercel runs the jobs on its own queue and keeps the job address private.
+
 ## Commands
 
 Use these commands during development:

@@ -12,6 +12,7 @@
     "email:dev": "email dev --dir src/emails",
     "email:test": "bun --conditions=react-server ./src/scripts/test-mail.ts",
     "workflow:inspect": "workflow inspect runs --web",
+    "workflow:setup": "bun --bun bootstrap",
     "build": "bun --bun next build",
     "build:docker": "docker build -t my-app .",
     "analyze": "ANALYZE=true bun --bun next build --webpack",
